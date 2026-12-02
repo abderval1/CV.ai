@@ -1350,6 +1350,14 @@ export const DEFAULT_PLATFORM_SETTINGS: PlatformSettingsConfig = {
   pixKeyType: 'evp',
   pixBeneficiaryName: 'CURRICULO ESTRATEGICO',
   pixCity: 'SAO PAULO',
+  pixStaticQrImage: '',
+  pixActivationHours: 'Ativação em até 30 minutos durante o horário comercial (Seg–Sex 08h–20h, Sáb 09h–14h)',
+  pixSupportWhatsApp: '',
+  ibanNumber: '0040.0000.5481.7076.1016.6',
+  ibanBeneficiaryName: 'Agostinho do Rosario',
+  multicaixaExpressLabel: 'Multicaixa Express / Transferência Bancária (IBAN)',
+  stripePaymentLinks: {},
+  stripePaymentLinkIds: {},
   updatedAt: new Date().toISOString(),
   updatedBy: 'gugurai923@gmail.com'
 };
@@ -1362,7 +1370,35 @@ function mergePlatformSettings(raw: Partial<PlatformSettingsConfig> | null | und
     pixKey: raw?.pixKey !== undefined ? raw.pixKey : DEFAULT_PLATFORM_SETTINGS.pixKey,
     pixKeyType: raw?.pixKeyType || DEFAULT_PLATFORM_SETTINGS.pixKeyType,
     pixBeneficiaryName: raw?.pixBeneficiaryName || DEFAULT_PLATFORM_SETTINGS.pixBeneficiaryName,
-    pixCity: raw?.pixCity || DEFAULT_PLATFORM_SETTINGS.pixCity
+    pixCity: raw?.pixCity || DEFAULT_PLATFORM_SETTINGS.pixCity,
+    pixStaticQrImage:
+      raw?.pixStaticQrImage !== undefined ? raw.pixStaticQrImage : DEFAULT_PLATFORM_SETTINGS.pixStaticQrImage,
+    pixActivationHours:
+      raw?.pixActivationHours !== undefined && String(raw.pixActivationHours).trim()
+        ? raw.pixActivationHours
+        : DEFAULT_PLATFORM_SETTINGS.pixActivationHours,
+    pixSupportWhatsApp:
+      raw?.pixSupportWhatsApp !== undefined ? raw.pixSupportWhatsApp : DEFAULT_PLATFORM_SETTINGS.pixSupportWhatsApp,
+    ibanNumber:
+      raw?.ibanNumber !== undefined && String(raw.ibanNumber).trim()
+        ? raw.ibanNumber
+        : DEFAULT_PLATFORM_SETTINGS.ibanNumber,
+    ibanBeneficiaryName:
+      raw?.ibanBeneficiaryName !== undefined && String(raw.ibanBeneficiaryName).trim()
+        ? raw.ibanBeneficiaryName
+        : DEFAULT_PLATFORM_SETTINGS.ibanBeneficiaryName,
+    multicaixaExpressLabel:
+      raw?.multicaixaExpressLabel !== undefined && String(raw.multicaixaExpressLabel).trim()
+        ? raw.multicaixaExpressLabel
+        : DEFAULT_PLATFORM_SETTINGS.multicaixaExpressLabel,
+    stripePaymentLinks:
+      raw?.stripePaymentLinks && typeof raw.stripePaymentLinks === 'object'
+        ? { ...raw.stripePaymentLinks }
+        : {},
+    stripePaymentLinkIds:
+      raw?.stripePaymentLinkIds && typeof raw.stripePaymentLinkIds === 'object'
+        ? { ...raw.stripePaymentLinkIds }
+        : {}
   };
 }
 

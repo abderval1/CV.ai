@@ -30,6 +30,7 @@ import {
   EUROPASS_UI_LABELS,
   normalizeHex
 } from './cvDocumentLabels';
+import { getEuFlagPngBytes } from './europassFlagBytes';
 
 const A4_WIDTH_TWIP = convertMillimetersToTwip(210);
 const A4_HEIGHT_TWIP = convertMillimetersToTwip(297);
@@ -2063,11 +2064,47 @@ function resolveEuropassAccent(cv: CVData, COLOR_PRIMARY: string): string {
   return COLOR_PRIMARY !== '0F172A' ? COLOR_PRIMARY : normalizeHex(meta.accentColor, '1D4ED8');
 }
 
+function createEuropassHeaderRun(
+  FONT: string,
+  euFlagBytes: { data: Uint8Array; type: 'png' } | null,
+  _accentHex: string,
+  isLightSurface: boolean,
+  alignment: (typeof AlignmentType)[keyof typeof AlignmentType] = AlignmentType.RIGHT
+): Paragraph {
+  const brandHex = isLightSurface ? '5C2D91' : 'FFFFFF';
+  const runs: (ImageRun | TextRun)[] = [];
+  if (euFlagBytes) {
+    runs.push(
+      new ImageRun({
+        data: euFlagBytes.data,
+        transformation: { width: 33, height: 22 },
+        type: 'png'
+      }),
+      new TextRun({ text: '  ', size: 22, font: FONT })
+    );
+  }
+  runs.push(
+    new TextRun({
+      text: 'europass',
+      bold: true,
+      size: 28,
+      font: FONT,
+      color: brandHex
+    })
+  );
+  return new Paragraph({
+    alignment,
+    spacing: { before: 0, after: 80 },
+    children: runs
+  });
+}
+
 function buildEuropassSidebarDoc(
   cv: CVData,
   hasActivePlan: boolean,
   COLOR_PRIMARY: string,
   photoBytes: { data: Uint8Array; type: 'png' | 'jpg' } | null,
+  euFlagBytes: { data: Uint8Array; type: 'png' } | null,
   density: 'compact' | 'normal' | 'relaxed',
   lang: LanguageCode
 ): Document {
@@ -2219,7 +2256,9 @@ function buildEuropassSidebarDoc(
     });
   }
 
-  const mainElements: (Paragraph | Table)[] = [];
+  const mainElements: (Paragraph | Table)[] = [
+    createEuropassHeaderRun(FONT, euFlagBytes, europassAccent, true, AlignmentType.RIGHT)
+  ];
   if (!hasActivePlan) {
     mainElements.push(createWatermarkNotice(FONT));
   }
@@ -2544,11 +2583,13 @@ function buildEuropassBannerDoc(
   hasActivePlan: boolean,
   COLOR_PRIMARY: string,
   photoBytes: { data: Uint8Array; type: 'png' | 'jpg' } | null,
+  euFlagBytes: { data: Uint8Array; type: 'png' } | null,
   density: 'compact' | 'normal' | 'relaxed',
   lang: LanguageCode
 ): Document {
   const FONT = 'Calibri';
   const MONO = 'Consolas';
+  const europassAccent = resolveEuropassAccent(cv, COLOR_PRIMARY);
   const bannerBg = cv.headerColor ? normalizeHex(cv.headerColor) : 'F1F3F5';
   const bannerContrast = getSurfaceContrastPalette(bannerBg);
   const barCol = cv.barColor ? normalizeHex(cv.barColor) : COLOR_PRIMARY || '0F172A';
@@ -2563,6 +2604,7 @@ function buildEuropassBannerDoc(
 
   // Top Banner Info Paragraphs
   const bannerInfoParagraphs: Paragraph[] = [
+    createEuropassHeaderRun(FONT, euFlagBytes, europassAccent, bannerContrast.isLight, AlignmentType.RIGHT),
     new Paragraph({
       spacing: { after: 35 },
       border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: bannerContrast.borderHex, space: 4 } },
@@ -2936,6 +2978,7 @@ function buildEuropassFramedDoc(
   hasActivePlan: boolean,
   COLOR_PRIMARY: string,
   photoBytes: { data: Uint8Array; type: 'png' | 'jpg' } | null,
+  euFlagBytes: { data: Uint8Array; type: 'png' } | null,
   density: 'compact' | 'normal' | 'relaxed',
   lang: LanguageCode
 ): Document {
@@ -2963,7 +3006,11 @@ function buildEuropassFramedDoc(
       ]
     });
 
-  const children: (Paragraph | Table)[] = [buildCornerBarTable(), new Paragraph({ spacing: { after: 60 }, children: [] })];
+  const children: (Paragraph | Table)[] = [
+    buildCornerBarTable(),
+    new Paragraph({ spacing: { after: 40 }, children: [] }),
+    createEuropassHeaderRun(FONT, euFlagBytes, europassAccent, true, AlignmentType.RIGHT)
+  ];
 
   if (!hasActivePlan) {
     children.push(createWatermarkNotice(FONT));
@@ -3278,13 +3325,14 @@ function buildEuropassFramedDoc(
 }
 
 // ============================================================================
-// EUROPASS VARIANT 4: CLASSIC 2-COLUMN EUROPEAN MARGIN GRID (NO EUROPASS STAMP)
+// EUROPASS VARIANT 4: CLASSIC 2-COLUMN EUROPEAN MARGIN GRID (OFFICIAL EUROPASS)
 // ============================================================================
 function buildEuropassClassicDoc(
   cv: CVData,
   hasActivePlan: boolean,
   COLOR_PRIMARY: string,
   photoBytes: { data: Uint8Array; type: 'png' | 'jpg' } | null,
+  euFlagBytes: { data: Uint8Array; type: 'png' } | null,
   density: 'compact' | 'normal' | 'relaxed',
   lang: LanguageCode
 ): Document {
@@ -3296,7 +3344,9 @@ function buildEuropassClassicDoc(
   const euroLabels = EUROPASS_UI_LABELS[lang] || EUROPASS_UI_LABELS.en;
   const m = getSpacingMetrics(density);
 
-  const children: (Paragraph | Table)[] = [];
+  const children: (Paragraph | Table)[] = [
+    createEuropassHeaderRun(FONT, euFlagBytes, europassAccent, true, AlignmentType.RIGHT)
+  ];
   if (!hasActivePlan) {
     children.push(createWatermarkNotice(FONT));
   }
@@ -3373,44 +3423,49 @@ function buildEuropassClassicDoc(
     );
   }
 
+  const classicHeaderCells: TableCell[] = [];
+  if (photoBytes) {
+    classicHeaderCells.push(
+      new TableCell({
+        width: { size: 28, type: WidthType.PERCENTAGE },
+        shading: hdrBg ? { fill: hdrBg, type: ShadingType.CLEAR } : undefined,
+        borders: hdrBg ? NO_BORDERS : { ...NO_BORDERS, bottom: { style: BorderStyle.SINGLE, size: 6, color: classicBorderColor } },
+        verticalAlign: VerticalAlign.CENTER,
+        margins: { top: hdrBg ? 120 : 20, bottom: 130, left: hdrBg ? 100 : 0, right: 160 },
+        children: [
+          new Paragraph({
+            alignment: AlignmentType.RIGHT,
+            spacing: { after: 0 },
+            children: [
+              new ImageRun({
+                data: photoBytes.data,
+                transformation: { width: 88, height: 88 },
+                type: photoBytes.type
+              })
+            ]
+          })
+        ]
+      })
+    );
+  }
+  classicHeaderCells.push(
+    new TableCell({
+      width: { size: photoBytes ? 72 : 100, type: WidthType.PERCENTAGE },
+      shading: hdrBg ? { fill: hdrBg, type: ShadingType.CLEAR } : undefined,
+      borders: hdrBg ? NO_BORDERS : { ...NO_BORDERS, bottom: { style: BorderStyle.SINGLE, size: 6, color: classicBorderColor } },
+      verticalAlign: VerticalAlign.CENTER,
+      margins: { top: hdrBg ? 120 : 20, bottom: 130, left: photoBytes ? 40 : (hdrBg ? 120 : 0), right: hdrBg ? 120 : 0 },
+      children: rightHeaderParas
+    })
+  );
+
   children.push(
     new Table({
       width: { size: 100, type: WidthType.PERCENTAGE },
       borders: NO_BORDERS,
       rows: [
         new TableRow({
-          children: [
-            new TableCell({
-              width: { size: 28, type: WidthType.PERCENTAGE },
-              shading: hdrBg ? { fill: hdrBg, type: ShadingType.CLEAR } : undefined,
-              borders: hdrBg ? NO_BORDERS : { ...NO_BORDERS, bottom: { style: BorderStyle.SINGLE, size: 6, color: classicBorderColor } },
-              verticalAlign: VerticalAlign.CENTER,
-              margins: { top: hdrBg ? 120 : 20, bottom: 130, left: hdrBg ? 100 : 0, right: 160 },
-              children: photoBytes
-                ? [
-                    new Paragraph({
-                      alignment: AlignmentType.RIGHT,
-                      spacing: { after: 0 },
-                      children: [
-                        new ImageRun({
-                          data: photoBytes.data,
-                          transformation: { width: 88, height: 88 },
-                          type: photoBytes.type
-                        })
-                      ]
-                    })
-                  ]
-                : [new Paragraph({ children: [] })]
-            }),
-            new TableCell({
-              width: { size: 72, type: WidthType.PERCENTAGE },
-              shading: hdrBg ? { fill: hdrBg, type: ShadingType.CLEAR } : undefined,
-              borders: hdrBg ? NO_BORDERS : { ...NO_BORDERS, bottom: { style: BorderStyle.SINGLE, size: 6, color: classicBorderColor } },
-              verticalAlign: VerticalAlign.CENTER,
-              margins: { top: hdrBg ? 120 : 20, bottom: 130, left: 40, right: hdrBg ? 120 : 0 },
-              children: rightHeaderParas
-            })
-          ]
+          children: classicHeaderCells
         })
       ]
     }),
@@ -3718,17 +3773,18 @@ export async function generateWordDocument(
   const photoBytes = hasPhotoEnabled ? await getPhotoBytes(cv.personalDetails.photoUrl) : null;
 
   const styleProfile = resolveTemplateStyleProfile(cv.templateStyle);
+  const euFlagBytes = styleProfile.isEuropass ? await getEuFlagPngBytes() : null;
   let doc: Document;
   if (styleProfile.isCreative) {
     doc = buildCreativeSplitDoc(cv, hasActivePlan, COLOR_PRIMARY, photoBytes, density, lang);
   } else if (styleProfile.europassVariant === 'sidebar') {
-    doc = buildEuropassSidebarDoc(cv, hasActivePlan, COLOR_PRIMARY, photoBytes, density, lang);
+    doc = buildEuropassSidebarDoc(cv, hasActivePlan, COLOR_PRIMARY, photoBytes, euFlagBytes, density, lang);
   } else if (styleProfile.europassVariant === 'banner') {
-    doc = buildEuropassBannerDoc(cv, hasActivePlan, COLOR_PRIMARY, photoBytes, density, lang);
+    doc = buildEuropassBannerDoc(cv, hasActivePlan, COLOR_PRIMARY, photoBytes, euFlagBytes, density, lang);
   } else if (styleProfile.europassVariant === 'framed') {
-    doc = buildEuropassFramedDoc(cv, hasActivePlan, COLOR_PRIMARY, photoBytes, density, lang);
+    doc = buildEuropassFramedDoc(cv, hasActivePlan, COLOR_PRIMARY, photoBytes, euFlagBytes, density, lang);
   } else if (styleProfile.europassVariant === 'classic') {
-    doc = buildEuropassClassicDoc(cv, hasActivePlan, COLOR_PRIMARY, photoBytes, density, lang);
+    doc = buildEuropassClassicDoc(cv, hasActivePlan, COLOR_PRIMARY, photoBytes, euFlagBytes, density, lang);
   } else {
     doc = buildSingleColumnCVDoc(cv, hasActivePlan, COLOR_PRIMARY, photoBytes, density, lang);
   }

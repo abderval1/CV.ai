@@ -61,8 +61,76 @@ export function normalizeBillingCycle(value?: string | null): BillingCycle {
   return 'monthly';
 }
 
+export function getCycleMonths(cycle?: BillingCycle | string | null): number {
+  return BILLING_CYCLE_META[normalizeBillingCycle(cycle)].months;
+}
+
 export function getCycleDurationDays(cycle?: BillingCycle | string | null): number {
   return BILLING_CYCLE_META[normalizeBillingCycle(cycle)].durationDays;
+}
+
+/**
+ * Advances a date by an exact number of calendar months in UTC, clamping end-of-month dates
+ * cleanly (e.g. Jan 31 + 1 month -> Feb 28/29) instead of approximating 30/90/180/365 days.
+ */
+export function addCalendarMonths(baseDate: Date | number | string, months: number): Date {
+  const safeMonths = Math.max(1, Math.round(Number(months) || 1));
+  const parsed =
+    baseDate instanceof Date
+      ? new Date(baseDate.getTime())
+      : typeof baseDate === 'number'
+      ? new Date(baseDate)
+      : new Date(String(baseDate));
+  const origin = Number.isFinite(parsed.getTime()) ? parsed : new Date();
+
+  const year = origin.getUTCFullYear();
+  const month = origin.getUTCMonth();
+  const day = origin.getUTCDate();
+  const hours = origin.getUTCHours();
+  const minutes = origin.getUTCMinutes();
+  const seconds = origin.getUTCSeconds();
+  const ms = origin.getUTCMilliseconds();
+
+  const totalMonths = year * 12 + month + safeMonths;
+  const targetYear = Math.floor(totalMonths / 12);
+  const targetMonth = totalMonths % 12;
+  const lastDayOfTargetMonth = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+  const clampedDay = Math.min(day, lastDayOfTargetMonth);
+
+  return new Date(Date.UTC(targetYear, targetMonth, clampedDay, hours, minutes, seconds, ms));
+}
+
+export function inferCycleFromMonthsCount(months: number, fallback: BillingCycle = 'monthly'): BillingCycle {
+  const m = Math.round(Number(months) || 0);
+  if (m >= 12) return 'yearly';
+  if (m >= 6) return 'semiannual';
+  if (m >= 3) return 'quarterly';
+  if (m === 1) return 'monthly';
+  return fallback;
+}
+
+export function formatPaidMonthsText(
+  months?: number | null,
+  lang: SiteLanguageCode = 'pt',
+  fallbackCycle?: BillingCycle | string | null
+): string {
+  const resolved = Math.max(
+    1,
+    Math.round(Number(months) > 0 ? Number(months) : getCycleMonths(fallbackCycle))
+  );
+  const isSingular = resolved === 1;
+  switch (lang) {
+    case 'en':
+      return isSingular ? '1 month' : `${resolved} months`;
+    case 'es':
+      return isSingular ? '1 mes' : `${resolved} meses`;
+    case 'fr':
+      return `${resolved} mois`;
+    case 'de':
+      return isSingular ? '1 Monat' : `${resolved} Monate`;
+    default:
+      return isSingular ? '1 mês' : `${resolved} meses`;
+  }
 }
 
 export function formatCycleLabel(

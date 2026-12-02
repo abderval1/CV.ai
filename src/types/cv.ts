@@ -182,6 +182,7 @@ export interface User {
   dailyAiCallsCount?: number;
   totalCvGenerated?: number;
   billingCycle?: BillingCycle;
+  monthsPaid?: number;
   subscriptionExpiresAt?: string;
   stripeCustomerId?: string;
   stripeSubscriptionId?: string;
@@ -228,6 +229,9 @@ export interface SaaSOrder {
   userEmail: string;
   plan: SubscriptionPlan;
   billingCycle: BillingCycle;
+  monthsPaid?: number;
+  activatedAt?: string;
+  subscriptionExpiresAt?: string;
   amount: number;
   currency: string;
   paymentMethod: PaymentMethod;
@@ -307,6 +311,10 @@ export interface SupportChatMessage {
   senderName: string;
   senderRole: SupportChatSenderRole;
   text: string;
+  attachmentUrl?: string;
+  attachmentName?: string;
+  attachmentMimeType?: string;
+  attachmentSize?: number;
   createdAt: string;
 }
 

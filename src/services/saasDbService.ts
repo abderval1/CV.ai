@@ -20,7 +20,13 @@ import {
   UserRole,
   BillingCycle
 } from '../types/cv';
-import { getCycleDurationDays, getCyclePriceUSD, normalizeBillingCycle } from '../utils/billingCycles';
+import {
+  addCalendarMonths,
+  formatPaidMonthsText,
+  getCycleMonths,
+  getCyclePriceUSD,
+  normalizeBillingCycle
+} from '../utils/billingCycles';
 import { recordAuditLog } from './auditLogService';
 
 export const ADMIN_EMAILS = [
@@ -91,6 +97,10 @@ function normalizeUserRecord(id: string, data: any): User {
     creditsUsed: data.creditsUsed ?? 0,
     totalCvGenerated: data.totalCvGenerated ?? 0,
     billingCycle: data.billingCycle || 'monthly',
+    monthsPaid:
+      typeof data.monthsPaid === 'number' && data.monthsPaid > 0
+        ? Math.round(data.monthsPaid)
+        : undefined,
     subscriptionExpiresAt: data.subscriptionExpiresAt || undefined,
     stripeCustomerId: data.stripeCustomerId,
     stripeSubscriptionId: data.stripeSubscriptionId,
@@ -486,6 +496,7 @@ export async function fetchAllOrders(): Promise<SaaSOrder[]> {
           userEmail: data.userEmail || existing?.userEmail || '',
           plan: data.plan || existing?.plan || 'pro',
           billingCycle: data.billingCycle || existing?.billingCycle || 'monthly',
+          monthsPaid: existing?.monthsPaid || getCycleMonths(data.billingCycle || existing?.billingCycle),
           amount: Number(data.amount) || existing?.amount || 0,
           currency: data.currency || existing?.currency || 'USD',
           paymentMethod: data.paymentMethod || existing?.paymentMethod || 'stripe',
@@ -494,6 +505,8 @@ export async function fetchAllOrders(): Promise<SaaSOrder[]> {
           stripePaymentIntentId: data.stripePaymentIntentId || existing?.stripePaymentIntentId,
           receiptUrl: existing?.receiptUrl || data.receiptUrl,
           createdAt: data.createdAt || existing?.createdAt || new Date().toISOString(),
+          activatedAt: existing?.activatedAt,
+          subscriptionExpiresAt: existing?.subscriptionExpiresAt,
           notes: existing?.notes || data.notes || ''
         };
         ordersMap.set(order.id, order);
@@ -512,6 +525,42 @@ export async function fetchAllOrders(): Promise<SaaSOrder[]> {
   );
 }
 
+const ALLOWED_FIRESTORE_ORDER_KEYS = [
+  'id',
+  'orderNumber',
+  'userId',
+  'userName',
+  'userEmail',
+  'plan',
+  'billingCycle',
+  'amount',
+  'currency',
+  'paymentMethod',
+  'status',
+  'stripeSubscriptionId',
+  'stripePaymentIntentId',
+  'receiptUrl',
+  'createdAt',
+  'updatedAt',
+  'notes'
+] as const;
+
+function sanitizeOrderForFirestore(order: Partial<SaaSOrder> & Record<string, any>): Record<string, any> {
+  const clean: Record<string, any> = {};
+  for (const key of ALLOWED_FIRESTORE_ORDER_KEYS) {
+    const val = order[key];
+    if (val === undefined) continue;
+    if (key === 'notes' && typeof val === 'string') {
+      clean[key] = val.slice(0, 500);
+    } else if (key === 'receiptUrl' && typeof val === 'string') {
+      clean[key] = val.slice(0, 500);
+    } else {
+      clean[key] = val;
+    }
+  }
+  return clean;
+}
+
 export async function createSaaSOrder(
   order: Partial<SaaSOrder> & { adminManual?: boolean }
 ): Promise<SaaSOrder> {
@@ -523,10 +572,18 @@ export async function createSaaSOrder(
     `INV-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}-${sequence}`;
 
   const billingCycle: BillingCycle = normalizeBillingCycle(order.billingCycle);
-  const expirationDays = getCycleDurationDays(billingCycle);
-  const subscriptionExpiresAt = new Date(Date.now() + expirationDays * 24 * 60 * 60 * 1000).toISOString();
+  const monthsPaid = Math.max(
+    1,
+    Math.round(Number(order.monthsPaid) > 0 ? Number(order.monthsPaid) : getCycleMonths(billingCycle))
+  );
+  const defaultExpiresAt = addCalendarMonths(now, monthsPaid).toISOString();
+  const resolvedOrderExpiresAt =
+    order.subscriptionExpiresAt && Date.parse(order.subscriptionExpiresAt) > Date.now()
+      ? order.subscriptionExpiresAt
+      : defaultExpiresAt;
   const planId = order.plan || 'pro';
   const defaultAmount = getCyclePriceUSD({ id: planId }, billingCycle);
+  const monthsSummary = formatPaidMonthsText(monthsPaid, 'pt', billingCycle);
 
   const newOrder: SaaSOrder = {
     id: orderId,
@@ -536,6 +593,7 @@ export async function createSaaSOrder(
     userEmail: order.userEmail || '',
     plan: planId,
     billingCycle,
+    monthsPaid,
     amount: order.amount ?? defaultAmount,
     currency: order.currency || 'USD',
     paymentMethod: order.paymentMethod || 'stripe',
@@ -544,13 +602,17 @@ export async function createSaaSOrder(
     stripePaymentIntentId: order.stripePaymentIntentId,
     receiptUrl: order.receiptUrl,
     createdAt: now.toISOString(),
-    notes: order.notes || 'Subscrição SaaS registada com sucesso'
+    activatedAt: order.status === 'paid' || !order.status ? now.toISOString() : undefined,
+    subscriptionExpiresAt:
+      order.status === 'paid' || !order.status ? resolvedOrderExpiresAt : undefined,
+    notes: order.notes || `Subscrição SaaS registada com sucesso (${monthsSummary})`
   };
 
   saveOrderToLocalCache(newOrder);
 
   const authToken = getAuthToken();
   let backendOrderSaved = Boolean(order.stripeSubscriptionId && newOrder.status === 'paid');
+  let backendOrderResult: SaaSOrder | null = null;
   if (authToken || auth.currentUser) {
     const endpoint = order.adminManual ? '/api/admin/orders' : '/api/orders';
     try {
@@ -570,52 +632,76 @@ export async function createSaaSOrder(
         headers: reqHeaders,
         body: JSON.stringify(newOrder)
       });
-      if (resp.ok) backendOrderSaved = true;
+      if (resp.ok) {
+        backendOrderSaved = true;
+        const json = await resp.json().catch(() => null);
+        if (json?.order) {
+          backendOrderResult = json.order as SaaSOrder;
+          saveOrderToLocalCache(backendOrderResult);
+        }
+      }
     } catch {
       // non-fatal
     }
   }
 
+  const finalOrder: SaaSOrder = backendOrderResult ? { ...newOrder, ...backendOrderResult } : newOrder;
+
   if (!auth.currentUser) {
-    return newOrder;
+    return finalOrder;
   }
 
   // Non-admin paid card/promo orders are already persisted authoritatively by the Stripe backend;
   // Firestore security rules restrict status='paid' client writes to admins only.
   const isAdminClient = isUserAdmin(auth.currentUser.email);
-  if (!order.adminManual && newOrder.status === 'paid' && !isAdminClient) {
-    return newOrder;
+  if (!order.adminManual && finalOrder.status === 'paid' && !isAdminClient) {
+    return finalOrder;
   }
 
   try {
     const orderDocRef = doc(db, 'orders', orderId);
-    await setDoc(orderDocRef, newOrder);
+    await setDoc(orderDocRef, sanitizeOrderForFirestore(finalOrder));
 
-    if (newOrder.status === 'paid' && newOrder.userId && newOrder.userId !== 'guest' && newOrder.userId !== 'manual') {
-      const userDocRef = doc(db, 'users', newOrder.userId);
+    if (finalOrder.status === 'paid' && finalOrder.userId && finalOrder.userId !== 'guest' && finalOrder.userId !== 'manual') {
+      const userDocRef = doc(db, 'users', finalOrder.userId);
       const userSnap = await getDoc(userDocRef);
       if (userSnap.exists()) {
+        const existingData = userSnap.data() || {};
+        const existingExpiresMs = existingData.subscriptionExpiresAt
+          ? Date.parse(String(existingData.subscriptionExpiresAt))
+          : 0;
+        const hasFuturePaidPlan =
+          Number.isFinite(existingExpiresMs) &&
+          existingExpiresMs > Date.now() &&
+          existingData.plan !== 'free';
+        const computedExpiry = backendOrderResult?.subscriptionExpiresAt
+          ? backendOrderResult.subscriptionExpiresAt
+          : hasFuturePaidPlan
+          ? addCalendarMonths(existingExpiresMs, monthsPaid).toISOString()
+          : resolvedOrderExpiresAt;
+
         await updateDoc(userDocRef, {
-          plan: newOrder.plan,
+          plan: finalOrder.plan,
           creditsRemaining: 9999,
-          billingCycle: newOrder.billingCycle,
-          subscriptionExpiresAt,
-          stripeSubscriptionId: newOrder.stripeSubscriptionId || null,
+          billingCycle: finalOrder.billingCycle,
+          subscriptionExpiresAt: computedExpiry,
+          stripeSubscriptionId: finalOrder.stripeSubscriptionId || null,
           stripeStatus: 'active',
-          status: 'active'
+          status: 'active',
+          updatedAt: new Date().toISOString()
         });
       }
     }
 
-    return newOrder;
+    return finalOrder;
   } catch (error: any) {
-    if (!order.adminManual && newOrder.status === 'paid' && backendOrderSaved) {
-      return newOrder;
+    if (!order.adminManual && finalOrder.status === 'paid' && backendOrderSaved) {
+      return finalOrder;
     }
     if (String(error?.code || '').includes('permission-denied')) {
       handleFirestoreError(error, OperationType.CREATE, `orders/${orderId}`);
     }
-    return newOrder;
+    return finalOrder;
   }
 }
 
@@ -625,11 +711,13 @@ export function saveOrderToLocalCache(order: SaaSOrder) {
   try {
     const raw = localStorage.getItem(LOCAL_STORAGE_ORDERS_KEY);
     const list: SaaSOrder[] = raw ? JSON.parse(raw) : [];
-    const exists = list.some((o) => o.id === order.id || o.orderNumber === order.orderNumber);
-    if (!exists) {
+    const idx = list.findIndex((o) => o.id === order.id || o.orderNumber === order.orderNumber);
+    if (idx === -1) {
       list.unshift(order);
-      localStorage.setItem(LOCAL_STORAGE_ORDERS_KEY, JSON.stringify(list.slice(0, 50)));
+    } else {
+      list[idx] = { ...list[idx], ...order };
     }
+    localStorage.setItem(LOCAL_STORAGE_ORDERS_KEY, JSON.stringify(list.slice(0, 50)));
   } catch (e) {
     console.warn('Erro ao guardar pedido em cache local:', e);
   }
@@ -827,35 +915,94 @@ export async function updateOrderStatus(
   notes?: string,
   orderMeta?: Partial<SaaSOrder>
 ): Promise<void> {
-  const { ok, data } = await apiRequest<{ error?: string }>(`/api/admin/orders/${encodeURIComponent(orderId)}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ status: newStatus, ...(notes ? { notes } : {}) })
-  });
+  const { ok, data } = await apiRequest<{ error?: string; order?: SaaSOrder; user?: User }>(
+    `/api/admin/orders/${encodeURIComponent(orderId)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({ status: newStatus, ...(notes ? { notes } : {}) })
+    }
+  );
+
+  if (data?.order) {
+    saveOrderToLocalCache(data.order);
+  }
 
   if (auth.currentUser) {
     try {
       const orderDocRef = doc(db, 'orders', orderId);
       await updateDoc(orderDocRef, {
         status: newStatus,
-        ...(notes ? { notes } : {}),
+        ...(notes ? { notes: notes.slice(0, 500) } : {}),
         updatedAt: new Date().toISOString()
       });
 
-      if (newStatus === 'paid' && orderMeta?.userId && orderMeta.userId !== 'guest' && orderMeta.userId !== 'manual') {
-        const cycle = normalizeBillingCycle(orderMeta.billingCycle);
-        const days = getCycleDurationDays(cycle);
-        const userDocRef = doc(db, 'users', orderMeta.userId);
-        const userSnap = await getDoc(userDocRef);
-        if (userSnap.exists()) {
-          await updateDoc(userDocRef, {
-            plan: orderMeta.plan || 'pro',
-            creditsRemaining: 9999,
-            billingCycle: cycle,
-            subscriptionExpiresAt: new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString(),
-            stripeStatus: 'active',
-            status: 'active',
-            updatedAt: new Date().toISOString()
-          });
+      if (newStatus === 'paid' && orderMeta) {
+        const cycle = normalizeBillingCycle(data?.order?.billingCycle || orderMeta.billingCycle);
+        const monthsPaid = Math.max(
+          1,
+          Math.round(
+            Number(data?.order?.monthsPaid ?? orderMeta.monthsPaid) > 0
+              ? Number(data?.order?.monthsPaid ?? orderMeta.monthsPaid)
+              : getCycleMonths(cycle)
+          )
+        );
+        const authoritativeExpiresIso =
+          data?.user?.subscriptionExpiresAt || data?.order?.subscriptionExpiresAt;
+
+        const computeNextExpiresForUser = (existingData?: Record<string, any>): string => {
+          if (authoritativeExpiresIso && Date.parse(authoritativeExpiresIso) > Date.now()) {
+            return authoritativeExpiresIso;
+          }
+          if (
+            orderMeta.activatedAt &&
+            orderMeta.subscriptionExpiresAt &&
+            Date.parse(orderMeta.subscriptionExpiresAt) > Date.now()
+          ) {
+            return orderMeta.subscriptionExpiresAt;
+          }
+          const existingExpiresMs = existingData?.subscriptionExpiresAt
+            ? Date.parse(String(existingData.subscriptionExpiresAt))
+            : 0;
+          const hasFuturePaidPlan =
+            Number.isFinite(existingExpiresMs) &&
+            existingExpiresMs > Date.now() &&
+            existingData?.plan !== 'free';
+          const baseDate = hasFuturePaidPlan ? existingExpiresMs : Date.now();
+          return addCalendarMonths(baseDate, monthsPaid).toISOString();
+        };
+
+        const buildPlanUpdatePayload = (existingData?: Record<string, any>) => ({
+          plan: data?.order?.plan || orderMeta.plan || 'pro',
+          creditsRemaining: 9999,
+          billingCycle: cycle,
+          subscriptionExpiresAt: computeNextExpiresForUser(existingData),
+          stripeStatus: 'active' as const,
+          status: 'active' as const,
+          updatedAt: new Date().toISOString()
+        });
+
+        let activatedDirect = false;
+        if (
+          orderMeta.userId &&
+          orderMeta.userId !== 'guest' &&
+          orderMeta.userId !== 'manual' &&
+          !orderMeta.userId.startsWith('pending_')
+        ) {
+          const userDocRef = doc(db, 'users', orderMeta.userId);
+          const userSnap = await getDoc(userDocRef);
+          if (userSnap.exists()) {
+            await updateDoc(userDocRef, buildPlanUpdatePayload(userSnap.data()));
+            activatedDirect = true;
+          }
+        }
+
+        if (!activatedDirect && orderMeta.userEmail && orderMeta.userEmail.includes('@')) {
+          const cleanEmail = orderMeta.userEmail.trim().toLowerCase();
+          const usersCol = collection(db, 'users');
+          const snapByEmail = await getDocs(query(usersCol, where('email', '==', cleanEmail), limit(5)));
+          await Promise.all(
+            snapByEmail.docs.map((uDoc) => updateDoc(doc(db, 'users', uDoc.id), buildPlanUpdatePayload(uDoc.data())))
+          );
         }
       }
       return;

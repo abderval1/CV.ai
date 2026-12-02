@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import QRCode from 'qrcode';
 import {
   fetchAllUsers,
   fetchAllOrders,
@@ -60,6 +61,7 @@ import {
   subscribeAdminFirestoreThreadMessages,
   mergeSupportMessagesList,
   mergeSupportThreads,
+  downloadSupportAttachment,
   SupportWsStatus
 } from '../services/supportChatService';
 import {
@@ -77,9 +79,12 @@ import {
 import {
   BILLING_CYCLES,
   BILLING_CYCLE_META,
+  addCalendarMonths,
   formatCycleLabel,
+  getCycleMonths,
   getDefaultCyclePriceUSD,
   getCyclePriceUSD,
+  normalizeBillingCycle,
   PixKeyType
 } from '../utils/billingCycles';
 import {
@@ -163,7 +168,11 @@ import {
   Star,
   LogOut,
   BarChart3,
-  UserCheck
+  UserCheck,
+  Upload,
+  ExternalLink,
+  Link2,
+  Paperclip
 } from 'lucide-react';
 import {
   AdminFinancialCharts,
@@ -172,6 +181,7 @@ import {
   TierAiEconomicsPoint,
   SubscriberAiCostRow
 } from './AdminFinancialCharts';
+import { SupportAttachmentCard } from './SupportAttachmentCard';
 
 interface SaaSAdminDashboardProps {
   isOpen: boolean;
@@ -370,12 +380,29 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
   const [selectedInvoice, setSelectedInvoice] = useState<SaaSOrder | null>(null);
   const [cardGatewayHealth, setCardGatewayHealth] = useState<{
     ready: boolean;
+    checkoutReady?: boolean;
     secretMode?: string;
     publishableMode?: string;
     keysMatchMode?: boolean;
+    webhookConfigured?: boolean;
     apiReachable?: boolean;
+    paymentLinksApiReachable?: boolean;
+    configuredPaymentLinksCount?: number;
+    checkedAt?: string;
     error?: string;
   } | null>(null);
+  const [isTestingStripe, setIsTestingStripe] = useState<boolean>(false);
+  const [stripeLinkPlan, setStripeLinkPlan] = useState<'pro' | 'executive'>('pro');
+  const [stripeLinkCycle, setStripeLinkCycle] = useState<BillingCycle>('monthly');
+  const [stripeLinkCurrency, setStripeLinkCurrency] = useState<'USD' | 'BRL'>('USD');
+  const [stripeLinkBillingType, setStripeLinkBillingType] = useState<'recurring' | 'one_time'>('recurring');
+  const [stripeLinkManualInput, setStripeLinkManualInput] = useState<string>('');
+  const [isSavingStripeLink, setIsSavingStripeLink] = useState<boolean>(false);
+  const [copiedStripeLinkKey, setCopiedStripeLinkKey] = useState<string | null>(null);
+  const [stripeLinkQrPreviewUrl, setStripeLinkQrPreviewUrl] = useState<string>('');
+  const [activeStripeLinksFromApi, setActiveStripeLinksFromApi] = useState<
+    Array<{ id: string; url: string; active: boolean; livemode: boolean; metadata?: Record<string, string> }>
+  >([]);
   const [invoiceReceiptPreviewUrl, setInvoiceReceiptPreviewUrl] = useState<string | null>(null);
   const [invoiceReceiptMime, setInvoiceReceiptMime] = useState<string>('');
   const [invoiceReceiptLoading, setInvoiceReceiptLoading] = useState<boolean>(false);
@@ -540,11 +567,184 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
       } catch {
         // ignore transient payment health fetch error
       }
+      try {
+        let token: string | null = null;
+        try {
+          token =
+            localStorage.getItem('curriculopro_auth_token') ||
+            sessionStorage.getItem('curriculopro_auth_token');
+        } catch {
+          token = null;
+        }
+        const linksRes = await fetch('/api/admin/stripe/payment-links', {
+          credentials: 'include',
+          headers: token ? { Authorization: `Bearer ${token}` } : {}
+        });
+        if (linksRes.ok) {
+          const linksData = await linksRes.json();
+          if (Array.isArray(linksData?.stripeLinks)) {
+            setActiveStripeLinksFromApi(linksData.stripeLinks);
+          }
+          if (linksData?.configuredLinks && typeof linksData.configuredLinks === 'object') {
+            setPlatformSettings((prev) =>
+              prev ? { ...prev, stripePaymentLinks: linksData.configuredLinks } : prev
+            );
+          }
+        }
+      } catch {
+        // ignore non-critical payment links fetch error
+      }
     } catch (err) {
       console.error('Falha ao sincronizar módulos administrativos:', err);
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    const mapKey = `${stripeLinkPlan}_${stripeLinkCycle}`;
+    const existingUrl = platformSettings?.stripePaymentLinks?.[mapKey] || '';
+    setStripeLinkManualInput(existingUrl);
+    if (!existingUrl) {
+      setStripeLinkQrPreviewUrl('');
+      return;
+    }
+    let active = true;
+    QRCode.toDataURL(existingUrl, { width: 180, margin: 1 })
+      .then((dataUrl) => {
+        if (active) setStripeLinkQrPreviewUrl(dataUrl);
+      })
+      .catch(() => {
+        if (active) setStripeLinkQrPreviewUrl('');
+      });
+    return () => {
+      active = false;
+    };
+  }, [stripeLinkPlan, stripeLinkCycle, platformSettings?.stripePaymentLinks]);
+
+  const getAdminStripeAuthHeaders = (): Record<string, string> => {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    try {
+      const token =
+        localStorage.getItem('curriculopro_auth_token') ||
+        sessionStorage.getItem('curriculopro_auth_token');
+      if (token) headers.Authorization = `Bearer ${token}`;
+    } catch {
+      // ignore storage access issues
+    }
+    return headers;
+  };
+
+  const handleTestStripeConnection = async () => {
+    setIsTestingStripe(true);
+    try {
+      const [diagRes, linksRes] = await Promise.all([
+        fetch('/api/admin/stripe/diagnostics', {
+          credentials: 'include',
+          headers: getAdminStripeAuthHeaders()
+        }),
+        fetch('/api/admin/stripe/payment-links', {
+          credentials: 'include',
+          headers: getAdminStripeAuthHeaders()
+        })
+      ]);
+      if (diagRes.ok) {
+        const diagData = await diagRes.json();
+        setCardGatewayHealth(diagData);
+        showNotification(
+          diagData.ready
+            ? `Stripe ${diagData.secretMode === 'live' ? 'Produção (Live)' : 'Teste'} conectado e pronto!`
+            : diagData.error || 'Stripe verificado com alertas.'
+        );
+      } else {
+        showNotification('Falha ao consultar diagnóstico Stripe no servidor.');
+      }
+      if (linksRes.ok) {
+        const linksData = await linksRes.json();
+        if (Array.isArray(linksData?.stripeLinks)) {
+          setActiveStripeLinksFromApi(linksData.stripeLinks);
+        }
+      }
+    } catch {
+      showNotification('Erro de rede ao testar conexão com a Stripe.');
+    } finally {
+      setIsTestingStripe(false);
+    }
+  };
+
+  const handleCreateStripePaymentLinkApi = async () => {
+    setIsSavingStripeLink(true);
+    try {
+      const res = await fetch('/api/admin/stripe/payment-links', {
+        method: 'POST',
+        credentials: 'include',
+        headers: getAdminStripeAuthHeaders(),
+        body: JSON.stringify({
+          mode: 'create_api',
+          plan: stripeLinkPlan,
+          billingCycle: stripeLinkCycle,
+          currency: stripeLinkCurrency,
+          billingType: stripeLinkBillingType,
+          originUrl: window.location.origin + window.location.pathname
+        })
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.paymentLink?.url) {
+        throw new Error(data?.error || 'Não foi possível gerar Payment Link na Stripe.');
+      }
+      if (platformSettings) {
+        setPlatformSettings({
+          ...platformSettings,
+          stripePaymentLinks: data.configuredLinks || {
+            ...(platformSettings.stripePaymentLinks || {}),
+            [data.key]: data.paymentLink.url
+          },
+          stripePaymentLinkIds: data.configuredLinkIds || platformSettings.stripePaymentLinkIds
+        });
+      }
+      setStripeLinkManualInput(data.paymentLink.url);
+      emitAdminConfigUpdated('platform');
+      await handleTestStripeConnection();
+      showNotification(`Payment Link Stripe criado e ativado para ${data.key}!`);
+    } catch (err: any) {
+      showNotification(err?.message || 'Erro ao gerar Payment Link Stripe.');
+    } finally {
+      setIsSavingStripeLink(false);
+    }
+  };
+
+  const handleSaveManualStripePaymentLink = async (clearOnly = false) => {
+    setIsSavingStripeLink(true);
+    try {
+      const res = await fetch('/api/admin/stripe/payment-links', {
+        method: 'POST',
+        credentials: 'include',
+        headers: getAdminStripeAuthHeaders(),
+        body: JSON.stringify({
+          mode: 'save_manual',
+          plan: stripeLinkPlan,
+          billingCycle: stripeLinkCycle,
+          url: clearOnly ? '' : stripeLinkManualInput.trim()
+        })
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(data?.error || 'Não foi possível guardar o Payment Link.');
+      }
+      if (platformSettings) {
+        setPlatformSettings({
+          ...platformSettings,
+          stripePaymentLinks: data.configuredLinks || {}
+        });
+      }
+      if (clearOnly) setStripeLinkManualInput('');
+      emitAdminConfigUpdated('platform');
+      showNotification(clearOnly ? 'Payment Link removido.' : 'Payment Link Stripe salvo e ativo no checkout!');
+    } catch (err: any) {
+      showNotification(err?.message || 'Erro ao guardar Payment Link.');
+    } finally {
+      setIsSavingStripeLink(false);
     }
   };
 
@@ -901,10 +1101,21 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
         Boolean(inspectedUser.subscriptionExpiresAt) &&
         new Date(inspectedUser.subscriptionExpiresAt as string).getTime() > Date.now();
       const isPaidPlan = drawerPlan === 'pro' || drawerPlan === 'executive';
+      const resolvedCycle = normalizeBillingCycle(inspectedUser.billingCycle);
+      const resolvedMonthsPaid = isPaidPlan
+        ? Math.max(
+            1,
+            Math.round(
+              Number(inspectedUser.monthsPaid) > 0
+                ? Number(inspectedUser.monthsPaid)
+                : getCycleMonths(resolvedCycle)
+            )
+          )
+        : 0;
       const nextExpiresAt: string | null = isPaidPlan
         ? hasValidExpiry
           ? (inspectedUser.subscriptionExpiresAt as string)
-          : new Date(Date.now() + 30 * 86400000).toISOString()
+          : addCalendarMonths(new Date(), resolvedMonthsPaid).toISOString()
         : null;
       const nextStripeStatus: User['stripeStatus'] | null = isPaidPlan
         ? inspectedUser.stripeStatus || 'active'
@@ -918,6 +1129,7 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
         role: effectiveRole,
         status: drawerStatus,
         creditsRemaining: nextCredits,
+        monthsPaid: resolvedMonthsPaid,
         subscriptionExpiresAt: nextExpiresAt,
         stripeStatus: nextStripeStatus
       });
@@ -928,6 +1140,7 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
         role: effectiveRole,
         status: drawerStatus,
         creditsRemaining: nextCredits,
+        monthsPaid: resolvedMonthsPaid,
         subscriptionExpiresAt: nextExpiresAt || undefined,
         stripeStatus: nextStripeStatus || undefined,
         updatedAt: new Date().toISOString()
@@ -1525,7 +1738,7 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
         orderStatusFilter === 'all'
           ? true
           : orderStatusFilter === 'pending_pix'
-          ? o.status === 'pending' && o.paymentMethod === 'pix'
+          ? o.status === 'pending' && ['pix', 'multicaixa', 'transfer'].includes(o.paymentMethod)
           : o.status === orderStatusFilter;
       return matchSearch && matchStatus;
     });
@@ -1712,11 +1925,20 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
   const handleExtendSubscription = async (userId: string, extraDays: number) => {
     const target = usersList.find((u) => u.id === userId);
     if (!target) return;
-    const baseDate = target.subscriptionExpiresAt ? new Date(target.subscriptionExpiresAt) : new Date();
-    const newExpiresAt = new Date(baseDate.getTime() + extraDays * 86400000).toISOString();
+    const existingMs = target.subscriptionExpiresAt ? Date.parse(target.subscriptionExpiresAt) : 0;
+    const baseMs = Number.isFinite(existingMs) && existingMs > Date.now() ? existingMs : Date.now();
+    const addedMonths = extraDays >= 30 && extraDays % 30 === 0 ? Math.round(extraDays / 30) : 0;
+    const newExpiresAt =
+      addedMonths > 0
+        ? addCalendarMonths(baseMs, addedMonths).toISOString()
+        : new Date(baseMs + extraDays * 86400000).toISOString();
     const nextPlan: SubscriptionPlan = target.plan === 'free' ? 'pro' : target.plan;
     const nextCredits =
       nextPlan === 'executive' ? 9999 : Math.max(target.creditsRemaining || 0, 100);
+    const nextMonthsPaid =
+      addedMonths > 0
+        ? Math.max(addedMonths, (Number(target.monthsPaid) || 0) + addedMonths)
+        : target.monthsPaid || getCycleMonths(target.billingCycle);
 
     try {
       await updateUserManagement(userId, {
@@ -1724,7 +1946,9 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
         name: target.name,
         plan: nextPlan,
         creditsRemaining: nextCredits,
+        monthsPaid: nextMonthsPaid,
         subscriptionExpiresAt: newExpiresAt,
+        stripeStatus: 'active',
         status: 'active'
       });
       setUsersList((prev) =>
@@ -1734,7 +1958,9 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                 ...u,
                 plan: nextPlan,
                 creditsRemaining: nextCredits,
+                monthsPaid: nextMonthsPaid,
                 subscriptionExpiresAt: newExpiresAt,
+                stripeStatus: 'active',
                 status: 'active'
               }
             : u
@@ -1747,7 +1973,9 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                 ...prev,
                 plan: nextPlan,
                 creditsRemaining: nextCredits,
+                monthsPaid: nextMonthsPaid,
                 subscriptionExpiresAt: newExpiresAt,
+                stripeStatus: 'active',
                 status: 'active'
               }
             : null
@@ -1831,12 +2059,12 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
     });
   };
 
-  const handleApproveOrder = async (order: SaaSOrder) => {
+  const executeApproveOrder = async (order: SaaSOrder) => {
     try {
       await updateOrderStatus(
         order.id,
         'paid',
-        'Pagamento confirmado pelo administrador e subscrição ativada.',
+        'Depósito conferido no extrato bancário pelo administrador e subscrição ativada.',
         order
       );
       setOrdersList((prev) =>
@@ -1845,12 +2073,26 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
       if (selectedInvoice?.id === order.id) {
         setSelectedInvoice((prev) => (prev ? { ...prev, status: 'paid' } : prev));
       }
-      showNotification(`Fatura ${order.orderNumber} aprovada e acesso de ${order.userName} ativado!`);
+      showNotification(`Fatura ${order.orderNumber} aprovada e acesso de ${order.userEmail || order.userName} ativado!`);
       loadAllModules();
     } catch (e) {
       console.error(e);
       showNotification('Erro ao aprovar pagamento.');
     }
+  };
+
+  const handleApproveOrder = (order: SaaSOrder) => {
+    const amountLabel =
+      order.currency === 'BRL' ? `R$ ${Number(order.amount).toFixed(2)} BRL` : `$${order.amount} ${order.currency}`;
+    setPendingConfirm({
+      title: 'Confirmar Depósito no Extrato Bancário',
+      message: `Pedido ${order.orderNumber} · ${amountLabel} · Conta: ${order.userEmail || order.userName} (${order.plan.toUpperCase()}). ATENÇÃO ANTIFRAUDE: nunca ative apenas pela imagem do comprovante — confirme primeiro no aplicativo do seu banco se o valor realmente caiu no extrato. Confirmar ativação do plano?`,
+      confirmLabel: 'Sim, caiu no extrato — Aprovar',
+      variant: 'warning',
+      onConfirm: async () => {
+        await executeApproveOrder(order);
+      }
+    });
   };
 
   const handleRejectOrder = async (order: SaaSOrder) => {
@@ -2864,7 +3106,7 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                                   }}
                                   className="px-2.5 py-1 bg-amber-100 hover:bg-amber-200 text-amber-950 font-bold rounded-md font-mono tabular-nums"
                                 >
-                                  {pendingOrders.length} Pix/Fatura(s) Pendente(s)
+                                  {pendingOrders.length} Pix / IBAN Pendente(s)
                                 </button>
                               )}
                               {unresolvedErrorsCount > 0 && (
@@ -2910,9 +3152,15 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
 
                           {pendingOrders.length > 0 && (
                             <div className="pt-2.5 border-t border-slate-100 space-y-2">
-                              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                                Pedidos Pix Aguardando Conferência &amp; Ativação
-                              </p>
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                  Pedidos Pix Aguardando Conferência &amp; Ativação
+                                </p>
+                                <span className="text-[10px] font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded inline-flex items-center gap-1">
+                                  <AlertTriangle className="w-3 h-3 text-amber-600" />
+                                  <span>Confirme no extrato do banco antes de aprovar</span>
+                                </span>
+                              </div>
                               <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
                                 {pendingOrders.slice(0, 4).map((o) => (
                                   <div
@@ -2936,7 +3184,9 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                                         {o.currency === 'BRL'
                                           ? `R$ ${Number(o.amount).toFixed(2)}`
                                           : `$${o.amount} ${o.currency}`}
-                                        {o.paymentMethod === 'pix' && o.stripePaymentIntentId ? ` · Cód: ${o.stripePaymentIntentId}` : ''}
+                                        {['pix', 'multicaixa', 'transfer'].includes(o.paymentMethod) && o.stripePaymentIntentId
+                                          ? ` · Ref: ${o.stripePaymentIntentId}`
+                                          : ''}
                                       </p>
                                       {o.notes && (
                                         <p className="text-[10px] text-slate-500 truncate mt-0.5" title={o.notes}>
@@ -5321,16 +5571,16 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                               className="p-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-700"
                             >
                               <option value="all">Todos Status</option>
-                              <option value="pending_pix">Pendentes Pix</option>
+                              <option value="pending_pix">Pendentes Pix / IBAN</option>
                               <option value="paid">Pagas</option>
                               <option value="pending">Pendentes</option>
                               <option value="refunded">Reembolsadas</option>
                             </select>
                             {(() => {
-                              const pendingPixCount = ordersList.filter(
-                                (o) => o.status === 'pending' && o.paymentMethod === 'pix'
+                              const pendingManualCount = ordersList.filter(
+                                (o) => o.status === 'pending' && ['pix', 'multicaixa', 'transfer'].includes(o.paymentMethod)
                               ).length;
-                              if (pendingPixCount === 0 && orderStatusFilter !== 'pending_pix') return null;
+                              if (pendingManualCount === 0 && orderStatusFilter !== 'pending_pix') return null;
                               const isActive = orderStatusFilter === 'pending_pix';
                               return (
                                 <button
@@ -5342,7 +5592,7 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                                       : 'bg-amber-100 hover:bg-amber-200 text-amber-950'
                                   }`}
                                 >
-                                  Pendentes Pix ({pendingPixCount})
+                                  Pendentes Pix / IBAN ({pendingManualCount})
                                 </button>
                               );
                             })()}
@@ -5395,10 +5645,10 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                                       <td className="p-3 font-mono font-bold text-slate-900">
                                         <div className="flex items-center gap-1.5">
                                           <span>{o.orderNumber}</span>
-                                          {o.paymentMethod === 'pix' && o.stripePaymentIntentId && (
+                                          {['pix', 'multicaixa', 'transfer'].includes(o.paymentMethod) && o.stripePaymentIntentId && (
                                             <span
                                               className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[9px] font-mono font-bold border border-slate-200"
-                                              title="Código único no extrato bancário Pix (TxID)"
+                                              title="Código de identificação no extrato bancário"
                                             >
                                               {o.stripePaymentIntentId}
                                             </span>
@@ -5422,7 +5672,15 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                                       </td>
                                       <td className="p-3 uppercase text-[10px] font-mono text-slate-600">
                                         <div className="flex items-center gap-1">
-                                          <span>{o.paymentMethod === 'pix' ? 'PIX' : 'CARTÃO'}</span>
+                                          <span>
+                                            {o.paymentMethod === 'pix'
+                                              ? 'PIX'
+                                              : o.paymentMethod === 'multicaixa'
+                                              ? 'MULTICAIXA'
+                                              : o.paymentMethod === 'transfer'
+                                              ? 'IBAN'
+                                              : 'CARTÃO'}
+                                          </span>
                                           {o.receiptUrl && (
                                             <span className="px-1.5 py-0.5 rounded bg-teal-100 text-teal-800 text-[9px] font-bold">
                                               Anexo
@@ -6722,7 +6980,7 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                             </div>
                           </div>
 
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
                               <label className="font-bold text-slate-700 block mb-1">
                                 Nome do Beneficiário (máx. 25 caracteres)
@@ -6742,23 +7000,405 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                               />
                             </div>
 
-                            <div className="flex justify-end">
+                            <div>
+                              <label className="font-bold text-slate-700 block mb-1">
+                                WhatsApp para Comprovantes <span className="font-normal text-slate-400">(opcional)</span>
+                              </label>
+                              <input
+                                type="text"
+                                value={platformSettings.pixSupportWhatsApp || ''}
+                                onChange={(e) =>
+                                  setPlatformSettings({
+                                    ...platformSettings,
+                                    pixSupportWhatsApp: e.target.value
+                                  })
+                                }
+                                placeholder="Ex: +55 11 99999-9999"
+                                className="w-full p-2 bg-white border border-slate-200 rounded-lg font-mono text-xs"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
+                            <div>
+                              <label className="font-bold text-slate-700 block mb-1">
+                                Prazo e Horário de Atendimento (visível no checkout)
+                              </label>
+                              <input
+                                type="text"
+                                maxLength={160}
+                                value={platformSettings.pixActivationHours || ''}
+                                onChange={(e) =>
+                                  setPlatformSettings({
+                                    ...platformSettings,
+                                    pixActivationHours: e.target.value
+                                  })
+                                }
+                                placeholder="Ex: Ativação em até 30 minutos durante o horário comercial"
+                                className="w-full p-2 bg-white border border-slate-200 rounded-lg text-xs"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="font-bold text-slate-700 block mb-1">
+                                QR Code Estático do Banco <span className="font-normal text-slate-400">(opcional — imagem do seu banco)</span>
+                              </label>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-teal-300 hover:bg-teal-50 rounded-lg text-xs font-bold text-teal-800 cursor-pointer">
+                                  <Upload className="w-3.5 h-3.5" />
+                                  <span>{platformSettings.pixStaticQrImage ? 'Trocar QR Code' : 'Carregar QR Code'}</span>
+                                  <input
+                                    type="file"
+                                    accept="image/png,image/jpeg,image/webp"
+                                    className="hidden"
+                                    onChange={(e) => {
+                                      const file = e.target.files?.[0];
+                                      if (!file) return;
+                                      if (file.size > 450_000) {
+                                        showNotification('Imagem do QR Code deve ter até 450 KB.');
+                                        return;
+                                      }
+                                      const reader = new FileReader();
+                                      reader.onload = () => {
+                                        if (typeof reader.result === 'string') {
+                                          setPlatformSettings({
+                                            ...platformSettings,
+                                            pixStaticQrImage: reader.result
+                                          });
+                                        }
+                                      };
+                                      reader.readAsDataURL(file);
+                                    }}
+                                  />
+                                </label>
+                                {platformSettings.pixStaticQrImage && (
+                                  <>
+                                    <img
+                                      src={platformSettings.pixStaticQrImage}
+                                      alt="QR Code Estático"
+                                      className="w-9 h-9 rounded border border-slate-200 bg-white object-contain"
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setPlatformSettings({
+                                          ...platformSettings,
+                                          pixStaticQrImage: ''
+                                        })
+                                      }
+                                      className="text-[11px] font-semibold text-rose-600 hover:text-rose-800"
+                                    >
+                                      Usar QR automático
+                                    </button>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="pt-2 border-t border-teal-200/80 space-y-2">
+                            <p className="font-bold text-teal-950 text-[11px] uppercase tracking-wider">
+                              Multicaixa Express &amp; Transferência Bancária (IBAN — Aprovação Manual via Suporte)
+                            </p>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              <div>
+                                <label className="font-bold text-slate-700 block mb-1">
+                                  IBAN para Transferência / Multicaixa Express
+                                </label>
+                                <input
+                                  type="text"
+                                  value={platformSettings.ibanNumber ?? '0040.0000.5481.7076.1016.6'}
+                                  onChange={(e) =>
+                                    setPlatformSettings({
+                                      ...platformSettings,
+                                      ibanNumber: e.target.value
+                                    })
+                                  }
+                                  placeholder="0040.0000.5481.7076.1016.6"
+                                  className="w-full p-2 bg-white border border-slate-200 rounded-lg font-mono text-xs"
+                                />
+                              </div>
+                              <div>
+                                <label className="font-bold text-slate-700 block mb-1">
+                                  Titular da Conta (IBAN / Multicaixa Express)
+                                </label>
+                                <input
+                                  type="text"
+                                  value={platformSettings.ibanBeneficiaryName ?? 'Agostinho do Rosario'}
+                                  onChange={(e) =>
+                                    setPlatformSettings({
+                                      ...platformSettings,
+                                      ibanBeneficiaryName: e.target.value
+                                    })
+                                  }
+                                  placeholder="Agostinho do Rosario"
+                                  className="w-full p-2 bg-white border border-slate-200 rounded-lg text-xs"
+                                />
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex justify-end pt-1">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await savePlatformSettings({
+                                  ...platformSettings,
+                                  updatedBy: user?.email || 'admin'
+                                });
+                                emitAdminConfigUpdated('platform');
+                                showNotification('Dados de Pix, Multicaixa Express e IBAN salvos ao vivo!');
+                              }}
+                              className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white font-bold rounded-lg flex items-center gap-1.5 text-xs"
+                            >
+                              <Save className="w-3.5 h-3.5" />
+                              <span>Guardar Pix &amp; IBAN</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Stripe Checkout & Payment Links Manager */}
+                        <div className="p-4 rounded-xl border border-indigo-200 bg-indigo-50/40 space-y-4">
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-100 pb-3">
+                            <div>
+                              <h4 className="font-bold text-indigo-950 flex items-center gap-1.5 text-xs">
+                                <CreditCard className="w-4 h-4 text-indigo-700" />
+                                <span>Stripe Checkout &amp; Payment Links (Página Hospedada &amp; Links Compartilháveis)</span>
+                              </h4>
+                              <p className="text-[11px] text-indigo-900/80 mt-0.5">
+                                Verifique o status ao vivo da Stripe, gere Payment Links (<code className="px-1 py-0.5 bg-white rounded font-mono text-[10px]">buy.stripe.com</code>) via API com QR Code ou cole links criados no Dashboard da Stripe.
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={handleTestStripeConnection}
+                              disabled={isTestingStripe}
+                              className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-[11px] font-bold inline-flex items-center gap-1.5"
+                            >
+                              <RefreshCw className={`w-3.5 h-3.5 ${isTestingStripe ? 'animate-spin' : ''}`} />
+                              <span>{isTestingStripe ? 'Testando...' : 'Testar Conexão Stripe'}</span>
+                            </button>
+                          </div>
+
+                          {/* Live Diagnostics Badges */}
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                            <div className="p-2.5 rounded-lg bg-white border border-indigo-100">
+                              <span className="text-[10px] text-slate-500 uppercase font-bold block">Modo Chaves</span>
+                              <span
+                                className={`font-bold ${
+                                  cardGatewayHealth?.keysMatchMode ? 'text-emerald-700' : 'text-amber-700'
+                                }`}
+                              >
+                                {cardGatewayHealth
+                                  ? `${cardGatewayHealth.secretMode === 'live' ? 'Produção (Live)' : 'Teste'} · ${
+                                      cardGatewayHealth.keysMatchMode ? 'Chaves OK' : 'Verificar'
+                                    }`
+                                  : 'A verificar...'}
+                              </span>
+                            </div>
+                            <div className="p-2.5 rounded-lg bg-white border border-indigo-100">
+                              <span className="text-[10px] text-slate-500 uppercase font-bold block">API &amp; Checkout</span>
+                              <span
+                                className={`font-bold ${
+                                  cardGatewayHealth?.apiReachable ? 'text-emerald-700' : 'text-rose-700'
+                                }`}
+                              >
+                                {cardGatewayHealth?.apiReachable ? 'Conectado & Pronto' : 'Indisponível'}
+                              </span>
+                            </div>
+                            <div className="p-2.5 rounded-lg bg-white border border-indigo-100">
+                              <span className="text-[10px] text-slate-500 uppercase font-bold block">Webhook Assinado</span>
+                              <span className="font-bold text-slate-800">
+                                {cardGatewayHealth?.webhookConfigured ? 'Ativo (Secret OK)' : 'Retorno + Polling Ativos'}
+                              </span>
+                            </div>
+                            <div className="p-2.5 rounded-lg bg-white border border-indigo-100">
+                              <span className="text-[10px] text-slate-500 uppercase font-bold block">Payment Links Ativos</span>
+                              <span className="font-bold text-indigo-800">
+                                {Object.keys(platformSettings.stripePaymentLinks || {}).length} configurados · {activeStripeLinksFromApi.length} na Stripe
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Payment Link Generator / Dashboard Paste */}
+                          <div className="p-3.5 bg-white rounded-xl border border-indigo-100 space-y-3">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                              <div>
+                                <label className="font-bold text-slate-700 block mb-1 text-[11px]">Plano</label>
+                                <select
+                                  value={stripeLinkPlan}
+                                  onChange={(e) => setStripeLinkPlan(e.target.value as 'pro' | 'executive')}
+                                  className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold"
+                                >
+                                  <option value="pro">Profissional Pro</option>
+                                  <option value="executive">Executivo VIP</option>
+                                </select>
+                              </div>
+                              <div>
+                                <label className="font-bold text-slate-700 block mb-1 text-[11px]">Ciclo</label>
+                                <select
+                                  value={stripeLinkCycle}
+                                  onChange={(e) => setStripeLinkCycle(e.target.value as BillingCycle)}
+                                  className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold"
+                                >
+                                  {BILLING_CYCLES.map((cy) => (
+                                    <option key={cy} value={cy}>
+                                      {formatCycleLabel(cy, 'pt')}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                              <div>
+                                <label className="font-bold text-slate-700 block mb-1 text-[11px]">Tipo de Cobrança</label>
+                                <select
+                                  value={stripeLinkBillingType}
+                                  onChange={(e) => setStripeLinkBillingType(e.target.value as 'recurring' | 'one_time')}
+                                  className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold"
+                                >
+                                  <option value="recurring">Assinatura Recorrente</option>
+                                  <option value="one_time">Pagamento Único (Avulso)</option>
+                                </select>
+                              </div>
+                              <div>
+                                <label className="font-bold text-slate-700 block mb-1 text-[11px]">Moeda do Link</label>
+                                <select
+                                  value={stripeLinkCurrency}
+                                  onChange={(e) => setStripeLinkCurrency(e.target.value as 'USD' | 'BRL')}
+                                  className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold"
+                                >
+                                  <option value="USD">USD ($ Dólar)</option>
+                                  <option value="BRL">BRL (R$ Real)</option>
+                                </select>
+                              </div>
+                            </div>
+
+                            <div className="flex flex-col sm:flex-row gap-2">
                               <button
                                 type="button"
-                                onClick={async () => {
-                                  await savePlatformSettings({
-                                    ...platformSettings,
-                                    updatedBy: user?.email || 'admin'
-                                  });
-                                  emitAdminConfigUpdated('platform');
-                                  showNotification('Chave Pix pessoal e configurações salvas ao vivo!');
-                                }}
-                                className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white font-bold rounded-lg flex items-center gap-1.5 text-xs"
+                                onClick={handleCreateStripePaymentLinkApi}
+                                disabled={isSavingStripeLink || !cardGatewayHealth?.apiReachable}
+                                className="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
                               >
-                                <Save className="w-3.5 h-3.5" />
-                                <span>Guardar Chave Pix</span>
+                                <Zap className="w-3.5 h-3.5 text-amber-400" />
+                                <span>{isSavingStripeLink ? 'A gerar...' : 'Gerar Link na Stripe via API'}</span>
                               </button>
+
+                              <div className="flex-1 flex gap-2">
+                                <input
+                                  type="url"
+                                  value={stripeLinkManualInput}
+                                  onChange={(e) => setStripeLinkManualInput(e.target.value)}
+                                  placeholder="Ou cole o URL do Dashboard Stripe: https://buy.stripe.com/..."
+                                  className="flex-1 p-2 bg-slate-50 border border-slate-200 rounded-lg font-mono text-xs"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => void handleSaveManualStripePaymentLink(false)}
+                                  disabled={isSavingStripeLink}
+                                  className="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-bold whitespace-nowrap"
+                                >
+                                  Guardar Link
+                                </button>
+                                {platformSettings.stripePaymentLinks?.[`${stripeLinkPlan}_${stripeLinkCycle}`] && (
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleSaveManualStripePaymentLink(true)}
+                                    disabled={isSavingStripeLink}
+                                    className="px-2.5 py-2 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold"
+                                    title="Remover Payment Link deste plano/ciclo"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                              </div>
                             </div>
+
+                            {platformSettings.stripePaymentLinks?.[`${stripeLinkPlan}_${stripeLinkCycle}`] && (
+                              <div className="p-3 rounded-lg bg-indigo-50/70 border border-indigo-200 flex flex-col sm:flex-row items-center gap-4">
+                                {stripeLinkQrPreviewUrl && (
+                                  <div className="shrink-0 text-center space-y-1">
+                                    <img
+                                      src={stripeLinkQrPreviewUrl}
+                                      alt="QR Code Payment Link Stripe"
+                                      className="w-24 h-24 rounded-lg border border-indigo-200 bg-white p-1 mx-auto"
+                                    />
+                                    <a
+                                      href={stripeLinkQrPreviewUrl}
+                                      download={`stripe-qr-${stripeLinkPlan}-${stripeLinkCycle}.png`}
+                                      className="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-800 hover:underline"
+                                    >
+                                      <Download className="w-3 h-3" />
+                                      <span>Baixar QR PNG</span>
+                                    </a>
+                                  </div>
+                                )}
+                                <div className="flex-1 min-w-0 space-y-1.5 text-xs">
+                                  <div className="flex items-center gap-1.5 font-bold text-indigo-950">
+                                    <Link2 className="w-3.5 h-3.5 text-indigo-700" />
+                                    <span>
+                                      Link ativo para {stripeLinkPlan === 'executive' ? 'Executivo VIP' : 'Profissional Pro'} ({formatCycleLabel(stripeLinkCycle, 'pt')})
+                                    </span>
+                                  </div>
+                                  <div className="font-mono text-[11px] bg-white border border-indigo-200 rounded px-2.5 py-1.5 text-slate-800 break-all">
+                                    {platformSettings.stripePaymentLinks[`${stripeLinkPlan}_${stripeLinkCycle}`]}
+                                  </div>
+                                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const urlToCopy =
+                                          platformSettings.stripePaymentLinks?.[`${stripeLinkPlan}_${stripeLinkCycle}`] || '';
+                                        if (!urlToCopy) return;
+                                        navigator.clipboard?.writeText(urlToCopy).catch(() => {});
+                                        setCopiedStripeLinkKey(`${stripeLinkPlan}_${stripeLinkCycle}`);
+                                        setTimeout(() => setCopiedStripeLinkKey(null), 2000);
+                                        showNotification('Payment Link copiado para WhatsApp, e-mail ou SMS!');
+                                      }}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-white border border-indigo-200 hover:bg-indigo-100 text-indigo-900 font-bold text-[11px]"
+                                    >
+                                      <Copy className="w-3 h-3" />
+                                      <span>
+                                        {copiedStripeLinkKey === `${stripeLinkPlan}_${stripeLinkCycle}`
+                                          ? 'Copiado!'
+                                          : 'Copiar Link Compartilhável'}
+                                      </span>
+                                    </button>
+                                    <a
+                                      href={platformSettings.stripePaymentLinks[`${stripeLinkPlan}_${stripeLinkCycle}`]}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px]"
+                                    >
+                                      <span>Abrir Página Stripe</span>
+                                      <ExternalLink className="w-3 h-3" />
+                                    </a>
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+
+                            {activeStripeLinksFromApi.length > 0 && (
+                              <div className="pt-2 border-t border-slate-100 space-y-1.5">
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
+                                  Links Ativos na Sua Conta Stripe ({activeStripeLinksFromApi.length})
+                                </span>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {activeStripeLinksFromApi.slice(0, 8).map((pl) => (
+                                    <a
+                                      key={pl.id}
+                                      href={pl.url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-50 hover:bg-indigo-50 border border-slate-200 text-[10.5px] font-mono text-slate-700"
+                                      title={pl.url}
+                                    >
+                                      <span>{pl.metadata?.plan ? `${pl.metadata.plan}/${pl.metadata.billingCycle || ''}` : pl.id}</span>
+                                      <ExternalLink className="w-2.5 h-2.5" />
+                                    </a>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -7207,17 +7847,32 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                                       {th.lastMessageText || th.userEmail}
                                     </p>
                                     <div className="flex items-center justify-between gap-1.5 mt-1">
-                                      <span
-                                        className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded ${
-                                          th.status === 'resolved'
-                                            ? 'bg-emerald-100 text-emerald-800'
-                                            : isSelected
-                                            ? 'bg-slate-800 text-amber-300'
-                                            : 'bg-slate-100 text-slate-600'
-                                        }`}
-                                      >
-                                        {th.status === 'resolved' ? 'Resolvido' : 'Aberto'}
-                                      </span>
+                                      <div className="flex items-center gap-1.5">
+                                        <span
+                                          className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded ${
+                                            th.status === 'resolved'
+                                              ? 'bg-emerald-100 text-emerald-800'
+                                              : isSelected
+                                              ? 'bg-slate-800 text-amber-300'
+                                              : 'bg-slate-100 text-slate-600'
+                                          }`}
+                                        >
+                                          {th.status === 'resolved' ? 'Resolvido' : 'Aberto'}
+                                        </span>
+                                        {(th.messages || []).some((m) => Boolean(m.attachmentUrl)) && (
+                                          <span
+                                            className={`inline-flex items-center gap-0.5 text-[9px] font-bold px-1.5 py-0.5 rounded ${
+                                              isSelected
+                                                ? 'bg-teal-500/20 text-teal-200'
+                                                : 'bg-teal-100 text-teal-800'
+                                            }`}
+                                            title="Conversa possui comprovativo anexado"
+                                          >
+                                            <Paperclip className="w-2.5 h-2.5" />
+                                            <span>Anexo</span>
+                                          </span>
+                                        )}
+                                      </div>
                                       {hasUnread && (
                                         <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-extrabold leading-none">
                                           {th.unreadByAdmin}
@@ -7326,7 +7981,16 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                                             : 'bg-white text-slate-900 border border-slate-200 rounded-tl-xs shadow-2xs'
                                         }`}
                                       >
-                                        {m.text}
+                                        {m.text && <p>{m.text}</p>}
+                                        {m.attachmentUrl && (
+                                          <SupportAttachmentCard
+                                            attachmentUrl={m.attachmentUrl}
+                                            attachmentName={m.attachmentName}
+                                            attachmentMimeType={m.attachmentMimeType}
+                                            attachmentSize={m.attachmentSize}
+                                            darkBubble={isAdminMsg}
+                                          />
+                                        )}
                                       </div>
                                     </div>
                                   );
@@ -7939,7 +8603,9 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                     onChange={(e) => setNewOrderForm({ ...newOrderForm, paymentMethod: e.target.value as PaymentMethod })}
                     className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg"
                   >
-                    <option value="card">Cartão de Crédito/Débito</option>
+                    <option value="card">Cartão de Crédito/Débito (Stripe)</option>
+                    <option value="multicaixa">Multicaixa Express / IBAN</option>
+                    <option value="transfer">Transferência Bancária (IBAN)</option>
                     <option value="pix">PIX Instantâneo</option>
                   </select>
                 </div>
@@ -8005,7 +8671,13 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
               <div className="flex justify-between">
                 <span className="text-slate-500">Método / Canal:</span>
                 <span className="uppercase font-mono">
-                  {selectedInvoice.paymentMethod === 'pix' ? 'PIX (Conta Pessoal)' : 'CARTÃO (Stripe)'}
+                  {selectedInvoice.paymentMethod === 'pix'
+                    ? 'PIX (Conta Pessoal)'
+                    : selectedInvoice.paymentMethod === 'multicaixa'
+                    ? 'MULTICAIXA EXPRESS (IBAN)'
+                    : selectedInvoice.paymentMethod === 'transfer'
+                    ? 'TRANSFERÊNCIA IBAN'
+                    : 'CARTÃO (Stripe)'}
                 </span>
               </div>
               <div className="flex justify-between pt-2 border-t border-slate-100 text-sm">
@@ -8018,11 +8690,11 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
               </div>
             </div>
 
-            {selectedInvoice.paymentMethod === 'pix' && (
+            {['pix', 'multicaixa', 'transfer'].includes(selectedInvoice.paymentMethod) && (
               <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-amber-900">
-                    Conferência Bancária Pix (Compare com seu extrato)
+                    Conferência Bancária ({selectedInvoice.paymentMethod === 'pix' ? 'Pix' : 'Multicaixa / IBAN'} — Compare com o extrato)
                   </span>
                   {selectedInvoice.stripePaymentIntentId && (
                     <button
@@ -8062,6 +8734,12 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                     <strong className="font-mono text-slate-700 truncate block">{selectedInvoice.userEmail}</strong>
                   </div>
                 </div>
+                <div className="p-2 rounded-lg bg-rose-50 border border-rose-200 text-[10.5px] text-rose-900 flex items-start gap-1.5">
+                  <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0 mt-0.5" />
+                  <span>
+                    <strong>Segurança antifraude:</strong> Nunca ative apenas pela imagem do comprovante. Confirme no aplicativo oficial do seu banco se o valor entrou no extrato antes de clicar em <strong>Aprovar</strong>.
+                  </span>
+                </div>
               </div>
             )}
 
@@ -8082,17 +8760,32 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                   <span className="text-[10px] font-bold uppercase tracking-wider text-teal-800">
                     Comprovante Anexado
                   </span>
-                  {invoiceReceiptPreviewUrl && (
-                    <a
-                      href={invoiceReceiptPreviewUrl}
-                      download={`comprovante-${selectedInvoice.orderNumber}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[11px] font-bold text-teal-700 hover:text-teal-900 underline"
+                  {selectedInvoice.receiptUrl && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const ext =
+                          invoiceReceiptMime === 'application/pdf'
+                            ? 'pdf'
+                            : invoiceReceiptMime === 'image/png'
+                            ? 'png'
+                            : invoiceReceiptMime === 'image/webp'
+                            ? 'webp'
+                            : 'jpg';
+                        void downloadSupportAttachment(
+                          selectedInvoice.receiptUrl!,
+                          `comprovante-${selectedInvoice.orderNumber}.${ext}`
+                        ).catch((err: unknown) => {
+                          showNotification(
+                            err instanceof Error ? err.message : 'Erro ao baixar comprovativo.'
+                          );
+                        });
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-bold"
                     >
                       <Download className="w-3 h-3" />
-                      <span>Baixar / Abrir</span>
-                    </a>
+                      <span>Baixar Comprovativo</span>
+                    </button>
                   )}
                 </div>
                 {invoiceReceiptLoading && (

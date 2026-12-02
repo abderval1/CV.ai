@@ -10,7 +10,10 @@ import {
   Wifi,
   WifiOff,
   AlertCircle,
-  RefreshCw
+  RefreshCw,
+  Paperclip,
+  FileText,
+  Image as ImageIcon
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage, SiteLanguageCode } from '../context/LanguageContext';
@@ -18,17 +21,23 @@ import { SupportChatMessage, SupportChatThread } from '../types/cv';
 import {
   fetchMySupportThread,
   markMySupportThreadRead,
+  mergeSupportMessagesList,
+  prepareSupportAttachmentFile,
   sendUserSupportMessage,
   subscribeMyFirestoreSupportMessages,
   subscribeMyFirestoreSupportThread,
   subscribeSupportChatWebSocket,
+  SupportChatAttachmentPayload,
   SupportWsStatus
 } from '../services/supportChatService';
+import { SupportAttachmentCard } from './SupportAttachmentCard';
 
 interface SupportChatModalProps {
   isOpen: boolean;
   onClose: () => void;
   onUnreadCountChange?: (unread: number) => void;
+  prefillDraft?: string | null;
+  onConsumedPrefill?: () => void;
 }
 
 const CHAT_COPY: Record<
@@ -165,22 +174,15 @@ function mergeMessages(
   base: SupportChatMessage[] = [],
   incoming: SupportChatMessage[] = []
 ): SupportChatMessage[] {
-  const byId = new Map<string, SupportChatMessage>();
-  for (const m of Array.isArray(base) ? base : []) {
-    if (m?.id) byId.set(m.id, m);
-  }
-  for (const m of Array.isArray(incoming) ? incoming : []) {
-    if (m?.id) byId.set(m.id, m);
-  }
-  return Array.from(byId.values()).sort(
-    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
-  );
+  return mergeSupportMessagesList(base, incoming);
 }
 
 export const SupportChatModal: React.FC<SupportChatModalProps> = ({
   isOpen,
   onClose,
-  onUnreadCountChange
+  onUnreadCountChange,
+  prefillDraft,
+  onConsumedPrefill
 }) => {
   const { user, firebaseUser, isAuthenticated } = useAuth();
   const { siteLanguage } = useLanguage();
@@ -189,6 +191,7 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
   const [thread, setThread] = useState<SupportChatThread | null>(null);
   const [messages, setMessages] = useState<SupportChatMessage[]>([]);
   const [draft, setDraft] = useState<string>('');
+  const [pendingAttachment, setPendingAttachment] = useState<SupportChatAttachmentPayload | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [isSending, setIsSending] = useState<boolean>(false);
@@ -196,8 +199,16 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
   const [wsStatus, setWsStatus] = useState<SupportWsStatus>('connecting');
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const isOpenRef = useRef<boolean>(isOpen);
   isOpenRef.current = isOpen;
+
+  useEffect(() => {
+    if (isOpen && prefillDraft && prefillDraft.trim()) {
+      setDraft(prefillDraft.trim());
+      onConsumedPrefill?.();
+    }
+  }, [isOpen, prefillDraft, onConsumedPrefill]);
 
   const refreshThread = async (showSpinner = true) => {
     if (!isAuthenticated || !user?.id) return;
@@ -413,21 +424,60 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
 
   if (!isOpen || !isAuthenticated || !user) return null;
 
+  const handleSelectAttachment = async (file: File) => {
+    setErrorMsg(null);
+    try {
+      const prepared = await prepareSupportAttachmentFile(file);
+      setPendingAttachment(prepared);
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Formato inválido. Apenas PDF ou foto com menos de 2 MB.');
+    }
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    void handleSelectAttachment(file);
+  };
+
+  const handlePaste = (e: React.ClipboardEvent) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].type.startsWith('image/')) {
+        const blob = items[i].getAsFile();
+        if (blob) {
+          e.preventDefault();
+          void handleSelectAttachment(
+            new File([blob], `comprovativo-${Date.now()}.png`, { type: blob.type || 'image/png' })
+          );
+          break;
+        }
+      }
+    }
+  };
+
   const handleSend = async (e?: React.FormEvent) => {
     e?.preventDefault();
     const text = draft.trim();
-    if (!text || isSending) return;
+    if ((!text && !pendingAttachment) || isSending) return;
     setErrorMsg(null);
     setIsSending(true);
     try {
-      const res = await sendUserSupportMessage(text, {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        plan: user.plan,
-        avatarUrl: user.avatarUrl
-      });
+      const res = await sendUserSupportMessage(
+        text,
+        {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          plan: user.plan,
+          avatarUrl: user.avatarUrl
+        },
+        pendingAttachment
+      );
       setDraft('');
+      setPendingAttachment(null);
       if (res?.thread) {
         setThread(res.thread);
       }
@@ -581,6 +631,15 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
                     }`}
                   >
                     {msg.text}
+                    {msg.attachmentUrl && (
+                      <SupportAttachmentCard
+                        attachmentUrl={msg.attachmentUrl}
+                        attachmentName={msg.attachmentName}
+                        attachmentMimeType={msg.attachmentMimeType}
+                        attachmentSize={msg.attachmentSize}
+                        darkBubble={!isAdminMsg}
+                      />
+                    )}
                   </div>
                 </div>
               );
@@ -609,9 +668,54 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
         {/* Composer */}
         <form
           onSubmit={handleSend}
-          className="p-3 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 shrink-0 space-y-1.5"
+          onPaste={handlePaste}
+          className="p-3 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 shrink-0 space-y-2"
         >
+          {pendingAttachment && (
+            <div className="px-2.5 py-1.5 rounded-xl bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800 flex items-center justify-between gap-2 text-[11px]">
+              <div className="flex items-center gap-2 min-w-0">
+                {pendingAttachment.mimeType === 'application/pdf' ? (
+                  <FileText className="w-4 h-4 text-rose-600 shrink-0" />
+                ) : (
+                  <ImageIcon className="w-4 h-4 text-teal-600 shrink-0" />
+                )}
+                <span className="font-bold text-slate-900 dark:text-slate-100 truncate">
+                  {pendingAttachment.name}
+                </span>
+                <span className="font-mono text-[10px] text-slate-500 shrink-0">
+                  ({Math.max(1, Math.round(pendingAttachment.size / 1024))} KB)
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPendingAttachment(null)}
+                className="p-1 rounded-md text-slate-500 hover:text-rose-600 hover:bg-white/60 shrink-0"
+                aria-label="Remover anexo"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".pdf,application/pdf,image/png,image/jpeg,image/webp"
+            onChange={handleFileChange}
+            className="hidden"
+          />
+
           <div className="flex items-end gap-2">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isSending}
+              title="Anexar comprovativo (PDF ou foto com menos de 2 MB)"
+              aria-label="Anexar comprovativo (PDF ou foto com menos de 2 MB)"
+              className="min-w-[42px] h-[44px] px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0 transition-colors disabled:opacity-50"
+            >
+              <Paperclip className="w-4 h-4" />
+            </button>
             <textarea
               rows={2}
               maxLength={2000}
@@ -628,7 +732,7 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
             />
             <button
               type="submit"
-              disabled={!draft.trim() || isSending}
+              disabled={(!draft.trim() && !pendingAttachment) || isSending}
               className="min-w-[44px] h-[44px] px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50 transition-colors shrink-0"
               title={copy.sendBtn}
               aria-label={copy.sendBtn}
@@ -636,7 +740,9 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
               {isSending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
             </button>
           </div>
-          <p className="text-[10px] text-slate-400 px-0.5">{copy.hint}</p>
+          <p className="text-[10px] text-slate-400 px-0.5">
+            {copy.hint} · Comprovativos: apenas PDF ou foto com menos de 2 MB
+          </p>
         </form>
       </div>
     </div>

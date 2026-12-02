@@ -3,7 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useLanguage } from '../context/LanguageContext';
 import { CVData } from '../types/cv';
-import { X, FileText, Trash2, ArrowUpRight, Plus, Check } from 'lucide-react';
+import { X, FileText, Trash2, ArrowUpRight, Plus, Check, Pencil } from 'lucide-react';
 import { GENERIC_DEFAULT_CV, BLANK_CV } from '../data/initialCV';
 import { getStoredQuotasSync } from '../services/adminModulesService';
 
@@ -13,6 +13,7 @@ interface MyResumesModalProps {
   currentCV: CVData;
   onLoadResume: (cv: CVData) => void;
   onOpenPricingModal?: (prompt?: string) => void;
+  onOpenAuthModal?: (prompt?: string) => void;
 }
 
 export const MyResumesModal: React.FC<MyResumesModalProps> = ({
@@ -20,24 +21,125 @@ export const MyResumesModal: React.FC<MyResumesModalProps> = ({
   onClose,
   currentCV,
   onLoadResume,
-  onOpenPricingModal
+  onOpenPricingModal,
+  onOpenAuthModal
 }) => {
-  const { savedResumes, saveCurrentResume, deleteResume, user, hasActivePlan } = useAuth();
+  const {
+    savedResumes,
+    saveCurrentResume,
+    renameResume,
+    deleteResume,
+    setActiveResumeId,
+    user,
+    hasActivePlan
+  } = useAuth();
   const { showSuccess, showInfo, showError } = useToast();
   const { studioText, siteLanguage } = useLanguage();
   const m = studioText.myResumes;
-  const openLabels: Record<'pt' | 'en' | 'es' | 'fr' | 'de' | 'it', { emptyTitle: string; emptyDesc: string; open: string; del: string; updated: string }> = {
-    pt: { emptyTitle: 'Nenhum currículo guardado na nuvem ainda', emptyDesc: 'Dê um nome à versão atual no campo acima e clique em Guardar Versão.', open: 'Abrir', del: 'Eliminar versão', updated: 'Modificado em' },
-    en: { emptyTitle: 'No saved resumes in the cloud yet', emptyDesc: 'Name your current version above and click Save Version.', open: 'Open', del: 'Delete version', updated: 'Updated' },
-    es: { emptyTitle: 'Aún no hay currículums guardados en la nube', emptyDesc: 'Asigna un nombre arriba y haz clic en Guardar Versión.', open: 'Abrir', del: 'Eliminar versión', updated: 'Modificado el' },
-    fr: { emptyTitle: 'Aucun CV enregistré dans le cloud', emptyDesc: 'Nommez la version actuelle ci-dessus et cliquez sur Enregistrer.', open: 'Ouvrir', del: 'Supprimer cette version', updated: 'Modifié le' },
-    de: { emptyTitle: 'Noch keine Lebensläufe gespeichert', emptyDesc: 'Benennen Sie die Version oben und klicken Sie auf Speichern.', open: 'Öffnen', del: 'Version löschen', updated: 'Geändert am' },
-    it: { emptyTitle: 'Nessun curriculum salvato nel cloud', emptyDesc: 'Dai un nome sopra e clicca su Salva Versione.', open: 'Apri', del: 'Elimina versione', updated: 'Aggiornato il' }
+
+  const openLabels: Record<
+    'pt' | 'en' | 'es' | 'fr' | 'de' | 'it',
+    {
+      emptyTitle: string;
+      emptyDesc: string;
+      open: string;
+      del: string;
+      updated: string;
+      rename: string;
+      renamePlaceholder: string;
+      saveName: string;
+      cancel: string;
+      renamedTitle: string;
+      renamedErr: string;
+    }
+  > = {
+    pt: {
+      emptyTitle: 'Nenhum currículo guardado ainda',
+      emptyDesc: 'Dê o nome que quiser no campo acima e clique em Guardar Versão.',
+      open: 'Abrir',
+      del: 'Eliminar versão',
+      updated: 'Modificado em',
+      rename: 'Alterar nome',
+      renamePlaceholder: 'Novo nome do currículo...',
+      saveName: 'Guardar nome',
+      cancel: 'Cancelar',
+      renamedTitle: 'Nome atualizado!',
+      renamedErr: 'Não foi possível alterar o nome do currículo.'
+    },
+    en: {
+      emptyTitle: 'No saved resumes yet',
+      emptyDesc: 'Enter any name you want above and click Save Version.',
+      open: 'Open',
+      del: 'Delete version',
+      updated: 'Updated',
+      rename: 'Rename',
+      renamePlaceholder: 'New resume name...',
+      saveName: 'Save name',
+      cancel: 'Cancel',
+      renamedTitle: 'Name updated!',
+      renamedErr: 'Could not rename the resume.'
+    },
+    es: {
+      emptyTitle: 'Aún no hay currículums guardados',
+      emptyDesc: 'Escribe el nombre que quieras arriba y haz clic en Guardar Versión.',
+      open: 'Abrir',
+      del: 'Eliminar versión',
+      updated: 'Modificado el',
+      rename: 'Cambiar nombre',
+      renamePlaceholder: 'Nuevo nombre del currículum...',
+      saveName: 'Guardar nombre',
+      cancel: 'Cancelar',
+      renamedTitle: '¡Nombre actualizado!',
+      renamedErr: 'No se pudo cambiar el nombre del currículum.'
+    },
+    fr: {
+      emptyTitle: 'Aucun CV enregistré pour le moment',
+      emptyDesc: 'Donnez le nom de votre choix ci-dessus et cliquez sur Enregistrer.',
+      open: 'Ouvrir',
+      del: 'Supprimer cette version',
+      updated: 'Modifié le',
+      rename: 'Renommer',
+      renamePlaceholder: 'Nouveau nom du CV...',
+      saveName: 'Enregistrer le nom',
+      cancel: 'Annuler',
+      renamedTitle: 'Nom mis à jour !',
+      renamedErr: 'Impossible de renommer le CV.'
+    },
+    de: {
+      emptyTitle: 'Noch keine Lebensläufe gespeichert',
+      emptyDesc: 'Geben Sie oben einen beliebigen Namen ein und klicken Sie auf Speichern.',
+      open: 'Öffnen',
+      del: 'Version löschen',
+      updated: 'Geändert am',
+      rename: 'Umbenennen',
+      renamePlaceholder: 'Neuer Lebenslauf-Name...',
+      saveName: 'Namen speichern',
+      cancel: 'Abbrechen',
+      renamedTitle: 'Name aktualisiert!',
+      renamedErr: 'Der Lebenslauf konnte nicht umbenannt werden.'
+    },
+    it: {
+      emptyTitle: 'Nessun curriculum salvato',
+      emptyDesc: 'Inserisci il nome che preferisci sopra e clicca su Salva Versione.',
+      open: 'Apri',
+      del: 'Elimina versione',
+      updated: 'Aggiornato il',
+      rename: 'Rinomina',
+      renamePlaceholder: 'Nuovo nome del curriculum...',
+      saveName: 'Salva nome',
+      cancel: 'Annulla',
+      renamedTitle: 'Nome aggiornato!',
+      renamedErr: 'Impossibile rinominare il curriculum.'
+    }
   };
   const extra = openLabels[siteLanguage] || openLabels.en;
+
   const [newTitle, setNewTitle] = useState<string>('');
   const [saveSuccess, setSaveSuccess] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingTitle, setEditingTitle] = useState<string>('');
+  const [isRenamingId, setIsRenamingId] = useState<string | null>(null);
   const [planQuotas, setPlanQuotas] = useState(() => getStoredQuotasSync());
 
   useEffect(() => {
@@ -46,20 +148,30 @@ export const MyResumesModal: React.FC<MyResumesModalProps> = ({
     return () => window.removeEventListener('admin-config-updated', syncHandler);
   }, []);
 
+  useEffect(() => {
+    if (!isOpen) {
+      setEditingId(null);
+      setEditingTitle('');
+    }
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   const isAdminUser = user?.role === 'admin';
   const activeQuota = planQuotas.find((q) => q.planId === (user?.plan || 'free'));
-  const maxResumesLimit = !isAdminUser && activeQuota && activeQuota.maxResumes < 9000 ? activeQuota.maxResumes : null;
+  const maxResumesLimit =
+    !isAdminUser && activeQuota && activeQuota.maxResumes < 9000 ? activeQuota.maxResumes : null;
 
   const handleSaveCurrent = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTitle.trim()) return;
 
-    if (!hasActivePlan && !isAdminUser) {
-      onOpenPricingModal?.(
-        'A gravação e sincronização de múltiplas versões de currículos na nuvem é exclusiva para assinantes Pro e Executivo VIP.'
-      );
+    if (!user) {
+      if (onOpenAuthModal) {
+        onOpenAuthModal(m.subtitleVisitor);
+      } else {
+        onOpenPricingModal?.(m.subtitleVisitor);
+      }
       return;
     }
 
@@ -105,30 +217,63 @@ export const MyResumesModal: React.FC<MyResumesModalProps> = ({
     }
   };
 
-  const handleSelectResume = (cv: CVData, title?: string) => {
+  const startEditingName = (id: string, currentTitle: string) => {
+    setEditingId(id);
+    setEditingTitle(currentTitle);
+  };
+
+  const cancelEditingName = () => {
+    setEditingId(null);
+    setEditingTitle('');
+  };
+
+  const commitEditingName = async (id: string) => {
+    const cleanTitle = editingTitle.trim();
+    if (!cleanTitle || isRenamingId === id) {
+      if (!cleanTitle) cancelEditingName();
+      return;
+    }
+    setIsRenamingId(id);
+    try {
+      await renameResume(id, cleanTitle);
+      setEditingId(null);
+      setEditingTitle('');
+      showSuccess(extra.renamedTitle, cleanTitle);
+    } catch (err: any) {
+      console.error('Erro ao alterar o nome do currículo:', err);
+      showError(extra.renamedErr, String(err?.message || ''));
+    } finally {
+      setIsRenamingId(null);
+    }
+  };
+
+  const handleSelectResume = (cv: CVData, title?: string, id?: string) => {
+    if (id) setActiveResumeId(id);
     onLoadResume(cv);
     showSuccess('Currículo Carregado!', `"${title || 'Currículo'}" está pronto para edição.`);
     onClose();
   };
 
   const handleCreateNewBlank = () => {
-    if (!hasActivePlan && !isAdminUser) {
+    if (!hasActivePlan && !isAdminUser && savedResumes.length >= (maxResumesLimit ?? 1)) {
       onOpenPricingModal?.(
-        'A criação de novos currículos a partir do zero é exclusiva para assinantes Pro e Executivo VIP.'
+        'A criação de múltiplas versões de currículos a partir do zero é exclusiva para assinantes Pro e Executivo VIP.'
       );
       return;
     }
+    setActiveResumeId(null);
     onLoadResume(BLANK_CV);
     onClose();
   };
 
   const handleLoadGenericTemplate = () => {
-    if (!hasActivePlan && !isAdminUser) {
+    if (!hasActivePlan && !isAdminUser && savedResumes.length >= (maxResumesLimit ?? 1)) {
       onOpenPricingModal?.(
-        'A substituição e carregamento de modelos de currículo é exclusiva para assinantes Pro e Executivo VIP.'
+        'A criação de múltiplas versões a partir de modelos é exclusiva para assinantes Pro e Executivo VIP.'
       );
       return;
     }
+    setActiveResumeId(null);
     onLoadResume(GENERIC_DEFAULT_CV);
     onClose();
   };
@@ -172,6 +317,7 @@ export const MyResumesModal: React.FC<MyResumesModalProps> = ({
             <input
               type="text"
               value={newTitle}
+              maxLength={150}
               onChange={(e) => setNewTitle(e.target.value)}
               placeholder={m.placeholder}
               className="flex-1 text-xs px-3 py-2 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-slate-900"
@@ -224,47 +370,113 @@ export const MyResumesModal: React.FC<MyResumesModalProps> = ({
               <p className="text-[11px] text-slate-500 max-w-sm mx-auto">{extra.emptyDesc}</p>
             </div>
           ) : (
-            savedResumes.map((resume) => (
-              <div
-                key={resume.id}
-                className="p-3.5 bg-white border border-slate-200 rounded-xl hover:border-slate-300 transition-all shadow-2xs flex items-center justify-between gap-3 group"
-              >
-                <div className="flex items-start gap-3 flex-1 min-w-0">
-                  <div className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center shrink-0 text-slate-700 group-hover:bg-blue-600 group-hover:text-white transition-colors">
-                    <FileText className="w-4 h-4" />
-                  </div>
-                  <div className="truncate">
-                    <h4 className="text-xs font-bold text-slate-900 truncate">{resume.title}</h4>
-                    <p className="text-[11px] text-slate-500 truncate tabular-nums">
-                      {resume.targetJob} · {extra.updated} {resume.updatedAt}
-                    </p>
-                  </div>
-                </div>
+            savedResumes.map((resume) => {
+              const isEditing = editingId === resume.id;
+              const isRenaming = isRenamingId === resume.id;
 
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => handleSelectResume(resume.data, resume.title)}
-                    className="px-3 py-1.5 text-xs font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors flex items-center gap-1"
-                  >
-                    <span>{extra.open}</span>
-                    <ArrowUpRight className="w-3 h-3" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      deleteResume(resume.id);
-                      showInfo(extra.del, resume.title);
-                    }}
-                    aria-label={extra.del}
-                    className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors"
-                    title={extra.del}
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+              return (
+                <div
+                  key={resume.id}
+                  className="p-3.5 bg-white border border-slate-200 rounded-xl hover:border-slate-300 transition-all shadow-2xs flex items-center justify-between gap-3 group"
+                >
+                  <div className="flex items-start gap-3 flex-1 min-w-0">
+                    <div className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center shrink-0 text-slate-700 group-hover:bg-blue-600 group-hover:text-white transition-colors">
+                      <FileText className="w-4 h-4" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      {isEditing ? (
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            void commitEditingName(resume.id);
+                          }}
+                          className="flex items-center gap-1.5"
+                        >
+                          <input
+                            type="text"
+                            value={editingTitle}
+                            maxLength={150}
+                            autoFocus
+                            onChange={(e) => setEditingTitle(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Escape') {
+                                e.preventDefault();
+                                cancelEditingName();
+                              }
+                            }}
+                            placeholder={extra.renamePlaceholder}
+                            className="flex-1 min-w-0 text-xs font-semibold text-slate-900 px-2.5 py-1 bg-white border border-blue-500 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-600"
+                          />
+                          <button
+                            type="submit"
+                            disabled={!editingTitle.trim() || isRenaming}
+                            aria-label={extra.saveName}
+                            title={extra.saveName}
+                            className="p-1.5 text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 rounded-lg transition-colors shrink-0"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={cancelEditingName}
+                            aria-label={extra.cancel}
+                            title={extra.cancel}
+                            className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors shrink-0"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </form>
+                      ) : (
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <h4
+                            onDoubleClick={() => startEditingName(resume.id, resume.title)}
+                            title={extra.rename}
+                            className="text-xs font-bold text-slate-900 truncate cursor-pointer hover:text-blue-700 transition-colors"
+                          >
+                            {resume.title}
+                          </h4>
+                          <button
+                            type="button"
+                            onClick={() => startEditingName(resume.id, resume.title)}
+                            aria-label={`${extra.rename}: ${resume.title}`}
+                            title={extra.rename}
+                            className="p-1 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors shrink-0"
+                          >
+                            <Pencil className="w-3 h-3" />
+                          </button>
+                        </div>
+                      )}
+                      <p className="text-[11px] text-slate-500 truncate tabular-nums mt-0.5">
+                        {resume.targetJob} · {extra.updated} {resume.updatedAt}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleSelectResume(resume.data, resume.title, resume.id)}
+                      className="px-3 py-1.5 text-xs font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors flex items-center gap-1"
+                    >
+                      <span>{extra.open}</span>
+                      <ArrowUpRight className="w-3 h-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        deleteResume(resume.id);
+                        showInfo(extra.del, resume.title);
+                      }}
+                      aria-label={extra.del}
+                      className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors"
+                      title={extra.del}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       </div>

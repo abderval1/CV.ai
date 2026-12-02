@@ -118,13 +118,133 @@ function reportSupportError(
   return friendly;
 }
 
+export const MAX_SUPPORT_ATTACHMENT_BYTES = 2 * 1024 * 1024;
+export const ALLOWED_SUPPORT_ATTACHMENT_MIMES = new Set([
+  'application/pdf',
+  'image/png',
+  'image/jpeg',
+  'image/jpg',
+  'image/webp'
+]);
+
+export interface SupportChatAttachmentPayload {
+  name: string;
+  mimeType: string;
+  base64Data: string;
+  size: number;
+}
+
+export async function prepareSupportAttachmentFile(file: File): Promise<SupportChatAttachmentPayload> {
+  const rawMime = String(file.type || '').toLowerCase().trim();
+  const lowerName = String(file.name || '').toLowerCase();
+  const resolvedMime =
+    rawMime ||
+    (lowerName.endsWith('.pdf')
+      ? 'application/pdf'
+      : lowerName.endsWith('.png')
+      ? 'image/png'
+      : lowerName.endsWith('.webp')
+      ? 'image/webp'
+      : lowerName.endsWith('.jpg') || lowerName.endsWith('.jpeg')
+      ? 'image/jpeg'
+      : '');
+
+  if (!ALLOWED_SUPPORT_ATTACHMENT_MIMES.has(resolvedMime)) {
+    throw new Error('Formato inválido. Envie apenas PDF ou foto (PNG, JPG, WebP).');
+  }
+  if (!file.size || file.size <= 0) {
+    throw new Error('O ficheiro selecionado está vazio.');
+  }
+  if (file.size >= MAX_SUPPORT_ATTACHMENT_BYTES) {
+    throw new Error('O comprovativo deve ter menos de 2 MB.');
+  }
+
+  const base64Data = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () =>
+      typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Falha ao ler ficheiro.'));
+    reader.onerror = () => reject(new Error('Falha ao ler ficheiro.'));
+    reader.readAsDataURL(file);
+  });
+
+  return {
+    name: (file.name || `comprovativo.${resolvedMime === 'application/pdf' ? 'pdf' : 'jpg'}`).slice(0, 140),
+    mimeType: resolvedMime,
+    base64Data,
+    size: file.size
+  };
+}
+
+const ATTACHMENT_MIME_EXT_MAP: Record<string, string> = {
+  'application/pdf': 'pdf',
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/jpg': 'jpg',
+  'image/webp': 'webp'
+};
+
+export async function fetchSupportAttachmentBlobUrl(
+  attachmentUrl: string
+): Promise<{ blobUrl: string; mimeType: string }> {
+  const safePath = String(attachmentUrl || '').trim();
+  if (!safePath.startsWith('/api/support-chat/attachments/') && !safePath.startsWith('/api/orders/')) {
+    throw new Error('URL de anexo inválido.');
+  }
+  const res = await authorizedFetch(safePath, { method: 'GET', cache: 'no-store' });
+  if (!res.ok) {
+    const errPayload = await res.json().catch(() => null);
+    throw new Error(errPayload?.error || 'Não foi possível carregar o comprovativo.');
+  }
+  const mimeType = (res.headers.get('content-type') || 'application/octet-stream').split(';')[0].trim();
+  const blob = await res.blob();
+  const blobUrl = URL.createObjectURL(blob);
+  return { blobUrl, mimeType };
+}
+
+export async function downloadSupportAttachment(
+  attachmentUrl: string,
+  filename?: string
+): Promise<void> {
+  const safePath = String(attachmentUrl || '').trim();
+  const downloadPath = safePath.includes('?') ? `${safePath}&download=1` : `${safePath}?download=1`;
+  const { blobUrl, mimeType } = await fetchSupportAttachmentBlobUrl(downloadPath);
+  try {
+    const ext = ATTACHMENT_MIME_EXT_MAP[mimeType.toLowerCase()] || '';
+    let resolvedName = (filename || 'comprovativo').trim().replace(/[^\w.\-() ]+/g, '_') || 'comprovativo';
+    if (ext && !resolvedName.toLowerCase().endsWith(`.${ext}`)) {
+      resolvedName = `${resolvedName}.${ext}`;
+    }
+    const anchor = document.createElement('a');
+    anchor.href = blobUrl;
+    anchor.download = resolvedName;
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 2500);
+  }
+}
+
 export function mergeSupportMessagesList(
   a: SupportChatMessage[] = [],
   b: SupportChatMessage[] = []
 ): SupportChatMessage[] {
   const byId = new Map<string, SupportChatMessage>();
   for (const m of [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])]) {
-    if (m?.id) byId.set(m.id, m);
+    if (!m?.id) continue;
+    const prev = byId.get(m.id);
+    if (!prev) {
+      byId.set(m.id, m);
+    } else {
+      byId.set(m.id, {
+        ...prev,
+        ...m,
+        attachmentUrl: m.attachmentUrl || prev.attachmentUrl,
+        attachmentName: m.attachmentName || prev.attachmentName,
+        attachmentMimeType: m.attachmentMimeType || prev.attachmentMimeType,
+        attachmentSize: m.attachmentSize ?? prev.attachmentSize
+      });
+    }
   }
   return Array.from(byId.values()).sort(
     (x, y) => new Date(x.createdAt).getTime() - new Date(y.createdAt).getTime()
@@ -152,7 +272,11 @@ async function syncSupportToFirestore(
   try {
     // 1) Write message FIRST so parent collection snapshots never miss the newly created message
     if (message && isValidFirestoreId(message.id)) {
-      const cleanText = String(message.text || '').trim().slice(0, 2000);
+      const attachmentNote =
+        message.attachmentName && !String(message.text || '').includes(message.attachmentName)
+          ? ` [Comprovativo anexado: ${message.attachmentName}]`
+          : '';
+      const cleanText = `${String(message.text || '').trim()}${attachmentNote}`.trim().slice(0, 2000);
       if (cleanText.length >= 1) {
         const msgDocData = sanitizeForFirestore({
           id: message.id.trim(),
@@ -426,20 +550,32 @@ export async function sendUserSupportMessage(
     email?: string;
     plan?: SubscriptionPlan;
     avatarUrl?: string;
-  }
+  },
+  attachment?: SupportChatAttachmentPayload | null
 ): Promise<{
   thread: SupportChatThread;
   message: SupportChatMessage;
 }> {
   const cleanText = text.trim().slice(0, 2000);
-  if (!cleanText) {
-    throw new Error('Escreva uma mensagem antes de enviar.');
+  if (!cleanText && !attachment) {
+    throw new Error('Escreva uma mensagem ou anexe um comprovativo antes de enviar.');
   }
 
   try {
     const res = await authorizedFetch('/api/support-chat/messages', {
       method: 'POST',
-      body: JSON.stringify({ text: cleanText })
+      body: JSON.stringify({
+        text: cleanText,
+        ...(attachment
+          ? {
+              attachment: {
+                name: attachment.name,
+                mimeType: attachment.mimeType,
+                base64Data: attachment.base64Data
+              }
+            }
+          : {})
+      })
     });
     const data = await parseJsonResponse<{ thread?: SupportChatThread; message?: SupportChatMessage }>(res);
     if (!data?.thread || !data?.message) {
@@ -454,6 +590,9 @@ export async function sendUserSupportMessage(
     }
     return { thread: normalizedThread, message: data.message };
   } catch (err) {
+    if (attachment) {
+      throw err instanceof Error ? err : new Error('Não foi possível enviar o comprovativo para o servidor.');
+    }
     // Direct Firestore persistence fallback when serverless backend is cold/unreachable and Firebase Auth is active
     const fbUser = auth.currentUser;
     if (!fbUser?.uid || !isValidFirestoreId(fbUser.uid)) {

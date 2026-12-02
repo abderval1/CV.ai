@@ -285,6 +285,14 @@ export interface PlatformSettingsConfig {
   pixKeyType?: 'cpf' | 'cnpj' | 'email' | 'phone' | 'evp';
   pixBeneficiaryName?: string;
   pixCity?: string;
+  pixStaticQrImage?: string;
+  pixActivationHours?: string;
+  pixSupportWhatsApp?: string;
+  ibanNumber?: string;
+  ibanBeneficiaryName?: string;
+  multicaixaExpressLabel?: string;
+  stripePaymentLinks?: Record<string, string>;
+  stripePaymentLinkIds?: Record<string, string>;
   updatedAt: string;
   updatedBy: string;
 }

@@ -17,9 +17,11 @@ import {
 import {
   BILLING_CYCLES,
   BILLING_CYCLE_META,
+  addCalendarMonths,
   normalizeBillingCycle,
-  getCycleDurationDays,
+  getCycleMonths,
   formatCycleLabel,
+  formatPaidMonthsText,
   getCyclePriceUSD,
   getMonthlyEquivalentUSD,
   getPixKeyTypeLabel,
@@ -49,7 +51,10 @@ import {
   Clock,
   Upload,
   KeyRound,
-  FileCheck2
+  FileCheck2,
+  Mail,
+  MessageCircle,
+  Landmark
 } from 'lucide-react';
 
 interface PricingModalProps {
@@ -63,32 +68,72 @@ interface PricingModalProps {
     mode: 'login' | 'register',
     pendingCheckout: { plan: SubscriptionPlan; cycle: BillingCycle }
   ) => void;
+  onOpenSupport?: (prefillDraft?: string) => void;
 }
 
 // Chave Pix padrão (configurada dinamicamente via Painel Admin ou variável PIX_KEY no servidor)
 export const OFFICIAL_PIX_KEY = '';
+export const DEFAULT_IBAN_NUMBER = '0040.0000.5481.7076.1016.6';
+export const DEFAULT_IBAN_BENEFICIARY = 'Agostinho do Rosario';
+export const MAX_PROOF_FILE_BYTES = 2 * 1024 * 1024;
 
 interface GatewayConfigResponse {
   cardEnabled: boolean;
+  checkoutReady?: boolean;
   publishableKey?: string;
+  stripePaymentLinks?: Record<string, string>;
   pixConfig?: {
     pixKey: string;
     pixKeyType: PixKeyType;
     pixBeneficiaryName: string;
     pixCity: string;
+    pixStaticQrImage?: string;
+    pixActivationHours?: string;
+    pixSupportWhatsApp?: string;
+  };
+  ibanConfig?: {
+    iban: string;
+    beneficiaryName: string;
+    multicaixaExpressLabel?: string;
+    activationHours?: string;
   };
 }
 
-function generatePixRefCode(): string {
+function generatePixRefCode(prefix = 'CV'): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let out = 'CV';
+  let out = prefix;
   for (let i = 0; i < 6; i++) {
     out += chars[Math.floor(Math.random() * chars.length)];
   }
   return out;
 }
 
-async function compressImageForPixReceipt(file: File): Promise<{ mimeType: string; base64Data: string }> {
+async function readProofFileUnder2Mb(file: File): Promise<{ mimeType: string; base64Data: string }> {
+  const rawMime = String(file.type || '').toLowerCase().trim();
+  const lowerName = String(file.name || '').toLowerCase();
+  const resolvedMime =
+    rawMime ||
+    (lowerName.endsWith('.pdf')
+      ? 'application/pdf'
+      : lowerName.endsWith('.png')
+      ? 'image/png'
+      : lowerName.endsWith('.webp')
+      ? 'image/webp'
+      : lowerName.endsWith('.jpg') || lowerName.endsWith('.jpeg')
+      ? 'image/jpeg'
+      : '');
+
+  const allowed = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'application/pdf'];
+  if (!allowed.includes(resolvedMime)) {
+    throw new Error('Formato inválido. Envie apenas PDF ou foto (PNG, JPG, WebP).');
+  }
+  if (!file.size || file.size <= 0) {
+    throw new Error('O ficheiro selecionado está vazio.');
+  }
+  if (file.size >= MAX_PROOF_FILE_BYTES) {
+    throw new Error('O comprovativo deve ter menos de 2 MB.');
+  }
+
   const rawUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => (typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Falha ao ler arquivo')));
@@ -96,36 +141,7 @@ async function compressImageForPixReceipt(file: File): Promise<{ mimeType: strin
     reader.readAsDataURL(file);
   });
 
-  if (file.type === 'application/pdf' || file.size <= 700_000) {
-    return { mimeType: file.type.toLowerCase(), base64Data: rawUrl };
-  }
-
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => {
-      try {
-        const maxDim = 1500;
-        const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.round(img.width * scale));
-        canvas.height = Math.max(1, Math.round(img.height * scale));
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          resolve({ mimeType: file.type.toLowerCase(), base64Data: rawUrl });
-          return;
-        }
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        const compressed = canvas.toDataURL('image/jpeg', 0.84);
-        resolve({ mimeType: 'image/jpeg', base64Data: compressed });
-      } catch {
-        resolve({ mimeType: file.type.toLowerCase(), base64Data: rawUrl });
-      }
-    };
-    img.onerror = () => resolve({ mimeType: file.type.toLowerCase(), base64Data: rawUrl });
-    img.src = rawUrl;
-  });
+  return { mimeType: resolvedMime, base64Data: rawUrl };
 }
 
 function translateCardGatewayError(
@@ -204,7 +220,8 @@ export const PricingModal: React.FC<PricingModalProps> = ({
   promptMessage,
   initialPlan,
   initialCycle,
-  onRequireAuth
+  onRequireAuth,
+  onOpenSupport
 }) => {
   const { user, upgradePlan, refreshUser } = useAuth();
   const { currency, setCurrency, config: currencyConfig, formatPrice } = useCurrency();
@@ -221,7 +238,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
     initialPlan === 'executive' ? 'executive' : 'pro'
   );
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('stripe');
-  const [cardFlowMode, setCardFlowMode] = useState<'embedded' | 'checkout'>('embedded');
+  const [cardFlowMode, setCardFlowMode] = useState<'embedded' | 'checkout'>('checkout');
 
   // Card Gateway State (PCI-DSS tokenized element)
   const [gatewayConfig, setGatewayConfig] = useState<GatewayConfigResponse | null>(null);
@@ -234,19 +251,21 @@ export const PricingModal: React.FC<PricingModalProps> = ({
   const cardMountRef = useRef<HTMLDivElement | null>(null);
   const cardElementRef = useRef<StripeCardElement | null>(null);
 
-  // Personal Pix Specific States
+  // Personal Pix & Multicaixa Express / IBAN States
   const [copiedPixKey, setCopiedPixKey] = useState<boolean>(false);
   const [copiedPixPayload, setCopiedPixPayload] = useState<boolean>(false);
   const [copiedPixRef, setCopiedPixRef] = useState<boolean>(false);
-  const [pixPayTab, setPixPayTab] = useState<'copiacola' | 'qrcode' | 'chave'>('copiacola');
+  const [copiedIban, setCopiedIban] = useState<boolean>(false);
   const [showRawPixCode, setShowRawPixCode] = useState<boolean>(false);
   const [pixRefCode, setPixRefCode] = useState<string>(() => generatePixRefCode());
+  const [pixAccountEmail, setPixAccountEmail] = useState<string>(user?.email || '');
   const [pixSenderName, setPixSenderName] = useState<string>(user?.name || '');
   const [pixTxId, setPixTxId] = useState<string>('');
   const [pixReceiptFile, setPixReceiptFile] = useState<{
     name: string;
     mimeType: string;
     base64Data: string;
+    size?: number;
   } | null>(null);
   const [pixError, setPixError] = useState<string | null>(null);
   const [pixQrDataUrl, setPixQrDataUrl] = useState<string>('');
@@ -270,6 +289,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
     amount: number;
     currencyLabel: string;
     billingCycle: BillingCycle;
+    monthsPaid?: number;
     receiptUrl?: string;
     paymentMethodUsed?: string;
   } | null>(null);
@@ -277,13 +297,21 @@ export const PricingModal: React.FC<PricingModalProps> = ({
   const [pixPendingDetails, setPixPendingDetails] = useState<{
     orderId?: string;
     orderNumber: string;
-    amountBRL: number;
+    pollToken?: string;
+    accountEmail: string;
+    amount: number;
+    currencyLabel: string;
     billingCycle: BillingCycle;
+    monthsPaid?: number;
     plan: SubscriptionPlan;
-    pixKeyUsed: string;
-    pixKeyTypeLabel: string;
+    paymentMethod: 'pix' | 'multicaixa' | 'transfer';
+    destinationLabel: string;
+    destinationValue: string;
+    beneficiaryName?: string;
     txId: string;
     receiptUploaded?: boolean;
+    forwardedToSupport?: boolean;
+    activationHours?: string;
   } | null>(null);
   const [billingPortalUrl, setBillingPortalUrl] = useState<string | null>(null);
   const [hostedCheckoutPending, setHostedCheckoutPending] = useState<{
@@ -300,7 +328,11 @@ export const PricingModal: React.FC<PricingModalProps> = ({
     plan: SubscriptionPlan;
     cycle: BillingCycle;
   } | null>(null);
+  const [hostedReturnError, setHostedReturnError] = useState<string | null>(null);
+  const [showPaymentLinkQr, setShowPaymentLinkQr] = useState<boolean>(false);
+  const [paymentLinkQrDataUrl, setPaymentLinkQrDataUrl] = useState<string>('');
   const verifiedHostedSessionIdsRef = useRef<Set<string>>(new Set());
+  const verifyingHostedSessionRef = useRef<string | null>(null);
 
   const isInsideIframe = useMemo(() => {
     try {
@@ -318,7 +350,10 @@ export const PricingModal: React.FC<PricingModalProps> = ({
       setCardholderName((prev) => prev || user.name);
       setPixSenderName((prev) => prev || user.name);
     }
-  }, [user?.name]);
+    if (user?.email) {
+      setPixAccountEmail((prev) => prev || user.email);
+    }
+  }, [user?.name, user?.email]);
 
   // Reset transient checkout state cleanly when modal closes so reopening starts fresh
   useEffect(() => {
@@ -541,6 +576,10 @@ export const PricingModal: React.FC<PricingModalProps> = ({
     if (checkoutStatus === 'success' && sessionId) {
       if (!verifiedHostedSessionIdsRef.current.has(sessionId)) {
         setPendingHostedReturn({ sessionId, plan: returnPlan, cycle: returnCycle });
+        if (returnPlan === 'pro' || returnPlan === 'executive') {
+          setSelectedPlan(returnPlan);
+        }
+        setBillingCycle(returnCycle);
       }
     } else if (checkoutStatus === 'canceled') {
       window.history.replaceState({}, '', window.location.pathname);
@@ -556,6 +595,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
     if (verifiedHostedSessionIdsRef.current.has(sessionId)) return true;
     if (!silent) {
       setIsProcessing(true);
+      setHostedReturnError(null);
     } else {
       setIsCheckingHostedStatus(true);
     }
@@ -577,13 +617,25 @@ export const PricingModal: React.FC<PricingModalProps> = ({
 
       verifiedHostedSessionIdsRef.current.add(sessionId);
       setPendingHostedReturn(null);
+      setHostedReturnError(null);
       setHostedCheckoutPending(null);
+      window.history.replaceState({}, '', window.location.pathname);
 
       const subId = data.subscriptionId || `sub_${sessionId.slice(0, 12)}`;
       const verifiedCycle = normalizeBillingCycle(data.billingCycle || cycle);
-      const durationDays = getCycleDurationDays(verifiedCycle);
+      const verifiedMonths = Math.max(
+        1,
+        Math.round(
+          Number(data.monthsPaid || data.order?.monthsPaid) > 0
+            ? Number(data.monthsPaid || data.order?.monthsPaid)
+            : getCycleMonths(verifiedCycle)
+        )
+      );
       const nextBilling =
-        data.nextBillingDate || new Date(Date.now() + durationDays * 86400000).toISOString();
+        data.nextBillingDate ||
+        data.user?.subscriptionExpiresAt ||
+        data.order?.subscriptionExpiresAt ||
+        addCalendarMonths(new Date(), verifiedMonths).toISOString();
       const verifiedPlan = (data.plan === 'executive' ? 'executive' : plan) as SubscriptionPlan;
       const verifiedCurrency = String(data.currency || 'USD').toUpperCase();
       const verifiedAmount =
@@ -593,6 +645,8 @@ export const PricingModal: React.FC<PricingModalProps> = ({
 
       await upgradePlan(verifiedPlan, {
         billingCycle: verifiedCycle,
+        monthsPaid: verifiedMonths,
+        subscriptionExpiresAt: nextBilling,
         stripeSubscriptionId: subId,
         stripeCustomerId: data.customerId
       });
@@ -606,13 +660,15 @@ export const PricingModal: React.FC<PricingModalProps> = ({
             userEmail: user?.email || data.customerEmail || '',
             plan: verifiedPlan,
             billingCycle: verifiedCycle,
+            monthsPaid: verifiedMonths,
+            subscriptionExpiresAt: nextBilling,
             amount: verifiedAmount,
             currency: verifiedCurrency,
             paymentMethod: 'card',
             status: 'paid',
             stripeSubscriptionId: subId,
             receiptUrl: data.receiptUrl,
-            notes: `${ui.orderNoteHostedPrefix}${formatCycleLabel(verifiedCycle, siteLanguage).toLowerCase()}.`
+            notes: `${ui.orderNoteHostedPrefix}${formatCycleLabel(verifiedCycle, siteLanguage).toLowerCase()} (${formatPaidMonthsText(verifiedMonths, siteLanguage, verifiedCycle)}).`
           });
 
       setSelectedPlan(verifiedPlan);
@@ -624,6 +680,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
         amount: order.amount,
         currencyLabel: verifiedCurrency,
         billingCycle: verifiedCycle,
+        monthsPaid: verifiedMonths,
         receiptUrl: order.receiptUrl,
         paymentMethodUsed: ui.methodCardAuto
       });
@@ -635,10 +692,13 @@ export const PricingModal: React.FC<PricingModalProps> = ({
       return true;
     } catch (e: any) {
       if (!silent) {
-        showError(ui.errPendingValTitle, e?.message || ui.errHostedVerify);
+        const msg = e?.message || ui.errHostedVerify;
+        setHostedReturnError(msg);
+        showError(ui.errPendingValTitle, msg);
       }
       return false;
     } finally {
+      verifyingHostedSessionRef.current = null;
       if (!silent) {
         setIsProcessing(false);
       } else {
@@ -647,15 +707,17 @@ export const PricingModal: React.FC<PricingModalProps> = ({
     }
   };
 
-  // Run Hosted Checkout verification only after user/token hydration completes
+  // Run Hosted Checkout / Payment Link verification only after user/token hydration completes
   useEffect(() => {
     if (!isOpen || !pendingHostedReturn) return;
     const hasAuth = Boolean(user?.id || getPaymentAuthHeaders().Authorization || auth.currentUser);
     if (!hasAuth) return;
 
+    const attemptKey = `${pendingHostedReturn.sessionId}:${user?.id || 'auth'}`;
+    if (verifyingHostedSessionRef.current === attemptKey) return;
+    verifyingHostedSessionRef.current = attemptKey;
+
     const { sessionId, plan, cycle } = pendingHostedReturn;
-    setPendingHostedReturn(null);
-    window.history.replaceState({}, '', window.location.pathname);
     void handleHostedReturnVerification(sessionId, plan, cycle);
   }, [isOpen, pendingHostedReturn, user?.id]);
 
@@ -690,6 +752,45 @@ export const PricingModal: React.FC<PricingModalProps> = ({
     return Math.round(finalPriceUSD * 5.4 * 100) / 100;
   }, [currency, convertedFinalPrice, finalPriceUSD]);
 
+  const activeStripePaymentLinkHref = useMemo(() => {
+    if (selectedPlan === 'free') return null;
+    const key = `${selectedPlan}_${billingCycle}`;
+    const rawUrl =
+      platformSettings?.stripePaymentLinks?.[key] ||
+      gatewayConfig?.stripePaymentLinks?.[key] ||
+      '';
+    if (!rawUrl) return null;
+    try {
+      const parsed = new URL(rawUrl.trim());
+      if (parsed.protocol !== 'https:') return null;
+      const host = parsed.hostname.toLowerCase();
+      if (host !== 'buy.stripe.com' && host !== 'donate.stripe.com') return null;
+      if (user?.email) parsed.searchParams.set('prefilled_email', user.email);
+      if (user?.id) parsed.searchParams.set('client_reference_id', user.id);
+      return parsed.toString();
+    } catch {
+      return null;
+    }
+  }, [selectedPlan, billingCycle, platformSettings?.stripePaymentLinks, gatewayConfig?.stripePaymentLinks, user?.email, user?.id]);
+
+  useEffect(() => {
+    if (!isOpen || !showPaymentLinkQr || !activeStripePaymentLinkHref) {
+      setPaymentLinkQrDataUrl('');
+      return;
+    }
+    let active = true;
+    QRCode.toDataURL(activeStripePaymentLinkHref, { width: 180, margin: 1 })
+      .then((url) => {
+        if (active) setPaymentLinkQrDataUrl(url);
+      })
+      .catch(() => {
+        if (active) setPaymentLinkQrDataUrl('');
+      });
+    return () => {
+      active = false;
+    };
+  }, [isOpen, showPaymentLinkQr, activeStripePaymentLinkHref]);
+
   // Live Personal Pix Configuration (Admin Governance > Server Config)
   const effectivePixKey = (
     platformSettings?.pixKey ||
@@ -705,6 +806,64 @@ export const PricingModal: React.FC<PricingModalProps> = ({
     'CURRICULO ESTRATEGICO';
   const effectivePixCity =
     platformSettings?.pixCity || gatewayConfig?.pixConfig?.pixCity || 'SAO PAULO';
+  const effectivePixStaticQrImage = useMemo(() => {
+    const raw =
+      platformSettings?.pixStaticQrImage ||
+      gatewayConfig?.pixConfig?.pixStaticQrImage ||
+      '';
+    const trimmed = String(raw).trim();
+    if (!trimmed) return '';
+    if (
+      /^data:image\/(png|jpeg|jpg|webp);base64,/i.test(trimmed) ||
+      /^https:\/\//i.test(trimmed)
+    ) {
+      return trimmed;
+    }
+    return '';
+  }, [platformSettings?.pixStaticQrImage, gatewayConfig?.pixConfig?.pixStaticQrImage]);
+
+  const effectivePixActivationHours = (
+    platformSettings?.pixActivationHours ||
+    gatewayConfig?.pixConfig?.pixActivationHours ||
+    'Ativação manual após envio do comprovativo no Suporte e conferência no extrato.'
+  ).trim();
+
+  const effectiveIban = (
+    platformSettings?.ibanNumber ||
+    gatewayConfig?.ibanConfig?.iban ||
+    DEFAULT_IBAN_NUMBER
+  ).trim();
+
+  const effectiveIbanBeneficiary = (
+    platformSettings?.ibanBeneficiaryName ||
+    gatewayConfig?.ibanConfig?.beneficiaryName ||
+    DEFAULT_IBAN_BENEFICIARY
+  ).trim();
+
+  const effectivePixWhatsAppUrl = useMemo(() => {
+    const raw =
+      platformSettings?.pixSupportWhatsApp ||
+      gatewayConfig?.pixConfig?.pixSupportWhatsApp ||
+      '';
+    const digits = String(raw).replace(/\D/g, '');
+    if (digits.length < 10) return null;
+    const planLabel = selectedPlan === 'executive' ? 'Executivo VIP' : 'Profissional Pro';
+    const text = encodeURIComponent(
+      `Olá! Fiz um pagamento Pix de R$ ${priceBRL.toFixed(2)} para o plano ${planLabel} (${formatCycleLabel(billingCycle, siteLanguage)}). E-mail cadastrado: ${pixAccountEmail || user?.email || ''}. Código: ${pixRefCode}. Segue o comprovante:`
+    );
+    return `https://wa.me/${digits}?text=${text}`;
+  }, [
+    platformSettings?.pixSupportWhatsApp,
+    gatewayConfig?.pixConfig?.pixSupportWhatsApp,
+    selectedPlan,
+    priceBRL,
+    billingCycle,
+    siteLanguage,
+    pixAccountEmail,
+    user?.email,
+    pixRefCode
+  ]);
+
   const pixKeyTypeLabel = getPixKeyTypeLabel(effectivePixKeyType, siteLanguage);
 
   const pixBRCode = useMemo(() => {
@@ -752,7 +911,10 @@ export const PricingModal: React.FC<PricingModalProps> = ({
     const interval = setInterval(async () => {
       if (stopped) return;
       try {
-        const res = await fetch(`/api/payments/pix/status/${encodeURIComponent(pollOrderId)}`, {
+        const ptQuery = pixPendingDetails?.pollToken
+          ? `?pt=${encodeURIComponent(pixPendingDetails.pollToken)}`
+          : '';
+        const res = await fetch(`/api/payments/pix/status/${encodeURIComponent(pollOrderId)}${ptQuery}`, {
           credentials: 'include',
           headers: getPaymentAuthHeaders()
         });
@@ -761,20 +923,43 @@ export const PricingModal: React.FC<PricingModalProps> = ({
         if (data?.status === 'paid') {
           stopped = true;
           clearInterval(interval);
-          await refreshUser();
+          if (user?.id) {
+            await refreshUser();
+          }
           const paidOrder = data.order;
           const usedPlan = (paidOrder?.plan || pixPendingDetails?.plan || selectedPlan) as SubscriptionPlan;
-          const usedCycle = (paidOrder?.billingCycle || pixPendingDetails?.billingCycle || billingCycle) as BillingCycle;
+          const usedCycle = normalizeBillingCycle(paidOrder?.billingCycle || pixPendingDetails?.billingCycle || billingCycle);
+          const usedMonths = Math.max(
+            1,
+            Math.round(
+              Number(paidOrder?.monthsPaid || pixPendingDetails?.monthsPaid) > 0
+                ? Number(paidOrder?.monthsPaid || pixPendingDetails?.monthsPaid)
+                : getCycleMonths(usedCycle)
+            )
+          );
+          const nextBilling =
+            data.user?.subscriptionExpiresAt ||
+            paidOrder?.subscriptionExpiresAt ||
+            addCalendarMonths(new Date(), usedMonths).toISOString();
+          const wasManualIban =
+            paidOrder?.paymentMethod === 'multicaixa' ||
+            paidOrder?.paymentMethod === 'transfer' ||
+            pixPendingDetails?.paymentMethod === 'multicaixa' ||
+            pixPendingDetails?.paymentMethod === 'transfer';
           setSelectedPlan(usedPlan);
           setPixPendingDetails(null);
           setPixRefCode(generatePixRefCode());
           setSuccessDetails({
-            orderNumber: paidOrder?.orderNumber || pixPendingDetails?.orderNumber || 'PIX-OK',
-            amount: Number(paidOrder?.amount ?? pixPendingDetails?.amountBRL ?? priceBRL),
-            currencyLabel: 'BRL',
+            orderNumber: paidOrder?.orderNumber || pixPendingDetails?.orderNumber || 'APROVADO',
+            nextBillingDate: nextBilling,
+            amount: Number(paidOrder?.amount ?? pixPendingDetails?.amount ?? priceBRL),
+            currencyLabel: String(paidOrder?.currency || pixPendingDetails?.currencyLabel || 'BRL').toUpperCase(),
             billingCycle: usedCycle,
+            monthsPaid: usedMonths,
             receiptUrl: paidOrder?.receiptUrl,
-            paymentMethodUsed: ui.methodPixConfirmed
+            paymentMethodUsed: wasManualIban
+              ? 'Multicaixa Express / IBAN Confirmado'
+              : ui.methodPixConfirmed
           });
           setUpgradeSuccess(true);
           showSuccess(ui.toastPixApprovedTitle, ui.toastPixApprovedDesc);
@@ -782,9 +967,9 @@ export const PricingModal: React.FC<PricingModalProps> = ({
           stopped = true;
           clearInterval(interval);
           setPixPendingDetails(null);
-          const rejectMsg = 'Pagamento Pix recusado ou não confirmado. Verifique o comprovante e tente novamente.';
+          const rejectMsg = 'Comprovativo recusado ou não confirmado no extrato. Verifique e envie novamente no Suporte.';
           setPixError(rejectMsg);
-          showError('Pix Não Aprovado', rejectMsg);
+          showError('Pagamento Não Aprovado', rejectMsg);
         }
       } catch {
         // ignore transient polling errors
@@ -795,7 +980,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
       stopped = true;
       clearInterval(interval);
     };
-  }, [isOpen, upgradeSuccess, pixPendingDetails]);
+  }, [isOpen, upgradeSuccess, pixPendingDetails, user?.id]);
 
   if (!isOpen) return null;
 
@@ -848,31 +1033,74 @@ export const PricingModal: React.FC<PricingModalProps> = ({
     }
   };
 
-  const handleProcessPixReceiptFile = async (file: File) => {
-    const allowed = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'application/pdf'];
-    const mime = (file.type || '').toLowerCase();
-    if (!allowed.includes(mime)) {
-      setPixError('Envie uma imagem (PNG, JPG, WebP) ou PDF do comprovante.');
-      return;
-    }
-    if (mime === 'application/pdf' && file.size > 1_500_000) {
-      setPixError('O comprovante PDF deve ter no máximo 1,5 MB.');
-      return;
-    }
+  const handleCopyIban = async () => {
     try {
-      const prepared = await compressImageForPixReceipt(file);
-      if (prepared.base64Data.length > 2_100_000) {
-        setPixError('O arquivo ficou acima de 1,5 MB mesmo comprimido. Envie um print mais leve.');
-        return;
-      }
+      await navigator.clipboard.writeText(effectiveIban);
+      setCopiedIban(true);
+      setTimeout(() => setCopiedIban(false), 2500);
+    } catch {
+      const el = document.createElement('textarea');
+      el.value = effectiveIban;
+      document.body.appendChild(el);
+      el.select();
+      document.execCommand('copy');
+      document.body.removeChild(el);
+      setCopiedIban(true);
+      setTimeout(() => setCopiedIban(false), 2500);
+    }
+  };
+
+  const handleOpenSupportForProof = (mode: 'pix' | 'multicaixa' | 'transfer', explicitOrderNum?: string) => {
+    if (!user?.id && onRequireAuth) {
+      onRequireAuth(
+        'Entre ou crie a sua conta para enviar o comprovativo (PDF ou foto < 2 MB) diretamente no Chat de Suporte.',
+        'login',
+        { plan: selectedPlan, cycle: billingCycle }
+      );
+      return;
+    }
+    const planLabel = selectedPlan === 'executive' ? 'Executivo VIP' : 'Profissional Pro';
+    const cycleLabel = formatCycleLabel(billingCycle, siteLanguage);
+    const monthsTxt = formatPaidMonthsText(getCycleMonths(billingCycle), siteLanguage, billingCycle);
+    const isPix = mode === 'pix';
+    const amountTxt = isPix
+      ? `R$ ${priceBRL.toFixed(2)} BRL`
+      : currency === 'BRL'
+      ? `R$ ${priceBRL.toFixed(2)} BRL`
+      : `$${finalPriceUSD} USD`;
+    const draftMsg = [
+      `Olá! Segue o meu comprovativo de pagamento via ${
+        isPix ? 'Pix' : 'Multicaixa Express / Transferência Bancária (IBAN)'
+      }:`,
+      `• Plano: ${planLabel} (${cycleLabel} · ${monthsTxt})`,
+      `• Valor: ${amountTxt}`,
+      explicitOrderNum ? `• Pedido: ${explicitOrderNum}` : `• Código de ref.: ${pixRefCode}`,
+      !isPix ? `• IBAN destino: ${effectiveIban} (${effectiveIbanBeneficiary})` : '',
+      `• E-mail da conta: ${pixAccountEmail || user?.email || ''}`
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    onClose();
+    if (onOpenSupport) {
+      onOpenSupport(draftMsg);
+    } else if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('open-support-chat', { detail: { prefillDraft: draftMsg } }));
+    }
+  };
+
+  const handleProcessPixReceiptFile = async (file: File) => {
+    try {
+      const prepared = await readProofFileUnder2Mb(file);
       setPixReceiptFile({
-        name: file.name || `comprovante-pix-${pixRefCode}.${mime === 'application/pdf' ? 'pdf' : 'jpg'}`,
+        name: file.name || `comprovativo-${pixRefCode}.${prepared.mimeType === 'application/pdf' ? 'pdf' : 'jpg'}`,
         mimeType: prepared.mimeType,
-        base64Data: prepared.base64Data
+        base64Data: prepared.base64Data,
+        size: file.size
       });
       setPixError(null);
-    } catch {
-      setPixError('Não foi possível ler o arquivo do comprovante.');
+    } catch (err: any) {
+      setPixError(err?.message || 'Formato inválido. Envie apenas PDF ou foto com menos de 2 MB.');
     }
   };
 
@@ -953,22 +1181,48 @@ export const PricingModal: React.FC<PricingModalProps> = ({
     try {
       const checkOrderId = pixPendingDetails?.orderId;
       if (checkOrderId) {
-        const res = await fetch(`/api/payments/pix/status/${encodeURIComponent(checkOrderId)}`, {
+        const ptQuery = pixPendingDetails?.pollToken
+          ? `?pt=${encodeURIComponent(pixPendingDetails.pollToken)}`
+          : '';
+        const res = await fetch(`/api/payments/pix/status/${encodeURIComponent(checkOrderId)}${ptQuery}`, {
           credentials: 'include',
           headers: getPaymentAuthHeaders()
         }).catch(() => null);
         if (res && res.ok) {
           const data = await res.json().catch(() => null);
           if (data?.status === 'paid') {
-            await refreshUser();
+            if (user?.id) await refreshUser();
+            const paidOrder = data.order;
+            const usedCycle = normalizeBillingCycle(
+              paidOrder?.billingCycle || pixPendingDetails?.billingCycle || billingCycle
+            );
+            const usedMonths = Math.max(
+              1,
+              Math.round(
+                Number(paidOrder?.monthsPaid || pixPendingDetails?.monthsPaid) > 0
+                  ? Number(paidOrder?.monthsPaid || pixPendingDetails?.monthsPaid)
+                  : getCycleMonths(usedCycle)
+              )
+            );
+            const wasManualIban =
+              paidOrder?.paymentMethod === 'multicaixa' ||
+              paidOrder?.paymentMethod === 'transfer' ||
+              pixPendingDetails?.paymentMethod === 'multicaixa' ||
+              pixPendingDetails?.paymentMethod === 'transfer';
+            const nextBilling =
+              data.subscriptionExpiresAt || addCalendarMonths(new Date(), usedMonths).toISOString();
             setPixPendingDetails(null);
             setSuccessDetails({
-              orderNumber: data.order?.orderNumber || pixPendingDetails?.orderNumber || 'APROVADO',
-              amount: Number(data.order?.amount ?? pixPendingDetails?.amountBRL ?? priceBRL),
-              currencyLabel: 'BRL',
-              billingCycle: data.order?.billingCycle || pixPendingDetails?.billingCycle || billingCycle,
-              receiptUrl: data.order?.receiptUrl,
-              paymentMethodUsed: ui.methodPixConfirmed
+              orderNumber: paidOrder?.orderNumber || pixPendingDetails?.orderNumber || 'APROVADO',
+              nextBillingDate: nextBilling,
+              amount: Number(paidOrder?.amount ?? pixPendingDetails?.amount ?? priceBRL),
+              currencyLabel: String(paidOrder?.currency || pixPendingDetails?.currencyLabel || 'BRL').toUpperCase(),
+              billingCycle: usedCycle,
+              monthsPaid: usedMonths,
+              receiptUrl: paidOrder?.receiptUrl,
+              paymentMethodUsed: wasManualIban
+                ? 'Multicaixa Express / IBAN Confirmado'
+                : ui.methodPixConfirmed
             });
             setUpgradeSuccess(true);
             showSuccess(ui.toastPixApprovedTitle, ui.toastPixApprovedDesc);
@@ -977,21 +1231,43 @@ export const PricingModal: React.FC<PricingModalProps> = ({
         }
       }
 
-      const updated = await refreshUser();
-      if (updated && (updated.plan === 'pro' || updated.plan === 'executive')) {
-        setPixPendingDetails(null);
-        setSuccessDetails({
-          orderNumber: pixPendingDetails?.orderNumber || 'APROVADO',
-          amount: pixPendingDetails?.amountBRL || priceBRL,
-          currencyLabel: 'BRL',
-          billingCycle: pixPendingDetails?.billingCycle || billingCycle,
-          paymentMethodUsed: ui.methodPixConfirmed
-        });
-        setUpgradeSuccess(true);
-        showSuccess(ui.toastPixApprovedTitle, ui.toastPixApprovedDesc);
-      } else {
-        showInfo(ui.toastPixPendingTitle, ui.toastPixPendingDesc);
+      if (user?.id) {
+        const updated = await refreshUser();
+        if (updated && (updated.plan === 'pro' || updated.plan === 'executive')) {
+          const usedCycle = normalizeBillingCycle(
+            updated.billingCycle || pixPendingDetails?.billingCycle || billingCycle
+          );
+          const usedMonths = Math.max(
+            1,
+            Math.round(
+              Number(updated.monthsPaid || pixPendingDetails?.monthsPaid) > 0
+                ? Number(updated.monthsPaid || pixPendingDetails?.monthsPaid)
+                : getCycleMonths(usedCycle)
+            )
+          );
+          const wasManualIban =
+            pixPendingDetails?.paymentMethod === 'multicaixa' ||
+            pixPendingDetails?.paymentMethod === 'transfer';
+          setPixPendingDetails(null);
+          setSuccessDetails({
+            orderNumber: pixPendingDetails?.orderNumber || 'APROVADO',
+            nextBillingDate:
+              updated.subscriptionExpiresAt || addCalendarMonths(new Date(), usedMonths).toISOString(),
+            amount: pixPendingDetails?.amount || priceBRL,
+            currencyLabel: pixPendingDetails?.currencyLabel || 'BRL',
+            billingCycle: usedCycle,
+            monthsPaid: usedMonths,
+            paymentMethodUsed: wasManualIban
+              ? 'Multicaixa Express / IBAN Confirmado'
+              : ui.methodPixConfirmed
+          });
+          setUpgradeSuccess(true);
+          showSuccess(ui.toastPixApprovedTitle, ui.toastPixApprovedDesc);
+          return;
+        }
       }
+
+      showInfo(ui.toastPixPendingTitle, ui.toastPixPendingDesc);
     } finally {
       setIsCheckingPixApproval(false);
     }
@@ -1002,6 +1278,115 @@ export const PricingModal: React.FC<PricingModalProps> = ({
     if (selectedPlan === 'free') {
       await upgradePlan('free');
       onClose();
+      return;
+    }
+
+    setCardError(null);
+    setPixError(null);
+
+    // 1. MANUAL PENDING PAYMENTS: Pix OR Multicaixa Express / IBAN
+    // NEVER auto-activate — only Stripe card payments activate automatically.
+    const isManualFlow =
+      paymentMethod === 'pix' || paymentMethod === 'multicaixa' || paymentMethod === 'transfer';
+    if (isManualFlow && appliedDiscount < 100) {
+      const manualMethod: 'pix' | 'multicaixa' | 'transfer' =
+        paymentMethod === 'multicaixa'
+          ? 'multicaixa'
+          : paymentMethod === 'transfer'
+          ? 'transfer'
+          : 'pix';
+
+      if (manualMethod === 'pix' && !effectivePixKey) {
+        setPixError('Chave Pix ainda não configurada pela administração. Utilize Cartão (Stripe) ou Multicaixa Express / IBAN.');
+        return;
+      }
+
+      const accountEmailClean = (pixAccountEmail || user?.email || '').trim().toLowerCase();
+      if (!accountEmailClean || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(accountEmailClean)) {
+        setPixError('Informe o e-mail cadastrado no site para que possamos ativar o seu plano após conferir o extrato.');
+        return;
+      }
+      const payerClean =
+        pixSenderName.trim() ||
+        user?.name?.trim() ||
+        accountEmailClean.split('@')[0] ||
+        '';
+      if (payerClean.length < 2) {
+        setPixError(ui.errPixName);
+        return;
+      }
+      if (!pixReceiptFile) {
+        setPixError('Anexe o comprovativo (PDF ou foto com menos de 2 MB) abaixo ou envie diretamente no Chat de Suporte.');
+        return;
+      }
+      const cleanTxRef = pixTxId.trim();
+
+      setIsProcessing(true);
+      try {
+        const authHeaders = await ensurePaymentAuthHeaders(refreshUser);
+        const submitEndpoint =
+          manualMethod === 'pix' ? '/api/payments/pix/submit' : '/api/payments/manual/submit';
+        const submitRes = await fetch(submitEndpoint, {
+          method: 'POST',
+          credentials: 'include',
+          headers: authHeaders,
+          body: JSON.stringify({
+            paymentMethod: manualMethod,
+            currency: manualMethod === 'pix' ? 'BRL' : currency === 'BRL' ? 'BRL' : 'USD',
+            email: accountEmailClean,
+            plan: selectedPlan,
+            billingCycle,
+            payerName: payerClean,
+            txId: cleanTxRef,
+            pixRefCode,
+            couponCode: couponCode || undefined,
+            receiptMimeType: pixReceiptFile.mimeType,
+            receiptBase64Data: pixReceiptFile.base64Data,
+            receiptFileName: pixReceiptFile.name
+          })
+        });
+        const submitData = await submitRes.json().catch(() => null);
+        if (!submitRes.ok || !submitData?.order) {
+          throw new Error(submitData?.error || ui.errPixSave);
+        }
+
+        saveOrderToLocalCache(submitData.order);
+
+        const isPix = manualMethod === 'pix';
+        setPixPendingDetails({
+          orderId: submitData.order.id,
+          orderNumber: submitData.order.orderNumber,
+          pollToken: submitData.pollToken,
+          accountEmail: accountEmailClean,
+          amount: Number(submitData.order.amount ?? (isPix ? priceBRL : finalPriceUSD)),
+          currencyLabel: String(submitData.order.currency || (isPix ? 'BRL' : 'USD')).toUpperCase(),
+          billingCycle,
+          monthsPaid: Number(submitData.order?.monthsPaid) || getCycleMonths(billingCycle),
+          plan: selectedPlan,
+          paymentMethod: manualMethod,
+          destinationLabel: isPix ? `${ui.pixPendingKeyPrefix}${pixKeyTypeLabel}):` : 'IBAN Destino:',
+          destinationValue: isPix ? effectivePixKey : effectiveIban,
+          beneficiaryName: isPix ? effectivePixBeneficiary : effectiveIbanBeneficiary,
+          txId: cleanTxRef ? `${pixRefCode} · ${cleanTxRef}` : pixRefCode,
+          receiptUploaded: Boolean(submitData.receiptUploaded),
+          forwardedToSupport: Boolean(submitData.forwardedToSupport),
+          activationHours: effectivePixActivationHours
+        });
+        setPixReceiptFile(null);
+        setPixTxId('');
+        showInfo(
+          'Comprovativo enviado · Aguardando Aprovação',
+          submitData.forwardedToSupport
+            ? 'Comprovativo registado no pedido e enviado automaticamente ao Suporte. O Admin irá conferir no extrato antes de ativar.'
+            : `${effectivePixActivationHours}. Conferimos no extrato oficial antes de ativar.`
+        );
+      } catch (err: any) {
+        const msg = err?.message || ui.errPixSave;
+        setPixError(msg);
+        showError(ui.errPixSaveTitle, msg);
+      } finally {
+        setIsProcessing(false);
+      }
       return;
     }
 
@@ -1021,9 +1406,6 @@ export const PricingModal: React.FC<PricingModalProps> = ({
       showError(ui.errAuthTitle, ui.errAuthDesc);
       return;
     }
-
-    setCardError(null);
-    setPixError(null);
 
     // 100% Promo Coupon Immediate Activation (regardless of tab)
     if (appliedDiscount >= 100) {
@@ -1049,8 +1431,24 @@ export const PricingModal: React.FC<PricingModalProps> = ({
           throw new Error(data?.error || ui.couponInvalid);
         }
 
+        const promoMonths = Math.max(
+          1,
+          Math.round(
+            Number(data.monthsPaid || data.order?.monthsPaid) > 0
+              ? Number(data.monthsPaid || data.order?.monthsPaid)
+              : getCycleMonths(billingCycle)
+          )
+        );
+        const promoNextBilling =
+          data.nextBillingDate ||
+          data.user?.subscriptionExpiresAt ||
+          data.order?.subscriptionExpiresAt ||
+          addCalendarMonths(new Date(), promoMonths).toISOString();
+
         await upgradePlan(selectedPlan, {
           billingCycle,
+          monthsPaid: promoMonths,
+          subscriptionExpiresAt: promoNextBilling,
           stripeSubscriptionId: data.subscriptionId
         });
         await refreshUser().catch(() => null);
@@ -1063,6 +1461,8 @@ export const PricingModal: React.FC<PricingModalProps> = ({
               userEmail: user.email,
               plan: selectedPlan,
               billingCycle,
+              monthsPaid: promoMonths,
+              subscriptionExpiresAt: promoNextBilling,
               amount: 0,
               currency: currency === 'BRL' ? 'BRL' : 'USD',
               paymentMethod: paymentMethod === 'pix' ? 'pix' : 'card',
@@ -1074,10 +1474,11 @@ export const PricingModal: React.FC<PricingModalProps> = ({
         setSuccessDetails({
           orderNumber: order.orderNumber,
           subscriptionId: data.subscriptionId,
-          nextBillingDate: data.nextBillingDate,
+          nextBillingDate: promoNextBilling,
           amount: 0,
           currencyLabel: currency === 'BRL' ? 'BRL' : 'USD',
           billingCycle,
+          monthsPaid: promoMonths,
           paymentMethodUsed: ui.methodCoupon100
         });
         setUpgradeSuccess(true);
@@ -1240,8 +1641,24 @@ export const PricingModal: React.FC<PricingModalProps> = ({
           throw new Error(confirmData?.error || ui.errVerifySub);
         }
 
+        const confirmedMonths = Math.max(
+          1,
+          Math.round(
+            Number(confirmData.monthsPaid || confirmData.order?.monthsPaid) > 0
+              ? Number(confirmData.monthsPaid || confirmData.order?.monthsPaid)
+              : getCycleMonths(billingCycle)
+          )
+        );
+        const confirmedNextBilling =
+          confirmData.nextBillingDate ||
+          confirmData.user?.subscriptionExpiresAt ||
+          confirmData.order?.subscriptionExpiresAt ||
+          addCalendarMonths(new Date(), confirmedMonths).toISOString();
+
         await upgradePlan(selectedPlan, {
           billingCycle,
+          monthsPaid: confirmedMonths,
+          subscriptionExpiresAt: confirmedNextBilling,
           stripeSubscriptionId: confirmData.subscriptionId,
           stripeCustomerId: confirmData.customerId
         });
@@ -1257,6 +1674,8 @@ export const PricingModal: React.FC<PricingModalProps> = ({
               userEmail: user.email,
               plan: selectedPlan,
               billingCycle,
+              monthsPaid: confirmedMonths,
+              subscriptionExpiresAt: confirmedNextBilling,
               amount: confirmData.amount ?? intentData.amount,
               currency: confirmData.currency || intentData.currency || 'USD',
               paymentMethod: 'card',
@@ -1265,16 +1684,17 @@ export const PricingModal: React.FC<PricingModalProps> = ({
               stripePaymentIntentId: confirmedPaymentIntentId || confirmedSetupIntentId,
               receiptUrl: confirmData.receiptUrl,
               createdAt: confirmData.order?.createdAt,
-              notes: `${ui.orderNoteCardPrefix}${formatCycleLabel(billingCycle, siteLanguage).toLowerCase()}.`
+              notes: `${ui.orderNoteCardPrefix}${formatCycleLabel(billingCycle, siteLanguage).toLowerCase()} (${formatPaidMonthsText(confirmedMonths, siteLanguage, billingCycle)}).`
             });
 
         setSuccessDetails({
           orderNumber: order.orderNumber,
           subscriptionId: confirmData.subscriptionId,
-          nextBillingDate: confirmData.nextBillingDate,
+          nextBillingDate: confirmedNextBilling,
           amount: order.amount,
           currencyLabel: order.currency,
           billingCycle,
+          monthsPaid: confirmedMonths,
           receiptUrl: confirmData.receiptUrl || order.receiptUrl,
           paymentMethodUsed: confirmData.cardBrand
             ? `${confirmData.cardBrand}${confirmData.cardLast4 ? ` •••• ${confirmData.cardLast4}` : ''}`
@@ -1293,76 +1713,6 @@ export const PricingModal: React.FC<PricingModalProps> = ({
         setIsProcessing(false);
       }
       return;
-    }
-
-    // 2. PERSONAL PIX PAYMENT (Direct Transfer -> Unique Ref Code + Proof -> Admin Approval)
-    if (!effectivePixKey) {
-      setPixError('Chave Pix ainda não configurada pela administração. Utilize pagamento por cartão ou contacte o suporte.');
-      return;
-    }
-    const payerClean = pixSenderName.trim() || user?.name?.trim() || user?.email?.split('@')[0] || '';
-    if (payerClean.length < 2) {
-      setPixError(ui.errPixName);
-      return;
-    }
-    const cleanTxRef = pixTxId.trim();
-
-    setIsProcessing(true);
-    try {
-      const generatedOrderId = `ord-${Date.now()}`;
-      const order = await createSaaSOrder({
-        id: generatedOrderId,
-        userId: user.id,
-        userName: payerClean,
-        userEmail: user.email,
-        plan: selectedPlan,
-        billingCycle,
-        amount: priceBRL,
-        currency: 'BRL',
-        paymentMethod: 'pix',
-        status: 'pending',
-        stripePaymentIntentId: pixRefCode,
-        notes: `Cód.Extrato: ${pixRefCode} | Pagador: ${payerClean} | ${formatCycleLabel(billingCycle, siteLanguage)}${
-          cleanTxRef ? ` | Ref/Hora: ${cleanTxRef}` : ''
-        }${pixReceiptFile ? ' | Comprovante anexado' : ''}`
-      });
-
-      let uploadedReceipt = false;
-      if (pixReceiptFile) {
-        try {
-          const uploadRes = await fetch(`/api/orders/${encodeURIComponent(order.id)}/receipt`, {
-            method: 'POST',
-            credentials: 'include',
-            headers: getPaymentAuthHeaders(),
-            body: JSON.stringify({
-              mimeType: pixReceiptFile.mimeType,
-              base64Data: pixReceiptFile.base64Data
-            })
-          });
-          uploadedReceipt = uploadRes.ok;
-        } catch {
-          // non-fatal; order still created with payer name & pixRefCode
-        }
-      }
-
-      setPixPendingDetails({
-        orderId: order.id,
-        orderNumber: order.orderNumber,
-        amountBRL: priceBRL,
-        billingCycle,
-        plan: selectedPlan,
-        pixKeyUsed: effectivePixKey,
-        pixKeyTypeLabel,
-        txId: cleanTxRef ? `${pixRefCode} · ${cleanTxRef}` : pixRefCode,
-        receiptUploaded: uploadedReceipt
-      });
-      showInfo(ui.toastPixRegTitle, ui.toastPixRegDesc);
-    } catch (err: any) {
-      const msg = err?.message || ui.errPixSave;
-      setPixError(msg);
-      showError(ui.errPixSaveTitle, msg);
-    } finally {
-      setIsProcessing(false);
     }
   };
 
@@ -1467,7 +1817,12 @@ export const PricingModal: React.FC<PricingModalProps> = ({
               <div className="flex items-center justify-between pb-2 border-b border-slate-200">
                 <span className="text-xs font-semibold text-slate-600">{ui.successCycleLabel}</span>
                 <span className="text-xs font-bold text-slate-900 uppercase">
-                  {formatCycleLabel(successDetails.billingCycle, siteLanguage)} ({getCycleDurationDays(successDetails.billingCycle)} {ui.daysWord})
+                  {formatCycleLabel(successDetails.billingCycle, siteLanguage)} ·{' '}
+                  {formatPaidMonthsText(
+                    successDetails.monthsPaid,
+                    siteLanguage,
+                    successDetails.billingCycle
+                  )}
                 </span>
               </div>
 
@@ -1548,7 +1903,11 @@ export const PricingModal: React.FC<PricingModalProps> = ({
             </div>
 
             <div className="space-y-2">
-              <h3 className="text-2xl font-black text-slate-900">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-bold uppercase tracking-wider">
+                <Clock className="w-3.5 h-3.5" />
+                <span>Status: Pendente · Aguardando Aprovação</span>
+              </span>
+              <h3 className="text-2xl font-black text-slate-900 pt-1">
                 {ui.pixPendingTitle}
               </h3>
               <p className="text-xs font-mono font-bold text-slate-500">
@@ -1558,46 +1917,86 @@ export const PricingModal: React.FC<PricingModalProps> = ({
 
             <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 max-w-lg mx-auto text-left space-y-3 text-xs">
               <div className="flex items-center justify-between pb-2 border-b border-slate-200">
+                <span className="font-semibold text-slate-600">E-mail para ativação:</span>
+                <span className="font-mono font-bold text-slate-900 truncate max-w-[230px]">
+                  {pixPendingDetails.accountEmail}
+                </span>
+              </div>
+              <div className="flex items-center justify-between pb-2 border-b border-slate-200">
                 <span className="font-semibold text-slate-600">{ui.pixPendingPlanLabel}</span>
                 <span className="font-bold text-slate-900">
                   {pixPendingDetails.plan === 'executive' ? shortPlanNames.executive : shortPlanNames.pro} ·{' '}
-                  {formatCycleLabel(pixPendingDetails.billingCycle, siteLanguage)}
+                  {formatCycleLabel(pixPendingDetails.billingCycle, siteLanguage)} (
+                  {formatPaidMonthsText(
+                    pixPendingDetails.monthsPaid,
+                    siteLanguage,
+                    pixPendingDetails.billingCycle
+                  )}
+                  )
                 </span>
               </div>
               <div className="flex items-center justify-between pb-2 border-b border-slate-200">
                 <span className="font-semibold text-slate-600">{ui.pixPendingAmountLabel}</span>
                 <span className="font-black font-mono text-teal-700">
-                  R$ {pixPendingDetails.amountBRL.toFixed(2)} BRL
+                  {pixPendingDetails.currencyLabel === 'BRL'
+                    ? `R$ ${Number(pixPendingDetails.amount).toFixed(2)} BRL`
+                    : `$${pixPendingDetails.amount} ${pixPendingDetails.currencyLabel}`}
                 </span>
               </div>
               <div className="flex items-center justify-between pb-2 border-b border-slate-200">
-                <span className="font-semibold text-slate-600">{ui.pixPendingKeyPrefix}{pixPendingDetails.pixKeyTypeLabel}):</span>
+                <span className="font-semibold text-slate-600">{pixPendingDetails.destinationLabel}</span>
                 <span className="font-mono font-semibold text-slate-800 truncate max-w-[230px]">
-                  {pixPendingDetails.pixKeyUsed}
+                  {pixPendingDetails.destinationValue}
                 </span>
               </div>
+              {pixPendingDetails.beneficiaryName && (
+                <div className="flex items-center justify-between pb-2 border-b border-slate-200">
+                  <span className="font-semibold text-slate-600">Titular / Beneficiário:</span>
+                  <span className="font-bold text-slate-900 truncate max-w-[230px]">
+                    {pixPendingDetails.beneficiaryName}
+                  </span>
+                </div>
+              )}
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-slate-600">{ui.pixPendingTxLabel}</span>
                 <span className="font-mono font-bold text-slate-900">{pixPendingDetails.txId}</span>
               </div>
             </div>
 
-            <p className="text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
-              {ui.pixPendingBody}{' '}
-              <span className="font-semibold text-teal-700">
-                Esta tela atualiza automaticamente em segundos assim que for aprovado.
-              </span>
-            </p>
+            <div className="max-w-lg mx-auto p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950 space-y-1.5">
+              <p className="font-bold">
+                {pixPendingDetails.forwardedToSupport
+                  ? 'Comprovativo também registado no Chat de Suporte para o Administrador baixar e conferir.'
+                  : pixPendingDetails.activationHours || effectivePixActivationHours}
+              </p>
+              <p className="text-[11px] text-amber-800">
+                Pagamentos por Pix, Multicaixa Express ou IBAN <strong>não ativam automaticamente</strong>. Assim que confirmarmos o depósito no extrato e clicarmos em <strong>Aprovar</strong>, o acesso será liberado para <strong>{pixPendingDetails.accountEmail}</strong>.
+              </p>
+            </div>
 
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+            <div className="flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3 pt-2">
               <button
                 type="button"
                 onClick={handleCheckPixActivationNow}
                 disabled={isCheckingPixApproval}
-                className="w-full sm:w-auto px-7 py-3 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-md transition-all flex items-center justify-center gap-2"
+                className="w-full sm:w-auto px-6 py-3 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-md transition-all flex items-center justify-center gap-2"
               >
                 <RefreshCw className={`w-4 h-4 ${isCheckingPixApproval ? 'animate-spin' : ''}`} />
                 <span>{isCheckingPixApproval ? ui.pixCheckingBtn : ui.pixCheckNowBtn}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  handleOpenSupportForProof(
+                    pixPendingDetails.paymentMethod,
+                    pixPendingDetails.orderNumber
+                  )
+                }
+                className="w-full sm:w-auto px-6 py-3 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl shadow-md transition-all flex items-center justify-center gap-2"
+              >
+                <MessageCircle className="w-4 h-4 text-amber-400" />
+                <span>Abrir Chat do Suporte</span>
               </button>
 
               <button
@@ -1615,6 +2014,70 @@ export const PricingModal: React.FC<PricingModalProps> = ({
         ) : (
           /* View 3: Plan Selection & Payment Checkout */
           <div className="p-5 sm:p-6 space-y-6">
+            {pendingHostedReturn && !upgradeSuccess && (
+              <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-emerald-950 shadow-xs">
+                <div className="space-y-1 text-xs">
+                  <div className="flex items-center gap-2 font-black text-emerald-900">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>Pagamento Stripe concluído — pronto para ativar</span>
+                  </div>
+                  <p className="text-[11px] text-emerald-900 leading-snug">
+                    {!(user?.id || auth.currentUser)
+                      ? 'Entre ou crie uma conta com o mesmo e-mail usado no pagamento Stripe para desbloquear o seu plano imediatamente.'
+                      : hostedReturnError || 'Clique para confirmar e liberar os recursos do seu plano na conta.'}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {!(user?.id || auth.currentUser) && onRequireAuth ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onRequireAuth(
+                            'Entre com o e-mail usado no pagamento Stripe para ativar o plano.',
+                            'login',
+                            { plan: pendingHostedReturn.plan, cycle: pendingHostedReturn.cycle }
+                          )
+                        }
+                        className="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl transition-colors"
+                      >
+                        Entrar e Ativar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onRequireAuth(
+                            'Crie sua conta com o e-mail usado no pagamento Stripe para ativar o plano.',
+                            'register',
+                            { plan: pendingHostedReturn.plan, cycle: pendingHostedReturn.cycle }
+                          )
+                        }
+                        className="px-3 py-2 bg-white border border-emerald-300 hover:bg-emerald-100 text-emerald-900 font-bold text-xs rounded-xl transition-colors"
+                      >
+                        Criar Conta
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={isProcessing}
+                      onClick={() =>
+                        void handleHostedReturnVerification(
+                          pendingHostedReturn.sessionId,
+                          pendingHostedReturn.plan,
+                          pendingHostedReturn.cycle
+                        )
+                      }
+                      className="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-bold text-xs rounded-xl transition-colors inline-flex items-center gap-1.5"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${isProcessing ? 'animate-spin' : ''}`} />
+                      <span>Verificar e Ativar Plano</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
             {promptMessage && !upgradeSuccess && (
               <div className="p-4 bg-gradient-to-r from-amber-500/15 via-amber-500/10 to-amber-50 border border-amber-300 rounded-2xl flex items-start gap-3.5 text-amber-950 shadow-xs animate-in fade-in duration-200">
                 <div className="w-10 h-10 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center shrink-0 mt-0.5 shadow-xs font-black">
@@ -1737,7 +2200,8 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                           </span>
                         )}
                         <span className="text-[10px] text-slate-400">
-                          {ui.accessDaysPrefix}{cycleMeta.durationDays}{ui.accessDaysSuffix}
+                          {ui.accessDaysPrefix}
+                          {formatPaidMonthsText(cycleMeta.months, siteLanguage, billingCycle)}
                         </span>
                       </div>
 
@@ -1800,8 +2264,8 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                     </span>
                     <span className="text-[11px] text-slate-500 block font-medium">
                       {paymentMethod === 'pix'
-                        ? `${ui.pixEquivPrefix}${finalPriceUSD}${ui.pixEquivPlanPrefix}${localizedCycle.label})`
-                        : `${ui.cardEquivPrefix}${priceBRL.toFixed(2)}${ui.cardEquivCyclePrefix}${localizedCycle.label} (${cycleMeta.durationDays} ${ui.daysWord})`}
+                        ? `${ui.pixEquivPrefix}${finalPriceUSD}${ui.pixEquivPlanPrefix}${localizedCycle.label} · ${formatPaidMonthsText(cycleMeta.months, siteLanguage, billingCycle)})`
+                        : `${ui.cardEquivPrefix}${priceBRL.toFixed(2)}${ui.cardEquivCyclePrefix}${localizedCycle.label} (${formatPaidMonthsText(cycleMeta.months, siteLanguage, billingCycle)})`}
                     </span>
                   </div>
                 </div>
@@ -1903,11 +2367,14 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                     {ui.paymentMethodLabel}
                   </label>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {/* Card */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {/* Card (Stripe Link — Only Automatic Activation) */}
                     <button
                       type="button"
-                      onClick={() => setPaymentMethod('stripe')}
+                      onClick={() => {
+                        setPaymentMethod('stripe');
+                        setPixError(null);
+                      }}
                       className={`p-3.5 rounded-2xl border text-left transition-all relative ${
                         paymentMethod === 'stripe' || paymentMethod === 'card'
                           ? 'border-slate-900 bg-white ring-2 ring-slate-900/15 shadow-md'
@@ -1916,18 +2383,48 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                     >
                       <div className="flex items-center justify-between mb-1">
                         <CreditCard className="w-4 h-4 text-slate-800" />
-                        <span className="text-[9px] font-bold uppercase bg-slate-100 text-slate-700 px-1.5 py-0.2 rounded font-mono">
-                          {ui.cardOptionBadge}
+                        <span className="text-[9px] font-bold uppercase bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-mono">
+                          Ativação Automática
                         </span>
                       </div>
                       <div className="font-bold text-xs text-slate-900">{ui.cardOptionTitle}</div>
-                      <div className="text-[10px] text-slate-500">{ui.cardOptionSub}</div>
+                      <div className="text-[10px] text-slate-500">Link Stripe &amp; Cartão na hora</div>
+                    </button>
+
+                    {/* Multicaixa Express / IBAN */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPaymentMethod('multicaixa');
+                        setPixError(null);
+                        setCardError(null);
+                      }}
+                      className={`p-3.5 rounded-2xl border text-left transition-all relative ${
+                        paymentMethod === 'multicaixa' || paymentMethod === 'transfer'
+                          ? 'border-amber-600 bg-white ring-2 ring-amber-500/30 shadow-md'
+                          : 'border-slate-200 bg-white/70 hover:bg-white'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between mb-1">
+                        <Landmark className="w-4 h-4 text-amber-700" />
+                        <span className="text-[9px] font-bold uppercase bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded font-mono">
+                          Comprovativo Suporte
+                        </span>
+                      </div>
+                      <div className="font-bold text-xs text-slate-900">Multicaixa Express / IBAN</div>
+                      <div className="text-[10px] text-amber-800 font-semibold">
+                        IBAN · Agostinho do Rosario
+                      </div>
                     </button>
 
                     {/* Pix */}
                     <button
                       type="button"
-                      onClick={() => setPaymentMethod('pix')}
+                      onClick={() => {
+                        setPaymentMethod('pix');
+                        setPixError(null);
+                        setCardError(null);
+                      }}
                       className={`p-3.5 rounded-2xl border text-left transition-all relative ${
                         paymentMethod === 'pix'
                           ? 'border-teal-600 bg-white ring-2 ring-teal-600/30 shadow-md'
@@ -1936,13 +2433,13 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                     >
                       <div className="flex items-center justify-between mb-1">
                         <QrCode className="w-4 h-4 text-teal-600" />
-                        <span className="text-[9px] font-bold uppercase bg-teal-50 text-teal-700 px-1.5 py-0.2 rounded font-mono">
-                          {ui.pixOptionBadge}
+                        <span className="text-[9px] font-bold uppercase bg-teal-50 text-teal-700 px-1.5 py-0.5 rounded font-mono">
+                          Comprovativo Suporte
                         </span>
                       </div>
                       <div className="font-bold text-xs text-slate-900">{ui.pixOptionTitle}</div>
-                      <div className="text-[10px] text-teal-600 font-semibold">
-                        {ui.pixOptionSubPrefix}{pixKeyTypeLabel}{ui.pixOptionSubSuffix}
+                      <div className="text-[10px] text-teal-700 font-semibold">
+                        Enviar comprovativo no Suporte
                       </div>
                     </button>
                   </div>
@@ -1961,25 +2458,25 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                         <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg text-[10px] font-bold">
                           <button
                             type="button"
-                            onClick={() => setCardFlowMode('embedded')}
-                            className={`px-2 py-1 rounded-md transition-colors ${
-                              cardFlowMode === 'embedded'
-                                ? 'bg-white text-slate-900 shadow-2xs'
-                                : 'text-slate-500 hover:text-slate-800'
-                            }`}
-                          >
-                            {ui.cardModeEmbedded}
-                          </button>
-                          <button
-                            type="button"
                             onClick={() => setCardFlowMode('checkout')}
-                            className={`px-2 py-1 rounded-md transition-colors ${
+                            className={`px-2.5 py-1 rounded-md transition-colors ${
                               cardFlowMode === 'checkout'
                                 ? 'bg-white text-slate-900 shadow-2xs'
                                 : 'text-slate-500 hover:text-slate-800'
                             }`}
                           >
                             {ui.cardModeCheckout}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setCardFlowMode('embedded')}
+                            className={`px-2.5 py-1 rounded-md transition-colors ${
+                              cardFlowMode === 'embedded'
+                                ? 'bg-white text-slate-900 shadow-2xs'
+                                : 'text-slate-500 hover:text-slate-800'
+                            }`}
+                          >
+                            {ui.cardModeEmbedded}
                           </button>
                         </div>
                       </div>
@@ -2110,27 +2607,324 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                           </button>
                         </div>
                       ) : (
-                        <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 text-center space-y-2.5">
-                          <CreditCard className="w-8 h-8 text-slate-700 mx-auto" />
-                          <div>
-                            <h4 className="text-xs font-bold text-slate-900">
-                              {ui.hostedRedirectTitle}
-                            </h4>
-                            <p className="text-[11px] text-slate-500 max-w-sm mx-auto mt-0.5">
-                              {ui.hostedRedirectDesc}
-                            </p>
+                        <div className="space-y-3">
+                          <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 text-center space-y-2.5">
+                            <CreditCard className="w-8 h-8 text-slate-700 mx-auto" />
+                            <div>
+                              <h4 className="text-xs font-bold text-slate-900">
+                                {ui.hostedRedirectTitle}
+                              </h4>
+                              <p className="text-[11px] text-slate-600 max-w-md mx-auto mt-1">
+                                {ui.hostedRedirectDesc}
+                              </p>
+                            </div>
+                            <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1 text-[10px] font-semibold text-slate-600">
+                              <span className="px-2 py-0.5 rounded bg-white border border-slate-200">Cartão Crédito/Débito</span>
+                              <span className="px-2 py-0.5 rounded bg-white border border-slate-200">Apple Pay / Google Pay</span>
+                              <span className="px-2 py-0.5 rounded bg-white border border-slate-200">Link Stripe</span>
+                              <span className="px-2 py-0.5 rounded bg-white border border-slate-200">PCI-DSS Certificado</span>
+                            </div>
                           </div>
+
+                          {activeStripePaymentLinkHref && appliedDiscount === 0 && (
+                            <div className="p-3.5 bg-indigo-50/60 border border-indigo-200 rounded-xl space-y-2.5">
+                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                <div className="space-y-0.5">
+                                  <span className="text-[11px] font-bold text-indigo-950 block">
+                                    Atalho: Payment Link Direto Stripe
+                                  </span>
+                                  <span className="text-[10.5px] text-indigo-900/80 block">
+                                    Link compartilhável oficial da Stripe — pague na hora ou escaneie o QR Code no telemóvel.
+                                  </span>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                                  <a
+                                    href={activeStripePaymentLinkHref}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition-colors"
+                                  >
+                                    <span>Abrir Payment Link</span>
+                                    <ExternalLink className="w-3 h-3" />
+                                  </a>
+                                  <button
+                                    type="button"
+                                    onClick={() => setShowPaymentLinkQr((prev) => !prev)}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-indigo-200 hover:bg-indigo-50 text-indigo-900 text-[11px] font-semibold transition-colors"
+                                  >
+                                    <QrCode className="w-3.5 h-3.5" />
+                                    <span>{showPaymentLinkQr ? 'Ocultar QR' : 'QR Code'}</span>
+                                  </button>
+                                </div>
+                              </div>
+
+                              {showPaymentLinkQr && paymentLinkQrDataUrl && (
+                                <div className="pt-2 border-t border-indigo-200/70 flex flex-col sm:flex-row items-center gap-3">
+                                  <img
+                                    src={paymentLinkQrDataUrl}
+                                    alt="QR Code Payment Link Stripe"
+                                    className="w-28 h-28 rounded-lg border border-indigo-200 bg-white p-1"
+                                  />
+                                  <p className="text-[11px] text-indigo-900 leading-relaxed text-center sm:text-left">
+                                    Aponte a câmara do seu telemóvel para abrir a página hospedada pela Stripe com Apple Pay, Google Pay ou cartão salvo.
+                                  </p>
+                                </div>
+                              )}
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>
                   )}
 
-                  {/* 2. PIX PAYMENT CONTAINER (Personal Account Pix with Automatic Statement ID) */}
+                  {/* 2. MULTICAIXA EXPRESS / TRANSFERÊNCIA IBAN CONTAINER */}
+                  {(paymentMethod === 'multicaixa' || paymentMethod === 'transfer') && (
+                    <div
+                      onPaste={handlePastePixReceipt}
+                      className="mt-3 p-4 sm:p-5 bg-white border border-amber-200 rounded-2xl shadow-xs space-y-4 animate-in fade-in duration-200"
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-amber-100 pb-3">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700 shadow-2xs shrink-0">
+                            <Landmark className="w-5 h-5" />
+                          </div>
+                          <div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-xs font-bold text-slate-900">
+                                1. Transferência por Multicaixa Express ou IBAN
+                              </span>
+                              <span className="text-[9px] font-bold bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded font-mono uppercase">
+                                Ativação Manual
+                              </span>
+                            </div>
+                            <span className="text-[11px] text-slate-500 block">
+                              Faça a transferência para o IBAN abaixo e envie o comprovativo (PDF ou foto com menos de 2 MB) no Suporte.
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="bg-amber-50/80 px-3 py-1.5 rounded-xl border border-amber-200 text-left sm:text-right self-start sm:self-auto shrink-0">
+                          <span className="text-[10px] text-amber-800 font-bold block uppercase tracking-wider">
+                            Valor do Plano
+                          </span>
+                          <span className="text-sm font-black text-slate-950 font-mono tabular-nums">
+                            {currency === 'BRL' ? `R$ ${priceBRL.toFixed(2)} BRL` : `$${finalPriceUSD} USD`}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Official IBAN & Beneficiary Box */}
+                      <div className="p-4 rounded-2xl bg-slate-900 text-white space-y-3">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div>
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400 block">
+                              IBAN Oficial para Transferência / Multicaixa Express
+                            </span>
+                            <p className="text-base sm:text-lg font-black font-mono tracking-wide text-white select-all mt-0.5">
+                              {effectiveIban}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={handleCopyIban}
+                            className={`px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shrink-0 transition-colors ${
+                              copiedIban
+                                ? 'bg-emerald-500 text-white'
+                                : 'bg-amber-400 hover:bg-amber-300 text-slate-950'
+                            }`}
+                          >
+                            {copiedIban ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                            <span>{copiedIban ? 'IBAN Copiado!' : 'Copiar IBAN'}</span>
+                          </button>
+                        </div>
+
+                        <div className="pt-2.5 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <div>
+                            <span className="text-[10px] text-slate-400 uppercase block">Titular / Beneficiário</span>
+                            <strong className="text-sm text-white">{effectiveIbanBeneficiary}</strong>
+                          </div>
+                          <div className="text-right">
+                            <span className="text-[10px] text-slate-400 uppercase block">Referência sugerida</span>
+                            <span className="font-mono font-bold text-amber-300">{pixRefCode}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-950 flex items-start gap-2">
+                        <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                        <span>
+                          <strong>Importante:</strong> Apenas o pagamento com <strong>Cartão (Link da Stripe)</strong> ativa automaticamente. No Multicaixa Express / IBAN, envie o comprovativo no Suporte (PDF ou foto com menos de 2 MB) para conferência e ativação pelo Administrador.
+                        </span>
+                      </div>
+
+                      {/* Proof Submission Form + Direct Support Button */}
+                      <div className="p-4 bg-slate-50/80 border border-slate-200 rounded-2xl space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                            <FileCheck2 className="w-4 h-4 text-amber-700" />
+                            <span>2. Enviar Comprovativo no Suporte (PDF ou foto &lt; 2 MB)</span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenSupportForProof('multicaixa')}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold transition-colors"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5 text-amber-400" />
+                            <span>Abrir Chat do Suporte</span>
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <div className="space-y-0.5">
+                            <label className="text-[10.5px] font-bold text-slate-700 flex items-center gap-1">
+                              <Mail className="w-3 h-3 text-slate-500" />
+                              <span>E-mail cadastrado no site *</span>
+                            </label>
+                            <input
+                              type="email"
+                              required
+                              value={pixAccountEmail}
+                              onChange={(e) => {
+                                setPixAccountEmail(e.target.value);
+                                setPixError(null);
+                              }}
+                              placeholder="seu@email.com"
+                              className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-medium text-slate-800"
+                            />
+                          </div>
+
+                          <div className="space-y-0.5">
+                            <label className="text-[10.5px] font-bold text-slate-700">
+                              Plano escolhido *
+                            </label>
+                            <div className="grid grid-cols-2 gap-1.5">
+                              <select
+                                value={selectedPlan === 'executive' ? 'executive' : 'pro'}
+                                onChange={(e) => {
+                                  setSelectedPlan(e.target.value as SubscriptionPlan);
+                                  setPixError(null);
+                                }}
+                                className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-800"
+                              >
+                                <option value="pro">{shortPlanNames.pro}</option>
+                                <option value="executive">{shortPlanNames.executive}</option>
+                              </select>
+                              <select
+                                value={billingCycle}
+                                onChange={(e) => {
+                                  setBillingCycle(e.target.value as BillingCycle);
+                                  setPixError(null);
+                                }}
+                                className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-700"
+                              >
+                                {BILLING_CYCLES.map((cy) => (
+                                  <option key={cy} value={cy}>
+                                    {formatCycleLabel(cy, siteLanguage)}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          </div>
+
+                          <div className="space-y-0.5">
+                            <label className="text-[10.5px] font-bold text-slate-700">
+                              Nome do titular que transferiu *
+                            </label>
+                            <input
+                              type="text"
+                              value={pixSenderName}
+                              onChange={(e) => {
+                                setPixSenderName(e.target.value);
+                                setPixError(null);
+                              }}
+                              placeholder="Nome completo"
+                              className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-medium text-slate-800"
+                            />
+                          </div>
+
+                          <div className="space-y-0.5">
+                            <label className="text-[10.5px] font-bold text-slate-700">
+                              N.º de transação / Hora <span className="font-normal text-slate-400">(opcional)</span>
+                            </label>
+                            <input
+                              type="text"
+                              value={pixTxId}
+                              onChange={(e) => {
+                                setPixTxId(e.target.value);
+                                setPixError(null);
+                              }}
+                              placeholder="Ex: Ref. Multicaixa ou hora"
+                              className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-mono text-slate-800"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                          <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-dashed border-amber-500 bg-white hover:bg-amber-50/40 text-xs font-semibold text-slate-700 cursor-pointer transition-colors">
+                            {pixReceiptFile ? (
+                              <>
+                                <FileCheck2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                                <span className="truncate max-w-[240px] text-emerald-800">
+                                  {pixReceiptFile.name}
+                                </span>
+                              </>
+                            ) : (
+                              <>
+                                <Upload className="w-4 h-4 text-amber-700 shrink-0" />
+                                <span>Anexar comprovativo (PDF ou Foto &lt; 2 MB) *</span>
+                              </>
+                            )}
+                            <input
+                              type="file"
+                              accept=".pdf,application/pdf,image/png,image/jpeg,image/webp"
+                              onChange={handleSelectPixReceiptFile}
+                              className="hidden"
+                            />
+                          </label>
+
+                          {pixReceiptFile && (
+                            <button
+                              type="button"
+                              onClick={() => setPixReceiptFile(null)}
+                              className="text-[11px] text-rose-600 hover:text-rose-800 font-semibold"
+                            >
+                              Remover anexo
+                            </button>
+                          )}
+                        </div>
+
+                        {pixReceiptFile && (
+                          <div className="flex items-center gap-2.5 pt-1">
+                            {pixReceiptFile.mimeType.startsWith('image/') && (
+                              <img
+                                src={pixReceiptFile.base64Data}
+                                alt="Pré-visualização do comprovativo"
+                                className="w-12 h-12 rounded-lg object-cover border border-slate-200 bg-white"
+                              />
+                            )}
+                            <span className="text-[11px] text-emerald-700 font-semibold">
+                              Comprovativo pronto! Ao enviar, será registado no pedido pendente e encaminhado ao Suporte para o Admin baixar e aprovar.
+                            </span>
+                          </div>
+                        )}
+                      </div>
+
+                      {pixError && (
+                        <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-xl flex items-center gap-2 text-rose-700 text-xs">
+                          <AlertCircle className="w-4 h-4 shrink-0" />
+                          <span>{pixError}</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* 3. PIX PAYMENT CONTAINER (Display Valor + Chave Pix + QR Code Estático + Proof Form + Support Chat) */}
                   {paymentMethod === 'pix' && (
                     <div
                       onPaste={handlePastePixReceipt}
                       className="mt-3 p-4 sm:p-5 bg-white border border-teal-200 rounded-2xl shadow-xs space-y-4 animate-in fade-in duration-200"
                     >
+                      {/* Step 1 Header: Exact Value + ID + Key Type */}
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-teal-100 pb-3">
                         <div className="flex items-center gap-2.5">
                           <div className="w-9 h-9 rounded-xl bg-teal-50 border border-teal-200 flex items-center justify-center text-teal-600 shadow-2xs shrink-0">
@@ -2138,26 +2932,26 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                           </div>
                           <div>
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="text-xs font-bold text-slate-900">{ui.pixHeaderTitle}</span>
+                              <span className="text-xs font-bold text-slate-900">1. Dados do Pix para Pagamento</span>
                               <span className="text-[9px] font-bold bg-teal-100 text-teal-800 px-1.5 py-0.5 rounded font-mono uppercase">
                                 {pixKeyTypeLabel}
                               </span>
                               <span
                                 className="text-[10px] font-mono font-bold bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded border border-slate-200"
-                                title="Código incluído automaticamente para identificar o seu pagamento no extrato"
+                                title="Código incluído para identificar o seu pagamento no extrato"
                               >
                                 ID: {pixRefCode}
                               </span>
                             </div>
                             <span className="text-[11px] text-slate-500 block">
-                              Escolha Copia e Cola, QR Code ou Chave Pix. Simples e rápido em qualquer banco.
+                              Escaneie o QR Code ou copie a Chave Pix. Depois anexe o comprovativo (PDF ou foto &lt; 2 MB) ou envie no Suporte.
                             </span>
                           </div>
                         </div>
 
                         <div className="bg-teal-50/80 px-3 py-1.5 rounded-xl border border-teal-200 text-left sm:text-right self-start sm:self-auto shrink-0">
                           <span className="text-[10px] text-teal-700 font-bold block uppercase tracking-wider">
-                            {ui.pixTotalLabel}
+                            Valor Exato a Pagar
                           </span>
                           <span className="text-sm font-black text-teal-950 font-mono tabular-nums">
                             R$ {priceBRL.toFixed(2)} BRL{' '}
@@ -2167,207 +2961,265 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                       </div>
 
                       {!effectivePixKey ? (
-                        <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl text-xs text-amber-900 space-y-1.5">
+                        <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl text-xs text-amber-900 space-y-2">
                           <div className="font-bold flex items-center gap-1.5">
                             <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
                             <span>Pagamento via Pix temporariamente indisponível</span>
                           </div>
                           <p className="text-[11px] text-amber-800">
-                            Nenhuma chave Pix oficial está configurada no painel administrativo no momento. Selecione <strong>Cartão de Crédito/Débito</strong> acima ou solicite ativação no suporte.
+                            Nenhuma chave Pix oficial está configurada no painel administrativo no momento. Selecione <strong>Cartão (Stripe)</strong>, <strong>Multicaixa Express / IBAN</strong> ou fale com o Suporte.
                           </p>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenSupportForProof('pix')}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold transition-colors"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5 text-amber-400" />
+                            <span>Abrir Chat do Suporte</span>
+                          </button>
                         </div>
                       ) : (
                       <div className="space-y-4">
-                        {/* Payment Format Switcher */}
-                        <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
-                          <button
-                            type="button"
-                            onClick={() => setPixPayTab('copiacola')}
-                            className={`flex-1 min-w-[120px] py-2 px-3 rounded-lg text-[11px] font-bold transition-all flex items-center justify-center gap-1.5 whitespace-nowrap ${
-                              pixPayTab === 'copiacola'
-                                ? 'bg-white text-teal-900 shadow-2xs ring-1 ring-teal-200'
-                                : 'text-slate-600 hover:text-slate-900'
-                            }`}
-                          >
-                            <Copy className="w-3.5 h-3.5 text-teal-600" />
-                            <span>Copia e Cola</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setPixPayTab('qrcode')}
-                            className={`flex-1 min-w-[100px] py-2 px-3 rounded-lg text-[11px] font-bold transition-all flex items-center justify-center gap-1.5 whitespace-nowrap ${
-                              pixPayTab === 'qrcode'
-                                ? 'bg-white text-teal-900 shadow-2xs ring-1 ring-teal-200'
-                                : 'text-slate-600 hover:text-slate-900'
-                            }`}
-                          >
-                            <QrCode className="w-3.5 h-3.5 text-teal-600" />
-                            <span>QR Code</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setPixPayTab('chave')}
-                            className={`flex-1 min-w-[110px] py-2 px-3 rounded-lg text-[11px] font-bold transition-all flex items-center justify-center gap-1.5 whitespace-nowrap ${
-                              pixPayTab === 'chave'
-                                ? 'bg-white text-teal-900 shadow-2xs ring-1 ring-teal-200'
-                                : 'text-slate-600 hover:text-slate-900'
-                            }`}
-                          >
-                            <KeyRound className="w-3.5 h-3.5 text-teal-600" />
-                            <span>Chave Pix</span>
-                          </button>
+                        {/* Visible Activation Window & Anti-Fraud Identification Tip */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
+                          <div className="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200 text-amber-950 flex items-start gap-2">
+                            <Clock className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                            <div>
+                              <strong className="block text-amber-950">Ativação manual via Suporte</strong>
+                              <span className="text-amber-900 leading-snug block">
+                                Pix não ativa automaticamente (apenas Cartão / Stripe). {effectivePixActivationHours}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="p-2.5 rounded-xl bg-teal-50/60 border border-teal-200 text-teal-950 flex items-start gap-2">
+                            <Info className="w-4 h-4 text-teal-700 shrink-0 mt-0.5" />
+                            <div>
+                              <strong className="block text-teal-950">Identifique seu pagamento no Pix</strong>
+                              <span className="text-teal-900 leading-snug block">
+                                Coloque seu <strong>e-mail</strong> ou o código <strong className="font-mono">{pixRefCode}</strong> na descrição do Pix para agilizar a conferência no extrato.
+                              </span>
+                            </div>
+                          </div>
                         </div>
 
-                        {/* TAB 1: PIX COPIA E COLA (Clean 1-click button — giant code hidden by default!) */}
-                        {pixPayTab === 'copiacola' && (
-                          <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
-                            <div className="space-y-0.5">
-                              <p className="text-xs font-bold text-slate-900">
-                                Ideal para celular ou apps sem leitor de QR Code
-                              </p>
-                              <p className="text-[11px] text-slate-600">
-                                No app do banco, vá em <strong>Pix &gt; Pix Copia e Cola</strong> e cole. O valor (<strong>R$ {priceBRL.toFixed(2)}</strong>) e o código identificador (<strong>{pixRefCode}</strong>) já vão preenchidos.
-                              </p>
-                            </div>
-
-                            <button
-                              type="button"
-                              onClick={handleCopyPixPayload}
-                              className={`w-full py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 shadow-xs ${
-                                copiedPixPayload
-                                  ? 'bg-emerald-600 text-white'
-                                  : 'bg-teal-600 hover:bg-teal-700 text-white'
-                              }`}
-                            >
-                              {copiedPixPayload ? (
-                                <>
-                                  <Check className="w-4 h-4" />
-                                  <span>Código Copiado! Agora cole no app do seu banco</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Copy className="w-4 h-4" />
-                                  <span>Copiar Pix Copia e Cola (R$ {priceBRL.toFixed(2)})</span>
-                                </>
-                              )}
-                            </button>
-
-                            <div className="flex items-center justify-between text-[11px] text-slate-500 pt-0.5">
-                              <span>
-                                Beneficiário: <strong className="text-slate-700">{effectivePixBeneficiary}</strong>
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => setShowRawPixCode((prev) => !prev)}
-                                className="text-teal-700 hover:text-teal-900 font-semibold underline"
-                              >
-                                {showRawPixCode ? 'Ocultar código' : 'Ver código completo'}
-                              </button>
-                            </div>
-
-                            {showRawPixCode && (
-                              <input
-                                type="text"
-                                readOnly
-                                value={pixBRCode}
-                                onClick={handleCopyPixPayload}
-                                className="w-full bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-[10.5px] font-mono text-slate-600 truncate cursor-pointer"
-                              />
-                            )}
-                          </div>
-                        )}
-
-                        {/* TAB 2: QR CODE */}
-                        {pixPayTab === 'qrcode' && (
-                          <div className="flex flex-col items-center justify-center bg-slate-50 p-4 rounded-2xl border border-slate-200">
-                            <div className="relative p-2 bg-white rounded-xl shadow-xs border border-slate-200">
-                              {pixQrDataUrl ? (
+                        {/* Unified Pix Details: QR Code (left) + Chave Pix with Copiar Chave & Copia e Cola (right) */}
+                        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
+                          {/* QR Code Static Box */}
+                          <div className="md:col-span-5 flex flex-col items-center justify-center bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+                              {effectivePixStaticQrImage ? 'QR Code Estático do Banco' : 'QR Code Pix'}
+                            </span>
+                            <div className="p-2 bg-white rounded-xl shadow-xs border border-slate-200">
+                              {effectivePixStaticQrImage ? (
+                                <img
+                                  src={effectivePixStaticQrImage}
+                                  alt="QR Code Pix Estático"
+                                  className="w-40 h-40 object-contain rounded-lg"
+                                />
+                              ) : pixQrDataUrl ? (
                                 <img
                                   src={pixQrDataUrl}
                                   alt="QR Code Pix"
-                                  className="w-44 h-44 sm:w-48 sm:h-48 object-contain rounded-lg"
+                                  className="w-40 h-40 object-contain rounded-lg"
                                 />
                               ) : (
-                                <div className="w-44 h-44 sm:w-48 sm:h-48 flex items-center justify-center text-xs text-slate-400">
+                                <div className="w-40 h-40 flex items-center justify-center text-xs text-slate-400">
                                   {ui.pixQrLoading}
                                 </div>
                               )}
                             </div>
-                            <div className="mt-2.5 text-center">
-                              <span className="text-[11px] font-bold text-slate-800 flex items-center justify-center gap-1.5">
-                                <Smartphone className="w-3.5 h-3.5 text-teal-600" />
-                                {ui.pixScanHint}
-                              </span>
-                              <span className="text-[10px] text-slate-500 block mt-0.5">
-                                {ui.pixBeneficiaryPrefix}{effectivePixBeneficiary} · R$ {priceBRL.toFixed(2)} · ID {pixRefCode}
-                              </span>
-                            </div>
+                            <span className="text-[10.5px] font-bold text-slate-800 flex items-center gap-1 mt-2 text-center">
+                              <Smartphone className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+                              <span>{ui.pixScanHint}</span>
+                            </span>
+                            <span className="text-[10px] text-slate-500 mt-0.5 text-center">
+                              {effectivePixBeneficiary} · <strong className="text-teal-800">R$ {priceBRL.toFixed(2)}</strong>
+                            </span>
                           </div>
-                        )}
 
-                        {/* TAB 3: DIRECT SHORT PIX KEY (for older apps / manual transfer) */}
-                        {pixPayTab === 'chave' && (
-                          <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-2.5">
-                            <div className="flex items-center justify-between text-[11px]">
-                              <span className="font-bold text-slate-800">
-                                {ui.pixKeyFieldPrefix}{pixKeyTypeLabel}):
-                              </span>
-                              <span className="text-[10px] text-teal-700 font-bold uppercase tracking-wider">
-                                {ui.pixOfficialAccount}
-                              </span>
+                          {/* Chave Pix + Copiar Chave + Pix Copia e Cola */}
+                          <div className="md:col-span-7 flex flex-col justify-between gap-3 bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
+                            {/* Chave Pix Direta + Botão Copiar Chave */}
+                            <div className="space-y-1.5">
+                              <div className="flex items-center justify-between text-[11px]">
+                                <span className="font-bold text-slate-800 flex items-center gap-1.5">
+                                  <KeyRound className="w-3.5 h-3.5 text-teal-600" />
+                                  <span>Chave Pix ({pixKeyTypeLabel})</span>
+                                </span>
+                                <span className="text-[10px] text-teal-700 font-bold uppercase tracking-wider">
+                                  {ui.pixOfficialAccount}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <div className="flex-1 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-900 truncate select-all">
+                                  {effectivePixKey}
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={handleCopyPixKey}
+                                  className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${
+                                    copiedPixKey
+                                      ? 'bg-emerald-600 text-white'
+                                      : 'bg-teal-600 hover:bg-teal-700 text-white'
+                                  }`}
+                                >
+                                  {copiedPixKey ? (
+                                    <>
+                                      <Check className="w-3.5 h-3.5" />
+                                      <span>{ui.pixKeyCopied}</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Copy className="w-3.5 h-3.5" />
+                                      <span>Copiar Chave</span>
+                                    </>
+                                  )}
+                                </button>
+                              </div>
                             </div>
-                            <div className="flex items-center gap-2">
-                              <div className="flex-1 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-900 truncate select-all">
-                                {effectivePixKey}
+
+                            {/* Pix Copia e Cola */}
+                            <div className="space-y-1.5 pt-2 border-t border-slate-200">
+                              <div className="flex items-center justify-between text-[11px]">
+                                <span className="font-bold text-slate-700">Ou use o Pix Copia e Cola:</span>
+                                <button
+                                  type="button"
+                                  onClick={() => setShowRawPixCode((prev) => !prev)}
+                                  className="text-teal-700 hover:text-teal-900 font-semibold underline text-[10.5px]"
+                                >
+                                  {showRawPixCode ? 'Ocultar código' : 'Ver código completo'}
+                                </button>
                               </div>
                               <button
                                 type="button"
-                                onClick={handleCopyPixKey}
-                                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${
-                                  copiedPixKey
+                                onClick={handleCopyPixPayload}
+                                className={`w-full py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 shadow-xs ${
+                                  copiedPixPayload
                                     ? 'bg-emerald-600 text-white'
-                                    : 'bg-teal-600 hover:bg-teal-700 text-white'
+                                    : 'bg-white hover:bg-teal-50 text-teal-900 border border-teal-300'
                                 }`}
                               >
-                                {copiedPixKey ? (
+                                {copiedPixPayload ? (
                                   <>
-                                    <Check className="w-3.5 h-3.5" />
-                                    <span>{ui.pixKeyCopied}</span>
+                                    <Check className="w-3.5 h-3.5 text-white" />
+                                    <span>Pix Copia e Cola copiado!</span>
                                   </>
                                 ) : (
                                   <>
-                                    <Copy className="w-3.5 h-3.5" />
-                                    <span>{ui.pixCopyKey}</span>
+                                    <Copy className="w-3.5 h-3.5 text-teal-600" />
+                                    <span>Copiar Pix Copia e Cola (R$ {priceBRL.toFixed(2)})</span>
                                   </>
                                 )}
                               </button>
+                              {showRawPixCode && (
+                                <input
+                                  type="text"
+                                  readOnly
+                                  value={pixBRCode}
+                                  onClick={handleCopyPixPayload}
+                                  className="w-full bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-[10.5px] font-mono text-slate-600 truncate cursor-pointer"
+                                />
+                              )}
                             </div>
-                            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-slate-600">
+
+                            {/* ID Ref Copy Bar */}
+                            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200 text-[11px] text-slate-600">
                               <span>
-                                Transfira <strong>R$ {priceBRL.toFixed(2)}</strong> e, se quiser agilizar, coloque{' '}
-                                <strong className="font-mono text-slate-900">{pixRefCode}</strong> na descrição:
+                                Código para descrição: <strong className="font-mono text-slate-900">{pixRefCode}</strong>
                               </span>
                               <button
                                 type="button"
                                 onClick={handleCopyPixRef}
-                                className="px-2 py-0.5 rounded bg-white border border-slate-200 hover:bg-slate-100 text-[10.5px] font-mono font-bold text-teal-800"
+                                className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-[10.5px] font-mono font-bold text-teal-800"
                               >
                                 {copiedPixRef ? 'ID Copiado!' : `Copiar ID: ${pixRefCode}`}
                               </button>
                             </div>
                           </div>
-                        )}
+                        </div>
 
-                        {/* Easy Proof Box: Pre-filled Payer + Optional Ref + Click or Ctrl+V Screenshot Upload */}
-                        <div className="p-3.5 bg-slate-50/70 border border-slate-200 rounded-xl space-y-2.5">
+                        {/* Step 2: Proof Submission Form + Support Chat */}
+                        <div className="p-4 bg-slate-50/80 border border-slate-200 rounded-2xl space-y-3">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="text-[11px] font-bold text-slate-800 flex items-center gap-1.5">
-                              <Info className="w-3.5 h-3.5 text-teal-600" />
-                              Após pagar no banco, confirme abaixo para liberarmos na hora:
+                            <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                              <FileCheck2 className="w-4 h-4 text-teal-600" />
+                              <span>2. Enviar Comprovativo (PDF ou Foto &lt; 2 MB)</span>
                             </span>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleOpenSupportForProof('pix')}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold transition-colors"
+                              >
+                                <MessageCircle className="w-3.5 h-3.5 text-amber-400" />
+                                <span>Enviar no Suporte</span>
+                              </button>
+                              {effectivePixWhatsAppUrl && (
+                                <a
+                                  href={effectivePixWhatsAppUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition-colors"
+                                >
+                                  <MessageCircle className="w-3.5 h-3.5" />
+                                  <span>WhatsApp</span>
+                                </a>
+                              )}
+                            </div>
                           </div>
 
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div className="space-y-0.5">
+                              <label className="text-[10.5px] font-bold text-slate-700 flex items-center gap-1">
+                                <Mail className="w-3 h-3 text-slate-500" />
+                                <span>E-mail cadastrado no site *</span>
+                              </label>
+                              <input
+                                type="email"
+                                required
+                                value={pixAccountEmail}
+                                onChange={(e) => {
+                                  setPixAccountEmail(e.target.value);
+                                  setPixError(null);
+                                }}
+                                placeholder="seu@email.com"
+                                className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-medium text-slate-800"
+                              />
+                            </div>
+
+                            <div className="space-y-0.5">
+                              <label className="text-[10.5px] font-bold text-slate-700">
+                                Plano escolhido *
+                              </label>
+                              <div className="grid grid-cols-2 gap-1.5">
+                                <select
+                                  value={selectedPlan === 'executive' ? 'executive' : 'pro'}
+                                  onChange={(e) => {
+                                    setSelectedPlan(e.target.value as SubscriptionPlan);
+                                    setPixError(null);
+                                  }}
+                                  className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-800"
+                                >
+                                  <option value="pro">{shortPlanNames.pro}</option>
+                                  <option value="executive">{shortPlanNames.executive}</option>
+                                </select>
+                                <select
+                                  value={billingCycle}
+                                  onChange={(e) => {
+                                    setBillingCycle(e.target.value as BillingCycle);
+                                    setPixError(null);
+                                  }}
+                                  className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-700"
+                                >
+                                  {BILLING_CYCLES.map((cy) => (
+                                    <option key={cy} value={cy}>
+                                      {formatCycleLabel(cy, siteLanguage)}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                            </div>
+
                             <div className="space-y-0.5">
                               <label className="text-[10.5px] font-bold text-slate-700">
                                 {ui.pixSenderLabel}
@@ -2402,23 +3254,23 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                           </div>
 
                           <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                            <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-dashed border-teal-300 bg-white hover:bg-teal-50/40 text-[11px] font-semibold text-slate-700 cursor-pointer transition-colors">
+                            <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-dashed border-teal-400 bg-white hover:bg-teal-50/40 text-xs font-semibold text-slate-700 cursor-pointer transition-colors">
                               {pixReceiptFile ? (
                                 <>
-                                  <FileCheck2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                                  <span className="truncate max-w-[210px] text-emerald-800">
+                                  <FileCheck2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                                  <span className="truncate max-w-[230px] text-emerald-800">
                                     {pixReceiptFile.name}
                                   </span>
                                 </>
                               ) : (
                                 <>
-                                  <Upload className="w-3.5 h-3.5 text-teal-600 shrink-0" />
-                                  <span>Anexar print/PDF (ou cole com Ctrl+V)</span>
+                                  <Upload className="w-4 h-4 text-teal-600 shrink-0" />
+                                  <span>Anexar comprovativo (PDF ou Foto &lt; 2 MB) *</span>
                                 </>
                               )}
                               <input
                                 type="file"
-                                accept="image/png,image/jpeg,image/webp,application/pdf"
+                                accept=".pdf,application/pdf,image/png,image/jpeg,image/webp"
                                 onChange={handleSelectPixReceiptFile}
                                 className="hidden"
                               />
@@ -2435,15 +3287,17 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                             )}
                           </div>
 
-                          {pixReceiptFile && pixReceiptFile.mimeType.startsWith('image/') && (
+                          {pixReceiptFile && (
                             <div className="flex items-center gap-2.5 pt-1">
-                              <img
-                                src={pixReceiptFile.base64Data}
-                                alt="Pré-visualização do comprovante"
-                                className="w-12 h-12 rounded-lg object-cover border border-slate-200 bg-white"
-                              />
-                              <span className="text-[10.5px] text-emerald-700 font-semibold">
-                                Comprovante pronto! Clique no botão abaixo para enviar para conferência.
+                              {pixReceiptFile.mimeType.startsWith('image/') && (
+                                <img
+                                  src={pixReceiptFile.base64Data}
+                                  alt="Pré-visualização do comprovante"
+                                  className="w-12 h-12 rounded-lg object-cover border border-slate-200 bg-white"
+                                />
+                              )}
+                              <span className="text-[11px] text-emerald-700 font-semibold">
+                                Comprovativo anexado! Ao enviar, seu pedido fica Pendente e o comprovativo segue para o Suporte para aprovação do Admin.
                               </span>
                             </div>
                           )}
@@ -2466,7 +3320,9 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                   <div className="flex items-center gap-2 text-[11px] text-slate-500">
                     <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
                     <span>
-                      {paymentMethod === 'pix' ? ui.footerPixNote : ui.footerCardNote}
+                      {paymentMethod === 'pix' || paymentMethod === 'multicaixa' || paymentMethod === 'transfer'
+                        ? 'O plano fica Pendente e só é ativado após conferência do comprovativo pelo Administrador. Apenas Cartão (Stripe) ativa automaticamente.'
+                        : ui.footerCardNote}
                     </span>
                   </div>
 
@@ -2491,6 +3347,8 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                     className={`w-full sm:w-auto min-h-[44px] px-7 py-3 text-white text-xs font-bold rounded-xl transition-all shadow-md flex items-center justify-center gap-2 hover:shadow-lg disabled:opacity-50 ${
                       paymentMethod === 'pix'
                         ? 'bg-teal-600 hover:bg-teal-700'
+                        : paymentMethod === 'multicaixa' || paymentMethod === 'transfer'
+                        ? 'bg-amber-600 hover:bg-amber-700'
                         : 'bg-slate-900 hover:bg-slate-800'
                     }`}
                   >
@@ -2499,13 +3357,23 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                         <RefreshCw className="w-4 h-4 animate-spin text-white" />
                         <span>{ui.processingBtn}</span>
                       </>
-                    ) : paymentMethod === 'pix' ? (
+                    ) : paymentMethod === 'multicaixa' || paymentMethod === 'transfer' ? (
                       <>
-                        <Zap className="w-4 h-4 text-amber-300 fill-amber-300" />
+                        <FileCheck2 className="w-4 h-4 text-amber-200" />
                         <span>
                           {appliedDiscount >= 100
                             ? ui.freeActivateCouponBtn
-                            : `Já Paguei via Pix (R$ ${priceBRL.toFixed(2)})`}
+                            : `Enviar Comprovativo IBAN (${currency === 'BRL' ? `R$ ${priceBRL.toFixed(2)}` : `$${finalPriceUSD}`})`}
+                        </span>
+                        <ArrowRight className="w-3.5 h-3.5 text-white/80" />
+                      </>
+                    ) : paymentMethod === 'pix' ? (
+                      <>
+                        <FileCheck2 className="w-4 h-4 text-amber-300" />
+                        <span>
+                          {appliedDiscount >= 100
+                            ? ui.freeActivateCouponBtn
+                            : `Enviar Comprovante Pix (R$ ${priceBRL.toFixed(2)})`}
                         </span>
                         <ArrowRight className="w-3.5 h-3.5 text-white/80" />
                       </>

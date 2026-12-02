@@ -188,7 +188,7 @@ export const CV_TEMPLATES: CVTemplateInfo[] = [
   },
 
   // ============================================================================
-  // MODELOS SOLICITADOS ESPECIALIZADOS & SETORIAIS (+ EUROPASS SEM SELO NO CABEÇALHO)
+  // MODELOS SOLICITADOS ESPECIALIZADOS & SETORIAIS (+ EUROPASS OFICIAL UE)
   // ============================================================================
   {
     id: 'european_europass',
@@ -200,8 +200,8 @@ export const CV_TEMPLATES: CVTemplateInfo[] = [
     photoRule: 'recommended',
     photoRuleLabel: 'Foto Recomendada na Europa',
     photoRuleDescription:
-      'Formato europeu tradicional em duas colunas (títulos e datas à esquerda, conteúdo à direita e níveis CEFR) sem selo escrito "Europass" no cabeçalho.',
-    tagline: 'O modelo europeu mais utilizado com coluna lateral de títulos/datas e níveis de idioma CEFR.',
+      'Formato oficial europeu em duas colunas (títulos e datas à esquerda, conteúdo à direita e níveis CEFR) com o emblema da UE e selo Europass no cabeçalho.',
+    tagline: 'O modelo europeu oficial mais utilizado com logo da UE, selo Europass e níveis de idioma CEFR.',
     whenToUse:
       'Candidaturas na Europa Continental, programas Erasmus+, instituições europeias e empresas em Portugal, Espanha, Alemanha ou França.',
     whereToUse: 'União Europeia (Portugal, Espanha, França, Alemanha, Itália, Bélgica) e empresas europeias.',
@@ -210,10 +210,10 @@ export const CV_TEMPLATES: CVTemplateInfo[] = [
     atsScore: 92,
     atsRatingText: '92% ATS Score - Layout europeu clássico e organizado',
     whyPhotoOrNot:
-      'Mantém a clareza visual do modelo europeu e níveis CEFR (A1–C2) sem o carimbo "Europass" no cabeçalho.',
+      'Segue o padrão visual oficial do portal Europass da União Europeia, incluindo emblema UE, cabeçalho "europass Curriculum vitae" e níveis CEFR (A1–C2).',
     keyFeatures: [
+      'Cabeçalho oficial com bandeira da União Europeia (12 estrelas) e marca "europass"',
       'Coluna esquerda dedicada para datas e títulos de secção em azul institucional',
-      'Cabeçalho limpo com foto circular opcional sem rótulo "Europass"',
       'Etiquetas de proficiência linguística CEFR (A1 a C2)',
       'Compatível com exportação PDF e Word (.docx)'
     ],
@@ -242,10 +242,10 @@ export const CV_TEMPLATES: CVTemplateInfo[] = [
     whyPhotoOrNot:
       'Combina apresentação visual europeia no topo com corpo em coluna única altamente legível.',
     keyFeatures: [
-      'Faixa superior em cinza suave com foto circular, contactos e resumo integrados',
+      'Faixa superior em cinza suave com bandeira da UE, selo Europass e foto circular',
       'Secções em coluna única limpa para experiência e formação',
       'Tabela completa de idiomas CEFR (Compreensão, Expressão Oral e Escrita)',
-      'Sem texto "Europass" no cabeçalho'
+      'Cabeçalho oficial "europass · Curriculum vitae"'
     ],
     proTip: 'Ideal quando fala 2 ou mais idiomas e quer mostrar os níveis CEFR em tabela estruturada.',
     accentColor: '#1e293b'
@@ -272,10 +272,10 @@ export const CV_TEMPLATES: CVTemplateInfo[] = [
     whyPhotoOrNot:
       'A barra lateral cinza separa contactos e perfil pessoal para deixar a experiência respirar na coluna principal.',
     keyFeatures: [
-      'Barra lateral cinza suave com foto circular centralizada e ícones de contacto',
+      'Barra lateral cinza suave com emblema UE/Europass, foto circular e ícones de contacto',
       'Linha do tempo vertical azul para experiência e formação',
       'Blocos limpos para competências linguísticas CEFR',
-      'Visual contemporâneo sem carimbo "Europass"'
+      'Visual contemporâneo fiel ao portal oficial Europass'
     ],
     proTip: 'Excelente escolha se quer um currículo europeu mais moderno e visualmente equilibrado.',
     accentColor: '#2563eb'
@@ -305,7 +305,7 @@ export const CV_TEMPLATES: CVTemplateInfo[] = [
       'Cantos discretos em moldura azul institucional europeia',
       'Secção dedicada ao cargo pretendido e perfil pessoal no topo',
       'Grelha de idiomas em 2 colunas para caber confortavelmente em 1–2 páginas',
-      'Visual limpo sem a palavra "Europass" impressa'
+      'Cabeçalho oficial com bandeira da União Europeia e selo "europass"'
     ],
     proTip: 'Ótimo para manter o currículo compacto quando tem várias experiências e idiomas.',
     accentColor: '#3b82f6'

@@ -246,7 +246,7 @@ export const Header: React.FC<HeaderProps> = ({
         : menu === 'lang'
         ? langBtnRef.current
         : menu === 'notif'
-        ? notifBtnRef.current
+        ? notifBtnRef.current || moreBtnRef.current
         : menu === 'export'
         ? exportBtnRef.current
         : userBtnRef.current;
@@ -378,59 +378,30 @@ export const Header: React.FC<HeaderProps> = ({
           <span className="truncate max-w-[68px] min-[420px]:max-w-[125px] sm:max-w-[165px] xl:max-w-none">{siteText.brandName}</span>
         </a>
 
-        {/* Zone 2: Streamlined Desktop Navigation (Início · Criar CV · Modelos · Planos · ☰ Mais) */}
-        <nav className="hidden lg:flex items-center gap-1 text-xs font-medium text-slate-600 dark:text-slate-300 shrink-0">
+        {/* Zone 2: Clean Streamlined Desktop Navigation */}
+        <nav className="hidden lg:flex items-center gap-6 text-xs font-medium text-slate-600 dark:text-slate-300 shrink-0">
           <button
             type="button"
-            onClick={() => handleSelectNav('home')}
-            className={`px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-              activeTab === 'home'
-                ? 'bg-slate-100 dark:bg-slate-800 text-slate-950 dark:text-white font-semibold'
-                : 'hover:text-slate-950 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800/60'
+            onClick={() => handleSelectNav('models-cv')}
+            className={`py-1.5 transition-colors whitespace-nowrap shrink-0 ${
+              isShowcaseActive
+                ? 'text-slate-950 dark:text-white font-semibold underline underline-offset-8 decoration-2 decoration-blue-600'
+                : 'hover:text-slate-950 dark:hover:text-white'
             }`}
           >
-            <Home className="w-3.5 h-3.5 shrink-0" />
-            <span>{h.navHome}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleOpenStudioStart}
-            title={studioNav.tabs.editor.tooltip}
-            className={`px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-              activeTab === 'editor'
-                ? 'bg-slate-100 dark:bg-slate-800 text-slate-950 dark:text-white font-semibold'
-                : 'hover:text-slate-950 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800/60'
-            }`}
-          >
-            <FileText className="w-3.5 h-3.5 shrink-0" />
-            <span>{localizedCopy.createCv}</span>
+            {localizedCopy.models}
           </button>
 
           <button
             type="button"
             onClick={() => handleSelectNav('raw')}
-            className={`px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+            className={`py-1.5 transition-colors whitespace-nowrap shrink-0 ${
               activeTab === 'raw'
-                ? 'bg-slate-100 dark:bg-slate-800 text-slate-950 dark:text-white font-semibold'
-                : 'hover:text-slate-950 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                ? 'text-slate-950 dark:text-white font-semibold underline underline-offset-8 decoration-2 decoration-blue-600'
+                : 'hover:text-slate-950 dark:hover:text-white'
             }`}
           >
-            <Upload className="w-3.5 h-3.5 shrink-0" />
-            <span>Importar CV</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleSelectNav('models-cv')}
-            className={`px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-              isShowcaseActive
-                ? 'bg-slate-100 dark:bg-slate-800 text-slate-950 dark:text-white font-semibold'
-                : 'hover:text-slate-950 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800/60'
-            }`}
-          >
-            <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
-            <span>{localizedCopy.models}</span>
+            Importar CV
           </button>
 
           <button
@@ -439,41 +410,35 @@ export const Header: React.FC<HeaderProps> = ({
               setOpenMenu(null);
               onOpenPricingModal();
             }}
-            className="px-3 py-1.5 rounded-lg hover:text-slate-950 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            className="py-1.5 hover:text-slate-950 dark:hover:text-white transition-colors whitespace-nowrap shrink-0"
           >
-            <span>{h.navPricing}</span>
+            {h.navPricing}
           </button>
 
-          {/* ☰ Mais Dropdown (Ajustes · Idioma · Importar CV · Ferramentas) */}
+          {/* ☰ Mais Dropdown (Ferramentas · Idioma · Tema · Notificações · Suporte) */}
           <button
             ref={moreBtnRef}
             type="button"
             onClick={() => toggleMenu('more')}
             aria-expanded={openMenu === 'more'}
-            className={`px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+            className={`py-1.5 transition-colors flex items-center gap-1 whitespace-nowrap shrink-0 ${
               openMenu === 'more' || isMoreTabActive
-                ? 'bg-slate-100 dark:bg-slate-800 text-slate-950 dark:text-white font-semibold'
-                : 'hover:text-slate-950 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                ? 'text-slate-950 dark:text-white font-semibold'
+                : 'hover:text-slate-950 dark:hover:text-white'
             }`}
           >
-            <Menu className="w-3.5 h-3.5 shrink-0" />
             <span>{localizedCopy.more}</span>
-            {(unreadCount > 0 || hasUnreadSupportMsg) && (
-              <span className="text-[10px] font-mono tabular-nums font-bold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300">
-                {unreadCount + supportChatUnreadCount}
-              </span>
-            )}
             <ChevronDown
-              className={`w-3 h-3 text-slate-400 transition-transform ${
+              className={`w-3.5 h-3.5 text-slate-400 transition-transform ${
                 openMenu === 'more' ? 'rotate-180' : ''
               }`}
             />
           </button>
         </nav>
 
-        {/* Zone 3: Language + Theme + Chat + Account + Primary CTA + Mobile Drawer */}
-        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-          {/* Visible Language Selector */}
+        {/* Zone 3: Language + Account + Single Primary CTA + Mobile Drawer */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {/* Compact Language Selector */}
           <button
             ref={langBtnRef}
             type="button"
@@ -491,22 +456,25 @@ export const Header: React.FC<HeaderProps> = ({
             <span className="font-mono uppercase">{siteLanguage}</span>
           </button>
 
-          {/* Visible Light / Dark Mode Toggle */}
-          <button
-            type="button"
-            onClick={toggleTheme}
-            title={localizedCopy.themeLabel}
-            aria-label={localizedCopy.themeLabel}
-            className="min-w-[36px] min-h-[36px] flex items-center justify-center p-1.5 rounded-lg bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-colors shrink-0 touch-manipulation focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
-          >
-            {isDark ? (
-              <Sun className="w-4 h-4 text-amber-400 shrink-0" />
-            ) : (
-              <Moon className="w-4 h-4 text-slate-600 shrink-0" />
-            )}
-          </button>
+          {/* Visible Support Chat Icon Button */}
+          {onOpenSupportChat && (
+            <button
+              type="button"
+              onClick={handleOpenChat}
+              title={localizedCopy.support}
+              aria-label={localizedCopy.support}
+              className="relative min-w-[36px] min-h-[36px] flex items-center justify-center p-1.5 rounded-lg bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:text-emerald-700 dark:hover:text-emerald-400 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-colors shrink-0 touch-manipulation focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+            >
+              <MessageCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              {isAuthenticated && hasUnreadSupportMsg && (
+                <span className="absolute -top-1.5 -right-1.5 min-w-[17px] h-[17px] px-1 rounded-full bg-emerald-600 text-white text-[10px] font-bold tabular-nums flex items-center justify-center ring-2 ring-white dark:ring-[#0B0F17]">
+                  {supportChatUnreadCount > 9 ? '9+' : supportChatUnreadCount}
+                </span>
+              )}
+            </button>
+          )}
 
-          {/* Visible Notifications Bell Trigger */}
+          {/* Visible Notifications Bell Icon Button */}
           <button
             ref={notifBtnRef}
             type="button"
@@ -514,38 +482,19 @@ export const Header: React.FC<HeaderProps> = ({
             aria-expanded={openMenu === 'notif'}
             title={h.notificationsTitle}
             aria-label={h.notificationsTitle}
-            className={`relative min-w-[34px] sm:min-w-[36px] min-h-[36px] flex items-center justify-center p-1.5 rounded-lg border transition-colors shrink-0 touch-manipulation focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
+            className={`relative min-w-[36px] min-h-[36px] flex items-center justify-center p-1.5 rounded-lg border transition-colors shrink-0 touch-manipulation focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
               openMenu === 'notif'
                 ? 'bg-blue-600 text-white border-blue-600'
-                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
+                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 border-slate-200 dark:border-slate-700'
             }`}
           >
             <Bell className="w-4 h-4 shrink-0" />
             {isAuthenticated && unreadCount > 0 && (
-              <span className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-amber-500 text-slate-950 text-[10px] font-bold tabular-nums flex items-center justify-center shadow-xs">
+              <span className="absolute -top-1.5 -right-1.5 min-w-[17px] h-[17px] px-1 rounded-full bg-amber-500 text-slate-950 text-[10px] font-bold tabular-nums flex items-center justify-center ring-2 ring-white dark:ring-[#0B0F17]">
                 {unreadCount > 9 ? '9+' : unreadCount}
               </span>
             )}
           </button>
-
-          {/* Visible Support Chat Trigger */}
-          {onOpenSupportChat && (
-            <button
-              type="button"
-              onClick={handleOpenChat}
-              title={localizedCopy.support}
-              aria-label={localizedCopy.support}
-              className="relative min-w-[34px] sm:min-w-[36px] min-h-[36px] px-1.5 sm:px-2 py-1.5 rounded-lg bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center gap-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 touch-manipulation focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
-            >
-              <MessageCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span className="hidden xl:inline">Chat</span>
-              {isAuthenticated && hasUnreadSupportMsg && (
-                <span className="min-w-[16px] h-[16px] px-1 rounded-full bg-emerald-600 text-white text-[10px] font-bold tabular-nums flex items-center justify-center">
-                  {supportChatUnreadCount > 9 ? '9+' : supportChatUnreadCount}
-                </span>
-              )}
-            </button>
-          )}
 
           {isAuthenticated && user ? (
             <button

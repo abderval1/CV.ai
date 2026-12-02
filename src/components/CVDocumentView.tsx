@@ -32,6 +32,7 @@ import { TemplateAdvisorModal } from './TemplateAdvisorModal';
 import { PhotoManagerModal } from './PhotoManagerModal';
 import { MultiLanguageDownloadModal } from './MultiLanguageDownloadModal';
 import { CVWatermarkOverlay } from './CVWatermarkOverlay';
+import { EuropassLogo } from './EuropassLogo';
 import { getTemplateById } from '../data/templateCatalog';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -547,6 +548,139 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
 
   const isSectionVisible = (key: CVSectionKey): boolean => {
     return cv.sectionVisibility?.[key] !== false;
+  };
+
+  const inlineEditableClass = isInlineEditing
+    ? 'outline-none cursor-text rounded-xs hover:bg-amber-50/50 focus:bg-amber-50/70 focus:ring-1 focus:ring-amber-400/80 transition-colors'
+    : '';
+
+  const handleSingleLineEnter = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (!isInlineEditing) return;
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      e.currentTarget.blur();
+    }
+  };
+
+  const updatePersonalField = (
+    field: 'name' | 'title' | 'location' | 'phone' | 'email' | 'linkedin' | 'website',
+    rawValue: string
+  ) => {
+    const val = rawValue.trim();
+    if ((cv.personalDetails[field] || '') === val) return;
+    onChange({
+      ...cv,
+      personalDetails: {
+        ...cv.personalDetails,
+        [field]: val
+      }
+    });
+  };
+
+  const updateExperienceField = (
+    expIndex: number,
+    field: 'company' | 'role' | 'period' | 'location' | 'donor',
+    rawValue: string
+  ) => {
+    const val = rawValue.trim();
+    const target = cv.experiences[expIndex];
+    if (!target || (target[field] || '') === val) return;
+    onChange({
+      ...cv,
+      experiences: cv.experiences.map((item, idx) =>
+        idx === expIndex ? { ...item, [field]: val } : item
+      )
+    });
+  };
+
+  const updateExperienceHighlight = (expIndex: number, highlightIndex: number, rawValue: string) => {
+    const val = rawValue.trim();
+    const target = cv.experiences[expIndex];
+    if (!target || (target.highlights[highlightIndex] || '') === val) return;
+    onChange({
+      ...cv,
+      experiences: cv.experiences.map((item, idx) =>
+        idx === expIndex
+          ? {
+              ...item,
+              highlights: item.highlights.map((h, hIdx) => (hIdx === highlightIndex ? val : h))
+            }
+          : item
+      )
+    });
+  };
+
+  const updateEducationField = (
+    eduIndex: number,
+    field: 'degree' | 'institution' | 'period' | 'gpaOrHonors',
+    rawValue: string
+  ) => {
+    const val = rawValue.trim();
+    const target = cv.educations[eduIndex];
+    if (!target || (target[field] || '') === val) return;
+    onChange({
+      ...cv,
+      educations: cv.educations.map((item, idx) =>
+        idx === eduIndex ? { ...item, [field]: val } : item
+      )
+    });
+  };
+
+  const updateCompetencyField = (
+    compIndex: number,
+    field: 'category' | 'description',
+    rawValue: string
+  ) => {
+    const val = rawValue.replace(/:\s*$/, '').trim();
+    const target = cv.competencies[compIndex];
+    if (!target || (target[field] || '') === val) return;
+    onChange({
+      ...cv,
+      competencies: cv.competencies.map((item, idx) =>
+        idx === compIndex ? { ...item, [field]: val } : item
+      )
+    });
+  };
+
+  const updateTrainingItem = (trIndex: number, rawValue: string) => {
+    const val = rawValue.trim();
+    if ((cv.trainings[trIndex] || '') === val) return;
+    onChange({
+      ...cv,
+      trainings: cv.trainings.map((item, idx) => (idx === trIndex ? val : item))
+    });
+  };
+
+  const updateLanguageField = (
+    langIndex: number,
+    field: 'language' | 'level',
+    rawValue: string
+  ) => {
+    const val = rawValue.replace(/^[•\s]+/, '').replace(/:\s*$/, '').trim();
+    const target = cv.languages[langIndex];
+    if (!target || (target[field] || '') === val) return;
+    onChange({
+      ...cv,
+      languages: cv.languages.map((item, idx) =>
+        idx === langIndex ? { ...item, [field]: val } : item
+      )
+    });
+  };
+
+  const updateReferenceField = (
+    refIndex: number,
+    field: 'name' | 'institutionAndPosition' | 'contact',
+    rawValue: string
+  ) => {
+    const val = rawValue.trim();
+    const target = cv.references[refIndex];
+    if (!target || (target[field] || '') === val) return;
+    onChange({
+      ...cv,
+      references: cv.references.map((item, idx) =>
+        idx === refIndex ? { ...item, [field]: val } : item
+      )
+    });
   };
 
   return (
@@ -1202,6 +1336,25 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
         </div>
       )}
 
+      {/* Inline Editing Mode Active Strip */}
+      {isInlineEditing && (
+        <div className="no-print bg-amber-50 border-b border-amber-200 text-amber-950 px-3 sm:px-4 py-1.5 text-[11px] flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <Edit3 className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+            <span className="truncate font-medium">
+              Edição na folha ativa — clique em qualquer texto do currículo para editar diretamente.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsInlineEditing(false)}
+            className="px-2.5 py-0.5 rounded-md bg-amber-200/80 hover:bg-amber-300 text-amber-950 font-bold shrink-0 transition-colors"
+          >
+            Concluir
+          </button>
+        </div>
+      )}
+
       {/* Document Workspace Canvas */}
       <div className="cv-preview-container flex-1 min-h-0 overflow-auto bg-slate-200/70 p-2.5 sm:p-6 lg:p-8 flex flex-col items-center">
 
@@ -1249,13 +1402,9 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                   <h1
                     contentEditable={isInlineEditing}
                     suppressContentEditableWarning
-                    onBlur={(e) =>
-                      onChange({
-                        ...cv,
-                        personalDetails: { ...cv.personalDetails, name: e.currentTarget.textContent || '' }
-                      })
-                    }
-                    className="text-xl sm:text-2xl font-black uppercase tracking-tight leading-tight break-words"
+                    onKeyDown={handleSingleLineEnter}
+                    onBlur={(e) => updatePersonalField('name', e.currentTarget.textContent || '')}
+                    className={`text-xl sm:text-2xl font-black uppercase tracking-tight leading-tight break-words ${inlineEditableClass}`}
                     style={{ color: creativeSidebarContrast.text }}
                   >
                     {cv.personalDetails.name || 'SEU NOME'}
@@ -1264,13 +1413,9 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                   <div
                     contentEditable={isInlineEditing}
                     suppressContentEditableWarning
-                    onBlur={(e) =>
-                      onChange({
-                        ...cv,
-                        personalDetails: { ...cv.personalDetails, title: e.currentTarget.textContent || '' }
-                      })
-                    }
-                    className="text-xs sm:text-sm font-medium mt-1"
+                    onKeyDown={handleSingleLineEnter}
+                    onBlur={(e) => updatePersonalField('title', e.currentTarget.textContent || '')}
+                    className={`text-xs sm:text-sm font-medium mt-1 ${inlineEditableClass}`}
                     style={{ color: creativeSidebarContrast.mutedText }}
                   >
                     {cv.personalDetails.title}
@@ -1291,7 +1436,14 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                       <span className="block text-[10px]" style={{ color: creativeSidebarContrast.subtleText }}>
                         {currentTitles.locationLabel}
                       </span>
-                      <span className="font-medium" style={{ color: creativeSidebarContrast.text }}>
+                      <span
+                        contentEditable={isInlineEditing}
+                        suppressContentEditableWarning
+                        onKeyDown={handleSingleLineEnter}
+                        onBlur={(e) => updatePersonalField('location', e.currentTarget.textContent || '')}
+                        className={`font-medium inline-block min-w-[24px] ${inlineEditableClass}`}
+                        style={{ color: creativeSidebarContrast.text }}
+                      >
                         {cv.personalDetails.location}
                       </span>
                     </div>
@@ -1299,7 +1451,14 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                       <span className="block text-[10px]" style={{ color: creativeSidebarContrast.subtleText }}>
                         {currentTitles.phoneLabel}
                       </span>
-                      <span className="font-medium font-mono" style={{ color: creativeSidebarContrast.text }}>
+                      <span
+                        contentEditable={isInlineEditing}
+                        suppressContentEditableWarning
+                        onKeyDown={handleSingleLineEnter}
+                        onBlur={(e) => updatePersonalField('phone', e.currentTarget.textContent || '')}
+                        className={`font-medium font-mono inline-block min-w-[24px] ${inlineEditableClass}`}
+                        style={{ color: creativeSidebarContrast.text }}
+                      >
                         {cv.personalDetails.phone}
                       </span>
                     </div>
@@ -1307,7 +1466,14 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                       <span className="block text-[10px]" style={{ color: creativeSidebarContrast.subtleText }}>
                         {currentTitles.emailLabel}
                       </span>
-                      <span className="font-medium break-all" style={{ color: creativeSidebarContrast.text }}>
+                      <span
+                        contentEditable={isInlineEditing}
+                        suppressContentEditableWarning
+                        onKeyDown={handleSingleLineEnter}
+                        onBlur={(e) => updatePersonalField('email', e.currentTarget.textContent || '')}
+                        className={`font-medium break-all inline-block min-w-[24px] ${inlineEditableClass}`}
+                        style={{ color: creativeSidebarContrast.text }}
+                      >
                         {cv.personalDetails.email}
                       </span>
                     </div>
@@ -1316,7 +1482,14 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                         <span className="block text-[10px]" style={{ color: creativeSidebarContrast.subtleText }}>
                           LinkedIn
                         </span>
-                        <span className="font-medium break-all" style={{ color: creativeSidebarContrast.text }}>
+                        <span
+                          contentEditable={isInlineEditing}
+                          suppressContentEditableWarning
+                          onKeyDown={handleSingleLineEnter}
+                          onBlur={(e) => updatePersonalField('linkedin', e.currentTarget.textContent || '')}
+                          className={`font-medium break-all inline-block min-w-[24px] ${inlineEditableClass}`}
+                          style={{ color: creativeSidebarContrast.text }}
+                        >
                           {cv.personalDetails.linkedin}
                         </span>
                       </div>
@@ -1326,7 +1499,14 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                         <span className="block text-[10px]" style={{ color: creativeSidebarContrast.subtleText }}>
                           {currentTitles.websiteLabel}
                         </span>
-                        <span className="font-medium break-all" style={{ color: creativeSidebarContrast.text }}>
+                        <span
+                          contentEditable={isInlineEditing}
+                          suppressContentEditableWarning
+                          onKeyDown={handleSingleLineEnter}
+                          onBlur={(e) => updatePersonalField('website', e.currentTarget.textContent || '')}
+                          className={`font-medium break-all inline-block min-w-[24px] ${inlineEditableClass}`}
+                          style={{ color: creativeSidebarContrast.text }}
+                        >
                           {cv.personalDetails.website}
                         </span>
                       </div>
@@ -1349,11 +1529,21 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                             className="rounded-lg p-2 text-xs"
                             style={{ backgroundColor: creativeSidebarContrast.cardBg }}
                           >
-                            <span className="font-bold block" style={{ color: creativeSidebarContrast.text }}>
+                            <span
+                              contentEditable={isInlineEditing}
+                              suppressContentEditableWarning
+                              onKeyDown={handleSingleLineEnter}
+                              onBlur={(e) => updateCompetencyField(i, 'category', e.currentTarget.textContent || '')}
+                              className={`font-bold block ${inlineEditableClass}`}
+                              style={{ color: creativeSidebarContrast.text }}
+                            >
                               {c.category}
                             </span>
                             <span
-                              className="text-[11px] line-clamp-2"
+                              contentEditable={isInlineEditing}
+                              suppressContentEditableWarning
+                              onBlur={(e) => updateCompetencyField(i, 'description', e.currentTarget.textContent || '')}
+                              className={`text-[11px] block ${isInlineEditing ? '' : 'line-clamp-2'} ${inlineEditableClass}`}
                               style={{ color: creativeSidebarContrast.mutedText }}
                             >
                               {c.description}
@@ -1375,11 +1565,25 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                       </div>
                       <div className="space-y-1.5 text-xs">
                         {cv.languages.map((l, i) => (
-                          <div key={i} className="flex justify-between items-center">
-                            <span className="font-bold" style={{ color: creativeSidebarContrast.text }}>
+                          <div key={i} className="flex justify-between items-center gap-2">
+                            <span
+                              contentEditable={isInlineEditing}
+                              suppressContentEditableWarning
+                              onKeyDown={handleSingleLineEnter}
+                              onBlur={(e) => updateLanguageField(i, 'language', e.currentTarget.textContent || '')}
+                              className={`font-bold ${inlineEditableClass}`}
+                              style={{ color: creativeSidebarContrast.text }}
+                            >
                               {l.language}
                             </span>
-                            <span className="text-[11px]" style={{ color: creativeSidebarContrast.mutedText }}>
+                            <span
+                              contentEditable={isInlineEditing}
+                              suppressContentEditableWarning
+                              onKeyDown={handleSingleLineEnter}
+                              onBlur={(e) => updateLanguageField(i, 'level', e.currentTarget.textContent || '')}
+                              className={`text-[11px] ${inlineEditableClass}`}
+                              style={{ color: creativeSidebarContrast.mutedText }}
+                            >
                               {l.level}
                             </span>
                           </div>
@@ -1408,10 +1612,24 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                       color: customHeaderContrast.text
                     }}
                   >
-                    <div className="text-xs font-bold uppercase tracking-wider" style={{ color: customHeaderContrast.subtleText }}>
+                    <div
+                      contentEditable={isInlineEditing}
+                      suppressContentEditableWarning
+                      onKeyDown={handleSingleLineEnter}
+                      onBlur={(e) => updatePersonalField('title', e.currentTarget.textContent || '')}
+                      className={`text-xs font-bold uppercase tracking-wider ${inlineEditableClass}`}
+                      style={{ color: customHeaderContrast.subtleText }}
+                    >
                       {cv.personalDetails.title}
                     </div>
-                    <div className="text-lg font-black uppercase tracking-tight" style={{ color: customHeaderContrast.text }}>
+                    <div
+                      contentEditable={isInlineEditing}
+                      suppressContentEditableWarning
+                      onKeyDown={handleSingleLineEnter}
+                      onBlur={(e) => updatePersonalField('name', e.currentTarget.textContent || '')}
+                      className={`text-lg font-black uppercase tracking-tight ${inlineEditableClass}`}
+                      style={{ color: customHeaderContrast.text }}
+                    >
                       {cv.personalDetails.name}
                     </div>
                   </div>
@@ -1432,7 +1650,7 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                           contentEditable={isInlineEditing}
                           suppressContentEditableWarning
                           onBlur={(e) => onChange({ ...cv, summary: e.currentTarget.textContent || '' })}
-                          className="text-xs sm:text-[13.5px] leading-relaxed text-slate-800 text-justify"
+                          className={`text-xs sm:text-[13.5px] leading-relaxed text-slate-800 text-justify ${inlineEditableClass}`}
                         >
                           {cv.summary}
                         </p>
@@ -1451,21 +1669,75 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                         </h2>
 
                         <div className="space-y-4">
-                          {cv.experiences.map((exp) => (
+                          {cv.experiences.map((exp, expIdx) => (
                             <div key={exp.id} className="cv-item relative pl-3 border-l-2 border-slate-200 space-y-1">
                               <div className="flex flex-wrap justify-between items-baseline gap-1">
-                                <span className="text-[14px] font-bold text-slate-900">{exp.company}</span>
-                                <span className="text-xs font-mono text-slate-500">{exp.period}</span>
+                                <span
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onKeyDown={handleSingleLineEnter}
+                                  onBlur={(e) => updateExperienceField(expIdx, 'company', e.currentTarget.textContent || '')}
+                                  className={`text-[14px] font-bold text-slate-900 ${inlineEditableClass}`}
+                                >
+                                  {exp.company}
+                                </span>
+                                <span
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onKeyDown={handleSingleLineEnter}
+                                  onBlur={(e) => updateExperienceField(expIdx, 'period', e.currentTarget.textContent || '')}
+                                  className={`text-xs font-mono text-slate-500 ${inlineEditableClass}`}
+                                >
+                                  {exp.period}
+                                </span>
                               </div>
-                              <div className="text-xs font-semibold" style={{ color: currentAccent }}>
-                                {exp.role} {exp.location ? `· ${exp.location}` : ''}
+                              <div className="text-xs font-semibold flex flex-wrap items-baseline gap-1" style={{ color: currentAccent }}>
+                                <span
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onKeyDown={handleSingleLineEnter}
+                                  onBlur={(e) => updateExperienceField(expIdx, 'role', e.currentTarget.textContent || '')}
+                                  className={inlineEditableClass}
+                                >
+                                  {exp.role}
+                                </span>
+                                {exp.location && (
+                                  <>
+                                    <span>·</span>
+                                    <span
+                                      contentEditable={isInlineEditing}
+                                      suppressContentEditableWarning
+                                      onKeyDown={handleSingleLineEnter}
+                                      onBlur={(e) => updateExperienceField(expIdx, 'location', e.currentTarget.textContent || '')}
+                                      className={inlineEditableClass}
+                                    >
+                                      {exp.location}
+                                    </span>
+                                  </>
+                                )}
                               </div>
-                              {exp.donor && <div className="text-[11px] italic text-slate-500">{exp.donor}</div>}
+                              {exp.donor && (
+                                <div
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onBlur={(e) => updateExperienceField(expIdx, 'donor', e.currentTarget.textContent || '')}
+                                  className={`text-[11px] italic text-slate-500 ${inlineEditableClass}`}
+                                >
+                                  {exp.donor}
+                                </div>
+                              )}
                               <ul className="mt-1 space-y-1 text-xs text-slate-700">
                                 {exp.highlights.map((pt, pIdx) => (
                                   <li key={pIdx} className="flex items-start">
                                     <span className="mr-1.5 text-slate-400">•</span>
-                                    <span className="leading-relaxed">{renderTextWithLinks(pt)}</span>
+                                    <span
+                                      contentEditable={isInlineEditing}
+                                      suppressContentEditableWarning
+                                      onBlur={(e) => updateExperienceHighlight(expIdx, pIdx, e.currentTarget.textContent || '')}
+                                      className={`leading-relaxed flex-1 ${inlineEditableClass}`}
+                                    >
+                                      {isInlineEditing ? pt : renderTextWithLinks(pt)}
+                                    </span>
                                   </li>
                                 ))}
                               </ul>
@@ -1486,13 +1758,38 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                           {sectionTitles.educations}
                         </h2>
                         <div className="space-y-2 text-xs">
-                          {cv.educations.map((edu) => (
-                            <div key={edu.id} className="cv-item flex justify-between items-baseline">
-                              <div>
-                                <strong className="text-slate-900">{edu.degree}</strong>
-                                <span className="text-slate-600"> — {edu.institution}</span>
+                          {cv.educations.map((edu, eduIdx) => (
+                            <div key={edu.id} className="cv-item flex justify-between items-baseline gap-2">
+                              <div className="min-w-0">
+                                <strong
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onKeyDown={handleSingleLineEnter}
+                                  onBlur={(e) => updateEducationField(eduIdx, 'degree', e.currentTarget.textContent || '')}
+                                  className={`text-slate-900 ${inlineEditableClass}`}
+                                >
+                                  {edu.degree}
+                                </strong>
+                                <span className="text-slate-600"> — </span>
+                                <span
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onKeyDown={handleSingleLineEnter}
+                                  onBlur={(e) => updateEducationField(eduIdx, 'institution', e.currentTarget.textContent || '')}
+                                  className={`text-slate-600 ${inlineEditableClass}`}
+                                >
+                                  {edu.institution}
+                                </span>
                               </div>
-                              <span className="font-mono text-slate-500 text-[11px]">{edu.period}</span>
+                              <span
+                                contentEditable={isInlineEditing}
+                                suppressContentEditableWarning
+                                onKeyDown={handleSingleLineEnter}
+                                onBlur={(e) => updateEducationField(eduIdx, 'period', e.currentTarget.textContent || '')}
+                                className={`font-mono text-slate-500 text-[11px] shrink-0 ${inlineEditableClass}`}
+                              >
+                                {edu.period}
+                              </span>
                             </div>
                           ))}
                         </div>
@@ -1513,7 +1810,14 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                           {cv.trainings.map((t, idx) => (
                             <li key={idx} className="cv-item flex items-start">
                               <span className="mr-1.5 text-slate-400">•</span>
-                              <span>{t}</span>
+                              <span
+                                contentEditable={isInlineEditing}
+                                suppressContentEditableWarning
+                                onBlur={(e) => updateTrainingItem(idx, e.currentTarget.textContent || '')}
+                                className={`flex-1 ${inlineEditableClass}`}
+                              >
+                                {t}
+                              </span>
                             </li>
                           ))}
                         </ul>
@@ -1532,12 +1836,36 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                         </h2>
                         <div className="space-y-2 text-xs">
                           {cv.references.map((ref, idx) => (
-                            <div key={ref.id || idx} className="cv-item flex justify-between items-baseline">
+                            <div key={ref.id || idx} className="cv-item flex justify-between items-baseline gap-2">
                               <div>
-                                <strong className="text-slate-900">{ref.name}</strong>
-                                <span className="text-slate-600"> — {ref.institutionAndPosition}</span>
+                                <strong
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onKeyDown={handleSingleLineEnter}
+                                  onBlur={(e) => updateReferenceField(idx, 'name', e.currentTarget.textContent || '')}
+                                  className={`text-slate-900 ${inlineEditableClass}`}
+                                >
+                                  {ref.name}
+                                </strong>
+                                <span className="text-slate-600"> — </span>
+                                <span
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onBlur={(e) => updateReferenceField(idx, 'institutionAndPosition', e.currentTarget.textContent || '')}
+                                  className={`text-slate-600 ${inlineEditableClass}`}
+                                >
+                                  {ref.institutionAndPosition}
+                                </span>
                               </div>
-                              <span className="font-mono text-slate-500 text-[11px]">{ref.contact}</span>
+                              <span
+                                contentEditable={isInlineEditing}
+                                suppressContentEditableWarning
+                                onKeyDown={handleSingleLineEnter}
+                                onBlur={(e) => updateReferenceField(idx, 'contact', e.currentTarget.textContent || '')}
+                                className={`font-mono text-slate-500 text-[11px] shrink-0 ${inlineEditableClass}`}
+                              >
+                                {ref.contact}
+                              </span>
                             </div>
                           ))}
                         </div>
@@ -1583,13 +1911,9 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                   <h1
                     contentEditable={isInlineEditing}
                     suppressContentEditableWarning
-                    onBlur={(e) =>
-                      onChange({
-                        ...cv,
-                        personalDetails: { ...cv.personalDetails, name: e.currentTarget.textContent || '' }
-                      })
-                    }
-                    className="text-xl font-bold text-center leading-snug break-words"
+                    onKeyDown={handleSingleLineEnter}
+                    onBlur={(e) => updatePersonalField('name', e.currentTarget.textContent || '')}
+                    className={`text-xl font-bold text-center leading-snug break-words ${inlineEditableClass}`}
                     style={{ color: europassAsideContrast.text }}
                   >
                     {cv.personalDetails.name || 'SEU NOME'}
@@ -1603,13 +1927,9 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                   <div
                     contentEditable={isInlineEditing}
                     suppressContentEditableWarning
-                    onBlur={(e) =>
-                      onChange({
-                        ...cv,
-                        personalDetails: { ...cv.personalDetails, title: e.currentTarget.textContent || '' }
-                      })
-                    }
-                    className="text-xs font-semibold text-center leading-relaxed"
+                    onKeyDown={handleSingleLineEnter}
+                    onBlur={(e) => updatePersonalField('title', e.currentTarget.textContent || '')}
+                    className={`text-xs font-semibold text-center leading-relaxed ${inlineEditableClass}`}
                     style={{ color: europassAsideContrast.mutedText }}
                   >
                     {cv.personalDetails.title}
@@ -1632,7 +1952,15 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                           className="w-3.5 h-3.5 mt-0.5 shrink-0"
                           style={{ color: europassAsideContrast.isLight ? europassAccent : '#ffffff' }}
                         />
-                        <span className="leading-snug">{cv.personalDetails.location}</span>
+                        <span
+                          contentEditable={isInlineEditing}
+                          suppressContentEditableWarning
+                          onKeyDown={handleSingleLineEnter}
+                          onBlur={(e) => updatePersonalField('location', e.currentTarget.textContent || '')}
+                          className={`leading-snug flex-1 ${inlineEditableClass}`}
+                        >
+                          {cv.personalDetails.location}
+                        </span>
                       </div>
                     )}
                     {cv.personalDetails.email && (
@@ -1641,7 +1969,15 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                           className="w-3.5 h-3.5 mt-0.5 shrink-0"
                           style={{ color: europassAsideContrast.isLight ? europassAccent : '#ffffff' }}
                         />
-                        <span className="break-all leading-snug">{cv.personalDetails.email}</span>
+                        <span
+                          contentEditable={isInlineEditing}
+                          suppressContentEditableWarning
+                          onKeyDown={handleSingleLineEnter}
+                          onBlur={(e) => updatePersonalField('email', e.currentTarget.textContent || '')}
+                          className={`break-all leading-snug flex-1 ${inlineEditableClass}`}
+                        >
+                          {cv.personalDetails.email}
+                        </span>
                       </div>
                     )}
                     {cv.personalDetails.phone && (
@@ -1650,7 +1986,15 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                           className="w-3.5 h-3.5 mt-0.5 shrink-0"
                           style={{ color: europassAsideContrast.isLight ? europassAccent : '#ffffff' }}
                         />
-                        <span className="font-mono leading-snug">{cv.personalDetails.phone}</span>
+                        <span
+                          contentEditable={isInlineEditing}
+                          suppressContentEditableWarning
+                          onKeyDown={handleSingleLineEnter}
+                          onBlur={(e) => updatePersonalField('phone', e.currentTarget.textContent || '')}
+                          className={`font-mono leading-snug flex-1 ${inlineEditableClass}`}
+                        >
+                          {cv.personalDetails.phone}
+                        </span>
                       </div>
                     )}
                     {cv.personalDetails.website && (
@@ -1659,7 +2003,15 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                           className="w-3.5 h-3.5 mt-0.5 shrink-0"
                           style={{ color: europassAsideContrast.isLight ? europassAccent : '#ffffff' }}
                         />
-                        <span className="break-all leading-snug">{cv.personalDetails.website}</span>
+                        <span
+                          contentEditable={isInlineEditing}
+                          suppressContentEditableWarning
+                          onKeyDown={handleSingleLineEnter}
+                          onBlur={(e) => updatePersonalField('website', e.currentTarget.textContent || '')}
+                          className={`break-all leading-snug flex-1 ${inlineEditableClass}`}
+                        >
+                          {cv.personalDetails.website}
+                        </span>
                       </div>
                     )}
                     {cv.personalDetails.linkedin && (
@@ -1668,7 +2020,15 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                           className="w-3.5 h-3.5 mt-0.5 shrink-0"
                           style={{ color: europassAsideContrast.isLight ? europassAccent : '#ffffff' }}
                         />
-                        <span className="break-all leading-snug">{cv.personalDetails.linkedin}</span>
+                        <span
+                          contentEditable={isInlineEditing}
+                          suppressContentEditableWarning
+                          onKeyDown={handleSingleLineEnter}
+                          onBlur={(e) => updatePersonalField('linkedin', e.currentTarget.textContent || '')}
+                          className={`break-all leading-snug flex-1 ${inlineEditableClass}`}
+                        >
+                          {cv.personalDetails.linkedin}
+                        </span>
                       </div>
                     )}
                   </div>
@@ -1688,10 +2048,23 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                       <div className="space-y-2 text-[11.5px]">
                         {cv.competencies.map((c, idx) => (
                           <div key={c.id || idx}>
-                            <span className="font-bold block" style={{ color: europassAsideContrast.text }}>
+                            <span
+                              contentEditable={isInlineEditing}
+                              suppressContentEditableWarning
+                              onKeyDown={handleSingleLineEnter}
+                              onBlur={(e) => updateCompetencyField(idx, 'category', e.currentTarget.textContent || '')}
+                              className={`font-bold block ${inlineEditableClass}`}
+                              style={{ color: europassAsideContrast.text }}
+                            >
                               {c.category}
                             </span>
-                            <span className="leading-snug" style={{ color: europassAsideContrast.mutedText }}>
+                            <span
+                              contentEditable={isInlineEditing}
+                              suppressContentEditableWarning
+                              onBlur={(e) => updateCompetencyField(idx, 'description', e.currentTarget.textContent || '')}
+                              className={`leading-snug block ${inlineEditableClass}`}
+                              style={{ color: europassAsideContrast.mutedText }}
+                            >
                               {c.description}
                             </span>
                           </div>
@@ -1703,6 +2076,9 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
               </aside>
 
               <main className="cv-europass-main w-full md:w-[68%] bg-white p-6 sm:p-9 space-y-6">
+                <div className="flex justify-end items-center -mb-2">
+                  <EuropassLogo size="md" />
+                </div>
                 {cv.headerColor && (
                   <div
                     className="rounded-lg px-4 py-3 border"
@@ -1712,10 +2088,24 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                       color: customHeaderContrast.text
                     }}
                   >
-                    <div className="text-base font-bold leading-tight" style={{ color: customHeaderContrast.text }}>
+                    <div
+                      contentEditable={isInlineEditing}
+                      suppressContentEditableWarning
+                      onKeyDown={handleSingleLineEnter}
+                      onBlur={(e) => updatePersonalField('name', e.currentTarget.textContent || '')}
+                      className={`text-base font-bold leading-tight ${inlineEditableClass}`}
+                      style={{ color: customHeaderContrast.text }}
+                    >
                       {cv.personalDetails.name}
                     </div>
-                    <div className="text-xs font-medium mt-0.5" style={{ color: customHeaderContrast.mutedText }}>
+                    <div
+                      contentEditable={isInlineEditing}
+                      suppressContentEditableWarning
+                      onKeyDown={handleSingleLineEnter}
+                      onBlur={(e) => updatePersonalField('title', e.currentTarget.textContent || '')}
+                      className={`text-xs font-medium mt-0.5 ${inlineEditableClass}`}
+                      style={{ color: customHeaderContrast.mutedText }}
+                    >
                       {cv.personalDetails.title}
                     </div>
                   </div>
@@ -1736,7 +2126,7 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                           contentEditable={isInlineEditing}
                           suppressContentEditableWarning
                           onBlur={(e) => onChange({ ...cv, summary: e.currentTarget.textContent || '' })}
-                          className="text-xs sm:text-[13px] leading-relaxed text-slate-700"
+                          className={`text-xs sm:text-[13px] leading-relaxed text-slate-700 ${inlineEditableClass}`}
                         >
                           {cv.summary}
                         </p>
@@ -1751,24 +2141,78 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                           {sectionTitles.experiences}
                         </h2>
                         <div className="space-y-4">
-                          {cv.experiences.map((exp) => (
+                          {cv.experiences.map((exp, expIdx) => (
                             <div key={exp.id} className="cv-item relative pl-4 border-l border-slate-200 space-y-1">
                               <span
                                 className="w-2 h-2 rounded-full absolute -left-[4.5px] top-1"
                                 style={{ backgroundColor: europassAccent }}
                               />
                               <div className="text-[11px] font-bold uppercase tracking-wide" style={{ color: europassAccent }}>
-                                {exp.period}
-                                {exp.location ? ` – ${exp.location}` : ''}
+                                <span
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onKeyDown={handleSingleLineEnter}
+                                  onBlur={(e) => updateExperienceField(expIdx, 'period', e.currentTarget.textContent || '')}
+                                  className={inlineEditableClass}
+                                >
+                                  {exp.period}
+                                </span>
+                                {exp.location && (
+                                  <>
+                                    <span> – </span>
+                                    <span
+                                      contentEditable={isInlineEditing}
+                                      suppressContentEditableWarning
+                                      onKeyDown={handleSingleLineEnter}
+                                      onBlur={(e) => updateExperienceField(expIdx, 'location', e.currentTarget.textContent || '')}
+                                      className={inlineEditableClass}
+                                    >
+                                      {exp.location}
+                                    </span>
+                                  </>
+                                )}
                               </div>
-                              <div className="text-[13.5px] font-bold text-slate-900">{exp.role}</div>
-                              <div className="text-xs text-slate-500 font-medium">{exp.company}</div>
-                              {exp.donor && <div className="text-[11px] italic text-slate-500">{renderTextWithLinks(exp.donor)}</div>}
+                              <div
+                                contentEditable={isInlineEditing}
+                                suppressContentEditableWarning
+                                onKeyDown={handleSingleLineEnter}
+                                onBlur={(e) => updateExperienceField(expIdx, 'role', e.currentTarget.textContent || '')}
+                                className={`text-[13.5px] font-bold text-slate-900 ${inlineEditableClass}`}
+                              >
+                                {exp.role}
+                              </div>
+                              <div
+                                contentEditable={isInlineEditing}
+                                suppressContentEditableWarning
+                                onKeyDown={handleSingleLineEnter}
+                                onBlur={(e) => updateExperienceField(expIdx, 'company', e.currentTarget.textContent || '')}
+                                className={`text-xs text-slate-500 font-medium ${inlineEditableClass}`}
+                              >
+                                {exp.company}
+                              </div>
+                              {exp.donor && (
+                                <div
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onKeyDown={handleSingleLineEnter}
+                                  onBlur={(e) => updateExperienceField(expIdx, 'donor', e.currentTarget.textContent || '')}
+                                  className={`text-[11px] italic text-slate-500 ${inlineEditableClass}`}
+                                >
+                                  {isInlineEditing ? exp.donor : renderTextWithLinks(exp.donor)}
+                                </div>
+                              )}
                               <ul className="mt-1 space-y-1 text-xs text-slate-700">
                                 {exp.highlights.map((pt, pIdx) => (
                                   <li key={pIdx} className="flex items-start">
                                     <span className="mr-1.5 text-slate-400">•</span>
-                                    <span className="leading-relaxed">{renderTextWithLinks(pt)}</span>
+                                    <span
+                                      contentEditable={isInlineEditing}
+                                      suppressContentEditableWarning
+                                      onBlur={(e) => updateExperienceHighlight(expIdx, pIdx, e.currentTarget.textContent || '')}
+                                      className={`leading-relaxed flex-1 ${inlineEditableClass}`}
+                                    >
+                                      {isInlineEditing ? pt : renderTextWithLinks(pt)}
+                                    </span>
                                   </li>
                                 ))}
                               </ul>
@@ -1786,19 +2230,56 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                           {sectionTitles.educations}
                         </h2>
                         <div className="space-y-3.5">
-                          {cv.educations.map((edu) => (
+                          {cv.educations.map((edu, eduIdx) => (
                             <div key={edu.id} className="cv-item relative pl-4 border-l border-slate-200 space-y-0.5">
                               <span
                                 className="w-2 h-2 rounded-full absolute -left-[4.5px] top-1"
                                 style={{ backgroundColor: europassAccent }}
                               />
-                              <div className="text-[11px] font-bold uppercase tracking-wide" style={{ color: europassAccent }}>
+                              <div
+                                contentEditable={isInlineEditing}
+                                suppressContentEditableWarning
+                                onKeyDown={handleSingleLineEnter}
+                                onBlur={(e) => updateEducationField(eduIdx, 'period', e.currentTarget.textContent || '')}
+                                className={`text-[11px] font-bold uppercase tracking-wide ${inlineEditableClass}`}
+                                style={{ color: europassAccent }}
+                              >
                                 {edu.period}
                               </div>
-                              <div className="text-[13.5px] font-bold text-slate-900">{edu.degree}</div>
+                              <div
+                                contentEditable={isInlineEditing}
+                                suppressContentEditableWarning
+                                onKeyDown={handleSingleLineEnter}
+                                onBlur={(e) => updateEducationField(eduIdx, 'degree', e.currentTarget.textContent || '')}
+                                className={`text-[13.5px] font-bold text-slate-900 ${inlineEditableClass}`}
+                              >
+                                {edu.degree}
+                              </div>
                               <div className="text-xs text-slate-600">
-                                {edu.institution}
-                                {edu.gpaOrHonors ? ` (${edu.gpaOrHonors})` : ''}
+                                <span
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onKeyDown={handleSingleLineEnter}
+                                  onBlur={(e) => updateEducationField(eduIdx, 'institution', e.currentTarget.textContent || '')}
+                                  className={inlineEditableClass}
+                                >
+                                  {edu.institution}
+                                </span>
+                                {edu.gpaOrHonors && (
+                                  <>
+                                    <span> (</span>
+                                    <span
+                                      contentEditable={isInlineEditing}
+                                      suppressContentEditableWarning
+                                      onKeyDown={handleSingleLineEnter}
+                                      onBlur={(e) => updateEducationField(eduIdx, 'gpaOrHonors', e.currentTarget.textContent || '')}
+                                      className={inlineEditableClass}
+                                    >
+                                      {edu.gpaOrHonors}
+                                    </span>
+                                    <span>)</span>
+                                  </>
+                                )}
                               </div>
                             </div>
                           ))}
@@ -1817,7 +2298,15 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                           {cv.trainings.map((tr, idx) => (
                             <li key={idx} className="flex items-start">
                               <span className="mr-1.5 text-slate-400">•</span>
-                              <span>{tr}</span>
+                              <span
+                                contentEditable={isInlineEditing}
+                                suppressContentEditableWarning
+                                onKeyDown={handleSingleLineEnter}
+                                onBlur={(e) => updateTrainingItem(idx, e.currentTarget.textContent || '')}
+                                className={`flex-1 ${inlineEditableClass}`}
+                              >
+                                {tr}
+                              </span>
                             </li>
                           ))}
                         </ul>
@@ -1837,8 +2326,24 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                             return (
                               <div key={idx} className="cv-item border-b border-slate-100 pb-2.5 last:border-b-0">
                                 <div className="flex items-center justify-between gap-2 mb-1.5">
-                                  <span className="text-xs font-bold text-slate-900">{langItem.language}</span>
-                                  <span className="text-[10.5px] font-medium text-slate-500">{langItem.level}</span>
+                                  <span
+                                    contentEditable={isInlineEditing}
+                                    suppressContentEditableWarning
+                                    onKeyDown={handleSingleLineEnter}
+                                    onBlur={(e) => updateLanguageField(idx, 'language', e.currentTarget.textContent || '')}
+                                    className={`text-xs font-bold text-slate-900 ${inlineEditableClass}`}
+                                  >
+                                    {langItem.language}
+                                  </span>
+                                  <span
+                                    contentEditable={isInlineEditing}
+                                    suppressContentEditableWarning
+                                    onKeyDown={handleSingleLineEnter}
+                                    onBlur={(e) => updateLanguageField(idx, 'level', e.currentTarget.textContent || '')}
+                                    className={`text-[10.5px] font-medium text-slate-500 ${inlineEditableClass}`}
+                                  >
+                                    {langItem.level}
+                                  </span>
                                 </div>
                                 <div className="grid grid-cols-5 gap-1.5 text-center text-[10px]">
                                   <div className="bg-slate-50 rounded py-1 px-1">
@@ -1880,10 +2385,35 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                           {cv.references.map((ref, idx) => (
                             <div key={ref.id || idx} className="cv-item flex flex-wrap justify-between gap-1">
                               <div>
-                                <strong className="text-slate-900">{ref.name}</strong>
-                                <span className="text-slate-600"> — {ref.institutionAndPosition}</span>
+                                <strong
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onKeyDown={handleSingleLineEnter}
+                                  onBlur={(e) => updateReferenceField(idx, 'name', e.currentTarget.textContent || '')}
+                                  className={`text-slate-900 ${inlineEditableClass}`}
+                                >
+                                  {ref.name}
+                                </strong>
+                                <span className="text-slate-600"> — </span>
+                                <span
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onKeyDown={handleSingleLineEnter}
+                                  onBlur={(e) => updateReferenceField(idx, 'institutionAndPosition', e.currentTarget.textContent || '')}
+                                  className={`text-slate-600 ${inlineEditableClass}`}
+                                >
+                                  {ref.institutionAndPosition}
+                                </span>
                               </div>
-                              <span className="font-mono text-slate-500 text-[11px]">{ref.contact}</span>
+                              <span
+                                contentEditable={isInlineEditing}
+                                suppressContentEditableWarning
+                                onKeyDown={handleSingleLineEnter}
+                                onBlur={(e) => updateReferenceField(idx, 'contact', e.currentTarget.textContent || '')}
+                                className={`font-mono text-slate-500 text-[11px] ${inlineEditableClass}`}
+                              >
+                                {ref.contact}
+                              </span>
                             </div>
                           ))}
                         </div>
@@ -1915,6 +2445,12 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                   printColorAdjust: 'exact'
                 }}
               >
+                <div className="flex items-center justify-end mb-2.5">
+                  <EuropassLogo
+                    size="md"
+                    inverse={!europassBannerContrast.isLight}
+                  />
+                </div>
                 <div className="flex flex-col sm:flex-row items-start gap-5">
                   {shouldRenderPhoto && (
                     <img
@@ -1931,13 +2467,9 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                       <h1
                         contentEditable={isInlineEditing}
                         suppressContentEditableWarning
-                        onBlur={(e) =>
-                          onChange({
-                            ...cv,
-                            personalDetails: { ...cv.personalDetails, name: e.currentTarget.textContent || '' }
-                          })
-                        }
-                        className="text-xl sm:text-2xl font-bold tracking-tight break-words"
+                        onKeyDown={handleSingleLineEnter}
+                        onBlur={(e) => updatePersonalField('name', e.currentTarget.textContent || '')}
+                        className={`text-xl sm:text-2xl font-bold tracking-tight break-words ${inlineEditableClass}`}
                         style={{ color: europassBannerContrast.text }}
                       >
                         {cv.personalDetails.name || 'YOUR FULL NAME'}
@@ -1945,13 +2477,9 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                       <div
                         contentEditable={isInlineEditing}
                         suppressContentEditableWarning
-                        onBlur={(e) =>
-                          onChange({
-                            ...cv,
-                            personalDetails: { ...cv.personalDetails, title: e.currentTarget.textContent || '' }
-                          })
-                        }
-                        className="text-xs sm:text-sm font-semibold italic"
+                        onKeyDown={handleSingleLineEnter}
+                        onBlur={(e) => updatePersonalField('title', e.currentTarget.textContent || '')}
+                        className={`text-xs sm:text-sm font-semibold italic ${inlineEditableClass}`}
                         style={{ color: europassBannerContrast.mutedText }}
                       >
                         {cv.personalDetails.title}
@@ -1962,27 +2490,68 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                       className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs"
                       style={{ color: europassBannerContrast.mutedText }}
                     >
-                      {cv.personalDetails.phone && <span>{cv.personalDetails.phone}</span>}
+                      {cv.personalDetails.phone && (
+                        <span
+                          contentEditable={isInlineEditing}
+                          suppressContentEditableWarning
+                          onKeyDown={handleSingleLineEnter}
+                          onBlur={(e) => updatePersonalField('phone', e.currentTarget.textContent || '')}
+                          className={inlineEditableClass}
+                        >
+                          {cv.personalDetails.phone}
+                        </span>
+                      )}
                       {cv.personalDetails.email && (
                         <>
                           <span style={{ color: europassBannerContrast.subtleText }}>|</span>
-                          <span className="break-all">{cv.personalDetails.email}</span>
+                          <span
+                            contentEditable={isInlineEditing}
+                            suppressContentEditableWarning
+                            onKeyDown={handleSingleLineEnter}
+                            onBlur={(e) => updatePersonalField('email', e.currentTarget.textContent || '')}
+                            className={`break-all ${inlineEditableClass}`}
+                          >
+                            {cv.personalDetails.email}
+                          </span>
                         </>
                       )}
                       {cv.personalDetails.website && (
                         <>
                           <span style={{ color: europassBannerContrast.subtleText }}>|</span>
-                          <span className="break-all">{cv.personalDetails.website}</span>
+                          <span
+                            contentEditable={isInlineEditing}
+                            suppressContentEditableWarning
+                            onKeyDown={handleSingleLineEnter}
+                            onBlur={(e) => updatePersonalField('website', e.currentTarget.textContent || '')}
+                            className={`break-all ${inlineEditableClass}`}
+                          >
+                            {cv.personalDetails.website}
+                          </span>
                         </>
                       )}
                       {cv.personalDetails.linkedin && (
                         <>
                           <span style={{ color: europassBannerContrast.subtleText }}>|</span>
-                          <span className="break-all">{cv.personalDetails.linkedin}</span>
+                          <span
+                            contentEditable={isInlineEditing}
+                            suppressContentEditableWarning
+                            onKeyDown={handleSingleLineEnter}
+                            onBlur={(e) => updatePersonalField('linkedin', e.currentTarget.textContent || '')}
+                            className={`break-all ${inlineEditableClass}`}
+                          >
+                            {cv.personalDetails.linkedin}
+                          </span>
                         </>
                       )}
                       {cv.personalDetails.location && (
-                        <div className="w-full" style={{ color: europassBannerContrast.subtleText }}>
+                        <div
+                          contentEditable={isInlineEditing}
+                          suppressContentEditableWarning
+                          onKeyDown={handleSingleLineEnter}
+                          onBlur={(e) => updatePersonalField('location', e.currentTarget.textContent || '')}
+                          className={`w-full ${inlineEditableClass}`}
+                          style={{ color: europassBannerContrast.subtleText }}
+                        >
                           {cv.personalDetails.location}
                         </div>
                       )}
@@ -1993,7 +2562,7 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                         contentEditable={isInlineEditing}
                         suppressContentEditableWarning
                         onBlur={(e) => onChange({ ...cv, summary: e.currentTarget.textContent || '' })}
-                        className="mt-3 text-xs sm:text-[13px] leading-relaxed"
+                        className={`mt-3 text-xs sm:text-[13px] leading-relaxed ${inlineEditableClass}`}
                         style={{ color: europassBannerContrast.mutedText }}
                       >
                         {cv.summary}
@@ -2021,21 +2590,79 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                           <span>{sectionTitles.experiences}</span>
                         </h2>
                         <div className="space-y-4">
-                          {cv.experiences.map((exp) => (
+                          {cv.experiences.map((exp, expIdx) => (
                             <div key={exp.id} className="cv-item space-y-1">
                               <div className="text-[11px] font-semibold uppercase text-slate-500">
-                                {exp.period}
-                                {exp.location ? ` – ${exp.location}` : ''}
+                                <span
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onKeyDown={handleSingleLineEnter}
+                                  onBlur={(e) => updateExperienceField(expIdx, 'period', e.currentTarget.textContent || '')}
+                                  className={inlineEditableClass}
+                                >
+                                  {exp.period}
+                                </span>
+                                {exp.location && (
+                                  <>
+                                    <span> – </span>
+                                    <span
+                                      contentEditable={isInlineEditing}
+                                      suppressContentEditableWarning
+                                      onKeyDown={handleSingleLineEnter}
+                                      onBlur={(e) => updateExperienceField(expIdx, 'location', e.currentTarget.textContent || '')}
+                                      className={inlineEditableClass}
+                                    >
+                                      {exp.location}
+                                    </span>
+                                  </>
+                                )}
                               </div>
                               <div className="text-[13.5px] font-bold text-slate-950">
-                                {exp.role} <span className="font-normal text-slate-600">— {exp.company}</span>
+                                <span
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onKeyDown={handleSingleLineEnter}
+                                  onBlur={(e) => updateExperienceField(expIdx, 'role', e.currentTarget.textContent || '')}
+                                  className={inlineEditableClass}
+                                >
+                                  {exp.role}
+                                </span>{' '}
+                                <span className="font-normal text-slate-600">
+                                  —{' '}
+                                  <span
+                                    contentEditable={isInlineEditing}
+                                    suppressContentEditableWarning
+                                    onKeyDown={handleSingleLineEnter}
+                                    onBlur={(e) => updateExperienceField(expIdx, 'company', e.currentTarget.textContent || '')}
+                                    className={inlineEditableClass}
+                                  >
+                                    {exp.company}
+                                  </span>
+                                </span>
                               </div>
-                              {exp.donor && <div className="text-xs italic text-slate-600">{renderTextWithLinks(exp.donor)}</div>}
+                              {exp.donor && (
+                                <div
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onKeyDown={handleSingleLineEnter}
+                                  onBlur={(e) => updateExperienceField(expIdx, 'donor', e.currentTarget.textContent || '')}
+                                  className={`text-xs italic text-slate-600 ${inlineEditableClass}`}
+                                >
+                                  {isInlineEditing ? exp.donor : renderTextWithLinks(exp.donor)}
+                                </div>
+                              )}
                               <ul className="mt-1 space-y-1 text-[13px] text-slate-800">
                                 {exp.highlights.map((pt, pIdx) => (
                                   <li key={pIdx} className="flex items-start">
                                     <span className="mr-2 text-slate-400">•</span>
-                                    <span className="leading-relaxed">{renderTextWithLinks(pt)}</span>
+                                    <span
+                                      contentEditable={isInlineEditing}
+                                      suppressContentEditableWarning
+                                      onBlur={(e) => updateExperienceHighlight(expIdx, pIdx, e.currentTarget.textContent || '')}
+                                      className={`leading-relaxed flex-1 ${inlineEditableClass}`}
+                                    >
+                                      {isInlineEditing ? pt : renderTextWithLinks(pt)}
+                                    </span>
                                   </li>
                                 ))}
                               </ul>
@@ -2057,13 +2684,52 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                           <span>{sectionTitles.educations}</span>
                         </h2>
                         <div className="space-y-2.5 text-[13px] text-slate-800">
-                          {cv.educations.map((edu) => (
+                          {cv.educations.map((edu, eduIdx) => (
                             <div key={edu.id} className="cv-item">
-                              <div className="text-[11px] font-semibold uppercase text-slate-500">{edu.period}</div>
+                              <div
+                                contentEditable={isInlineEditing}
+                                suppressContentEditableWarning
+                                onKeyDown={handleSingleLineEnter}
+                                onBlur={(e) => updateEducationField(eduIdx, 'period', e.currentTarget.textContent || '')}
+                                className={`text-[11px] font-semibold uppercase text-slate-500 ${inlineEditableClass}`}
+                              >
+                                {edu.period}
+                              </div>
                               <div>
-                                <strong className="text-slate-950 uppercase text-xs">{edu.degree}</strong>
-                                <span> — {edu.institution}</span>
-                                {edu.gpaOrHonors && <span className="text-slate-600 text-xs ml-1">({edu.gpaOrHonors})</span>}
+                                <strong
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onKeyDown={handleSingleLineEnter}
+                                  onBlur={(e) => updateEducationField(eduIdx, 'degree', e.currentTarget.textContent || '')}
+                                  className={`text-slate-950 uppercase text-xs ${inlineEditableClass}`}
+                                >
+                                  {edu.degree}
+                                </strong>
+                                <span> — </span>
+                                <span
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onKeyDown={handleSingleLineEnter}
+                                  onBlur={(e) => updateEducationField(eduIdx, 'institution', e.currentTarget.textContent || '')}
+                                  className={inlineEditableClass}
+                                >
+                                  {edu.institution}
+                                </span>
+                                {edu.gpaOrHonors && (
+                                  <span className="text-slate-600 text-xs ml-1">
+                                    (
+                                    <span
+                                      contentEditable={isInlineEditing}
+                                      suppressContentEditableWarning
+                                      onKeyDown={handleSingleLineEnter}
+                                      onBlur={(e) => updateEducationField(eduIdx, 'gpaOrHonors', e.currentTarget.textContent || '')}
+                                      className={inlineEditableClass}
+                                    >
+                                      {edu.gpaOrHonors}
+                                    </span>
+                                    )
+                                  </span>
+                                )}
                               </div>
                             </div>
                           ))}
@@ -2086,9 +2752,27 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                           {cv.competencies.map((comp, idx) => (
                             <li key={comp.id || idx} className="cv-item flex items-start">
                               <span className="mr-2 text-slate-400">•</span>
-                              <div>
-                                <strong className="font-semibold text-slate-900">{comp.category}:</strong>{' '}
-                                <span>{comp.description}</span>
+                              <div className="flex-1">
+                                <strong className="font-semibold text-slate-900">
+                                  <span
+                                    contentEditable={isInlineEditing}
+                                    suppressContentEditableWarning
+                                    onKeyDown={handleSingleLineEnter}
+                                    onBlur={(e) => updateCompetencyField(idx, 'category', e.currentTarget.textContent || '')}
+                                    className={inlineEditableClass}
+                                  >
+                                    {comp.category}
+                                  </span>
+                                  :
+                                </strong>{' '}
+                                <span
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onBlur={(e) => updateCompetencyField(idx, 'description', e.currentTarget.textContent || '')}
+                                  className={inlineEditableClass}
+                                >
+                                  {comp.description}
+                                </span>
                               </div>
                             </li>
                           ))}
@@ -2111,7 +2795,15 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                           {cv.trainings.map((tr, idx) => (
                             <li key={idx} className="cv-item flex items-start">
                               <span className="mr-2 text-slate-400">•</span>
-                              <span>{tr}</span>
+                              <span
+                                contentEditable={isInlineEditing}
+                                suppressContentEditableWarning
+                                onKeyDown={handleSingleLineEnter}
+                                onBlur={(e) => updateTrainingItem(idx, e.currentTarget.textContent || '')}
+                                className={`flex-1 ${inlineEditableClass}`}
+                              >
+                                {tr}
+                              </span>
                             </li>
                           ))}
                         </ul>
@@ -2158,7 +2850,13 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                                 const grade = extractCefrGrade(langItem.level);
                                 return (
                                   <tr key={idx} className={idx % 2 === 1 ? 'bg-slate-50/60' : 'bg-white'}>
-                                    <td className="border border-slate-300 p-1.5 text-left font-bold text-slate-900 uppercase">
+                                    <td
+                                      contentEditable={isInlineEditing}
+                                      suppressContentEditableWarning
+                                      onKeyDown={handleSingleLineEnter}
+                                      onBlur={(e) => updateLanguageField(idx, 'language', e.currentTarget.textContent || '')}
+                                      className={`border border-slate-300 p-1.5 text-left font-bold text-slate-900 uppercase ${inlineEditableClass}`}
+                                    >
                                       {langItem.language}
                                     </td>
                                     <td className="border border-slate-300 p-1.5 font-mono font-semibold">{grade}</td>
@@ -2191,10 +2889,35 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                           {cv.references.map((ref, idx) => (
                             <div key={ref.id || idx} className="cv-item flex flex-wrap justify-between gap-1">
                               <div>
-                                <strong className="text-slate-900">{ref.name}</strong>
-                                <span className="text-slate-600"> — {ref.institutionAndPosition}</span>
+                                <strong
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onKeyDown={handleSingleLineEnter}
+                                  onBlur={(e) => updateReferenceField(idx, 'name', e.currentTarget.textContent || '')}
+                                  className={`text-slate-900 ${inlineEditableClass}`}
+                                >
+                                  {ref.name}
+                                </strong>
+                                <span className="text-slate-600"> — </span>
+                                <span
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onKeyDown={handleSingleLineEnter}
+                                  onBlur={(e) => updateReferenceField(idx, 'institutionAndPosition', e.currentTarget.textContent || '')}
+                                  className={`text-slate-600 ${inlineEditableClass}`}
+                                >
+                                  {ref.institutionAndPosition}
+                                </span>
                               </div>
-                              <span className="font-mono text-slate-500 text-[11px]">{ref.contact}</span>
+                              <span
+                                contentEditable={isInlineEditing}
+                                suppressContentEditableWarning
+                                onKeyDown={handleSingleLineEnter}
+                                onBlur={(e) => updateReferenceField(idx, 'contact', e.currentTarget.textContent || '')}
+                                className={`font-mono text-slate-500 text-[11px] ${inlineEditableClass}`}
+                              >
+                                {ref.contact}
+                              </span>
                             </div>
                           ))}
                         </div>
@@ -2237,6 +2960,11 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                 style={{ borderColor: customBarColor || europassAccent }}
               />
 
+              {/* Official Europass Logo pinned Top-Right */}
+              <div className="flex items-center justify-end mb-3 pt-1">
+                <EuropassLogo size="md" />
+              </div>
+
               {/* Top Header */}
               <header
                 className={`flex flex-col sm:flex-row items-center sm:items-start gap-5 pb-5 mb-5 border-b ${
@@ -2265,13 +2993,9 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                   <h1
                     contentEditable={isInlineEditing}
                     suppressContentEditableWarning
-                    onBlur={(e) =>
-                      onChange({
-                        ...cv,
-                        personalDetails: { ...cv.personalDetails, name: e.currentTarget.textContent || '' }
-                      })
-                    }
-                    className="text-2xl sm:text-3xl font-bold tracking-tight break-words"
+                    onKeyDown={handleSingleLineEnter}
+                    onBlur={(e) => updatePersonalField('name', e.currentTarget.textContent || '')}
+                    className={`text-2xl sm:text-3xl font-bold tracking-tight break-words ${inlineEditableClass}`}
                     style={{ color: cv.headerColor ? customHeaderContrast.text : europassAccent }}
                   >
                     {cv.personalDetails.name || 'YOUR FULL NAME'}
@@ -2287,7 +3011,15 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                           className="w-3.5 h-3.5 shrink-0"
                           style={{ color: cv.headerColor ? customHeaderContrast.text : europassAccent }}
                         />
-                        <span>{cv.personalDetails.location}</span>
+                        <span
+                          contentEditable={isInlineEditing}
+                          suppressContentEditableWarning
+                          onKeyDown={handleSingleLineEnter}
+                          onBlur={(e) => updatePersonalField('location', e.currentTarget.textContent || '')}
+                          className={inlineEditableClass}
+                        >
+                          {cv.personalDetails.location}
+                        </span>
                       </div>
                     )}
                     {cv.personalDetails.phone && (
@@ -2296,7 +3028,15 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                           className="w-3.5 h-3.5 shrink-0"
                           style={{ color: cv.headerColor ? customHeaderContrast.text : europassAccent }}
                         />
-                        <span>{cv.personalDetails.phone}</span>
+                        <span
+                          contentEditable={isInlineEditing}
+                          suppressContentEditableWarning
+                          onKeyDown={handleSingleLineEnter}
+                          onBlur={(e) => updatePersonalField('phone', e.currentTarget.textContent || '')}
+                          className={inlineEditableClass}
+                        >
+                          {cv.personalDetails.phone}
+                        </span>
                       </div>
                     )}
                     {cv.personalDetails.email && (
@@ -2305,7 +3045,15 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                           className="w-3.5 h-3.5 shrink-0"
                           style={{ color: cv.headerColor ? customHeaderContrast.text : europassAccent }}
                         />
-                        <span className="break-all">{cv.personalDetails.email}</span>
+                        <span
+                          contentEditable={isInlineEditing}
+                          suppressContentEditableWarning
+                          onKeyDown={handleSingleLineEnter}
+                          onBlur={(e) => updatePersonalField('email', e.currentTarget.textContent || '')}
+                          className={`break-all ${inlineEditableClass}`}
+                        >
+                          {cv.personalDetails.email}
+                        </span>
                       </div>
                     )}
                     {cv.personalDetails.website && (
@@ -2314,7 +3062,15 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                           className="w-3.5 h-3.5 shrink-0"
                           style={{ color: cv.headerColor ? customHeaderContrast.text : europassAccent }}
                         />
-                        <span className="break-all">{cv.personalDetails.website}</span>
+                        <span
+                          contentEditable={isInlineEditing}
+                          suppressContentEditableWarning
+                          onKeyDown={handleSingleLineEnter}
+                          onBlur={(e) => updatePersonalField('website', e.currentTarget.textContent || '')}
+                          className={`break-all ${inlineEditableClass}`}
+                        >
+                          {cv.personalDetails.website}
+                        </span>
                       </div>
                     )}
                   </div>
@@ -2333,13 +3089,9 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                   <p
                     contentEditable={isInlineEditing}
                     suppressContentEditableWarning
-                    onBlur={(e) =>
-                      onChange({
-                        ...cv,
-                        personalDetails: { ...cv.personalDetails, title: e.currentTarget.textContent || '' }
-                      })
-                    }
-                    className="text-[13.5px] font-semibold text-slate-800"
+                    onKeyDown={handleSingleLineEnter}
+                    onBlur={(e) => updatePersonalField('title', e.currentTarget.textContent || '')}
+                    className={`text-[13.5px] font-semibold text-slate-800 ${inlineEditableClass}`}
                   >
                     {cv.personalDetails.title}
                   </p>
@@ -2363,7 +3115,7 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                           contentEditable={isInlineEditing}
                           suppressContentEditableWarning
                           onBlur={(e) => onChange({ ...cv, summary: e.currentTarget.textContent || '' })}
-                          className="text-[13px] leading-relaxed text-slate-800"
+                          className={`text-[13px] leading-relaxed text-slate-800 ${inlineEditableClass}`}
                         >
                           {cv.summary}
                         </p>
@@ -2381,24 +3133,77 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                           {sectionTitles.experiences}
                         </h2>
                         <div className="space-y-4">
-                          {cv.experiences.map((exp) => (
+                          {cv.experiences.map((exp, expIdx) => (
                             <div key={exp.id} className="cv-item space-y-0.5">
                               <div className="text-[13.5px]">
-                                <span className="font-bold" style={{ color: europassAccent }}>
+                                <span
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onKeyDown={handleSingleLineEnter}
+                                  onBlur={(e) => updateExperienceField(expIdx, 'role', e.currentTarget.textContent || '')}
+                                  className={`font-bold ${inlineEditableClass}`}
+                                  style={{ color: europassAccent }}
+                                >
                                   {exp.role}
                                 </span>{' '}
-                                <span className="text-xs text-slate-500 font-mono">{exp.period}</span>
+                                <span
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onKeyDown={handleSingleLineEnter}
+                                  onBlur={(e) => updateExperienceField(expIdx, 'period', e.currentTarget.textContent || '')}
+                                  className={`text-xs text-slate-500 font-mono ${inlineEditableClass}`}
+                                >
+                                  {exp.period}
+                                </span>
                               </div>
                               <div className="text-xs font-bold italic text-slate-800">
-                                {exp.company}
-                                {exp.location ? ` – ${exp.location}` : ''}
+                                <span
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onKeyDown={handleSingleLineEnter}
+                                  onBlur={(e) => updateExperienceField(expIdx, 'company', e.currentTarget.textContent || '')}
+                                  className={inlineEditableClass}
+                                >
+                                  {exp.company}
+                                </span>
+                                {exp.location && (
+                                  <>
+                                    <span> – </span>
+                                    <span
+                                      contentEditable={isInlineEditing}
+                                      suppressContentEditableWarning
+                                      onKeyDown={handleSingleLineEnter}
+                                      onBlur={(e) => updateExperienceField(expIdx, 'location', e.currentTarget.textContent || '')}
+                                      className={inlineEditableClass}
+                                    >
+                                      {exp.location}
+                                    </span>
+                                  </>
+                                )}
                               </div>
-                              {exp.donor && <div className="text-xs italic text-slate-600">{renderTextWithLinks(exp.donor)}</div>}
+                              {exp.donor && (
+                                <div
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onKeyDown={handleSingleLineEnter}
+                                  onBlur={(e) => updateExperienceField(expIdx, 'donor', e.currentTarget.textContent || '')}
+                                  className={`text-xs italic text-slate-600 ${inlineEditableClass}`}
+                                >
+                                  {isInlineEditing ? exp.donor : renderTextWithLinks(exp.donor)}
+                                </div>
+                              )}
                               <ul className="mt-1 space-y-1 text-[13px] text-slate-800">
                                 {exp.highlights.map((pt, pIdx) => (
                                   <li key={pIdx} className="flex items-start">
                                     <span className="mr-2 text-slate-400">•</span>
-                                    <span className="leading-relaxed">{renderTextWithLinks(pt)}</span>
+                                    <span
+                                      contentEditable={isInlineEditing}
+                                      suppressContentEditableWarning
+                                      onBlur={(e) => updateExperienceHighlight(expIdx, pIdx, e.currentTarget.textContent || '')}
+                                      className={`leading-relaxed flex-1 ${inlineEditableClass}`}
+                                    >
+                                      {isInlineEditing ? pt : renderTextWithLinks(pt)}
+                                    </span>
                                   </li>
                                 ))}
                               </ul>
@@ -2419,17 +3224,54 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                           {sectionTitles.educations}
                         </h2>
                         <div className="space-y-2.5">
-                          {cv.educations.map((edu) => (
+                          {cv.educations.map((edu, eduIdx) => (
                             <div key={edu.id} className="cv-item">
                               <div className="text-[13.5px]">
-                                <span className="font-bold" style={{ color: europassAccent }}>
+                                <span
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onKeyDown={handleSingleLineEnter}
+                                  onBlur={(e) => updateEducationField(eduIdx, 'degree', e.currentTarget.textContent || '')}
+                                  className={`font-bold ${inlineEditableClass}`}
+                                  style={{ color: europassAccent }}
+                                >
                                   {edu.degree}
                                 </span>{' '}
-                                <span className="text-xs text-slate-500 font-mono">{edu.period}</span>
+                                <span
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onKeyDown={handleSingleLineEnter}
+                                  onBlur={(e) => updateEducationField(eduIdx, 'period', e.currentTarget.textContent || '')}
+                                  className={`text-xs text-slate-500 font-mono ${inlineEditableClass}`}
+                                >
+                                  {edu.period}
+                                </span>
                               </div>
                               <div className="text-xs font-semibold italic text-slate-700">
-                                {edu.institution}
-                                {edu.gpaOrHonors ? ` (${edu.gpaOrHonors})` : ''}
+                                <span
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onKeyDown={handleSingleLineEnter}
+                                  onBlur={(e) => updateEducationField(eduIdx, 'institution', e.currentTarget.textContent || '')}
+                                  className={inlineEditableClass}
+                                >
+                                  {edu.institution}
+                                </span>
+                                {edu.gpaOrHonors && (
+                                  <>
+                                    <span> (</span>
+                                    <span
+                                      contentEditable={isInlineEditing}
+                                      suppressContentEditableWarning
+                                      onKeyDown={handleSingleLineEnter}
+                                      onBlur={(e) => updateEducationField(eduIdx, 'gpaOrHonors', e.currentTarget.textContent || '')}
+                                      className={inlineEditableClass}
+                                    >
+                                      {edu.gpaOrHonors}
+                                    </span>
+                                    <span>)</span>
+                                  </>
+                                )}
                               </div>
                             </div>
                           ))}
@@ -2451,9 +3293,27 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                           {cv.competencies.map((comp, idx) => (
                             <li key={comp.id || idx} className="cv-item flex items-start">
                               <span className="mr-2 text-slate-400">•</span>
-                              <div>
-                                <strong className="font-semibold text-slate-900">{comp.category}:</strong>{' '}
-                                <span>{comp.description}</span>
+                              <div className="flex-1">
+                                <strong className="font-semibold text-slate-900">
+                                  <span
+                                    contentEditable={isInlineEditing}
+                                    suppressContentEditableWarning
+                                    onKeyDown={handleSingleLineEnter}
+                                    onBlur={(e) => updateCompetencyField(idx, 'category', e.currentTarget.textContent || '')}
+                                    className={inlineEditableClass}
+                                  >
+                                    {comp.category}
+                                  </span>
+                                  :
+                                </strong>{' '}
+                                <span
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onBlur={(e) => updateCompetencyField(idx, 'description', e.currentTarget.textContent || '')}
+                                  className={inlineEditableClass}
+                                >
+                                  {comp.description}
+                                </span>
                               </div>
                             </li>
                           ))}
@@ -2475,7 +3335,15 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                           {cv.trainings.map((tr, idx) => (
                             <li key={idx} className="cv-item flex items-start">
                               <span className="mr-2 text-slate-400">•</span>
-                              <span>{tr}</span>
+                              <span
+                                contentEditable={isInlineEditing}
+                                suppressContentEditableWarning
+                                onKeyDown={handleSingleLineEnter}
+                                onBlur={(e) => updateTrainingItem(idx, e.currentTarget.textContent || '')}
+                                className={`flex-1 ${inlineEditableClass}`}
+                              >
+                                {tr}
+                              </span>
                             </li>
                           ))}
                         </ul>
@@ -2498,8 +3366,28 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                             return (
                               <div key={idx} className="cv-item space-y-0.5">
                                 <div className="font-bold" style={{ color: europassAccent }}>
-                                  {langItem.language}{' '}
-                                  <span className="font-normal text-slate-500 text-[11px]">({langItem.level})</span>
+                                  <span
+                                    contentEditable={isInlineEditing}
+                                    suppressContentEditableWarning
+                                    onKeyDown={handleSingleLineEnter}
+                                    onBlur={(e) => updateLanguageField(idx, 'language', e.currentTarget.textContent || '')}
+                                    className={inlineEditableClass}
+                                  >
+                                    {langItem.language}
+                                  </span>{' '}
+                                  <span className="font-normal text-slate-500 text-[11px]">
+                                    (
+                                    <span
+                                      contentEditable={isInlineEditing}
+                                      suppressContentEditableWarning
+                                      onKeyDown={handleSingleLineEnter}
+                                      onBlur={(e) => updateLanguageField(idx, 'level', e.currentTarget.textContent || '')}
+                                      className={inlineEditableClass}
+                                    >
+                                      {langItem.level}
+                                    </span>
+                                    )
+                                  </span>
                                 </div>
                                 <div className="text-[10.5px] text-slate-700 leading-relaxed">
                                   <span className="font-semibold">{euroLabels.listening.toUpperCase()}:</span> {grade} ·{' '}
@@ -2527,10 +3415,35 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                           {cv.references.map((ref, idx) => (
                             <div key={ref.id || idx} className="cv-item flex flex-wrap justify-between gap-1">
                               <div>
-                                <strong className="text-slate-900">{ref.name}</strong>
-                                <span className="text-slate-600"> — {ref.institutionAndPosition}</span>
+                                <strong
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onKeyDown={handleSingleLineEnter}
+                                  onBlur={(e) => updateReferenceField(idx, 'name', e.currentTarget.textContent || '')}
+                                  className={`text-slate-900 ${inlineEditableClass}`}
+                                >
+                                  {ref.name}
+                                </strong>
+                                <span className="text-slate-600"> — </span>
+                                <span
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onKeyDown={handleSingleLineEnter}
+                                  onBlur={(e) => updateReferenceField(idx, 'institutionAndPosition', e.currentTarget.textContent || '')}
+                                  className={`text-slate-600 ${inlineEditableClass}`}
+                                >
+                                  {ref.institutionAndPosition}
+                                </span>
                               </div>
-                              <span className="font-mono text-slate-500 text-[11px]">{ref.contact}</span>
+                              <span
+                                contentEditable={isInlineEditing}
+                                suppressContentEditableWarning
+                                onKeyDown={handleSingleLineEnter}
+                                onBlur={(e) => updateReferenceField(idx, 'contact', e.currentTarget.textContent || '')}
+                                className={`font-mono text-slate-500 text-[11px] ${inlineEditableClass}`}
+                              >
+                                {ref.contact}
+                              </span>
                             </div>
                           ))}
                         </div>
@@ -2543,7 +3456,7 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
               </div>
             </article>
           ) : isEuropass ? (
-            /* CASE 1E: Europass Classic (2-Column European Margin Layout, NO EUROPASS header stamp) */
+            /* CASE 1E: Europass Classic (Official 2-Column European Margin Layout with EU Flag & Europass Header) */
             <article
               className={`cv-a4-sheet cv-padded-sheet cv-europass-classic bg-white text-slate-900 shadow-[0_20px_60px_-15px_rgba(15,23,42,0.18),0_2px_8px_rgba(15,23,42,0.06)] border border-slate-300/70 rounded-xs p-5 sm:p-10 md:p-12 transition-all min-h-[1120px] relative overflow-hidden ${
                 density === 'compact' ? 'cv-density-compact' : density === 'relaxed' ? 'cv-density-relaxed' : ''
@@ -2567,43 +3480,48 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                     : undefined
                 }
               >
-                <div className="flex justify-center sm:justify-end">
-                  {shouldRenderPhoto ? (
+                <div className="col-span-full flex justify-end items-center">
+                  <EuropassLogo
+                    size="md"
+                    inverse={Boolean(cv.headerColor && !customHeaderContrast.isLight)}
+                  />
+                </div>
+                {shouldRenderPhoto && (
+                  <div className="flex justify-center sm:justify-end">
                     <img
                       src={cv.personalDetails.photoUrl}
                       alt={cv.personalDetails.name}
                       className="w-24 h-24 rounded-full object-cover border-2 shadow-sm"
                       style={{ borderColor: customBarColor || europassAccent }}
                     />
-                  ) : (
-                    <div className="hidden sm:block" />
-                  )}
-                </div>
-                <div className="min-w-0 text-center sm:text-left">
+                  </div>
+                )}
+                <div className={`min-w-0 ${shouldRenderPhoto ? 'text-center sm:text-left' : 'col-span-full text-left'}`}>
                   <h1
                     contentEditable={isInlineEditing}
                     suppressContentEditableWarning
-                    onBlur={(e) =>
-                      onChange({
-                        ...cv,
-                        personalDetails: { ...cv.personalDetails, name: e.currentTarget.textContent || '' }
-                      })
-                    }
-                    className="text-2xl sm:text-3xl font-bold tracking-tight break-words"
-                    style={{ color: cv.headerColor ? customHeaderContrast.text : '#0f172a' }}
+                    onKeyDown={handleSingleLineEnter}
+                    onBlur={(e) => updatePersonalField('name', e.currentTarget.textContent || '')}
+                    className={`text-2xl sm:text-3xl font-bold tracking-tight break-words ${
+                      !shouldRenderPhoto ? 'pb-2 border-b' : ''
+                    } ${inlineEditableClass}`}
+                    style={{
+                      color: cv.headerColor ? customHeaderContrast.text : '#334155',
+                      borderColor: !shouldRenderPhoto
+                        ? cv.headerColor
+                          ? customHeaderContrast.borderColor
+                          : '#94a3b8'
+                        : undefined
+                    }}
                   >
                     {cv.personalDetails.name || 'YOUR FULL NAME'}
                   </h1>
                   <div
                     contentEditable={isInlineEditing}
                     suppressContentEditableWarning
-                    onBlur={(e) =>
-                      onChange({
-                        ...cv,
-                        personalDetails: { ...cv.personalDetails, title: e.currentTarget.textContent || '' }
-                      })
-                    }
-                    className="text-sm font-semibold mt-0.5"
+                    onKeyDown={handleSingleLineEnter}
+                    onBlur={(e) => updatePersonalField('title', e.currentTarget.textContent || '')}
+                    className={`text-sm font-semibold ${!shouldRenderPhoto ? 'mt-2' : 'mt-0.5'} ${inlineEditableClass}`}
                     style={{ color: cv.headerColor ? customHeaderContrast.mutedText : europassAccent }}
                   >
                     {cv.personalDetails.title}
@@ -2622,7 +3540,15 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                           <strong style={{ color: cv.headerColor ? customHeaderContrast.text : '#0f172a' }}>
                             {euroLabels.address}:
                           </strong>{' '}
-                          {cv.personalDetails.location}
+                          <span
+                            contentEditable={isInlineEditing}
+                            suppressContentEditableWarning
+                            onKeyDown={handleSingleLineEnter}
+                            onBlur={(e) => updatePersonalField('location', e.currentTarget.textContent || '')}
+                            className={inlineEditableClass}
+                          >
+                            {cv.personalDetails.location}
+                          </span>
                         </span>
                       </div>
                     )}
@@ -2633,7 +3559,15 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                             className="w-3.5 h-3.5 shrink-0"
                             style={{ color: cv.headerColor ? customHeaderContrast.text : europassAccent }}
                           />
-                          <span>{cv.personalDetails.email}</span>
+                          <span
+                            contentEditable={isInlineEditing}
+                            suppressContentEditableWarning
+                            onKeyDown={handleSingleLineEnter}
+                            onBlur={(e) => updatePersonalField('email', e.currentTarget.textContent || '')}
+                            className={inlineEditableClass}
+                          >
+                            {cv.personalDetails.email}
+                          </span>
                         </span>
                       )}
                       {cv.personalDetails.phone && (
@@ -2642,7 +3576,15 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                             className="w-3.5 h-3.5 shrink-0"
                             style={{ color: cv.headerColor ? customHeaderContrast.text : europassAccent }}
                           />
-                          <span>{cv.personalDetails.phone}</span>
+                          <span
+                            contentEditable={isInlineEditing}
+                            suppressContentEditableWarning
+                            onKeyDown={handleSingleLineEnter}
+                            onBlur={(e) => updatePersonalField('phone', e.currentTarget.textContent || '')}
+                            className={inlineEditableClass}
+                          >
+                            {cv.personalDetails.phone}
+                          </span>
                         </span>
                       )}
                     </div>
@@ -2654,7 +3596,15 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                               className="w-3.5 h-3.5 shrink-0"
                               style={{ color: cv.headerColor ? customHeaderContrast.text : europassAccent }}
                             />
-                            <span>{cv.personalDetails.website}</span>
+                            <span
+                              contentEditable={isInlineEditing}
+                              suppressContentEditableWarning
+                              onKeyDown={handleSingleLineEnter}
+                              onBlur={(e) => updatePersonalField('website', e.currentTarget.textContent || '')}
+                              className={inlineEditableClass}
+                            >
+                              {cv.personalDetails.website}
+                            </span>
                           </span>
                         )}
                         {cv.personalDetails.linkedin && (
@@ -2663,7 +3613,15 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                               className="w-3.5 h-3.5 shrink-0"
                               style={{ color: cv.headerColor ? customHeaderContrast.text : europassAccent }}
                             />
-                            <span>{cv.personalDetails.linkedin}</span>
+                            <span
+                              contentEditable={isInlineEditing}
+                              suppressContentEditableWarning
+                              onKeyDown={handleSingleLineEnter}
+                              onBlur={(e) => updatePersonalField('linkedin', e.currentTarget.textContent || '')}
+                              className={inlineEditableClass}
+                            >
+                              {cv.personalDetails.linkedin}
+                            </span>
                           </span>
                         )}
                       </div>
@@ -2691,7 +3649,7 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                           contentEditable={isInlineEditing}
                           suppressContentEditableWarning
                           onBlur={(e) => onChange({ ...cv, summary: e.currentTarget.textContent || '' })}
-                          className="text-[13px] leading-relaxed text-slate-800 border-t pt-1.5 sm:border-t-0 sm:pt-0"
+                          className={`text-[13px] leading-relaxed text-slate-800 border-t pt-1.5 sm:border-t-0 sm:pt-0 ${inlineEditableClass}`}
                           style={{ borderColor: classicBorderColor }}
                         >
                           {cv.summary}
@@ -2714,25 +3672,82 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                                   {sectionTitles.experiences}
                                 </h2>
                               )}
-                              <div className="text-[11px] font-mono text-slate-500">[ {exp.period} ]</div>
+                              <div className="text-[11px] font-mono text-slate-500">
+                                [{' '}
+                                <span
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onKeyDown={handleSingleLineEnter}
+                                  onBlur={(e) => updateExperienceField(idx, 'period', e.currentTarget.textContent || '')}
+                                  className={inlineEditableClass}
+                                >
+                                  {exp.period}
+                                </span>{' '}
+                                ]
+                              </div>
                             </div>
                             <div
                               className={idx === 0 ? 'border-t pt-2' : 'pt-1'}
                               style={idx === 0 ? { borderColor: classicBorderColor } : undefined}
                             >
-                              <div className="text-[14px] font-bold" style={{ color: europassAccent }}>
+                              <div
+                                contentEditable={isInlineEditing}
+                                suppressContentEditableWarning
+                                onKeyDown={handleSingleLineEnter}
+                                onBlur={(e) => updateExperienceField(idx, 'role', e.currentTarget.textContent || '')}
+                                className={`text-[14px] font-bold ${inlineEditableClass}`}
+                                style={{ color: europassAccent }}
+                              >
                                 {exp.role}
                               </div>
                               <div className="text-xs font-semibold text-slate-800">
-                                {exp.company}
-                                {exp.location ? ` · ${exp.location}` : ''}
+                                <span
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onKeyDown={handleSingleLineEnter}
+                                  onBlur={(e) => updateExperienceField(idx, 'company', e.currentTarget.textContent || '')}
+                                  className={inlineEditableClass}
+                                >
+                                  {exp.company}
+                                </span>
+                                {exp.location && (
+                                  <>
+                                    <span> · </span>
+                                    <span
+                                      contentEditable={isInlineEditing}
+                                      suppressContentEditableWarning
+                                      onKeyDown={handleSingleLineEnter}
+                                      onBlur={(e) => updateExperienceField(idx, 'location', e.currentTarget.textContent || '')}
+                                      className={inlineEditableClass}
+                                    >
+                                      {exp.location}
+                                    </span>
+                                  </>
+                                )}
                               </div>
-                              {exp.donor && <div className="text-xs italic text-slate-600 mt-0.5">{renderTextWithLinks(exp.donor)}</div>}
+                              {exp.donor && (
+                                <div
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onKeyDown={handleSingleLineEnter}
+                                  onBlur={(e) => updateExperienceField(idx, 'donor', e.currentTarget.textContent || '')}
+                                  className={`text-xs italic text-slate-600 mt-0.5 ${inlineEditableClass}`}
+                                >
+                                  {isInlineEditing ? exp.donor : renderTextWithLinks(exp.donor)}
+                                </div>
+                              )}
                               <ul className="mt-1.5 space-y-1 text-[13px] text-slate-800">
                                 {exp.highlights.map((pt, pIdx) => (
                                   <li key={pIdx} className="flex items-start">
                                     <span className="mr-2 text-slate-400">•</span>
-                                    <span className="leading-relaxed">{renderTextWithLinks(pt)}</span>
+                                    <span
+                                      contentEditable={isInlineEditing}
+                                      suppressContentEditableWarning
+                                      onBlur={(e) => updateExperienceHighlight(idx, pIdx, e.currentTarget.textContent || '')}
+                                      className={`leading-relaxed flex-1 ${inlineEditableClass}`}
+                                    >
+                                      {isInlineEditing ? pt : renderTextWithLinks(pt)}
+                                    </span>
                                   </li>
                                 ))}
                               </ul>
@@ -2757,18 +3772,59 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                                   {sectionTitles.educations}
                                 </h2>
                               )}
-                              <div className="text-[11px] font-mono text-slate-500">[ {edu.period} ]</div>
+                              <div className="text-[11px] font-mono text-slate-500">
+                                [{' '}
+                                <span
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onKeyDown={handleSingleLineEnter}
+                                  onBlur={(e) => updateEducationField(idx, 'period', e.currentTarget.textContent || '')}
+                                  className={inlineEditableClass}
+                                >
+                                  {edu.period}
+                                </span>{' '}
+                                ]
+                              </div>
                             </div>
                             <div
                               className={idx === 0 ? 'border-t pt-2' : 'pt-0.5'}
                               style={idx === 0 ? { borderColor: classicBorderColor } : undefined}
                             >
-                              <div className="text-[14px] font-bold" style={{ color: europassAccent }}>
+                              <div
+                                contentEditable={isInlineEditing}
+                                suppressContentEditableWarning
+                                onKeyDown={handleSingleLineEnter}
+                                onBlur={(e) => updateEducationField(idx, 'degree', e.currentTarget.textContent || '')}
+                                className={`text-[14px] font-bold ${inlineEditableClass}`}
+                                style={{ color: europassAccent }}
+                              >
                                 {edu.degree}
                               </div>
                               <div className="text-xs font-semibold text-slate-800">
-                                {edu.institution}
-                                {edu.gpaOrHonors ? ` (${edu.gpaOrHonors})` : ''}
+                                <span
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onKeyDown={handleSingleLineEnter}
+                                  onBlur={(e) => updateEducationField(idx, 'institution', e.currentTarget.textContent || '')}
+                                  className={inlineEditableClass}
+                                >
+                                  {edu.institution}
+                                </span>
+                                {edu.gpaOrHonors && (
+                                  <>
+                                    <span> (</span>
+                                    <span
+                                      contentEditable={isInlineEditing}
+                                      suppressContentEditableWarning
+                                      onKeyDown={handleSingleLineEnter}
+                                      onBlur={(e) => updateEducationField(idx, 'gpaOrHonors', e.currentTarget.textContent || '')}
+                                      className={inlineEditableClass}
+                                    >
+                                      {edu.gpaOrHonors}
+                                    </span>
+                                    <span>)</span>
+                                  </>
+                                )}
                               </div>
                             </div>
                           </div>
@@ -2790,9 +3846,27 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                           {cv.competencies.map((comp, idx) => (
                             <li key={comp.id || idx} className="cv-item flex items-start">
                               <span className="mr-2 text-slate-400">•</span>
-                              <div>
-                                <strong className="font-semibold text-slate-900">{comp.category}:</strong>{' '}
-                                <span>{comp.description}</span>
+                              <div className="flex-1">
+                                <strong className="font-semibold text-slate-900">
+                                  <span
+                                    contentEditable={isInlineEditing}
+                                    suppressContentEditableWarning
+                                    onKeyDown={handleSingleLineEnter}
+                                    onBlur={(e) => updateCompetencyField(idx, 'category', e.currentTarget.textContent || '')}
+                                    className={inlineEditableClass}
+                                  >
+                                    {comp.category}
+                                  </span>
+                                  :
+                                </strong>{' '}
+                                <span
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onBlur={(e) => updateCompetencyField(idx, 'description', e.currentTarget.textContent || '')}
+                                  className={inlineEditableClass}
+                                >
+                                  {comp.description}
+                                </span>
                               </div>
                             </li>
                           ))}
@@ -2814,7 +3888,15 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                           {cv.trainings.map((tr, idx) => (
                             <li key={idx} className="cv-item flex items-start">
                               <span className="mr-2 text-slate-400">•</span>
-                              <span>{tr}</span>
+                              <span
+                                contentEditable={isInlineEditing}
+                                suppressContentEditableWarning
+                                onKeyDown={handleSingleLineEnter}
+                                onBlur={(e) => updateTrainingItem(idx, e.currentTarget.textContent || '')}
+                                className={`flex-1 ${inlineEditableClass}`}
+                              >
+                                {tr}
+                              </span>
                             </li>
                           ))}
                         </ul>
@@ -2834,8 +3916,28 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                         <div className="border-t pt-2 flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-slate-800" style={{ borderColor: classicBorderColor }}>
                           {cv.languages.map((l, idx) => (
                             <div key={idx} className="cv-item flex items-center gap-1.5">
-                              <strong className="font-semibold text-slate-950">• {l.language}:</strong>
-                              <span className="text-slate-700">{l.level}</span>
+                              <strong className="font-semibold text-slate-950">
+                                •{' '}
+                                <span
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onKeyDown={handleSingleLineEnter}
+                                  onBlur={(e) => updateLanguageField(idx, 'language', e.currentTarget.textContent || '')}
+                                  className={inlineEditableClass}
+                                >
+                                  {l.language}
+                                </span>
+                                :
+                              </strong>
+                              <span
+                                contentEditable={isInlineEditing}
+                                suppressContentEditableWarning
+                                onKeyDown={handleSingleLineEnter}
+                                onBlur={(e) => updateLanguageField(idx, 'level', e.currentTarget.textContent || '')}
+                                className={`text-slate-700 ${inlineEditableClass}`}
+                              >
+                                {l.level}
+                              </span>
                               <span
                                 className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-50 font-mono border border-blue-200"
                                 style={{ color: europassAccent }}
@@ -2862,10 +3964,35 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                           {cv.references.map((ref, idx) => (
                             <div key={ref.id || idx} className="cv-item flex flex-wrap justify-between gap-1">
                               <div>
-                                <strong className="text-slate-900">{ref.name}</strong>
-                                <span className="text-slate-600"> — {ref.institutionAndPosition}</span>
+                                <strong
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onKeyDown={handleSingleLineEnter}
+                                  onBlur={(e) => updateReferenceField(idx, 'name', e.currentTarget.textContent || '')}
+                                  className={`text-slate-900 ${inlineEditableClass}`}
+                                >
+                                  {ref.name}
+                                </strong>
+                                <span className="text-slate-600"> — </span>
+                                <span
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onKeyDown={handleSingleLineEnter}
+                                  onBlur={(e) => updateReferenceField(idx, 'institutionAndPosition', e.currentTarget.textContent || '')}
+                                  className={`text-slate-600 ${inlineEditableClass}`}
+                                >
+                                  {ref.institutionAndPosition}
+                                </span>
                               </div>
-                              <span className="font-mono text-slate-500 text-[11px]">{ref.contact}</span>
+                              <span
+                                contentEditable={isInlineEditing}
+                                suppressContentEditableWarning
+                                onKeyDown={handleSingleLineEnter}
+                                onBlur={(e) => updateReferenceField(idx, 'contact', e.currentTarget.textContent || '')}
+                                className={`font-mono text-slate-500 text-[11px] ${inlineEditableClass}`}
+                              >
+                                {ref.contact}
+                              </span>
                             </div>
                           ))}
                         </div>
@@ -3033,12 +4160,8 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                     <h1
                       contentEditable={isInlineEditing}
                       suppressContentEditableWarning
-                      onBlur={(e) =>
-                        onChange({
-                          ...cv,
-                          personalDetails: { ...cv.personalDetails, name: e.currentTarget.textContent || '' }
-                        })
-                      }
+                      onKeyDown={handleSingleLineEnter}
+                      onBlur={(e) => updatePersonalField('name', e.currentTarget.textContent || '')}
                       className={`font-bold tracking-tight uppercase break-words ${
                         isHarvard || isFinance || isBoard
                           ? 'text-2xl sm:text-3xl tracking-wide font-serif-cv'
@@ -3049,7 +4172,7 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                           : isTech || isBlueprint || isProduct || isEditorial
                           ? 'text-2xl sm:text-3xl font-black font-jakarta tracking-tight'
                           : 'text-2xl sm:text-3xl tracking-tight'
-                      }`}
+                      } ${inlineEditableClass}`}
                       style={{
                         color:
                           isEditorial || cv.headerColor
@@ -3067,12 +4190,8 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                     <div
                       contentEditable={isInlineEditing}
                       suppressContentEditableWarning
-                      onBlur={(e) =>
-                        onChange({
-                          ...cv,
-                          personalDetails: { ...cv.personalDetails, title: e.currentTarget.textContent || '' }
-                        })
-                      }
+                      onKeyDown={handleSingleLineEnter}
+                      onBlur={(e) => updatePersonalField('title', e.currentTarget.textContent || '')}
                       className={`text-sm sm:text-base font-semibold mt-1 ${
                         isEditorial || cv.headerColor
                           ? ''
@@ -3081,7 +4200,7 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                           : isTech || isBlueprint
                           ? 'text-teal-700 font-mono text-xs sm:text-sm'
                           : 'text-slate-800'
-                      }`}
+                      } ${inlineEditableClass}`}
                       style={isEditorial || cv.headerColor ? { color: customHeaderContrast.mutedText } : undefined}
                     >
                       {cv.personalDetails.title}
@@ -3093,13 +4212,36 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                       } ${isClassic || isBoard ? 'justify-center' : 'justify-start'}`}
                       style={isEditorial || cv.headerColor ? { color: customHeaderContrast.mutedText } : undefined}
                     >
-                      <span>{cv.personalDetails.location}</span>
+                      <span
+                        contentEditable={isInlineEditing}
+                        suppressContentEditableWarning
+                        onKeyDown={handleSingleLineEnter}
+                        onBlur={(e) => updatePersonalField('location', e.currentTarget.textContent || '')}
+                        className={inlineEditableClass}
+                      >
+                        {cv.personalDetails.location}
+                      </span>
                       <span aria-hidden="true" style={isEditorial || cv.headerColor ? { color: customHeaderContrast.subtleText } : undefined} className={isEditorial || cv.headerColor ? '' : 'text-slate-400'}>|</span>
-                      <span>{cv.personalDetails.phone}</span>
+                      <span
+                        contentEditable={isInlineEditing}
+                        suppressContentEditableWarning
+                        onKeyDown={handleSingleLineEnter}
+                        onBlur={(e) => updatePersonalField('phone', e.currentTarget.textContent || '')}
+                        className={inlineEditableClass}
+                      >
+                        {cv.personalDetails.phone}
+                      </span>
                       <span aria-hidden="true" style={isEditorial || cv.headerColor ? { color: customHeaderContrast.subtleText } : undefined} className={isEditorial || cv.headerColor ? '' : 'text-slate-400'}>|</span>
                       <a
                         href={`mailto:${cv.personalDetails.email}`}
-                        className="hover:underline break-all sm:break-normal"
+                        onClick={(e) => {
+                          if (isInlineEditing) e.preventDefault();
+                        }}
+                        contentEditable={isInlineEditing}
+                        suppressContentEditableWarning
+                        onKeyDown={handleSingleLineEnter}
+                        onBlur={(e) => updatePersonalField('email', e.currentTarget.textContent || '')}
+                        className={`hover:underline break-all sm:break-normal ${inlineEditableClass}`}
                         style={isEditorial || cv.headerColor ? { color: customHeaderContrast.text } : undefined}
                       >
                         {cv.personalDetails.email}
@@ -3107,7 +4249,15 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                       {cv.personalDetails.linkedin && (
                         <>
                           <span aria-hidden="true" style={isEditorial || cv.headerColor ? { color: customHeaderContrast.subtleText } : undefined} className={isEditorial || cv.headerColor ? '' : 'text-slate-400'}>|</span>
-                          <span className="break-all sm:break-normal">{cv.personalDetails.linkedin}</span>
+                          <span
+                            contentEditable={isInlineEditing}
+                            suppressContentEditableWarning
+                            onKeyDown={handleSingleLineEnter}
+                            onBlur={(e) => updatePersonalField('linkedin', e.currentTarget.textContent || '')}
+                            className={`break-all sm:break-normal ${inlineEditableClass}`}
+                          >
+                            {cv.personalDetails.linkedin}
+                          </span>
                         </>
                       )}
                       {cv.personalDetails.website && (
@@ -3118,14 +4268,25 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                               href={getSafeHttpUrl(cv.personalDetails.website)!}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="hover:underline font-semibold break-all sm:break-normal"
+                              onClick={(e) => {
+                                if (isInlineEditing) e.preventDefault();
+                              }}
+                              contentEditable={isInlineEditing}
+                              suppressContentEditableWarning
+                              onKeyDown={handleSingleLineEnter}
+                              onBlur={(e) => updatePersonalField('website', e.currentTarget.textContent || '')}
+                              className={`hover:underline font-semibold break-all sm:break-normal ${inlineEditableClass}`}
                               style={{ color: isEditorial || cv.headerColor ? customHeaderContrast.text : currentAccent }}
                             >
                               {cv.personalDetails.website}
                             </a>
                           ) : (
                             <span
-                              className="font-semibold break-all sm:break-normal"
+                              contentEditable={isInlineEditing}
+                              suppressContentEditableWarning
+                              onKeyDown={handleSingleLineEnter}
+                              onBlur={(e) => updatePersonalField('website', e.currentTarget.textContent || '')}
+                              className={`font-semibold break-all sm:break-normal ${inlineEditableClass}`}
                               style={{ color: isEditorial || cv.headerColor ? customHeaderContrast.text : currentAccent }}
                             >
                               {cv.personalDetails.website}
@@ -3231,7 +4392,7 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                         onBlur={(e) => onChange({ ...cv, summary: e.currentTarget.textContent || '' })}
                         className={`text-[13.5px] sm:text-[14px] leading-relaxed text-slate-800 text-justify ${
                           isMinimalist ? 'font-light leading-relaxed' : ''
-                        } ${isProduct ? 'bg-slate-50 border border-slate-200 rounded-lg p-3.5 text-left' : ''}`}
+                        } ${isProduct ? 'bg-slate-50 border border-slate-200 rounded-lg p-3.5 text-left' : ''} ${inlineEditableClass}`}
                       >
                         {cv.summary}
                       </p>
@@ -3255,12 +4416,23 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                           {cv.competencies.map((comp, idx) => (
                             <div key={comp.id || idx} className="p-2.5 bg-slate-50/80 border border-slate-200 rounded-lg">
                               <span
-                                className={`font-bold text-[11px] block ${isTech || isBlueprint ? 'font-mono' : 'font-jakarta'}`}
+                                contentEditable={isInlineEditing}
+                                suppressContentEditableWarning
+                                onKeyDown={handleSingleLineEnter}
+                                onBlur={(e) => updateCompetencyField(idx, 'category', e.currentTarget.textContent || '')}
+                                className={`font-bold text-[11px] block ${isTech || isBlueprint ? 'font-mono' : 'font-jakarta'} ${inlineEditableClass}`}
                                 style={{ color: isTech ? '#115e59' : currentAccent }}
                               >
                                 {comp.category}
                               </span>
-                              <span className="text-slate-700 text-[11px] leading-relaxed">{comp.description}</span>
+                              <span
+                                contentEditable={isInlineEditing}
+                                suppressContentEditableWarning
+                                onBlur={(e) => updateCompetencyField(idx, 'description', e.currentTarget.textContent || '')}
+                                className={`text-slate-700 text-[11px] leading-relaxed block ${inlineEditableClass}`}
+                              >
+                                {comp.description}
+                              </span>
                             </div>
                           ))}
                         </div>
@@ -3269,9 +4441,27 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                           {cv.competencies.map((comp, idx) => (
                             <li key={comp.id || idx} className="cv-item flex items-start">
                               <span className="mr-2 text-slate-400 font-bold">•</span>
-                              <div>
-                                <strong className="font-semibold text-slate-900">{comp.category}:</strong>{' '}
-                                <span>{comp.description}</span>
+                              <div className="flex-1">
+                                <strong className="font-semibold text-slate-900">
+                                  <span
+                                    contentEditable={isInlineEditing}
+                                    suppressContentEditableWarning
+                                    onKeyDown={handleSingleLineEnter}
+                                    onBlur={(e) => updateCompetencyField(idx, 'category', e.currentTarget.textContent || '')}
+                                    className={inlineEditableClass}
+                                  >
+                                    {comp.category}
+                                  </span>
+                                  :
+                                </strong>{' '}
+                                <span
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onBlur={(e) => updateCompetencyField(idx, 'description', e.currentTarget.textContent || '')}
+                                  className={inlineEditableClass}
+                                >
+                                  {comp.description}
+                                </span>
                               </div>
                             </li>
                           ))}
@@ -3293,37 +4483,100 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                           <span>{sectionTitles.experiences}</span>
                         </h2>
                         <div className="space-y-5">
-                          {cv.experiences.map((exp) => (
+                          {cv.experiences.map((exp, expIdx) => (
                             <div key={exp.id} className="cv-item space-y-1">
                               {isTech || isBlueprint ? (
                                 <div className="flex flex-wrap justify-between items-baseline gap-1">
                                   <span className="text-[14.5px] font-bold text-slate-950 font-jakarta">
-                                    {exp.role}{' '}
+                                    <span
+                                      contentEditable={isInlineEditing}
+                                      suppressContentEditableWarning
+                                      onKeyDown={handleSingleLineEnter}
+                                      onBlur={(e) => updateExperienceField(expIdx, 'role', e.currentTarget.textContent || '')}
+                                      className={inlineEditableClass}
+                                    >
+                                      {exp.role}
+                                    </span>{' '}
                                     <span className="font-medium" style={{ color: isTech ? '#0f766e' : currentAccent }}>
-                                      @ {exp.company}
+                                      @{' '}
+                                      <span
+                                        contentEditable={isInlineEditing}
+                                        suppressContentEditableWarning
+                                        onKeyDown={handleSingleLineEnter}
+                                        onBlur={(e) => updateExperienceField(expIdx, 'company', e.currentTarget.textContent || '')}
+                                        className={inlineEditableClass}
+                                      >
+                                        {exp.company}
+                                      </span>
                                     </span>
                                   </span>
-                                  <span className="font-mono text-xs text-slate-500 font-semibold bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
+                                  <span
+                                    contentEditable={isInlineEditing}
+                                    suppressContentEditableWarning
+                                    onKeyDown={handleSingleLineEnter}
+                                    onBlur={(e) => updateExperienceField(expIdx, 'period', e.currentTarget.textContent || '')}
+                                    className={`font-mono text-xs text-slate-500 font-semibold bg-slate-100 px-2 py-0.5 rounded border border-slate-200 ${inlineEditableClass}`}
+                                  >
                                     {exp.period}
                                   </span>
                                 </div>
                               ) : (
                                 <div className="flex flex-wrap justify-between items-baseline gap-1">
-                                  <span className="text-[14.5px] font-bold text-slate-950">{exp.company}</span>
-                                  {exp.location && <span className="text-xs text-slate-500 font-medium">{exp.location}</span>}
+                                  <span
+                                    contentEditable={isInlineEditing}
+                                    suppressContentEditableWarning
+                                    onKeyDown={handleSingleLineEnter}
+                                    onBlur={(e) => updateExperienceField(expIdx, 'company', e.currentTarget.textContent || '')}
+                                    className={`text-[14.5px] font-bold text-slate-950 ${inlineEditableClass}`}
+                                  >
+                                    {exp.company}
+                                  </span>
+                                  {exp.location && (
+                                    <span
+                                      contentEditable={isInlineEditing}
+                                      suppressContentEditableWarning
+                                      onKeyDown={handleSingleLineEnter}
+                                      onBlur={(e) => updateExperienceField(expIdx, 'location', e.currentTarget.textContent || '')}
+                                      className={`text-xs text-slate-500 font-medium ${inlineEditableClass}`}
+                                    >
+                                      {exp.location}
+                                    </span>
+                                  )}
                                 </div>
                               )}
 
                               {!(isTech || isBlueprint) && (
                                 <div className="text-[13.5px] font-semibold text-slate-800 flex flex-wrap justify-between items-center gap-1">
-                                  <span className={isHarvard || isBoard || isFinance ? 'italic font-serif-cv' : ''}>{exp.role}</span>
-                                  <span className="font-normal text-slate-600 text-xs sm:text-[13px] font-mono">{exp.period}</span>
+                                  <span
+                                    contentEditable={isInlineEditing}
+                                    suppressContentEditableWarning
+                                    onKeyDown={handleSingleLineEnter}
+                                    onBlur={(e) => updateExperienceField(expIdx, 'role', e.currentTarget.textContent || '')}
+                                    className={`${isHarvard || isBoard || isFinance ? 'italic font-serif-cv' : ''} ${inlineEditableClass}`}
+                                  >
+                                    {exp.role}
+                                  </span>
+                                  <span
+                                    contentEditable={isInlineEditing}
+                                    suppressContentEditableWarning
+                                    onKeyDown={handleSingleLineEnter}
+                                    onBlur={(e) => updateExperienceField(expIdx, 'period', e.currentTarget.textContent || '')}
+                                    className={`font-normal text-slate-600 text-xs sm:text-[13px] font-mono ${inlineEditableClass}`}
+                                  >
+                                    {exp.period}
+                                  </span>
                                 </div>
                               )}
 
                               {exp.donor && (
-                                <div className="text-xs italic text-slate-600">
-                                  {renderTextWithLinks(exp.donor)}
+                                <div
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onKeyDown={handleSingleLineEnter}
+                                  onBlur={(e) => updateExperienceField(expIdx, 'donor', e.currentTarget.textContent || '')}
+                                  className={`text-xs italic text-slate-600 ${inlineEditableClass}`}
+                                >
+                                  {isInlineEditing ? exp.donor : renderTextWithLinks(exp.donor)}
                                 </div>
                               )}
 
@@ -3333,7 +4586,14 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                                     <span className={`mr-2 font-bold ${isTech ? 'text-teal-600 font-mono' : 'text-slate-400'}`}>
                                       {isTech ? '>' : '•'}
                                     </span>
-                                    <span className="leading-relaxed">{renderTextWithLinks(pt)}</span>
+                                    <span
+                                      contentEditable={isInlineEditing}
+                                      suppressContentEditableWarning
+                                      onBlur={(e) => updateExperienceHighlight(expIdx, pIdx, e.currentTarget.textContent || '')}
+                                      className={`leading-relaxed flex-1 ${inlineEditableClass}`}
+                                    >
+                                      {isInlineEditing ? pt : renderTextWithLinks(pt)}
+                                    </span>
                                   </li>
                                 ))}
                               </ul>
@@ -3363,18 +4623,53 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                         <span>{sectionTitles.educations}</span>
                       </h2>
                       <div className="space-y-2 text-[13.5px] text-slate-800">
-                        {cv.educations.map((edu) => (
+                        {cv.educations.map((edu, eduIdx) => (
                           <div key={edu.id} className="cv-item flex flex-wrap justify-between items-baseline gap-1">
                             <div>
-                              <strong className="font-semibold text-slate-950">{edu.degree}</strong>
-                              <span> — {edu.institution}</span>
+                              <strong
+                                contentEditable={isInlineEditing}
+                                suppressContentEditableWarning
+                                onKeyDown={handleSingleLineEnter}
+                                onBlur={(e) => updateEducationField(eduIdx, 'degree', e.currentTarget.textContent || '')}
+                                className={`font-semibold text-slate-950 ${inlineEditableClass}`}
+                              >
+                                {edu.degree}
+                              </strong>
+                              <span> — </span>
+                              <span
+                                contentEditable={isInlineEditing}
+                                suppressContentEditableWarning
+                                onKeyDown={handleSingleLineEnter}
+                                onBlur={(e) => updateEducationField(eduIdx, 'institution', e.currentTarget.textContent || '')}
+                                className={inlineEditableClass}
+                              >
+                                {edu.institution}
+                              </span>
                               {edu.gpaOrHonors && (
                                 <span className="text-slate-600 text-xs ml-1 italic font-serif">
-                                  ({edu.gpaOrHonors})
+                                  (
+                                  <span
+                                    contentEditable={isInlineEditing}
+                                    suppressContentEditableWarning
+                                    onKeyDown={handleSingleLineEnter}
+                                    onBlur={(e) => updateEducationField(eduIdx, 'gpaOrHonors', e.currentTarget.textContent || '')}
+                                    className={inlineEditableClass}
+                                  >
+                                    {edu.gpaOrHonors}
+                                  </span>
+                                  )
                                 </span>
                               )}
                             </div>
-                            <span className="text-xs text-slate-600 font-mono">{edu.period}</span>
+                            <span
+                              contentEditable={isInlineEditing}
+                              suppressContentEditableWarning
+                              onKeyDown={handleSingleLineEnter}
+                              onBlur={(e) => updateEducationField(eduIdx, 'period', e.currentTarget.textContent || '')}
+                              className={`text-xs text-slate-600 font-mono ${inlineEditableClass}`}
+                            >
+                              {edu.period}
+                            </span>
                           </div>
                         ))}
                       </div>
@@ -3396,7 +4691,15 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                         {cv.trainings.map((t, idx) => (
                           <li key={idx} className="cv-item flex items-start">
                             <span className="mr-2 text-slate-400 font-bold">•</span>
-                            <span>{t}</span>
+                            <span
+                              contentEditable={isInlineEditing}
+                              suppressContentEditableWarning
+                              onKeyDown={handleSingleLineEnter}
+                              onBlur={(e) => updateTrainingItem(idx, e.currentTarget.textContent || '')}
+                              className={`flex-1 ${inlineEditableClass}`}
+                            >
+                              {t}
+                            </span>
                           </li>
                         ))}
                       </ul>
@@ -3417,8 +4720,28 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                       <div className="flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-slate-800">
                         {cv.languages.map((l, idx) => (
                           <div key={idx} className="cv-item flex items-center gap-1.5">
-                            <strong className="font-semibold text-slate-950">• {l.language}:</strong>
-                            <span className="text-slate-700">{l.level}</span>
+                            <strong className="font-semibold text-slate-950">
+                              •{' '}
+                              <span
+                                contentEditable={isInlineEditing}
+                                suppressContentEditableWarning
+                                onKeyDown={handleSingleLineEnter}
+                                onBlur={(e) => updateLanguageField(idx, 'language', e.currentTarget.textContent || '')}
+                                className={inlineEditableClass}
+                              >
+                                {l.language}
+                              </span>
+                              :
+                            </strong>
+                            <span
+                              contentEditable={isInlineEditing}
+                              suppressContentEditableWarning
+                              onKeyDown={handleSingleLineEnter}
+                              onBlur={(e) => updateLanguageField(idx, 'level', e.currentTarget.textContent || '')}
+                              className={`text-slate-700 ${inlineEditableClass}`}
+                            >
+                              {l.level}
+                            </span>
                             {isEuropass && (
                               <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-blue-100 text-blue-800 font-mono border border-blue-200">
                                 {l.level.includes('Nativo') || l.level.includes('C2') ? 'C2/Nativo' : l.level.includes('C1') ? 'C1/Avançado' : 'B2'}
@@ -3460,13 +4783,29 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                                 key={ref.id || idx}
                                 className={`cv-item ${idx % 2 === 1 ? 'bg-slate-50/50' : 'bg-white'}`}
                               >
-                                <td className="p-2 sm:p-2.5 font-bold border-r border-slate-200 border-t border-slate-200 align-top">
+                                <td
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onKeyDown={handleSingleLineEnter}
+                                  onBlur={(e) => updateReferenceField(idx, 'name', e.currentTarget.textContent || '')}
+                                  className={`p-2 sm:p-2.5 font-bold border-r border-slate-200 border-t border-slate-200 align-top ${inlineEditableClass}`}
+                                >
                                   {ref.name}
                                 </td>
-                                <td className="p-2 sm:p-2.5 border-r border-slate-200 border-t border-slate-200 align-top whitespace-pre-line text-slate-700">
+                                <td
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onBlur={(e) => updateReferenceField(idx, 'institutionAndPosition', e.currentTarget.textContent || '')}
+                                  className={`p-2 sm:p-2.5 border-r border-slate-200 border-t border-slate-200 align-top whitespace-pre-line text-slate-700 ${inlineEditableClass}`}
+                                >
                                   {ref.institutionAndPosition}
                                 </td>
-                                <td className="p-2 sm:p-2.5 border-t border-slate-200 align-top font-mono text-[11px] sm:text-xs text-slate-800 whitespace-pre-line">
+                                <td
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onBlur={(e) => updateReferenceField(idx, 'contact', e.currentTarget.textContent || '')}
+                                  className={`p-2 sm:p-2.5 border-t border-slate-200 align-top font-mono text-[11px] sm:text-xs text-slate-800 whitespace-pre-line ${inlineEditableClass}`}
+                                >
                                   {ref.contact}
                                 </td>
                               </tr>

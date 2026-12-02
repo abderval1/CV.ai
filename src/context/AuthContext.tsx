@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { User, SubscriptionPlan, SavedResume, CVData, BillingCycle } from '../types/cv';
 import { GENERIC_DEFAULT_CV } from '../data/initialCV';
-import { getCycleDurationDays, normalizeBillingCycle } from '../utils/billingCycles';
+import { addCalendarMonths, getCycleMonths, normalizeBillingCycle } from '../utils/billingCycles';
 import {
   auth,
   db,
@@ -283,13 +283,18 @@ interface AuthContextType {
     plan: SubscriptionPlan,
     meta?: {
       billingCycle?: BillingCycle;
+      monthsPaid?: number;
+      subscriptionExpiresAt?: string;
       stripeSubscriptionId?: string;
       stripeCustomerId?: string;
     }
   ) => Promise<void>;
   refreshUser: () => Promise<User | null>;
   savedResumes: SavedResume[];
-  saveCurrentResume: (cv: CVData, title: string, targetJob?: string) => Promise<string>;
+  activeResumeId: string | null;
+  setActiveResumeId: (id: string | null) => void;
+  saveCurrentResume: (cv: CVData, title: string, targetJob?: string, existingId?: string) => Promise<string>;
+  renameResume: (id: string, newTitle: string) => Promise<void>;
   incrementCvGenerated: (
     count?: number,
     meta?: { eventType?: 'resume_started' | 'word_exported'; templateStyle?: string; skipServerIncrement?: boolean }
@@ -377,6 +382,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     clearLegacyUnscopedResumeCaches();
     return user?.id ? readScopedResumesFromStorage(user.id) : [];
   });
+  const [activeResumeId, setActiveResumeId] = useState<string | null>(null);
 
   const resumesUnsubRef = useRef<Unsubscribe | null>(null);
   const userDocUnsubRef = useRef<Unsubscribe | null>(null);
@@ -389,6 +395,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     at: number;
     creditsRemaining: number;
     billingCycle?: BillingCycle;
+    monthsPaid?: number;
     subscriptionExpiresAt?: string;
     stripeStatus?: User['stripeStatus'];
     stripeSubscriptionId?: string;
@@ -414,6 +421,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             at: localSync.at,
             creditsRemaining: localSync.creditsRemaining,
             billingCycle: localSync.billingCycle,
+            monthsPaid: localSync.monthsPaid,
             subscriptionExpiresAt: localSync.subscriptionExpiresAt,
             stripeStatus: localSync.stripeStatus,
             stripeSubscriptionId: localSync.stripeSubscriptionId,
@@ -425,6 +433,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             at: backendAt,
             creditsRemaining: backendUser.creditsRemaining,
             billingCycle: backendUser.billingCycle,
+            monthsPaid: backendUser.monthsPaid,
             subscriptionExpiresAt: backendUser.subscriptionExpiresAt,
             stripeStatus: backendUser.stripeStatus,
             stripeSubscriptionId: backendUser.stripeSubscriptionId,
@@ -440,7 +449,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     );
 
     if (!candidateIsVerifiedPlanMutation || !candidate) {
-      return fsUser;
+      const preservedMonths =
+        fsUser.monthsPaid ||
+        (backendUser && backendUser.plan === fsUser.plan ? backendUser.monthsPaid : undefined);
+      return preservedMonths && !fsUser.monthsPaid
+        ? { ...fsUser, monthsPaid: preservedMonths }
+        : fsUser;
     }
 
     return {
@@ -448,6 +462,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       plan: candidate.plan,
       creditsRemaining: candidate.creditsRemaining,
       billingCycle: candidate.billingCycle || fsUser.billingCycle,
+      monthsPaid: candidate.monthsPaid ?? fsUser.monthsPaid,
       subscriptionExpiresAt: candidate.subscriptionExpiresAt,
       stripeStatus: candidate.stripeStatus,
       stripeSubscriptionId: candidate.stripeSubscriptionId || fsUser.stripeSubscriptionId,
@@ -467,6 +482,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     clearLegacyUnscopedResumeCaches();
     activeResumesOwnerRef.current = nextUid;
+    setActiveResumeId(null);
     setSavedResumes(nextUid ? readScopedResumesFromStorage(nextUid) : []);
   };
 
@@ -1511,13 +1527,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     plan: SubscriptionPlan,
     meta?: {
       billingCycle?: BillingCycle;
+      monthsPaid?: number;
+      subscriptionExpiresAt?: string;
       stripeSubscriptionId?: string;
       stripeCustomerId?: string;
     }
   ): Promise<void> => {
     const cycle = normalizeBillingCycle(meta?.billingCycle);
-    const durationDays = getCycleDurationDays(cycle);
-    const expiresAt = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000).toISOString();
+    const months = Math.max(
+      1,
+      Math.round(Number(meta?.monthsPaid) > 0 ? Number(meta?.monthsPaid) : getCycleMonths(cycle))
+    );
+    const fallbackExpiresAt = addCalendarMonths(new Date(), months).toISOString();
+    const expiresAt =
+      meta?.subscriptionExpiresAt && Date.parse(meta.subscriptionExpiresAt) > Date.now()
+        ? meta.subscriptionExpiresAt
+        : fallbackExpiresAt;
 
     if (!getStoredAuthToken() && auth.currentUser && user) {
       await syncFirebaseUserToBackend(
@@ -1546,6 +1571,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         body: JSON.stringify({
           plan,
           billingCycle: cycle,
+          monthsPaid: plan === 'free' ? 0 : months,
           subscriptionExpiresAt: plan === 'free' ? null : expiresAt,
           stripeSubscriptionId: meta?.stripeSubscriptionId,
           stripeCustomerId: meta?.stripeCustomerId,
@@ -1607,6 +1633,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       plan === 'free'
         ? undefined
         : verifiedBackendUser?.subscriptionExpiresAt || expiresAt;
+    const resolvedMonths =
+      plan === 'free'
+        ? 0
+        : verifiedBackendUser?.monthsPaid || months;
     const resolvedStripeStatus: User['stripeStatus'] =
       verifiedBackendUser?.stripeStatus || (plan === 'free' ? 'canceled' : 'active');
 
@@ -1615,7 +1645,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       plan,
       at: planTimestamp,
       creditsRemaining: resolvedCredits,
-      billingCycle: cycle,
+      billingCycle: verifiedBackendUser?.billingCycle || cycle,
+      monthsPaid: resolvedMonths,
       subscriptionExpiresAt: resolvedExpires,
       stripeStatus: resolvedStripeStatus,
       stripeSubscriptionId: meta?.stripeSubscriptionId || verifiedBackendUser?.stripeSubscriptionId,
@@ -1634,11 +1665,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       details:
         plan === 'free'
           ? 'Subscrição alterada para plano gratuito / cancelada.'
-          : `Subscrição alterada com sucesso para '${plan}' (${cycle}).`,
+          : `Subscrição alterada com sucesso para '${plan}' (${cycle} · ${resolvedMonths} meses).`,
       metadata: {
         previousPlan: user.plan,
         newPlan: plan,
-        billingCycle: cycle
+        billingCycle: cycle,
+        monthsPaid: resolvedMonths
       }
     });
 
@@ -1649,6 +1681,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           plan,
           creditsRemaining: resolvedCredits,
           billingCycle: cycle,
+          monthsPaid: resolvedMonths,
           stripeSubscriptionId: meta?.stripeSubscriptionId || user.stripeSubscriptionId,
           stripeCustomerId: meta?.stripeCustomerId || user.stripeCustomerId,
           stripeStatus: resolvedStripeStatus,
@@ -1804,14 +1837,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const saveCurrentResume = async (
     cv: CVData,
     title: string,
-    targetJob?: string
+    targetJob?: string,
+    existingId?: string
   ): Promise<string> => {
     const formattedDate = new Date().toLocaleDateString('pt-PT');
     const safeTitle = (title.trim() || cv.personalDetails?.title?.trim() || 'Meu Currículo Profissional').slice(0, 150);
     const safeTargetJob = (targetJob?.trim() || cv.personalDetails?.title?.trim() || 'Vaga Executiva').slice(0, 180);
-    const existingMatch = savedResumes.find(
-      (r) => r.title.trim().toLowerCase() === safeTitle.toLowerCase()
-    );
+    const existingById = existingId ? savedResumes.find((r) => r.id === existingId) : undefined;
+    const existingMatch =
+      existingById ||
+      savedResumes.find((r) => r.title.trim().toLowerCase() === safeTitle.toLowerCase());
     const id = existingMatch?.id || `cv-${Date.now()}`;
     const cleanCv = sanitizeForFirestore(cv);
 
@@ -1909,6 +1944,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     setSavedResumes((prev) => [newResume, ...prev.filter((r) => r.id !== newResume.id && r.title !== newResume.title)]);
+    setActiveResumeId(id);
     setUser((prev) => (prev ? { ...prev, totalCvGenerated: Math.max(prev.totalCvGenerated || 0, nextCvTotal) } : prev));
     if (user && !originalAdminUser) {
       void dispatchUserNotification({
@@ -1922,8 +1958,80 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return id;
   };
 
+  const renameResume = async (id: string, newTitle: string): Promise<void> => {
+    const safeTitle = newTitle.trim().slice(0, 150);
+    if (!safeTitle) return;
+    const target = savedResumes.find((r) => r.id === id);
+    if (!target || target.title === safeTitle) return;
+    const formattedDate = new Date().toLocaleDateString('pt-PT');
+
+    const targetFirestoreUid = originalAdminUser && user?.id ? user.id : auth.currentUser?.uid;
+    if (auth.currentUser && targetFirestoreUid) {
+      const resumeDocRef = doc(db, 'users', targetFirestoreUid, 'resumes', id);
+      try {
+        await updateDoc(
+          resumeDocRef,
+          sanitizeForFirestore({
+            title: safeTitle,
+            updatedAt: formattedDate
+          })
+        );
+      } catch (err: any) {
+        const errMsg = String(err?.message || err?.code || '');
+        if (errMsg.includes('permission-denied') || errMsg.includes('Missing or insufficient permissions')) {
+          handleFirestoreError(err, OperationType.UPDATE, `users/${targetFirestoreUid}/resumes/${id}`);
+        }
+        if (err?.code === 'not-found' || errMsg.includes('No document to update')) {
+          try {
+            await setDoc(
+              resumeDocRef,
+              sanitizeForFirestore({
+                id,
+                userId: targetFirestoreUid,
+                title: safeTitle,
+                targetJob: target.targetJob || 'Vaga Executiva',
+                updatedAt: formattedDate,
+                createdAt: target.createdAt || new Date().toISOString(),
+                data: sanitizeForFirestore(target.data)
+              })
+            );
+          } catch (createErr: any) {
+            const createMsg = String(createErr?.message || createErr?.code || '');
+            if (createMsg.includes('permission-denied') || createMsg.includes('Missing or insufficient permissions')) {
+              handleFirestoreError(createErr, OperationType.CREATE, `users/${targetFirestoreUid}/resumes/${id}`);
+            }
+          }
+        } else {
+          const info = buildFirestoreErrorInfo(err, OperationType.UPDATE, `users/${targetFirestoreUid}/resumes/${id}`);
+          console.warn('Firestore rename fallback active:', JSON.stringify(info));
+        }
+      }
+    }
+
+    if (!originalAdminUser && (getStoredAuthToken() || user)) {
+      try {
+        await apiAuthFetch(`/api/resumes/${encodeURIComponent(id)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            title: safeTitle,
+            updatedAt: formattedDate
+          })
+        });
+      } catch (backendErr) {
+        console.warn('Aviso ao alterar o nome do currículo no servidor:', backendErr);
+      }
+    }
+
+    setSavedResumes((prev) =>
+      prev.map((r) => (r.id === id ? { ...r, title: safeTitle, updatedAt: formattedDate } : r))
+    );
+  };
+
   const loadResume = (id: string): CVData | null => {
     const found = savedResumes.find((r) => r.id === id);
+    if (found) {
+      setActiveResumeId(found.id);
+    }
     return found ? found.data : null;
   };
 
@@ -1952,6 +2060,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     setSavedResumes((prev) => prev.filter((r) => r.id !== id));
+    setActiveResumeId((prevId) => (prevId === id ? null : prevId));
   };
 
   const impersonateUser = async (targetUser: User, reason: string): Promise<void> => {
@@ -2062,12 +2171,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const isActiveAdmin = Boolean(user && user.status !== 'suspended' && isUserAdmin(user.email, user.role));
-  const isPro = Boolean(user && user.status !== 'suspended' && (isActiveAdmin || user.plan === 'pro' || user.plan === 'executive'));
-  const isExecutive = Boolean(user && user.status !== 'suspended' && (isActiveAdmin || user.plan === 'executive'));
+  const isSubscriptionTimeValid = Boolean(
+    !user?.subscriptionExpiresAt ||
+      (Number.isFinite(Date.parse(user.subscriptionExpiresAt)) &&
+        Date.parse(user.subscriptionExpiresAt) > Date.now())
+  );
+  const isPro = Boolean(
+    user &&
+      user.status !== 'suspended' &&
+      (isActiveAdmin || ((user.plan === 'pro' || user.plan === 'executive') && isSubscriptionTimeValid))
+  );
+  const isExecutive = Boolean(
+    user &&
+      user.status !== 'suspended' &&
+      (isActiveAdmin || (user.plan === 'executive' && isSubscriptionTimeValid))
+  );
   const hasActivePlan = Boolean(
     user &&
-    user.status !== 'suspended' &&
-    (isActiveAdmin || user.plan === 'pro' || user.plan === 'executive')
+      user.status !== 'suspended' &&
+      (isActiveAdmin || ((user.plan === 'pro' || user.plan === 'executive') && isSubscriptionTimeValid))
   );
 
   return (
@@ -2094,7 +2216,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         upgradePlan,
         refreshUser,
         savedResumes,
+        activeResumeId,
+        setActiveResumeId,
         saveCurrentResume,
+        renameResume,
         incrementCvGenerated,
         loadResume,
         deleteResume,

@@ -8,6 +8,7 @@ import { TOOLS_UI_TRANSLATIONS } from '../i18n/toolsUiTranslations';
 
 import { resolveTemplateStyleProfile, getSurfaceContrastPalette } from '../utils/cvDocumentLabels';
 import { getTemplateById } from '../data/templateCatalog';
+import { EuropassLogo } from './EuropassLogo';
 
 interface CVPreviewCardProps {
   kind: 'cv';
@@ -118,6 +119,9 @@ export const DocumentMiniPreview: React.FC<DocumentMiniPreviewProps> = (props) =
                   {candidateTitle}
                 </p>
               </div>
+              {layoutStyle === 'europass_blue' && (
+                <EuropassLogo size={isLarge ? 'md' : 'xs'} inverse className="shrink-0" />
+              )}
             </div>
             <p className={`${isLarge ? 'text-[10px] mt-2.5' : 'text-[4.8px] mt-1'} text-white/80 font-mono truncate`}>
               {location} · {phone} · {email}
@@ -312,9 +316,16 @@ export const DocumentMiniPreview: React.FC<DocumentMiniPreviewProps> = (props) =
       return (
         <div className="a4-paper-preserve w-full h-full bg-white text-slate-900 flex flex-col overflow-hidden select-none font-sans">
           <div
-            className={`${isLarge ? 'px-7 py-5 gap-4' : 'px-3 py-2 gap-2'} flex items-start border-b`}
+            className={`${isLarge ? 'px-7 py-5 gap-3' : 'px-3 py-2 gap-1'} flex flex-col border-b`}
             style={{ backgroundColor: bannerBg, borderColor: bannerContrast.borderColor, color: bannerContrast.text }}
           >
+            <div className={`flex items-center justify-end ${isLarge ? 'mb-1' : ''}`}>
+              <EuropassLogo
+                size={isLarge ? 'md' : 'xs'}
+                inverse={!bannerContrast.isLight}
+              />
+            </div>
+            <div className={`${isLarge ? 'gap-4' : 'gap-2'} flex items-start`}>
             {showPhoto && (
               <div className={`${isLarge ? 'w-16 h-16' : 'w-7 h-7'} rounded-full overflow-hidden border-2 border-white shadow-sm shrink-0`}>
                 <img src={photoSrc} alt={cv.personalDetails.name} className="w-full h-full object-cover" />
@@ -335,6 +346,7 @@ export const DocumentMiniPreview: React.FC<DocumentMiniPreviewProps> = (props) =
               <p className={`${isLarge ? 'text-[11px] mt-1.5 leading-relaxed' : 'text-[4.2px] mt-0.5 line-clamp-2'}`} style={{ color: bannerContrast.mutedText }}>
                 {cv.summary}
               </p>
+            </div>
             </div>
           </div>
 
@@ -424,6 +436,9 @@ export const DocumentMiniPreview: React.FC<DocumentMiniPreviewProps> = (props) =
           </div>
 
           <div className={`flex-1 ${isLarge ? 'p-6 space-y-3.5' : 'p-2.5 space-y-1.5'} overflow-hidden`}>
+            <div className="flex justify-end items-center">
+              <EuropassLogo size={isLarge ? 'sm' : 'xs'} />
+            </div>
             {exp1 && (
               <div>
                 <p className={`${isLarge ? 'text-[11px]' : 'text-[4.8px]'} font-bold uppercase tracking-wider text-slate-800 border-b border-slate-200 pb-0.5 mb-1.5`}>
@@ -471,6 +486,10 @@ export const DocumentMiniPreview: React.FC<DocumentMiniPreviewProps> = (props) =
           <span className="absolute top-0 right-0 w-4 h-4 border-t-[4px] border-r-[4px]" style={{ borderColor: frameCol }} />
           <span className="absolute bottom-0 left-0 w-4 h-4 border-b-[4px] border-l-[4px]" style={{ borderColor: frameCol }} />
           <span className="absolute bottom-0 right-0 w-4 h-4 border-b-[4px] border-r-[4px]" style={{ borderColor: frameCol }} />
+
+          <div className={`flex items-center justify-end ${isLarge ? 'pb-1' : ''}`}>
+            <EuropassLogo size={isLarge ? 'md' : 'xs'} />
+          </div>
 
           <div className="flex items-center gap-2.5 pb-1.5 border-b border-slate-200">
             {showPhoto && (
@@ -530,16 +549,19 @@ export const DocumentMiniPreview: React.FC<DocumentMiniPreviewProps> = (props) =
     // europassVariant === 'classic' (2-column left margin layout)
     return (
       <div className={`a4-paper-preserve w-full h-full bg-white text-slate-900 flex flex-col overflow-hidden select-none font-sans ${isLarge ? 'p-8 space-y-4' : 'p-3 space-y-1.5'}`}>
+        <div className="flex items-center justify-end">
+          <EuropassLogo size={isLarge ? 'sm' : 'xs'} />
+        </div>
         <div className="grid grid-cols-12 gap-2 items-center pb-2 border-b border-slate-200">
-          <div className="col-span-3 flex justify-end">
-            {showPhoto && (
+          {showPhoto && (
+            <div className="col-span-3 flex justify-end">
               <div className={`${isLarge ? 'w-16 h-16' : 'w-7 h-7'} rounded-full overflow-hidden border shrink-0`} style={{ borderColor: euroBlue }}>
                 <img src={photoSrc} alt={cv.personalDetails.name} className="w-full h-full object-cover" />
               </div>
-            )}
-          </div>
-          <div className="col-span-9 min-w-0">
-            <p className={`${isLarge ? 'text-lg' : 'text-[7.2px]'} font-bold text-slate-900 truncate`}>
+            </div>
+          )}
+          <div className={`${showPhoto ? 'col-span-9' : 'col-span-12'} min-w-0`}>
+            <p className={`${isLarge ? 'text-lg' : 'text-[7.2px]'} font-bold text-slate-700 truncate ${!showPhoto ? 'border-b border-slate-300 pb-0.5 mb-0.5' : ''}`}>
               {cv.personalDetails.name}
             </p>
             <p className={`${isLarge ? 'text-xs' : 'text-[4.8px]'} font-semibold truncate`} style={{ color: euroBlue }}>

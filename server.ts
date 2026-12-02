@@ -7,7 +7,7 @@ import net from 'net';
 import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { GoogleGenAI, ThinkingLevel } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import Stripe from 'stripe';
 import mammoth from 'mammoth';
 import type { WebSocket } from 'ws';
@@ -205,9 +205,10 @@ export function createApiApp() {
   });
 
   // Strict per-endpoint JSON body limits: raw buffer for Stripe webhook signature verification,
-  // 14mb allowed only on /api/extract-document, 2mb default elsewhere.
+  // 14mb allowed on /api/extract-document, 6mb on proof/comprovativo upload endpoints (<2MB binary base64), 2mb default elsewhere.
   const webhookRawParser = express.raw({ type: 'application/json', limit: '2mb' });
   const defaultJsonParser = express.json({ limit: '2mb' });
+  const proofUploadJsonParser = express.json({ limit: '6mb' });
   const uploadJsonParser = express.json({ limit: '14mb' });
   app.use((req, res, next) => {
     if (req.path === '/api/stripe/webhook') {
@@ -215,6 +216,14 @@ export function createApiApp() {
     }
     if (req.path === '/api/extract-document') {
       return uploadJsonParser(req, res, next);
+    }
+    if (
+      req.path === '/api/payments/pix/submit' ||
+      req.path === '/api/payments/manual/submit' ||
+      req.path === '/api/support-chat/messages' ||
+      /^\/api\/orders\/[^/]+\/receipt$/.test(req.path)
+    ) {
+      return proofUploadJsonParser(req, res, next);
     }
     return defaultJsonParser(req, res, next);
   });
@@ -2574,6 +2583,318 @@ Respond STRICTLY in valid JSON matching the exact CVData schema at top-level (wi
     }
   });
 
+  // -------------------------------------------------------------
+  // CONVERSATIONAL CV ASSISTANT CHAT (OPTIONAL FLOATING COPILOT)
+  // -------------------------------------------------------------
+  app.post('/api/cv-assistant-chat', aiRateLimitMiddleware, async (req, res) => {
+    try {
+      const { messages, cvData, jobDescription, language } = req.body || {};
+
+      if (!Array.isArray(messages) || messages.length === 0) {
+        return res.status(400).json({ error: 'Envie pelo menos uma mensagem para conversar com o assistente.' });
+      }
+      if (!cvData || typeof cvData !== 'object') {
+        return res.status(400).json({ error: 'Dados atuais do currículo não fornecidos.' });
+      }
+
+      const sanitizedMessages = messages
+        .slice(-16)
+        .filter((m: any) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.text === 'string' && m.text.trim())
+        .map((m: any) => ({
+          role: m.role as 'user' | 'assistant',
+          text: String(m.text).trim().slice(0, 3000)
+        }));
+
+      const lastUserMessage = [...sanitizedMessages].reverse().find((m) => m.role === 'user');
+      if (!lastUserMessage) {
+        return res.status(400).json({ error: 'A mensagem do utilizador está vazia.' });
+      }
+
+      if (isAiGloballyPaused()) {
+        return res.status(503).json({
+          error: 'Os recursos de Inteligência Artificial estão temporariamente pausados pelo administrador.',
+          aiPaused: true
+        });
+      }
+
+      if (!ai) {
+        return res.status(503).json({
+          error: 'Serviço de IA indisponível no momento (GEMINI_API_KEY não configurada no servidor).'
+        });
+      }
+
+      const usageCheck = trackAuthenticatedAiUsage(req);
+      if (usageCheck.featureBlocked || usageCheck.quotaExceeded) {
+        return res.status(usageCheck.featureBlocked ? 403 : 402).json({
+          error:
+            usageCheck.message ||
+            'Os seus créditos de IA esgotaram. Faça upgrade para continuar a usar o assistente.',
+          quotaExceeded: Boolean(usageCheck.quotaExceeded),
+          featureBlocked: Boolean(usageCheck.featureBlocked)
+        });
+      }
+
+      const langNames: Record<string, string> = {
+        pt: 'Português',
+        en: 'English',
+        es: 'Español',
+        fr: 'Français',
+        de: 'Deutsch',
+        it: 'Italiano'
+      };
+      const fallbackLang = langNames[String(language || 'pt')] || 'Português';
+      const safeJobDescription =
+        typeof jobDescription === 'string' ? jobDescription.trim().slice(0, 6000) : '';
+
+      // Compact CV snapshot stripping binary/base64 fields like photoUrl
+      const safePersonal = cvData.personalDetails && typeof cvData.personalDetails === 'object'
+        ? {
+            name: String(cvData.personalDetails.name || '').slice(0, 200),
+            title: String(cvData.personalDetails.title || '').slice(0, 200),
+            location: String(cvData.personalDetails.location || '').slice(0, 200),
+            phone: String(cvData.personalDetails.phone || '').slice(0, 80),
+            email: String(cvData.personalDetails.email || '').slice(0, 160),
+            linkedin: String(cvData.personalDetails.linkedin || '').slice(0, 200),
+            website: String(cvData.personalDetails.website || '').slice(0, 200)
+          }
+        : {};
+
+      const compactCvSnapshot = {
+        personalDetails: safePersonal,
+        summary: typeof cvData.summary === 'string' ? cvData.summary.slice(0, 3000) : '',
+        competencies: Array.isArray(cvData.competencies) ? cvData.competencies.slice(0, 15) : [],
+        experiences: Array.isArray(cvData.experiences) ? cvData.experiences.slice(0, 12) : [],
+        educations: Array.isArray(cvData.educations) ? cvData.educations.slice(0, 10) : [],
+        trainings: Array.isArray(cvData.trainings) ? cvData.trainings.slice(0, 15) : [],
+        languages: Array.isArray(cvData.languages) ? cvData.languages.slice(0, 12) : [],
+        referencesCount: Array.isArray(cvData.references) ? cvData.references.length : 0
+      };
+
+      const conversationHistoryText = sanitizedMessages
+        .map((m) => `${m.role === 'user' ? 'UTILIZADOR' : 'ASSISTENTE'}: ${m.text}`)
+        .join('\n\n');
+
+      const systemPrompt = `
+Você é o Assistente Estratégico de Carreira e Currículos do Resume2Job — um especialista sénior em recrutamento, sistemas ATS e posicionamento profissional, com conversa natural, clara e colaborativa.
+
+IDIOMA:
+- Responda no mesmo idioma da última mensagem do utilizador (se ambíguo, use ${fallbackLang}).
+
+SUA MISSÃO NA CONVERSA:
+1. Conversar livremente com o utilizador sobre a vaga que deseja candidatar-se, área/função, empresa, objetivos, experiências ou dúvidas de carreira.
+2. Analisar o currículo atual do utilizador e a vaga alvo (se já existir ou tiver sido descrita agora) para:
+   - Sugerir ativamente o que preencher a seguir, qual secção está vazia/fraca ou qual otimizar primeiro para a vaga em discussão.
+   - Fazer 1 ou 2 perguntas diretas e úteis quando faltarem informações reais (ex.: ferramentas que domina, resultados quantificáveis, período de trabalho, idiomas, formação) — SEM inventar factos, datas, empresas ou métricas falsas!
+3. Aplicar alterações reais ao currículo (via \`cvPatch\`) SEMPRE que:
+   - O utilizador fornecer novos dados pessoais, experiências, formação, cursos, idiomas, competências ou descrição de vaga; OU
+   - O utilizador pedir para reescrever, melhorar, resumir ou adaptar o CV (ou alguma secção específica) para a vaga/função em discussão.
+4. Se o utilizador estiver apenas a fazer perguntas exploratórias ou ainda a explicar o contexto sem pedir alteração nem dar novos dados para preencher, defina \`cvPatch.hasChanges = false\` e oriente/pergunte o próximo passo.
+
+REGRAS PARA \`cvPatch\`:
+- \`hasChanges\`: boolean (\`true\` apenas quando houver alterações concretas para aplicar no CV ou em \`jobDescription\`).
+- \`changeSummary\`: lista curta (1 a 4 itens claros) explicando exatamente o que foi atualizado no CV.
+- \`jobDescription\`: preencha se o utilizador informou ou colou uma nova vaga/função/requisitos alvo nesta conversa (para guardar a vaga no estúdio).
+- \`personalDetails\`: inclua apenas os campos que devem ser atualizados (ex.: \`title\` alinhado à vaga, \`name\`, \`location\`, \`email\`, \`phone\`, \`linkedin\`, \`website\`). Nunca apague dados existentes.
+- \`summary\`: texto completo do novo resumo profissional se for criado/melhorado/adaptado.
+- \`competenciesAction\`: \`'keep'\`, \`'merge'\` (adiciona ou atualiza categorias mantendo as atuais) ou \`'replace'\` (quando reorganizar todas as competências).
+- \`experiencesAction\`:
+  - \`'keep'\` se não mexer nas experiências;
+  - \`'append'\` para adicionar novas experiências fornecidas pelo utilizador;
+  - \`'update'\` para melhorar/atualizar experiências existentes (PRESERVE o \`id\`, \`company\`, \`role\`, \`period\` originais de cada item alterado!);
+  - \`'replace'\` apenas quando o utilizador pedir substituição completa.
+- \`educationsAction\`: \`'keep' | 'append' | 'replace'\`.
+- \`trainingsAction\`: \`'keep' | 'append' | 'replace'\`.
+- \`languagesAction\`: \`'keep' | 'merge' | 'replace'\`.
+- \`suggestedNextSection\`: indique qual secção faz mais sentido trabalhar a seguir (\`'jobTarget' | 'personalDetails' | 'summary' | 'competencies' | 'experiences' | 'educations' | 'trainings' | 'languages' | 'references' | 'none'\`).
+- \`quickReplies\`: 2 ou 3 respostas/pedidos curtos (máx. 45 caracteres cada) que o utilizador pode clicar para continuar a conversa.
+
+ESTADO ATUAL DO CURRÍCULO DO UTILIZADOR (JSON):
+${JSON.stringify(compactCvSnapshot, null, 2)}
+
+DESCRIÇÃO/OBJETIVO DA VAGA ATUAL NO ESTÚDIO:
+${safeJobDescription || '(Nenhuma vaga específica definida ainda — pergunte ou sugira definir a vaga alvo se fizer sentido)'}
+
+HISTÓRICO DA CONVERSA:
+${conversationHistoryText}
+      `.trim();
+
+      const responseSchema = {
+        type: Type.OBJECT,
+        properties: {
+          reply: { type: Type.STRING },
+          suggestedNextSection: { type: Type.STRING },
+          quickReplies: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING }
+          },
+          cvPatch: {
+            type: Type.OBJECT,
+            properties: {
+              hasChanges: { type: Type.BOOLEAN },
+              changeSummary: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING }
+              },
+              jobDescription: { type: Type.STRING },
+              personalDetails: {
+                type: Type.OBJECT,
+                properties: {
+                  name: { type: Type.STRING },
+                  title: { type: Type.STRING },
+                  location: { type: Type.STRING },
+                  phone: { type: Type.STRING },
+                  email: { type: Type.STRING },
+                  linkedin: { type: Type.STRING },
+                  website: { type: Type.STRING }
+                }
+              },
+              summary: { type: Type.STRING },
+              competenciesAction: { type: Type.STRING },
+              competencies: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    category: { type: Type.STRING },
+                    description: { type: Type.STRING }
+                  },
+                  required: ['category', 'description']
+                }
+              },
+              experiencesAction: { type: Type.STRING },
+              experiences: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    id: { type: Type.STRING },
+                    company: { type: Type.STRING },
+                    role: { type: Type.STRING },
+                    period: { type: Type.STRING },
+                    location: { type: Type.STRING },
+                    donor: { type: Type.STRING },
+                    highlights: {
+                      type: Type.ARRAY,
+                      items: { type: Type.STRING }
+                    }
+                  },
+                  required: ['company', 'role', 'period', 'highlights']
+                }
+              },
+              educationsAction: { type: Type.STRING },
+              educations: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    degree: { type: Type.STRING },
+                    institution: { type: Type.STRING },
+                    period: { type: Type.STRING },
+                    gpaOrHonors: { type: Type.STRING }
+                  },
+                  required: ['degree', 'institution', 'period']
+                }
+              },
+              trainingsAction: { type: Type.STRING },
+              trainings: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING }
+              },
+              languagesAction: { type: Type.STRING },
+              languages: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    language: { type: Type.STRING },
+                    level: { type: Type.STRING }
+                  },
+                  required: ['language', 'level']
+                }
+              }
+            },
+            required: ['hasChanges', 'changeSummary']
+          }
+        },
+        required: ['reply', 'suggestedNextSection', 'quickReplies', 'cvPatch']
+      };
+
+      const response = await generateContentWithRetry(
+        systemPrompt,
+        {
+          responseMimeType: 'application/json',
+          responseSchema
+        },
+        { preferredModel: 'gemini-4-hydrogen' }
+      );
+
+      const parsed = parseAiJson<Record<string, any>>(response.text);
+      const safeReply =
+        typeof parsed?.reply === 'string' && parsed.reply.trim()
+          ? parsed.reply.trim()
+          : 'Recebi a sua mensagem. Diga-me qual a vaga ou secção do currículo gostaria de melhorar agora.';
+
+      const rawPatch = parsed?.cvPatch && typeof parsed.cvPatch === 'object' ? parsed.cvPatch : {};
+      const normalizedPatch = {
+        hasChanges: Boolean(rawPatch.hasChanges),
+        changeSummary: Array.isArray(rawPatch.changeSummary)
+          ? rawPatch.changeSummary.filter((s: any) => typeof s === 'string' && s.trim()).slice(0, 6)
+          : [],
+        ...(typeof rawPatch.jobDescription === 'string' && rawPatch.jobDescription.trim()
+          ? { jobDescription: rawPatch.jobDescription.trim().slice(0, 6000) }
+          : {}),
+        ...(rawPatch.personalDetails && typeof rawPatch.personalDetails === 'object'
+          ? { personalDetails: rawPatch.personalDetails }
+          : {}),
+        ...(typeof rawPatch.summary === 'string' && rawPatch.summary.trim()
+          ? { summary: rawPatch.summary.trim() }
+          : {}),
+        competenciesAction: ['keep', 'merge', 'replace'].includes(rawPatch.competenciesAction)
+          ? rawPatch.competenciesAction
+          : 'keep',
+        ...(Array.isArray(rawPatch.competencies) ? { competencies: rawPatch.competencies } : {}),
+        experiencesAction: ['keep', 'append', 'update', 'replace'].includes(rawPatch.experiencesAction)
+          ? rawPatch.experiencesAction
+          : 'keep',
+        ...(Array.isArray(rawPatch.experiences) ? { experiences: rawPatch.experiences } : {}),
+        educationsAction: ['keep', 'append', 'replace'].includes(rawPatch.educationsAction)
+          ? rawPatch.educationsAction
+          : 'keep',
+        ...(Array.isArray(rawPatch.educations) ? { educations: rawPatch.educations } : {}),
+        trainingsAction: ['keep', 'append', 'replace'].includes(rawPatch.trainingsAction)
+          ? rawPatch.trainingsAction
+          : 'keep',
+        ...(Array.isArray(rawPatch.trainings) ? { trainings: rawPatch.trainings } : {}),
+        languagesAction: ['keep', 'merge', 'replace'].includes(rawPatch.languagesAction)
+          ? rawPatch.languagesAction
+          : 'keep',
+        ...(Array.isArray(rawPatch.languages) ? { languages: rawPatch.languages } : {})
+      };
+
+      recordServerTelemetry({
+        type: 'ai_called',
+        feature: 'aiTailor',
+        tokens: Math.ceil((systemPrompt.length + (response.text?.length || 0)) / 4)
+      });
+
+      return res.json({
+        reply: safeReply,
+        suggestedNextSection:
+          typeof parsed?.suggestedNextSection === 'string' ? parsed.suggestedNextSection : 'none',
+        quickReplies: Array.isArray(parsed?.quickReplies)
+          ? parsed.quickReplies.filter((q: any) => typeof q === 'string' && q.trim()).slice(0, 3)
+          : [],
+        cvPatch: normalizedPatch,
+        creditsRemaining: usageCheck.creditsRemaining
+      });
+    } catch (err: any) {
+      console.error('Erro na rota /api/cv-assistant-chat:', err);
+      return res.status(500).json({
+        error: sanitizeAiErrorMessage(err, 'Não foi possível obter resposta do assistente agora.')
+      });
+    }
+  });
+
 
   // -------------------------------------------------------------
   // LINKEDIN FULL PROFILE EXTRACTION ENGINE (URL + HTML/JSON-LD + Google Search/URL Grounding + PDF/Text)
@@ -3540,6 +3861,177 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     }
   }
 
+  function addServerCalendarMonths(baseDateOrMs: number | Date | string, months: number): string {
+    const safeMonths = Math.max(1, Math.round(Number(months) || 1));
+    const origin =
+      baseDateOrMs instanceof Date
+        ? new Date(baseDateOrMs.getTime())
+        : typeof baseDateOrMs === 'number'
+        ? new Date(baseDateOrMs)
+        : new Date(String(baseDateOrMs));
+    const safeOrigin = Number.isFinite(origin.getTime()) ? origin : new Date();
+
+    const year = safeOrigin.getUTCFullYear();
+    const month = safeOrigin.getUTCMonth();
+    const day = safeOrigin.getUTCDate();
+    const hours = safeOrigin.getUTCHours();
+    const minutes = safeOrigin.getUTCMinutes();
+    const seconds = safeOrigin.getUTCSeconds();
+    const ms = safeOrigin.getUTCMilliseconds();
+
+    const totalMonths = year * 12 + month + safeMonths;
+    const targetYear = Math.floor(totalMonths / 12);
+    const targetMonth = totalMonths % 12;
+    const lastDayOfTargetMonth = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+    const clampedDay = Math.min(day, lastDayOfTargetMonth);
+
+    return new Date(Date.UTC(targetYear, targetMonth, clampedDay, hours, minutes, seconds, ms)).toISOString();
+  }
+
+  function extractStripeSubPeriodEndIso(sub?: Stripe.Subscription | null): string | undefined {
+    if (!sub) return undefined;
+    const rawPeriodEnd =
+      Number((sub as any)?.current_period_end || 0) ||
+      Number((sub as any)?.items?.data?.[0]?.current_period_end || 0);
+    if (Number.isFinite(rawPeriodEnd) && rawPeriodEnd > 0) {
+      const ms = rawPeriodEnd * 1000;
+      if (ms > Date.now()) {
+        return new Date(ms).toISOString();
+      }
+    }
+    return undefined;
+  }
+
+  function activateUserSubscriptionForCycle(params: {
+    user?: BackendUserRecord | null;
+    plan: 'pro' | 'executive';
+    billingCycle?: string | null;
+    monthsPaid?: number;
+    explicitExpiresAtIso?: string;
+    order?: any;
+    customerId?: string;
+    subscriptionId?: string;
+    stackRemaining?: boolean;
+  }): { monthsPaid: number; subscriptionExpiresAt: string } {
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const normalizedCycle = normalizeServerCycle(params.billingCycle);
+    const spec = getServerCycleSpec(normalizedCycle);
+    const resolvedMonths = Math.max(
+      1,
+      Math.round(Number(params.monthsPaid) > 0 ? Number(params.monthsPaid) : spec.months)
+    );
+
+    const orderAlreadyActivated = Boolean(
+      params.order?.activatedAt && params.order?.subscriptionExpiresAt
+    );
+
+    let targetExpiresIso: string;
+    let finalMonthsPaid = resolvedMonths;
+
+    if (orderAlreadyActivated) {
+      targetExpiresIso = String(params.order.subscriptionExpiresAt);
+      finalMonthsPaid = Math.max(
+        1,
+        Math.round(Number(params.order.monthsPaid) > 0 ? Number(params.order.monthsPaid) : resolvedMonths)
+      );
+    } else {
+      const existingExpiresMs = params.user?.subscriptionExpiresAt
+        ? Date.parse(params.user.subscriptionExpiresAt)
+        : 0;
+      const hasFuturePaidPlan = Boolean(
+        params.stackRemaining &&
+          params.user &&
+          params.user.plan !== 'free' &&
+          Number.isFinite(existingExpiresMs) &&
+          existingExpiresMs > nowMs
+      );
+      const baseMs = hasFuturePaidPlan ? existingExpiresMs : nowMs;
+      const calendarExpiresIso = addServerCalendarMonths(baseMs, resolvedMonths);
+      const calendarMs = Date.parse(calendarExpiresIso);
+      const explicitMs = params.explicitExpiresAtIso ? Date.parse(params.explicitExpiresAtIso) : 0;
+
+      if (Number.isFinite(explicitMs) && explicitMs > nowMs) {
+        if (resolvedMonths > spec.months && calendarMs > explicitMs) {
+          targetExpiresIso = calendarExpiresIso;
+        } else if (hasFuturePaidPlan && calendarMs > explicitMs) {
+          targetExpiresIso = calendarExpiresIso;
+        } else {
+          targetExpiresIso = new Date(explicitMs).toISOString();
+        }
+      } else {
+        targetExpiresIso = calendarExpiresIso;
+      }
+
+      if (params.order) {
+        params.order.status = 'paid';
+        params.order.monthsPaid = finalMonthsPaid;
+        params.order.subscriptionExpiresAt = targetExpiresIso;
+        params.order.activatedAt = nowIso;
+        params.order.updatedAt = nowIso;
+      }
+    }
+
+    if (params.user && ['pro', 'executive'].includes(params.plan)) {
+      params.user.plan = params.plan;
+      params.user.billingCycle = normalizedCycle;
+      params.user.monthsPaid = finalMonthsPaid;
+      params.user.creditsRemaining = 9999;
+      params.user.subscriptionExpiresAt = targetExpiresIso;
+      if (params.customerId) params.user.stripeCustomerId = params.customerId;
+      if (params.subscriptionId) params.user.stripeSubscriptionId = params.subscriptionId;
+      params.user.stripeStatus = 'active';
+      params.user.status = 'active';
+      params.user.planUpdatedAt = nowMs;
+      params.user.updatedAt = nowIso;
+      syncDuplicateBackendUsers(params.user);
+    }
+
+    return {
+      monthsPaid: finalMonthsPaid,
+      subscriptionExpiresAt: targetExpiresIso
+    };
+  }
+
+  function applySyncSubscriptionExpiration(
+    record?: BackendUserRecord | null,
+    allowImmediateForRecurring = false
+  ): boolean {
+    if (!record || record.plan === 'free') return false;
+    const cleanEmail = String(record.email || '').trim().toLowerCase();
+    if (record.role === 'admin' || ADMIN_EMAILS_BACKEND.has(cleanEmail)) return false;
+    if (!record.subscriptionExpiresAt) return false;
+
+    const expMs = Date.parse(record.subscriptionExpiresAt);
+    if (!Number.isFinite(expMs) || expMs > Date.now()) return false;
+
+    const hasLiveRecurringStripeSub = Boolean(
+      record.stripeSubscriptionId &&
+        record.stripeSubscriptionId.startsWith('sub_') &&
+        !record.stripeSubscriptionId.startsWith('sub_promo_') &&
+        record.stripeStatus !== 'canceled'
+    );
+
+    if (
+      !hasLiveRecurringStripeSub ||
+      allowImmediateForRecurring ||
+      expMs < Date.now() - 24 * 60 * 60 * 1000
+    ) {
+      const nowMs = Date.now();
+      const freeDefault = getFreePlanDefaultCredits();
+      record.plan = 'free';
+      record.creditsRemaining = Math.min(record.creditsRemaining ?? freeDefault, freeDefault);
+      record.stripeStatus = 'canceled';
+      record.subscriptionExpiresAt = undefined;
+      record.monthsPaid = 0;
+      record.planUpdatedAt = nowMs;
+      record.updatedAt = new Date(nowMs).toISOString();
+      syncDuplicateBackendUsers(record);
+      return true;
+    }
+    return false;
+  }
+
   const cachedGatewayProductIds: Record<'pro' | 'executive', string | null> = {
     pro: null,
     executive: null
@@ -3643,22 +4135,202 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     };
   }
 
+  function sanitizeStripePaymentLinkUrl(raw?: unknown): string {
+    if (!raw || typeof raw !== 'string') return '';
+    const trimmed = raw.trim();
+    if (!trimmed) return '';
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol !== 'https:') return '';
+      const host = parsed.hostname.toLowerCase();
+      if (host !== 'buy.stripe.com' && host !== 'donate.stripe.com') return '';
+      return `${parsed.origin}${parsed.pathname}`;
+    } catch {
+      return '';
+    }
+  }
+
+  function getConfiguredStripePaymentLinks(): Record<string, string> {
+    const gov = (authStore.adminConfig?.platformGovernance || {}) as Record<string, any>;
+    const rawMap = gov?.stripePaymentLinks;
+    if (!rawMap || typeof rawMap !== 'object') return {};
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(rawMap)) {
+      if (!/^(pro|executive)_(monthly|quarterly|semiannual|yearly)$/.test(k)) continue;
+      const clean = sanitizeStripePaymentLinkUrl(v);
+      if (clean) out[k] = clean;
+    }
+    return out;
+  }
+
+  function maskEmailForHint(email?: string): string {
+    const clean = String(email || '').trim();
+    const parts = clean.split('@');
+    if (parts.length !== 2 || !parts[0]) return '';
+    const local = parts[0];
+    const maskedLocal =
+      local.length <= 2 ? `${local[0]}***` : `${local[0]}***${local[local.length - 1]}`;
+    return `${maskedLocal}@${parts[1]}`;
+  }
+
+  async function inferPlanAndCycleFromStripeSession(
+    session: Stripe.Checkout.Session,
+    sub?: Stripe.Subscription | null
+  ): Promise<{
+    plan: 'pro' | 'executive';
+    billingCycle: 'monthly' | 'quarterly' | 'semiannual' | 'yearly';
+    monthsPaid: number;
+    quantity: number;
+    isPaymentLink: boolean;
+  }> {
+    const gov = (authStore.adminConfig?.platformGovernance || {}) as Record<string, any>;
+    const configuredLinks = getConfiguredStripePaymentLinks();
+    const configuredLinkIds: Record<string, string> =
+      gov?.stripePaymentLinkIds && typeof gov.stripePaymentLinkIds === 'object'
+        ? gov.stripePaymentLinkIds
+        : {};
+
+    let inferredPlan: 'pro' | 'executive' | null =
+      session.metadata?.plan === 'executive' || sub?.metadata?.plan === 'executive'
+        ? 'executive'
+        : session.metadata?.plan === 'pro' || sub?.metadata?.plan === 'pro'
+        ? 'pro'
+        : null;
+
+    let inferredCycle: 'monthly' | 'quarterly' | 'semiannual' | 'yearly' | null =
+      session.metadata?.billingCycle
+        ? normalizeServerCycle(session.metadata.billingCycle)
+        : sub?.metadata?.billingCycle
+        ? normalizeServerCycle(sub.metadata.billingCycle)
+        : null;
+
+    const plinkId =
+      typeof session.payment_link === 'string'
+        ? session.payment_link
+        : (session.payment_link as any)?.id || '';
+
+    if (plinkId && (!inferredPlan || !inferredCycle)) {
+      for (const [key, storedId] of Object.entries(configuredLinkIds)) {
+        if (storedId === plinkId) {
+          const [kPlan, kCycle] = key.split('_');
+          if (!inferredPlan && (kPlan === 'executive' || kPlan === 'pro')) inferredPlan = kPlan;
+          if (!inferredCycle && kCycle) inferredCycle = normalizeServerCycle(kCycle);
+        }
+      }
+      if ((!inferredPlan || !inferredCycle) && stripeClient) {
+        const plinkObj = await stripeClient.paymentLinks.retrieve(plinkId).catch(() => null);
+        if (plinkObj) {
+          if (!inferredPlan && (plinkObj.metadata?.plan === 'executive' || plinkObj.metadata?.plan === 'pro')) {
+            inferredPlan = plinkObj.metadata.plan;
+          }
+          if (!inferredCycle && plinkObj.metadata?.billingCycle) {
+            inferredCycle = normalizeServerCycle(plinkObj.metadata.billingCycle);
+          }
+          const cleanPlinkUrl = sanitizeStripePaymentLinkUrl(plinkObj.url);
+          if (cleanPlinkUrl && (!inferredPlan || !inferredCycle)) {
+            for (const [key, urlVal] of Object.entries(configuredLinks)) {
+              if (urlVal === cleanPlinkUrl) {
+                const [kPlan, kCycle] = key.split('_');
+                if (!inferredPlan && (kPlan === 'executive' || kPlan === 'pro')) inferredPlan = kPlan;
+                if (!inferredCycle && kCycle) inferredCycle = normalizeServerCycle(kCycle);
+              }
+            }
+          }
+        }
+      }
+    }
+
+    const firstLineItem = (session as any).line_items?.data?.[0];
+    const quantity = Math.max(1, Number(firstLineItem?.quantity) || 1);
+    const price = firstLineItem?.price;
+    const product = price?.product && typeof price.product === 'object' ? price.product : null;
+
+    if (!inferredPlan) {
+      const prodPlanMeta = product?.metadata?.saasPlanId;
+      const prodText = `${product?.name || ''} ${firstLineItem?.description || ''}`.toLowerCase();
+      if (prodPlanMeta === 'executive' || /executivo|executive|\bvip\b/i.test(prodText)) {
+        inferredPlan = 'executive';
+      } else {
+        inferredPlan = 'pro';
+      }
+    }
+
+    if (!inferredCycle) {
+      if (price?.recurring?.interval === 'year') {
+        inferredCycle = 'yearly';
+      } else if (price?.recurring?.interval === 'month') {
+        const count = Number(price.recurring.interval_count) || 1;
+        if (count >= 12) inferredCycle = 'yearly';
+        else if (count >= 6) inferredCycle = 'semiannual';
+        else if (count >= 3) inferredCycle = 'quarterly';
+        else inferredCycle = 'monthly';
+      } else {
+        const descText = `${product?.name || ''} ${firstLineItem?.description || ''}`.toLowerCase();
+        if (/anual|yearly|annual|12\s*(meses|months)/i.test(descText)) inferredCycle = 'yearly';
+        else if (/semestral|semiannual|semi-annual|6\s*(meses|months)/i.test(descText)) inferredCycle = 'semiannual';
+        else if (/trimestral|quarterly|3\s*(meses|months)/i.test(descText)) inferredCycle = 'quarterly';
+        else inferredCycle = 'monthly';
+      }
+    }
+
+    const finalCycle = inferredCycle || 'monthly';
+    const explicitMonthsMeta = Number(
+      session.metadata?.monthsPaid ||
+        sub?.metadata?.monthsPaid ||
+        product?.metadata?.months ||
+        price?.metadata?.months ||
+        0
+    );
+    const baseMonths =
+      explicitMonthsMeta > 0 ? Math.max(1, Math.round(explicitMonthsMeta)) : getServerCycleSpec(finalCycle).months;
+    const monthsPaid = baseMonths * quantity;
+
+    return {
+      plan: inferredPlan || 'pro',
+      billingCycle: finalCycle,
+      monthsPaid,
+      quantity,
+      isPaymentLink: Boolean(plinkId)
+    };
+  }
+
   function buildPaymentConfigPayload() {
     const gov = (authStore.adminConfig?.platformGovernance || {}) as Record<string, any>;
     const proMonthly = resolveServerPlanPricing('pro', 'monthly').baseUSD;
     const execMonthly = resolveServerPlanPricing('executive', 'monthly').baseUSD;
+    const stripePaymentLinks = getConfiguredStripePaymentLinks();
 
     return {
       cardEnabled: Boolean(stripeClient && stripePublishableKey),
+      checkoutReady: Boolean(stripeClient),
       configured: Boolean(stripeClient),
       publishableKey: stripePublishableKey,
       isTestMode: Boolean(stripeSecretKey && !stripeSecretKey.startsWith('sk_live_') && !stripeSecretKey.startsWith('rk_live_')),
       supportedCurrencies: ['usd', 'brl'],
+      stripePaymentLinks,
+      paymentLinksCount: Object.keys(stripePaymentLinks).length,
       pixConfig: {
         pixKey: String(gov.pixKey || process.env.PIX_KEY || '').trim(),
         pixKeyType: gov.pixKeyType || 'evp',
         pixBeneficiaryName: gov.pixBeneficiaryName || 'CURRICULO ESTRATEGICO',
-        pixCity: gov.pixCity || 'SAO PAULO'
+        pixCity: gov.pixCity || 'SAO PAULO',
+        pixStaticQrImage: typeof gov.pixStaticQrImage === 'string' ? gov.pixStaticQrImage : '',
+        pixActivationHours:
+          typeof gov.pixActivationHours === 'string' && gov.pixActivationHours.trim()
+            ? gov.pixActivationHours
+            : 'Ativação em até 30 minutos durante o horário comercial (Seg–Sex 08h–20h, Sáb 09h–14h)',
+        pixSupportWhatsApp: typeof gov.pixSupportWhatsApp === 'string' ? gov.pixSupportWhatsApp.trim() : ''
+      },
+      ibanConfig: {
+        iban: String(gov.ibanNumber || process.env.IBAN_NUMBER || '0040.0000.5481.7076.1016.6').trim(),
+        beneficiaryName: String(gov.ibanBeneficiaryName || process.env.IBAN_BENEFICIARY || 'Agostinho do Rosario').trim(),
+        multicaixaExpressLabel: String(
+          gov.multicaixaExpressLabel || 'Multicaixa Express / Transferência Bancária (IBAN)'
+        ).trim(),
+        activationHours:
+          typeof gov.pixActivationHours === 'string' && gov.pixActivationHours.trim()
+            ? gov.pixActivationHours
+            : 'Ativação manual após envio do comprovativo no Suporte e conferência no extrato.'
       },
       plans: {
         pro: {
@@ -3690,7 +4362,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     res.json(buildPaymentConfigPayload());
   });
 
-  app.get('/api/payments/card-health', async (_req, res) => {
+  async function computeStripeDiagnostics() {
     const secretMode = !stripeSecretKey
       ? 'missing'
       : stripeSecretKey.startsWith('sk_live_') || stripeSecretKey.startsWith('rk_live_')
@@ -3702,40 +4374,61 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       ? 'live'
       : 'test';
     const keysMatchMode = secretMode !== 'missing' && publishableMode !== 'missing' && secretMode === publishableMode;
+    const configuredLinks = getConfiguredStripePaymentLinks();
 
     if (!stripeClient) {
-      return res.json({
+      return {
         ready: false,
+        checkoutReady: false,
         secretMode,
         publishableMode,
         keysMatchMode,
         webhookConfigured: Boolean(stripeWebhookSecret),
         apiReachable: false,
+        paymentLinksApiReachable: false,
+        configuredPaymentLinksCount: Object.keys(configuredLinks).length,
+        checkedAt: new Date().toISOString(),
         error: 'Chave secreta Stripe não configurada.'
-      });
+      };
     }
 
     try {
-      await stripeClient.products.list({ limit: 1 });
-      return res.json({
+      const [productsList, paymentLinksList] = await Promise.all([
+        stripeClient.products.list({ limit: 1 }),
+        stripeClient.paymentLinks.list({ active: true, limit: 1 }).catch(() => null)
+      ]);
+      return {
         ready: Boolean(stripeClient && stripePublishableKey && keysMatchMode),
+        checkoutReady: Boolean(stripeClient && productsList),
         secretMode,
         publishableMode,
         keysMatchMode,
         webhookConfigured: Boolean(stripeWebhookSecret),
-        apiReachable: true
-      });
+        apiReachable: true,
+        paymentLinksApiReachable: Boolean(paymentLinksList),
+        configuredPaymentLinksCount: Object.keys(configuredLinks).length,
+        checkedAt: new Date().toISOString()
+      };
     } catch (err: any) {
-      return res.json({
+      return {
         ready: false,
+        checkoutReady: false,
         secretMode,
         publishableMode,
         keysMatchMode,
         webhookConfigured: Boolean(stripeWebhookSecret),
         apiReachable: false,
+        paymentLinksApiReachable: false,
+        configuredPaymentLinksCount: Object.keys(configuredLinks).length,
+        checkedAt: new Date().toISOString(),
         error: err?.message || 'Falha ao validar conexão com o processador de cartão.'
-      });
+      };
     }
+  }
+
+  app.get('/api/payments/card-health', async (_req, res) => {
+    const diag = await computeStripeDiagnostics();
+    return res.json(diag);
   });
 
   function upsertUserOrder(ownerUid: string, order: any) {
@@ -3831,24 +4524,81 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     order.status = 'paid';
     order.updatedAt = new Date().toISOString();
     const targetUser =
-      (order.userId && authStore.users[order.userId]) ||
+      (order.userId && !String(order.userId).startsWith('pending_') && authStore.users[order.userId]) ||
       (order.userEmail ? findBackendUserByEmail(order.userEmail) : undefined);
-    if (targetUser && ['pro', 'executive'].includes(order.plan)) {
-      const normalizedCycle = normalizeServerCycle(order.billingCycle);
-      const days = getServerCycleSpec(normalizedCycle).days;
-      const nowMs = Date.now();
-      targetUser.plan = order.plan;
-      targetUser.creditsRemaining = 9999;
-      targetUser.billingCycle = normalizedCycle;
-      targetUser.subscriptionExpiresAt = new Date(nowMs + days * 86400000).toISOString();
-      targetUser.stripeStatus = 'active';
-      targetUser.status = 'active';
-      targetUser.planUpdatedAt = nowMs;
-      targetUser.updatedAt = new Date(nowMs).toISOString();
-      syncDuplicateBackendUsers(targetUser);
+    if (targetUser) {
+      order.userId = targetUser.id;
+      upsertUserOrder(targetUser.id, order);
+    }
+    if (['pro', 'executive'].includes(order.plan)) {
+      activateUserSubscriptionForCycle({
+        user: targetUser || null,
+        plan: order.plan,
+        billingCycle: order.billingCycle,
+        monthsPaid: order.monthsPaid,
+        order,
+        stackRemaining: true
+      });
     }
     persistAuthStore();
     return targetUser || null;
+  }
+
+  function findOrderByIdAcrossStore(orderId: string): any | null {
+    for (const list of Object.values(authStore.ordersByUser || {})) {
+      if (!Array.isArray(list)) continue;
+      const found = list.find((o) => o && (o.id === orderId || o.orderNumber === orderId));
+      if (found) return found;
+    }
+    return null;
+  }
+
+  function buildPixPollToken(orderId: string): string {
+    return crypto.createHmac('sha256', AUTH_TOKEN_SECRET).update(`pixpoll:${orderId}`).digest('hex').slice(0, 32);
+  }
+
+  async function sendAdminPixAlertEmail(order: any) {
+    if (!process.env.RESEND_API_KEY) return;
+    const adminRecipient = Array.from(ADMIN_EMAILS_BACKEND)[0] || 'gugurai923@gmail.com';
+    if (!adminRecipient) return;
+    const methodLabel =
+      order.paymentMethod === 'multicaixa'
+        ? 'Multicaixa Express'
+        : order.paymentMethod === 'transfer'
+        ? 'Transferência Bancária (IBAN)'
+        : 'Pix';
+    const amountStr =
+      String(order.currency || '').toUpperCase() === 'BRL'
+        ? `R$ ${Number(order.amount || 0).toFixed(2)} BRL`
+        : `$${Number(order.amount || 0).toFixed(2)} ${order.currency || 'USD'}`;
+    try {
+      await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          from: process.env.NOTIFICATION_FROM_EMAIL || 'Resume2Job <noreply@resume2job.vercel.app>',
+          to: [adminRecipient],
+          subject: `[${methodLabel} Pendente] ${order.orderNumber} · ${amountStr}`,
+          text: [
+            `Novo pedido via ${methodLabel} aguardando conferência no extrato bancário:`,
+            `Pedido: ${order.orderNumber}`,
+            `Plano: ${String(order.plan || '').toUpperCase()} (${order.billingCycle})`,
+            `Valor esperado: ${amountStr}`,
+            `E-mail informado: ${order.userEmail}`,
+            `Pagador: ${order.userName}`,
+            `Código / Referência: ${order.stripePaymentIntentId || 'Não informado'}`,
+            `Comprovativo anexado: ${order.receiptUrl ? 'Sim (disponível no Painel Admin e Suporte)' : 'Não'}`,
+            ``,
+            `IMPORTANTE: Confira primeiro o recebimento no extrato oficial do seu banco antes de clicar em Aprovar no Painel Admin.`
+          ].join('\n')
+        })
+      });
+    } catch {
+      // non-fatal email notification failure
+    }
   }
 
   // 1B. Check Personal Pix Payment Status (polls backend approval from Admin Panel)
@@ -3856,27 +4606,30 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     try {
       const token = extractTokenFromRequest(req);
       const payload = token ? verifySessionToken(token) : null;
-      if (!payload?.uid) {
+      const pollTokenParam = String(req.query.pt || req.headers['x-pix-poll-token'] || '').trim();
+      const orderId = String(req.params.orderId || '').trim();
+      if (!/^[a-zA-Z0-9_-]{3,80}$/.test(orderId)) {
+        return res.status(400).json({ error: 'Identificador de pedido inválido.' });
+      }
+
+      const validPollToken =
+        pollTokenParam.length >= 16 &&
+        pollTokenParam === buildPixPollToken(orderId);
+
+      if (!payload?.uid && !validPollToken) {
         return res.status(401).json({ error: 'Sessão não autenticada.' });
       }
-      const orderId = String(req.params.orderId || '').trim();
-      const sessionUser = authStore.users[payload.uid] || findBackendUserByEmail(payload.email);
-      const cleanEmail = String(sessionUser?.email || payload.email || '').trim().toLowerCase();
-      const directOrders = authStore.ordersByUser?.[payload.uid] || [];
-      let order = directOrders.find((o) => o?.id === orderId || o?.orderNumber === orderId);
-      if (!order && cleanEmail) {
-        for (const list of Object.values(authStore.ordersByUser || {})) {
-          const found = (list || []).find(
-            (o) =>
-              (o?.id === orderId || o?.orderNumber === orderId) &&
-              String(o?.userEmail || '').trim().toLowerCase() === cleanEmail
-          );
-          if (found) {
-            order = found;
-            break;
-          }
-        }
+
+      let order: any = null;
+      let sessionUser: BackendUserRecord | undefined;
+      if (payload?.uid) {
+        sessionUser = resolveAuthenticatedUserRecord(payload);
+        const userOrders = getCombinedUserOrders(sessionUser || payload.uid);
+        order = userOrders.find((o) => o?.id === orderId || o?.orderNumber === orderId) || null;
+      } else if (validPollToken) {
+        order = findOrderByIdAcrossStore(orderId);
       }
+
       if (!order) {
         return res.status(404).json({ error: 'Pedido Pix não encontrado.' });
       }
@@ -3885,20 +4638,266 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         const syncedUser = activateOrderAndUserPlan(order) || sessionUser;
         return res.json({
           status: 'paid',
-          order,
-          user: syncedUser ? sanitizeUser(syncedUser) : null
+          order: payload?.uid
+            ? order
+            : {
+                id: order.id,
+                orderNumber: order.orderNumber,
+                plan: order.plan,
+                billingCycle: order.billingCycle,
+                amount: order.amount,
+                currency: order.currency,
+                status: order.status
+              },
+          user: payload?.uid && syncedUser ? sanitizeUser(syncedUser) : null
         });
       }
 
       return res.json({
         status: order.status,
-        order,
-        user: sessionUser ? sanitizeUser(sessionUser) : null
+        order: payload?.uid
+          ? order
+          : {
+              id: order.id,
+              orderNumber: order.orderNumber,
+              plan: order.plan,
+              billingCycle: order.billingCycle,
+              amount: order.amount,
+              currency: order.currency,
+              status: order.status
+            },
+        user: payload?.uid && sessionUser ? sanitizeUser(sessionUser) : null
       });
     } catch (err: any) {
       console.error('Erro em GET /api/payments/pix/status:', err);
       return res.status(500).json({ error: 'Erro ao verificar estado do pagamento Pix.' });
     }
+  });
+
+  // 1C. Submit Manual Payment Proof Form (Pix, Multicaixa Express, or Bank Transfer IBAN)
+  // Always forces status='pending' — ONLY Stripe card payments activate automatically.
+  async function handleManualPaymentSubmit(
+    req: express.Request,
+    res: express.Response,
+    forcedMethod?: 'pix' | 'multicaixa' | 'transfer'
+  ) {
+    try {
+      if (!checkPaymentRateLimit(req)) {
+        return res.status(429).json({ error: 'Demasiadas tentativas de pagamento. Aguarde um minuto.' });
+      }
+      const token = extractTokenFromRequest(req);
+      const payload = token ? verifySessionToken(token) : null;
+      const sessionUser = payload?.uid ? resolveAuthenticatedUserRecord(payload) : undefined;
+      if (sessionUser?.status === 'suspended') {
+        return res.status(403).json({ error: 'Esta conta encontra-se suspensa.' });
+      }
+
+      const body = req.body || {};
+      const rawMethod = String(forcedMethod || body.paymentMethod || 'pix').toLowerCase().trim();
+      const paymentMethod: 'pix' | 'multicaixa' | 'transfer' =
+        rawMethod === 'multicaixa'
+          ? 'multicaixa'
+          : rawMethod === 'transfer'
+          ? 'transfer'
+          : 'pix';
+
+      const rawEmail = String(body.email || sessionUser?.email || payload?.email || '').trim().toLowerCase();
+      if (!rawEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail) || rawEmail.length > 180) {
+        return res.status(400).json({ error: 'Informe um e-mail válido cadastrado no site.' });
+      }
+
+      const plan: 'pro' | 'executive' = body.plan === 'executive' ? 'executive' : 'pro';
+      const billingCycle = normalizeServerCycle(body.billingCycle);
+      const couponCode = typeof body.couponCode === 'string' ? body.couponCode.trim() : undefined;
+      const pricing = resolveServerPlanPricing(plan, billingCycle, couponCode);
+      const isPix = paymentMethod === 'pix';
+      const currency = isPix ? 'BRL' : String(body.currency || 'USD').toUpperCase() === 'BRL' ? 'BRL' : 'USD';
+      const computedAmount =
+        currency === 'BRL' ? Math.round(pricing.finalPriceUSD * 5.4 * 100) / 100 : pricing.finalPriceUSD;
+
+      const payerName = sanitizeTelemetryText(
+        body.payerName || sessionUser?.name || rawEmail.split('@')[0] || 'Cliente',
+        120
+      );
+      if (payerName.length < 2) {
+        return res.status(400).json({ error: 'Informe o nome completo do pagador.' });
+      }
+
+      const txId = sanitizeTelemetryText(body.txId || '', 80);
+      const refPrefix = isPix ? 'CV' : 'MCX';
+      const pixRefCode =
+        sanitizeTelemetryText(body.pixRefCode || '', 40) || `${refPrefix}${Date.now().toString().slice(-6)}`;
+
+      const matchedAccount =
+        (sessionUser && String(sessionUser.email || '').toLowerCase() === rawEmail ? sessionUser : undefined) ||
+        findBackendUserByEmail(rawEmail) ||
+        sessionUser;
+      const emailBucketId = `pending_${crypto.createHash('sha256').update(rawEmail).digest('hex').slice(0, 16)}`;
+      const ownerUid = matchedAccount?.id || emailBucketId;
+
+      const orderId = `ord-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
+      const now = new Date();
+      const seq = String(Math.floor(1000 + Math.random() * 9000));
+      const orderNumber = `INV-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}-${seq}`;
+
+      let receiptUrl: string | undefined;
+      let storedMime: string | undefined;
+      let storedSize: number | undefined;
+      const hasAttachment = typeof body.receiptBase64Data === 'string' && body.receiptBase64Data.trim().length > 0;
+      if (hasAttachment) {
+        if (!checkUploadRateLimit(req)) {
+          return res.status(429).json({ error: 'Demasiados uploads de comprovativo. Aguarde um minuto.' });
+        }
+        const stored = storePixReceiptFile(orderId, body.receiptMimeType, body.receiptBase64Data);
+        if (!stored.ok) {
+          return res.status(400).json({ error: stored.error || 'Comprovativo inválido.' });
+        }
+        receiptUrl = stored.receiptUrl;
+        storedMime = stored.mimeType;
+        storedSize = stored.size;
+      }
+
+      const methodLabel =
+        paymentMethod === 'multicaixa'
+          ? 'Multicaixa Express'
+          : paymentMethod === 'transfer'
+          ? 'Transferência IBAN'
+          : 'Pix';
+      const gov = (authStore.adminConfig?.platformGovernance || {}) as Record<string, any>;
+      const configuredIban = String(gov.ibanNumber || '0040.0000.5481.7076.1016.6').trim();
+      const configuredBeneficiary = String(gov.ibanBeneficiaryName || 'Agostinho do Rosario').trim();
+
+      const cycleText = `${plan.toUpperCase()} (${billingCycle})`;
+      const notes = [
+        `Canal: ${methodLabel}`,
+        !isPix ? `IBAN: ${configuredIban} (${configuredBeneficiary})` : '',
+        `Ref: ${pixRefCode}`,
+        `Pagador: ${payerName}`,
+        `E-mail: ${rawEmail}`,
+        `Plano: ${cycleText}`,
+        txId ? `Hora/TxID: ${txId}` : '',
+        pricing.appliedCoupon ? `Cupom: ${pricing.appliedCoupon}` : '',
+        receiptUrl ? 'Comprovativo anexado' : 'Comprovativo a enviar no Suporte'
+      ]
+        .filter(Boolean)
+        .join(' | ')
+        .slice(0, 500);
+
+      const pendingOrder = {
+        id: orderId,
+        orderNumber,
+        userId: ownerUid,
+        userName: payerName,
+        userEmail: rawEmail,
+        plan,
+        billingCycle,
+        monthsPaid: pricing.spec.months,
+        amount: computedAmount,
+        currency,
+        paymentMethod,
+        status: 'pending' as const,
+        stripePaymentIntentId: pixRefCode,
+        receiptUrl,
+        createdAt: now.toISOString(),
+        notes
+      };
+
+      upsertUserOrder(ownerUid, pendingOrder);
+
+      // Automatically forward comprovativo & order reference to Support Chat when user session is authenticated
+      let forwardedToSupport = false;
+      if (sessionUser && hasAttachment) {
+        try {
+          const originalFileName = sanitizeTelemetryText(
+            body.receiptFileName || `comprovativo-${orderNumber}.${PIX_RECEIPT_MIME_EXT[storedMime || ''] || 'pdf'}`,
+            120
+          );
+          const supportText = [
+            `Comprovativo de pagamento (${methodLabel}) — Pedido ${orderNumber}`,
+            `Plano: ${plan.toUpperCase()} (${billingCycle}, ${pricing.spec.months} ${pricing.spec.months === 1 ? 'mês' : 'meses'})`,
+            `Valor: ${currency === 'BRL' ? `R$ ${computedAmount.toFixed(2)} BRL` : `$${computedAmount} ${currency}`}`,
+            !isPix ? `IBAN destino: ${configuredIban} · ${configuredBeneficiary}` : `Ref. Pix: ${pixRefCode}`,
+            txId ? `TxID/Hora: ${txId}` : ''
+          ]
+            .filter(Boolean)
+            .join('\n');
+
+          const appended = appendSupportChatAttachmentMessage({
+            userRec: sessionUser,
+            text: supportText,
+            attachment: {
+              name: originalFileName,
+              mimeType: String(body.receiptMimeType || storedMime || ''),
+              base64Data: String(body.receiptBase64Data)
+            }
+          });
+          forwardedToSupport = Boolean(appended.ok);
+        } catch {
+          forwardedToSupport = false;
+        }
+      }
+
+      persistAuthStore();
+      appendServerAuditLog(req, {
+        actorUserId: payload?.uid || emailBucketId,
+        actorEmail: rawEmail,
+        actorRole: payload ? 'user' : 'anonymous',
+        action: 'payment_order_created',
+        category: 'subscription',
+        severity: 'info',
+        status: 'success',
+        targetResource: `orders/${orderId}`,
+        details: `Pedido ${methodLabel} ${orderNumber} submetido para conferência (${plan}/${billingCycle}, ${pricing.spec.months}m, ${computedAmount} ${currency}, anexo=${Boolean(receiptUrl)}).`,
+        metadata: {
+          plan,
+          billingCycle,
+          monthsPaid: pricing.spec.months,
+          paymentMethod,
+          status: 'pending',
+          amount: computedAmount,
+          currency
+        }
+      });
+
+      void sendAdminPixAlertEmail(pendingOrder);
+
+      return res.status(201).json({
+        success: true,
+        order: {
+          id: pendingOrder.id,
+          orderNumber: pendingOrder.orderNumber,
+          userId: payload?.uid ? pendingOrder.userId : 'pending',
+          userName: pendingOrder.userName,
+          userEmail: pendingOrder.userEmail,
+          plan: pendingOrder.plan,
+          billingCycle: pendingOrder.billingCycle,
+          monthsPaid: pendingOrder.monthsPaid,
+          amount: pendingOrder.amount,
+          currency: pendingOrder.currency,
+          paymentMethod: pendingOrder.paymentMethod,
+          status: 'pending',
+          stripePaymentIntentId: pendingOrder.stripePaymentIntentId,
+          receiptUrl: pendingOrder.receiptUrl,
+          createdAt: pendingOrder.createdAt,
+          notes: pendingOrder.notes
+        },
+        pollToken: buildPixPollToken(orderId),
+        receiptUploaded: Boolean(receiptUrl),
+        receiptSize: storedSize,
+        forwardedToSupport
+      });
+    } catch (err: any) {
+      console.error('Erro em handleManualPaymentSubmit:', err);
+      return res.status(500).json({ error: 'Erro ao registar pedido para conferência no suporte.' });
+    }
+  }
+
+  app.post('/api/payments/pix/submit', async (req, res) => {
+    return handleManualPaymentSubmit(req, res, 'pix');
+  });
+
+  app.post('/api/payments/manual/submit', async (req, res) => {
+    return handleManualPaymentSubmit(req, res);
   });
 
   // 2. Create Tokenized Card Recurring Subscription Intent (In-Modal PCI-DSS Flow)
@@ -3938,7 +4937,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           ? Math.round(pricing.finalPriceUSD * 5.4 * 100) / 100
           : pricing.finalPriceUSD;
       const unitAmountCents = Math.round(chargeAmount * 100);
-      const nextBillingDate = new Date(Date.now() + pricing.spec.days * 86400000).toISOString();
+      const nextBillingDate = addServerCalendarMonths(Date.now(), pricing.spec.months);
 
       // Valid 100% Promo Coupon activation (server-validated)
       if (pricing.finalPriceUSD === 0 && pricing.appliedCoupon) {
@@ -3948,7 +4947,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           Math.floor(1000 + Math.random() * 9000)
         )}`;
 
-        const promoOrder = {
+        const promoOrder: any = {
           id: `ord-${Date.now()}`,
           orderNumber,
           userId: verifiedUserId,
@@ -3956,28 +4955,27 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           userEmail: cleanEmail,
           plan: pricing.plan,
           billingCycle: pricing.billingCycle,
+          monthsPaid: pricing.spec.months,
           amount: 0,
           currency: targetCurrency.toUpperCase(),
           paymentMethod: 'card',
           status: 'paid',
           stripeSubscriptionId: promoSubId,
           createdAt: now.toISOString(),
-          notes: `Assinatura ${pricing.spec.label.toLowerCase()} ativada com cupom 100% (${pricing.appliedCoupon.code}).`
+          notes: `Assinatura ${pricing.spec.label.toLowerCase()} (${pricing.spec.months} ${
+            pricing.spec.months === 1 ? 'mês' : 'meses'
+          }) ativada com cupom 100% (${pricing.appliedCoupon.code}).`
         };
 
-        if (sessionUser) {
-          const nowMs = now.getTime();
-          sessionUser.plan = pricing.plan;
-          sessionUser.billingCycle = pricing.billingCycle;
-          sessionUser.creditsRemaining = 9999;
-          sessionUser.subscriptionExpiresAt = nextBillingDate;
-          sessionUser.stripeSubscriptionId = promoSubId;
-          sessionUser.stripeStatus = 'active';
-          sessionUser.status = 'active';
-          sessionUser.planUpdatedAt = nowMs;
-          sessionUser.updatedAt = now.toISOString();
-          syncDuplicateBackendUsers(sessionUser);
-        }
+        const activation = activateUserSubscriptionForCycle({
+          user: sessionUser || null,
+          plan: pricing.plan,
+          billingCycle: pricing.billingCycle,
+          monthsPaid: pricing.spec.months,
+          order: promoOrder,
+          subscriptionId: promoSubId,
+          stackRemaining: true
+        });
         upsertUserOrder(verifiedUserId, promoOrder);
         persistAuthStore();
 
@@ -3988,9 +4986,10 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           subscriptionId: promoSubId,
           plan: pricing.plan,
           billingCycle: pricing.billingCycle,
+          monthsPaid: activation.monthsPaid,
           amount: 0,
           currency: targetCurrency.toUpperCase(),
-          nextBillingDate,
+          nextBillingDate: activation.subscriptionExpiresAt,
           order: promoOrder,
           user: sessionUser ? sanitizeUser(sessionUser) : undefined
         });
@@ -4224,6 +5223,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       const billingCycle = normalizeServerCycle(subscription.metadata?.billingCycle || rawCycle);
       const spec = getServerCycleSpec(billingCycle);
       const customerId = subCustomerId;
+      const explicitExpiresAtIso = extractStripeSubPeriodEndIso(subscription);
 
       const targetUser =
         callerUser ||
@@ -4234,27 +5234,11 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           subscriptionId: subscription.id
         });
 
-      const nextBillingDate = new Date(Date.now() + spec.days * 86400000).toISOString();
       const amountPaid = latestInv?.amount_paid
         ? Math.round((Number(latestInv.amount_paid) / 100) * 100) / 100
         : resolveServerPlanPricing(plan, billingCycle).baseUSD;
       const currencyPaid = String(latestInv?.currency || 'usd').toUpperCase();
       const receiptUrl = latestInv?.hosted_invoice_url || latestInv?.invoice_pdf || undefined;
-
-      if (targetUser) {
-        const nowMs = Date.now();
-        targetUser.plan = plan;
-        targetUser.billingCycle = billingCycle;
-        targetUser.creditsRemaining = 9999;
-        targetUser.subscriptionExpiresAt = nextBillingDate;
-        if (customerId) targetUser.stripeCustomerId = customerId;
-        targetUser.stripeSubscriptionId = subscription.id;
-        targetUser.stripeStatus = 'active';
-        targetUser.status = 'active';
-        targetUser.planUpdatedAt = nowMs;
-        targetUser.updatedAt = new Date(nowMs).toISOString();
-        syncDuplicateBackendUsers(targetUser);
-      }
 
       const now = new Date();
       const uidKey = targetUser?.id || metaUserId || metaUserEmail || payload.uid;
@@ -4277,6 +5261,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           userEmail: metaUserEmail || targetUser?.email || '',
           plan,
           billingCycle,
+          monthsPaid: spec.months,
           amount: amountPaid,
           currency: currencyPaid,
           paymentMethod: 'card',
@@ -4285,15 +5270,31 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           stripePaymentIntentId: verifiedIntentId || verifiedSetupIntentId || undefined,
           receiptUrl,
           createdAt: now.toISOString(),
-          notes: `Assinatura ${spec.label.toLowerCase()} confirmada via Cartão${
+          notes: `Assinatura ${spec.label.toLowerCase()} (${spec.months} ${
+            spec.months === 1 ? 'mês' : 'meses'
+          }) confirmada via Cartão${
             resolvedBrand || resolvedLast4
               ? ` (${resolvedBrand || 'Cartão'} ${resolvedLast4 ? 'final ' + resolvedLast4 : ''})`
               : ''
-          }. Renovação: ${nextBillingDate.slice(0, 10)}.`
+          }.`
         };
-        upsertUserOrder(uidKey, order);
       }
 
+      const activation = activateUserSubscriptionForCycle({
+        user: targetUser || null,
+        plan,
+        billingCycle,
+        monthsPaid: spec.months,
+        explicitExpiresAtIso,
+        order,
+        customerId,
+        subscriptionId: subscription.id,
+        stackRemaining: false
+      });
+      if (!order.notes?.includes('Renovação:')) {
+        order.notes = `${order.notes} Renovação: ${activation.subscriptionExpiresAt.slice(0, 10)}.`;
+      }
+      upsertUserOrder(uidKey, order);
       persistAuthStore();
 
       return res.json({
@@ -4305,9 +5306,10 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         cardLast4: resolvedLast4 || undefined,
         plan,
         billingCycle,
+        monthsPaid: activation.monthsPaid,
         amount: amountPaid,
         currency: currencyPaid,
-        nextBillingDate,
+        nextBillingDate: activation.subscriptionExpiresAt,
         receiptUrl,
         order,
         user: targetUser ? sanitizeUser(targetUser) : undefined
@@ -4452,6 +5454,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
             quantity: 1
           }
         ],
+        allow_promotion_codes: !pricing.appliedCoupon,
         success_url: `${appBaseUrl}?stripe_status=success&session_id={CHECKOUT_SESSION_ID}&plan=${pricing.plan}&cycle=${pricing.billingCycle}`,
         cancel_url: `${appBaseUrl}?stripe_status=canceled&plan=${pricing.plan}`
       });
@@ -4483,7 +5486,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
 
       if (pricing.finalPriceUSD === 0 && pricing.appliedCoupon) {
         const promoSubId = `sub_promo_${crypto.randomUUID().replace(/-/g, '').slice(0, 14)}`;
-        const nextBillingDate = new Date(Date.now() + pricing.spec.days * 86400000).toISOString();
+        const nextBillingDate = addServerCalendarMonths(Date.now(), pricing.spec.months);
         return res.json({
           success: true,
           mode: 'coupon_100',
@@ -4491,6 +5494,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           status: 'active',
           plan: pricing.plan,
           billingCycle: pricing.billingCycle,
+          monthsPaid: pricing.spec.months,
           amount: 0,
           currency: 'USD',
           nextBillingDate,
@@ -4546,24 +5550,9 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
 
         const promoCycle = normalizeServerCycle(promo.billingCycle);
         const promoPlan: 'pro' | 'executive' = promo.plan === 'executive' ? 'executive' : 'pro';
-        const promoDays = getServerCycleSpec(promoCycle).days;
-        const nextBillingDate = new Date(Date.now() + promoDays * 86400000).toISOString();
+        const promoSpec = getServerCycleSpec(promoCycle);
         const targetUser =
           callerUser || findUserByStripeRefs({ userId: promo.userId, email: promo.userEmail });
-
-        if (targetUser) {
-          const nowMs = Date.now();
-          targetUser.plan = promoPlan;
-          targetUser.billingCycle = promoCycle;
-          targetUser.creditsRemaining = 9999;
-          targetUser.subscriptionExpiresAt = nextBillingDate;
-          targetUser.stripeSubscriptionId = promo.subscriptionId;
-          targetUser.stripeStatus = 'active';
-          targetUser.status = 'active';
-          targetUser.planUpdatedAt = nowMs;
-          targetUser.updatedAt = new Date(nowMs).toISOString();
-          syncDuplicateBackendUsers(targetUser);
-        }
 
         const uidKey = targetUser?.id || promo.userId || payload.uid;
         let order = getCombinedUserOrders(targetUser || uidKey).find(
@@ -4581,16 +5570,29 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
             userEmail: promo.userEmail || callerEmail,
             plan: promoPlan,
             billingCycle: promoCycle,
+            monthsPaid: promoSpec.months,
             amount: 0,
             currency: 'USD',
             paymentMethod: 'card',
             status: 'paid',
             stripeSubscriptionId: promo.subscriptionId,
             createdAt: now.toISOString(),
-            notes: `Assinatura ativada via Checkout com cupom 100% (${promo.couponCode}).`
+            notes: `Assinatura ${promoSpec.label.toLowerCase()} (${promoSpec.months} ${
+              promoSpec.months === 1 ? 'mês' : 'meses'
+            }) ativada via Checkout com cupom 100% (${promo.couponCode}).`
           };
-          upsertUserOrder(uidKey, order);
         }
+
+        const activation = activateUserSubscriptionForCycle({
+          user: targetUser || null,
+          plan: promoPlan,
+          billingCycle: promoCycle,
+          monthsPaid: promoSpec.months,
+          order,
+          subscriptionId: promo.subscriptionId,
+          stackRemaining: true
+        });
+        upsertUserOrder(uidKey, order);
         persistAuthStore();
 
         return res.json({
@@ -4602,9 +5604,10 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           customerId: undefined,
           plan: promoPlan,
           billingCycle: promoCycle,
+          monthsPaid: activation.monthsPaid,
           amount: 0,
           currency: 'USD',
-          nextBillingDate,
+          nextBillingDate: activation.subscriptionExpiresAt,
           order,
           user: targetUser ? sanitizeUser(targetUser) : undefined
         });
@@ -4615,7 +5618,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       }
 
       const session = await stripeClient.checkout.sessions.retrieve(sessionId, {
-        expand: ['subscription', 'subscription.latest_invoice', 'customer']
+        expand: ['subscription', 'subscription.latest_invoice', 'customer', 'line_items.data.price.product']
       });
 
       const sub = session.subscription as Stripe.Subscription | null;
@@ -4632,7 +5635,13 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         (callerUser?.stripeCustomerId && customerId && callerUser.stripeCustomerId === customerId) ||
         (sessionEmail && callerEmail && sessionEmail === callerEmail);
       if (!sessionOwnerMatch && !ADMIN_EMAILS_BACKEND.has(callerEmail)) {
-        return res.status(403).json({ verified: false, error: 'Sessão de pagamento não pertence à conta autenticada.' });
+        const hint = maskEmailForHint(sessionEmail);
+        return res.status(403).json({
+          verified: false,
+          error: hint
+            ? `Este pagamento foi concluído com o e-mail ${hint}. Inicie sessão com esse e-mail para ativar o plano.`
+            : 'Sessão de pagamento não pertence à conta autenticada.'
+        });
       }
 
       const isPaid =
@@ -4648,18 +5657,23 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         });
       }
 
-      const plan: 'pro' | 'executive' =
-        session.metadata?.plan === 'executive' || sub?.metadata?.plan === 'executive' ? 'executive' : 'pro';
-      const billingCycle = normalizeServerCycle(session.metadata?.billingCycle || sub?.metadata?.billingCycle);
+      const { plan, billingCycle, monthsPaid, isPaymentLink } = await inferPlanAndCycleFromStripeSession(
+        session,
+        sub
+      );
       const spec = getServerCycleSpec(billingCycle);
       const subscriptionId = typeof session.subscription === 'string' ? session.subscription : sub?.id;
+      const paymentIntentId =
+        typeof session.payment_intent === 'string'
+          ? session.payment_intent
+          : (session.payment_intent as any)?.id;
       const amount = session.amount_total
         ? Math.round((session.amount_total / 100) * 100) / 100
         : resolveServerPlanPricing(plan, billingCycle).baseUSD;
       const currency = String(session.currency || 'usd').toUpperCase();
       const latestInv = (sub as any)?.latest_invoice as any;
       const receiptUrl = latestInv?.hosted_invoice_url || latestInv?.invoice_pdf || undefined;
-      const nextBillingDate = new Date(Date.now() + spec.days * 86400000).toISOString();
+      const explicitExpiresAtIso = extractStripeSubPeriodEndIso(sub);
 
       const targetUser =
         callerUser ||
@@ -4670,27 +5684,13 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           subscriptionId
         });
 
-      if (targetUser) {
-        const nowMs = Date.now();
-        targetUser.plan = plan;
-        targetUser.billingCycle = billingCycle;
-        targetUser.creditsRemaining = 9999;
-        targetUser.subscriptionExpiresAt = nextBillingDate;
-        if (customerId) targetUser.stripeCustomerId = customerId;
-        if (subscriptionId) targetUser.stripeSubscriptionId = subscriptionId;
-        targetUser.stripeStatus = 'active';
-        targetUser.status = 'active';
-        targetUser.planUpdatedAt = nowMs;
-        targetUser.updatedAt = new Date(nowMs).toISOString();
-        syncDuplicateBackendUsers(targetUser);
-      }
-
       const uidKey = targetUser?.id || session.metadata?.userId || payload.uid;
       const existingOrders = getCombinedUserOrders(targetUser || uidKey);
       let order = existingOrders.find(
         (o) =>
-          (subscriptionId && o?.stripeSubscriptionId === subscriptionId) ||
-          o?.stripePaymentIntentId === session.id
+          o?.stripePaymentIntentId === session.id ||
+          (paymentIntentId && o?.stripePaymentIntentId === paymentIntentId) ||
+          (subscriptionId && o?.stripeSubscriptionId === subscriptionId)
       );
 
       if (!order) {
@@ -4705,6 +5705,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           userEmail: sessionEmail || targetUser?.email || callerEmail,
           plan,
           billingCycle,
+          monthsPaid,
           amount,
           currency,
           paymentMethod: 'card',
@@ -4713,14 +5714,30 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           stripePaymentIntentId: session.id,
           receiptUrl,
           createdAt: now.toISOString(),
-          notes: `Assinatura ${spec.label.toLowerCase()} confirmada via Checkout Seguro Stripe. Renovação: ${nextBillingDate.slice(
-            0,
-            10
-          )}.`
+          notes: `${
+            isPaymentLink
+              ? 'Pagamento confirmado via Payment Link Stripe'
+              : `Assinatura ${spec.label.toLowerCase()} confirmada via Checkout Seguro Stripe`
+          } (${monthsPaid} ${monthsPaid === 1 ? 'mês' : 'meses'}).`
         };
-        upsertUserOrder(uidKey, order);
       }
 
+      const activation = activateUserSubscriptionForCycle({
+        user: targetUser || null,
+        plan,
+        billingCycle,
+        monthsPaid,
+        explicitExpiresAtIso,
+        order,
+        customerId,
+        subscriptionId,
+        stackRemaining: !sub
+      });
+
+      if (!order.notes?.includes('Vigência até:')) {
+        order.notes = `${order.notes} Vigência até: ${activation.subscriptionExpiresAt.slice(0, 10)}.`;
+      }
+      upsertUserOrder(uidKey, order);
       persistAuthStore();
 
       return res.json({
@@ -4733,9 +5750,10 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         customerEmail: session.customer_details?.email || session.customer_email || undefined,
         plan,
         billingCycle,
+        monthsPaid: activation.monthsPaid,
         amount,
         currency,
-        nextBillingDate,
+        nextBillingDate: activation.subscriptionExpiresAt,
         receiptUrl,
         order,
         user: targetUser ? sanitizeUser(targetUser) : undefined
@@ -4945,8 +5963,20 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       if (event.type === 'checkout.session.completed') {
         const isPaid = obj?.payment_status === 'paid' || obj?.payment_status === 'no_payment_required';
         if (isPaid) {
+          const expandedSession = await stripeClient.checkout.sessions
+            .retrieve(obj.id, { expand: ['subscription', 'line_items.data.price.product'] })
+            .catch(() => obj);
+          const expandedSub =
+            expandedSession?.subscription && typeof expandedSession.subscription === 'object'
+              ? (expandedSession.subscription as Stripe.Subscription)
+              : null;
+          const { plan, billingCycle, monthsPaid, isPaymentLink } = await inferPlanAndCycleFromStripeSession(
+            expandedSession as Stripe.Checkout.Session,
+            expandedSub
+          );
           const customerId = typeof obj.customer === 'string' ? obj.customer : obj.customer?.id;
           const subscriptionId = typeof obj.subscription === 'string' ? obj.subscription : obj.subscription?.id;
+          const explicitExpiresAtIso = extractStripeSubPeriodEndIso(expandedSub);
           const userRec = findUserByStripeRefs({
             userId: obj?.metadata?.userId || obj?.client_reference_id,
             email: obj?.customer_details?.email || obj?.customer_email || obj?.metadata?.userEmail,
@@ -4954,45 +5984,52 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
             subscriptionId
           });
           if (userRec) {
-            const plan: 'pro' | 'executive' = obj?.metadata?.plan === 'executive' ? 'executive' : 'pro';
-            const billingCycle = normalizeServerCycle(obj?.metadata?.billingCycle);
-            const days = getServerCycleSpec(billingCycle).days;
-            const nowMs = Date.now();
-            userRec.plan = plan;
-            userRec.billingCycle = billingCycle;
-            userRec.creditsRemaining = 9999;
-            userRec.subscriptionExpiresAt = new Date(nowMs + days * 86400000).toISOString();
-            if (customerId) userRec.stripeCustomerId = customerId;
-            if (subscriptionId) userRec.stripeSubscriptionId = subscriptionId;
-            userRec.stripeStatus = 'active';
-            userRec.status = 'active';
-            userRec.planUpdatedAt = nowMs;
-            userRec.updatedAt = new Date(nowMs).toISOString();
-            syncDuplicateBackendUsers(userRec);
-
+            const existingOrders = getCombinedUserOrders(userRec);
+            let order = existingOrders.find(
+              (o) =>
+                o?.stripePaymentIntentId === obj.id ||
+                (subscriptionId && o?.stripeSubscriptionId === subscriptionId)
+            );
             const amount = obj?.amount_total
               ? Math.round((Number(obj.amount_total) / 100) * 100) / 100
               : resolveServerPlanPricing(plan, billingCycle).baseUSD;
             const now = new Date();
-            upsertUserOrder(userRec.id, {
-              id: `ord-wh-${obj.id}`,
-              orderNumber: `INV-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}-${String(
-                Math.floor(1000 + Math.random() * 9000)
-              )}`,
-              userId: userRec.id,
-              userName: userRec.name || obj?.customer_details?.name || 'Assinante',
-              userEmail: userRec.email,
+            if (!order) {
+              order = {
+                id: `ord-wh-${obj.id}`,
+                orderNumber: `INV-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+                  Math.floor(1000 + Math.random() * 9000)
+                )}`,
+                userId: userRec.id,
+                userName: userRec.name || obj?.customer_details?.name || 'Assinante',
+                userEmail: userRec.email,
+                plan,
+                billingCycle,
+                monthsPaid,
+                amount,
+                currency: String(obj?.currency || 'usd').toUpperCase(),
+                paymentMethod: 'card',
+                status: 'paid',
+                stripeSubscriptionId: subscriptionId,
+                stripePaymentIntentId: obj.id,
+                createdAt: now.toISOString(),
+                notes: `${isPaymentLink ? 'Payment Link' : 'Checkout'} confirmado automaticamente via webhook (${billingCycle} · ${monthsPaid} ${
+                  monthsPaid === 1 ? 'mês' : 'meses'
+                }).`
+              };
+            }
+            activateUserSubscriptionForCycle({
+              user: userRec,
               plan,
               billingCycle,
-              amount,
-              currency: String(obj?.currency || 'usd').toUpperCase(),
-              paymentMethod: 'card',
-              status: 'paid',
-              stripeSubscriptionId: subscriptionId,
-              stripePaymentIntentId: obj.id,
-              createdAt: now.toISOString(),
-              notes: `Checkout confirmado automaticamente via webhook (${billingCycle}).`
+              monthsPaid,
+              explicitExpiresAtIso,
+              order,
+              customerId,
+              subscriptionId,
+              stackRemaining: !expandedSub
             });
+            upsertUserOrder(userRec.id, order);
             persistAuthStore();
           }
         }
@@ -5002,11 +6039,11 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           typeof obj.subscription === 'string'
             ? obj.subscription
             : obj.subscription?.id || obj.parent?.subscription_details?.subscription;
-        let subMeta: Record<string, any> = {};
+        let subObj: Stripe.Subscription | null = null;
         if (subscriptionId && stripeClient) {
-          const subObj = await stripeClient.subscriptions.retrieve(subscriptionId).catch(() => null);
-          if (subObj?.metadata) subMeta = subObj.metadata;
+          subObj = await stripeClient.subscriptions.retrieve(subscriptionId).catch(() => null);
         }
+        const subMeta: Record<string, any> = subObj?.metadata || {};
         const userRec = findUserByStripeRefs({
           userId: subMeta?.userId,
           email: obj?.customer_email || subMeta?.userEmail,
@@ -5017,27 +6054,17 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           const plan: 'pro' | 'executive' =
             subMeta?.plan === 'executive' || userRec.plan === 'executive' ? 'executive' : 'pro';
           const billingCycle = normalizeServerCycle(subMeta?.billingCycle || userRec.billingCycle);
-          const days = getServerCycleSpec(billingCycle).days;
-          const nowMs = Date.now();
-          userRec.plan = plan;
-          userRec.billingCycle = billingCycle;
-          userRec.creditsRemaining = 9999;
-          userRec.subscriptionExpiresAt = new Date(nowMs + days * 86400000).toISOString();
-          if (customerId) userRec.stripeCustomerId = customerId;
-          if (subscriptionId) userRec.stripeSubscriptionId = subscriptionId;
-          userRec.stripeStatus = 'active';
-          userRec.status = 'active';
-          userRec.planUpdatedAt = nowMs;
-          userRec.updatedAt = new Date(nowMs).toISOString();
-          syncDuplicateBackendUsers(userRec);
-
+          const spec = getServerCycleSpec(billingCycle);
+          const explicitExpiresAtIso = extractStripeSubPeriodEndIso(subObj);
           const invoiceRef = typeof obj?.id === 'string' ? obj.id : undefined;
-          const alreadyHasInvoice =
-            invoiceRef &&
-            getCombinedUserOrders(userRec).some((o) => o?.stripePaymentIntentId === invoiceRef || o?.id === `ord-wh-${invoiceRef}`);
-          if (!alreadyHasInvoice && Number(obj?.amount_paid || 0) >= 0) {
+          let invoiceOrder = invoiceRef
+            ? getCombinedUserOrders(userRec).find(
+                (o) => o?.stripePaymentIntentId === invoiceRef || o?.id === `ord-wh-${invoiceRef}`
+              )
+            : undefined;
+          if (!invoiceOrder && Number(obj?.amount_paid || 0) >= 0) {
             const now = new Date();
-            upsertUserOrder(userRec.id, {
+            invoiceOrder = {
               id: `ord-wh-${invoiceRef || Date.now()}`,
               orderNumber: `INV-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}-${String(
                 Math.floor(1000 + Math.random() * 9000)
@@ -5047,6 +6074,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
               userEmail: userRec.email,
               plan,
               billingCycle,
+              monthsPaid: spec.months,
               amount: Math.round((Number(obj.amount_paid || 0) / 100) * 100) / 100,
               currency: String(obj?.currency || 'usd').toUpperCase(),
               paymentMethod: 'card',
@@ -5055,8 +6083,24 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
               stripePaymentIntentId: invoiceRef,
               receiptUrl: obj?.hosted_invoice_url || obj?.invoice_pdf || undefined,
               createdAt: now.toISOString(),
-              notes: `Fatura paga via Stripe (${billingCycle}).`
-            });
+              notes: `Fatura paga via Stripe (${billingCycle} · ${spec.months} ${
+                spec.months === 1 ? 'mês' : 'meses'
+              }).`
+            };
+          }
+          activateUserSubscriptionForCycle({
+            user: userRec,
+            plan,
+            billingCycle,
+            monthsPaid: spec.months,
+            explicitExpiresAtIso,
+            order: invoiceOrder,
+            customerId,
+            subscriptionId,
+            stackRemaining: false
+          });
+          if (invoiceOrder) {
+            upsertUserOrder(userRec.id, invoiceOrder);
           }
           persistAuthStore();
         }
@@ -5090,6 +6134,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
             userRec.creditsRemaining = getFreePlanDefaultCredits();
             userRec.stripeStatus = 'canceled';
             userRec.subscriptionExpiresAt = undefined;
+            userRec.monthsPaid = 0;
           } else {
             const stripeState =
               obj?.status === 'past_due'
@@ -5105,8 +6150,11 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
             if (obj?.metadata?.billingCycle) {
               userRec.billingCycle = normalizeServerCycle(obj.metadata.billingCycle);
             }
-            if (typeof obj?.current_period_end === 'number' && obj.current_period_end > 0) {
-              userRec.subscriptionExpiresAt = new Date(obj.current_period_end * 1000).toISOString();
+            const periodEndSec =
+              Number(obj?.current_period_end || 0) ||
+              Number(obj?.items?.data?.[0]?.current_period_end || 0);
+            if (Number.isFinite(periodEndSec) && periodEndSec > 0) {
+              userRec.subscriptionExpiresAt = new Date(periodEndSec * 1000).toISOString();
             }
           }
           userRec.planUpdatedAt = nowMs;
@@ -5214,6 +6262,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     dailyAiCallsCount?: number;
     totalCvGenerated: number;
     billingCycle: 'monthly' | 'quarterly' | 'semiannual' | 'yearly';
+    monthsPaid?: number;
     subscriptionExpiresAt?: string;
     stripeCustomerId?: string;
     stripeSubscriptionId?: string;
@@ -5241,6 +6290,10 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     senderName: string;
     senderRole: 'user' | 'admin';
     text: string;
+    attachmentUrl?: string;
+    attachmentName?: string;
+    attachmentMimeType?: string;
+    attachmentSize?: number;
     createdAt: string;
   }
 
@@ -5894,6 +6947,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       creditsUsed: record.creditsUsed,
       totalCvGenerated: Math.max(record.totalCvGenerated || 0, resumesCount),
       billingCycle: record.billingCycle,
+      monthsPaid: record.monthsPaid,
       subscriptionExpiresAt: record.subscriptionExpiresAt,
       stripeCustomerId: record.stripeCustomerId,
       stripeSubscriptionId: record.stripeSubscriptionId,
@@ -5942,6 +6996,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       rec.creditsUsed = maxCreditsUsed;
       rec.totalCvGenerated = maxCv;
       rec.billingCycle = source.billingCycle;
+      rec.monthsPaid = source.monthsPaid;
       rec.subscriptionExpiresAt = source.subscriptionExpiresAt;
       rec.stripeStatus = source.stripeStatus;
       if (source.stripeCustomerId) rec.stripeCustomerId = source.stripeCustomerId;
@@ -6710,6 +7765,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       if (isAdmin && userRecord.role !== 'admin') {
         userRecord.role = 'admin';
       }
+      applySyncSubscriptionExpiration(userRecord);
       userRecord.lastLoginAt = new Date().toISOString();
       userRecord.updatedAt = userRecord.lastLoginAt;
       persistAuthStore();
@@ -7074,6 +8130,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         });
       }
 
+      applySyncSubscriptionExpiration(record);
       const ttlMs = rememberMe ? 30 * 24 * 60 * 60 * 1000 : 24 * 60 * 60 * 1000;
       const issuedAt = Date.now();
       record.lastTokenIat = issuedAt;
@@ -7200,6 +8257,61 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
               userRecord.updatedAt = new Date(issuedAt).toISOString();
               syncDuplicateBackendUsers(userRecord);
               persistAuthStore();
+              refreshedToken = signSessionToken({
+                uid: userRecord.id,
+                email: userRecord.email,
+                role: userRecord.role,
+                name: userRecord.name,
+                plan: userRecord.plan,
+                creditsRemaining: userRecord.creditsRemaining,
+                subscriptionExpiresAt: userRecord.subscriptionExpiresAt,
+                stripeStatus: userRecord.stripeStatus,
+                planUpdatedAt: userRecord.planUpdatedAt,
+                iat: issuedAt,
+                exp: payload.exp > issuedAt ? payload.exp : issuedAt + 7 * 24 * 60 * 60 * 1000
+              });
+              setSessionCookie(req, res, refreshedToken, true);
+            }
+          }
+        }
+      }
+
+      // Enforce expiration on /api/auth/me (including live Stripe renewal check when applicable)
+      if (
+        userRecord.plan !== 'free' &&
+        userRecord.role !== 'admin' &&
+        !ADMIN_EMAILS_BACKEND.has(userRecord.email.toLowerCase()) &&
+        userRecord.subscriptionExpiresAt
+      ) {
+        const expMs = Date.parse(userRecord.subscriptionExpiresAt);
+        if (Number.isFinite(expMs) && expMs <= Date.now()) {
+          let renewedViaStripe = false;
+          if (
+            stripeClient &&
+            userRecord.stripeSubscriptionId &&
+            userRecord.stripeSubscriptionId.startsWith('sub_') &&
+            !userRecord.stripeSubscriptionId.startsWith('sub_promo_') &&
+            userRecord.stripeStatus !== 'canceled'
+          ) {
+            const liveSub = await stripeClient.subscriptions
+              .retrieve(userRecord.stripeSubscriptionId)
+              .catch(() => null);
+            const livePeriodIso = extractStripeSubPeriodEndIso(liveSub);
+            if (liveSub && (liveSub.status === 'active' || liveSub.status === 'trialing') && livePeriodIso) {
+              userRecord.subscriptionExpiresAt = livePeriodIso;
+              userRecord.stripeStatus = liveSub.status === 'trialing' ? 'trialing' : 'active';
+              userRecord.updatedAt = new Date().toISOString();
+              syncDuplicateBackendUsers(userRecord);
+              persistAuthStore();
+              renewedViaStripe = true;
+            }
+          }
+          if (!renewedViaStripe) {
+            const downgraded = applySyncSubscriptionExpiration(userRecord, true);
+            if (downgraded) {
+              persistAuthStore();
+              const issuedAt = Date.now();
+              userRecord.lastTokenIat = issuedAt;
               refreshedToken = signSessionToken({
                 uid: userRecord.id,
                 email: userRecord.email,
@@ -7632,6 +8744,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         userRecord.creditsRemaining = Math.min(userRecord.creditsRemaining ?? freeDefault, freeDefault);
         userRecord.stripeStatus = 'canceled';
         userRecord.subscriptionExpiresAt = undefined;
+        userRecord.monthsPaid = 0;
         userRecord.planUpdatedAt = issuedAt;
         userRecord.lastTokenIat = issuedAt;
         userRecord.updatedAt = new Date(issuedAt).toISOString();
@@ -7658,19 +8771,26 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       if (plan && ['pro', 'executive'].includes(plan)) {
         let verifiedPaid = isAdmin;
         const subId = typeof stripeSubscriptionId === 'string' ? stripeSubscriptionId.trim() : '';
+        let verifiedOrder: any = null;
+        let verifiedStripeSubPeriodEnd: string | undefined;
 
-        if (!verifiedPaid && subId) {
-          const userOrders = getCombinedUserOrders(userRecord);
-          const hasPaidOrder = userOrders.some(
+        const userOrders = getCombinedUserOrders(userRecord);
+        if (subId) {
+          verifiedOrder = userOrders.find(
             (o) => o?.stripeSubscriptionId === subId && o?.status === 'paid' && o?.plan === plan
           );
+        } else {
+          verifiedOrder = userOrders.find((o) => o?.status === 'paid' && o?.plan === plan);
+        }
+
+        if (!verifiedPaid && subId) {
           const hasPromo = Object.values(authStore.promoSessions || {}).some(
             (p: any) =>
               p?.subscriptionId === subId &&
               p?.plan === plan &&
               (p?.userId === userRecord.id || String(p?.userEmail || '').toLowerCase() === userRecord.email.toLowerCase())
           );
-          if (hasPaidOrder || hasPromo) {
+          if (verifiedOrder || hasPromo) {
             verifiedPaid = true;
           } else if (stripeClient && subId.startsWith('sub_') && !subId.startsWith('sub_promo_')) {
             const sub = await stripeClient.subscriptions.retrieve(subId, { expand: ['latest_invoice'] }).catch(() => null);
@@ -7684,6 +8804,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
               (userRecord.stripeCustomerId && userRecord.stripeCustomerId === subCustomerId);
             if (subActive && ownsSub) {
               verifiedPaid = true;
+              verifiedStripeSubPeriodEnd = extractStripeSubPeriodEndIso(sub);
             }
           }
         }
@@ -7706,15 +8827,50 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           });
         }
 
-        const normalizedCycle = normalizeServerCycle(billingCycle || userRecord.billingCycle);
-        const days = getServerCycleSpec(normalizedCycle).days;
+        const normalizedCycle = normalizeServerCycle(billingCycle || verifiedOrder?.billingCycle || userRecord.billingCycle);
+        const spec = getServerCycleSpec(normalizedCycle);
+        const requestedMonths = Number((req.body || {}).monthsPaid || 0);
+        const resolvedMonthsPaid = Math.max(
+          1,
+          Math.round(
+            Number(verifiedOrder?.monthsPaid) > 0
+              ? Number(verifiedOrder.monthsPaid)
+              : isAdmin && requestedMonths > 0
+              ? requestedMonths
+              : Number(userRecord.monthsPaid) > 0 && userRecord.plan === plan
+              ? Number(userRecord.monthsPaid)
+              : spec.months
+          )
+        );
+
+        const nowMs = Date.now();
+        const existingExpiresMs = userRecord.subscriptionExpiresAt ? Date.parse(userRecord.subscriptionExpiresAt) : 0;
+        const orderExpiresMs = verifiedOrder?.subscriptionExpiresAt
+          ? Date.parse(verifiedOrder.subscriptionExpiresAt)
+          : 0;
+        const stripeSubExpiresMs = verifiedStripeSubPeriodEnd ? Date.parse(verifiedStripeSubPeriodEnd) : 0;
+        const adminExpiresMs =
+          typeof subscriptionExpiresAt === 'string' && isAdmin ? Date.parse(subscriptionExpiresAt) : 0;
+
+        let resolvedExpiresAt: string;
+        if (Number.isFinite(adminExpiresMs) && adminExpiresMs > nowMs) {
+          resolvedExpiresAt = new Date(adminExpiresMs).toISOString();
+        } else if (Number.isFinite(orderExpiresMs) && orderExpiresMs > nowMs) {
+          resolvedExpiresAt = new Date(orderExpiresMs).toISOString();
+        } else if (Number.isFinite(stripeSubExpiresMs) && stripeSubExpiresMs > nowMs) {
+          resolvedExpiresAt = new Date(stripeSubExpiresMs).toISOString();
+        } else if (Number.isFinite(existingExpiresMs) && existingExpiresMs > nowMs && userRecord.plan === plan) {
+          // Preserve already-verified active expiration instead of truncating to 30/90 days
+          resolvedExpiresAt = new Date(existingExpiresMs).toISOString();
+        } else {
+          resolvedExpiresAt = addServerCalendarMonths(nowMs, resolvedMonthsPaid);
+        }
+
         userRecord.plan = plan;
         userRecord.billingCycle = normalizedCycle;
+        userRecord.monthsPaid = resolvedMonthsPaid;
         userRecord.creditsRemaining = 9999;
-        userRecord.subscriptionExpiresAt =
-          typeof subscriptionExpiresAt === 'string' && isAdmin
-            ? subscriptionExpiresAt
-            : new Date(Date.now() + days * 86400000).toISOString();
+        userRecord.subscriptionExpiresAt = resolvedExpiresAt;
         if (typeof stripeCustomerId === 'string' && stripeCustomerId.startsWith('cus_')) {
           userRecord.stripeCustomerId = stripeCustomerId;
         }
@@ -7729,8 +8885,8 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           severity: 'info',
           status: 'success',
           targetResource: `users/${userRecord.id}`,
-          details: `Subscrição ativada/atualizada para ${plan} (${normalizedCycle}).`,
-          metadata: { plan, billingCycle: normalizedCycle }
+          details: `Subscrição ativada/atualizada para ${plan} (${normalizedCycle} · ${resolvedMonthsPaid} meses).`,
+          metadata: { plan, billingCycle: normalizedCycle, monthsPaid: resolvedMonthsPaid }
         });
       }
 
@@ -8060,6 +9216,57 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     }
   });
 
+  app.patch('/api/resumes/:id', (req, res) => {
+    try {
+      const token = extractTokenFromRequest(req);
+      const payload = token ? verifySessionToken(token) : null;
+      if (!payload?.uid) {
+        appendServerAuditLog(req, {
+          action: 'unauthorized_access_attempt',
+          category: 'security',
+          severity: 'warning',
+          status: 'blocked',
+          targetResource: `/api/resumes/${String(req.params.id || '').slice(0, 60)}`,
+          details: 'Tentativa não autenticada de renomear currículo.',
+          metadata: { httpStatus: 401 }
+        });
+        return res.status(401).json({ error: 'Sessão não autenticada.' });
+      }
+      const userRecord = resolveAuthenticatedUserRecord(payload);
+      if (!userRecord || userRecord.status === 'suspended') {
+        return res.status(401).json({ error: 'Conta inválida, removida ou suspensa.' });
+      }
+      const ownerUid = userRecord.id;
+      const resumeId = String(req.params.id || '').trim().slice(0, 128);
+      const nextTitle = String(req.body?.title || '').trim().slice(0, 150);
+      if (!resumeId || !nextTitle) {
+        return res.status(400).json({ error: 'ID e novo nome do currículo são obrigatórios.' });
+      }
+      const nextUpdatedAt = String(req.body?.updatedAt || new Date().toLocaleDateString('pt-PT')).slice(0, 50);
+      if (!authStore.resumesByUser) {
+        authStore.resumesByUser = {};
+      }
+      const existingList = authStore.resumesByUser[ownerUid] || [];
+      let updatedResume: any = null;
+      authStore.resumesByUser[ownerUid] = existingList.map((r) => {
+        if (r && r.id === resumeId) {
+          updatedResume = { ...r, title: nextTitle, updatedAt: nextUpdatedAt };
+          return updatedResume;
+        }
+        return r;
+      });
+      if (updatedResume) {
+        userRecord.updatedAt = new Date().toISOString();
+        syncDuplicateBackendUsers(userRecord);
+        persistAuthStore();
+      }
+      return res.json({ success: true, resume: updatedResume });
+    } catch (err: any) {
+      console.error('Erro em PATCH /api/resumes/:id:', err);
+      return res.status(500).json({ error: 'Falha ao alterar o nome do currículo no servidor.' });
+    }
+  });
+
   app.delete('/api/resumes/:id', (req, res) => {
     try {
       const token = extractTokenFromRequest(req);
@@ -8151,10 +9358,18 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
 
       const plan: 'pro' | 'executive' = bodyOrder.plan === 'executive' ? 'executive' : 'pro';
       const billingCycle = normalizeServerCycle(bodyOrder.billingCycle);
-      const paymentMethod = bodyOrder.paymentMethod === 'pix' ? 'pix' : 'card';
+      const rawPm = String(bodyOrder.paymentMethod || '').toLowerCase();
+      const paymentMethod: 'pix' | 'multicaixa' | 'transfer' | 'card' =
+        rawPm === 'pix'
+          ? 'pix'
+          : rawPm === 'multicaixa'
+          ? 'multicaixa'
+          : rawPm === 'transfer'
+          ? 'transfer'
+          : 'card';
       const requestedStatus = bodyOrder.status;
 
-      // Non-admins cannot self-approve Pix payments as 'paid' or forge 'paid' orders without server/Stripe verification
+      // Non-admins cannot self-approve Pix/Multicaixa/Transfer payments as 'paid' or forge 'paid' orders without server/Stripe verification
       let verifiedStatus: 'pending' | 'paid' | 'refunded' | 'failed' = 'pending';
       if (isAdmin && ['paid', 'pending', 'refunded', 'failed'].includes(requestedStatus)) {
         verifiedStatus = requestedStatus;
@@ -8203,16 +9418,18 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         }
       }
 
-      const pricing = resolveServerPlanPricing(plan, billingCycle);
+      const pricing = resolveServerPlanPricing(plan, billingCycle, bodyOrder.couponCode);
       const currency = String(bodyOrder.currency || (paymentMethod === 'pix' ? 'BRL' : 'USD')).toUpperCase().slice(0, 10);
+      const authoritativeAmount =
+        currency === 'BRL'
+          ? Math.round(pricing.finalPriceUSD * 5.4 * 100) / 100
+          : pricing.finalPriceUSD;
       const computedAmount =
         typeof bodyOrder.amount === 'number' && Number.isFinite(bodyOrder.amount) && bodyOrder.amount >= 0
           ? isAdmin || verifiedStatus === 'paid'
             ? bodyOrder.amount
-            : currency === 'BRL'
-            ? Math.round(pricing.baseUSD * 5.4 * 100) / 100
-            : pricing.baseUSD
-          : pricing.baseUSD;
+            : authoritativeAmount
+          : authoritativeAmount;
 
       const sanitizedOrder = {
         id: String(bodyOrder.id).slice(0, 128),
@@ -8260,7 +9477,12 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     }
   });
 
+  const MAX_PROOF_FILE_BYTES = 2 * 1024 * 1024;
   const memoryPixReceipts = new Map<string, { mimeType: string; buffer: Buffer }>();
+  const memorySupportAttachments = new Map<
+    string,
+    { mimeType: string; originalName: string; buffer: Buffer }
+  >();
   const PIX_RECEIPT_MIME_EXT: Record<string, string> = {
     'image/png': 'png',
     'image/jpeg': 'jpg',
@@ -8268,6 +9490,163 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     'image/webp': 'webp',
     'application/pdf': 'pdf'
   };
+
+  function validateReceiptMagicBytes(mimeType: string, buffer: Buffer): boolean {
+    if (buffer.length < 8) return false;
+    if (mimeType === 'image/png') {
+      return (
+        buffer[0] === 0x89 &&
+        buffer[1] === 0x50 &&
+        buffer[2] === 0x4e &&
+        buffer[3] === 0x47 &&
+        buffer[4] === 0x0d &&
+        buffer[5] === 0x0a &&
+        buffer[6] === 0x1a &&
+        buffer[7] === 0x0a
+      );
+    }
+    if (mimeType === 'image/jpeg' || mimeType === 'image/jpg') {
+      return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+    }
+    if (mimeType === 'image/webp') {
+      return (
+        buffer.length >= 12 &&
+        buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+        buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+      );
+    }
+    if (mimeType === 'application/pdf') {
+      return buffer.subarray(0, 5).toString('ascii') === '%PDF-';
+    }
+    return false;
+  }
+
+  function resolveReceiptPath(receiptsDir: string, filename: string): string | null {
+    const resolvedDir = path.resolve(receiptsDir);
+    const candidate = path.resolve(resolvedDir, filename);
+    if (!candidate.startsWith(resolvedDir + path.sep)) return null;
+    return candidate;
+  }
+
+  function sanitizeAttachmentDownloadName(rawName: unknown, ext: string): string {
+    const base = String(rawName || '')
+      .trim()
+      .replace(/[^\w.\-() ]+/g, '_')
+      .slice(0, 120);
+    if (!base) return `comprovativo.${ext}`;
+    if (base.toLowerCase().endsWith(`.${ext}`)) return base;
+    return `${base.replace(/\.+$/, '')}.${ext}`;
+  }
+
+  function storePixReceiptFile(
+    orderId: string,
+    mimeType: unknown,
+    base64Data: unknown
+  ): { ok: boolean; receiptUrl?: string; mimeType?: string; size?: number; error?: string } {
+    if (!/^[a-zA-Z0-9_-]{3,80}$/.test(orderId)) {
+      return { ok: false, error: 'Identificador de pedido inválido.' };
+    }
+    const cleanMime = String(mimeType || '').toLowerCase().trim();
+    const ext = PIX_RECEIPT_MIME_EXT[cleanMime];
+    if (!ext || typeof base64Data !== 'string' || !base64Data.trim()) {
+      return { ok: false, error: 'Formato inválido. Apenas PDF ou foto (PNG, JPG, WebP).' };
+    }
+    const stripped = base64Data.replace(/^data:[^;]+;base64,/i, '').trim();
+    const buffer = Buffer.from(stripped, 'base64');
+    if (!buffer.length || buffer.length >= MAX_PROOF_FILE_BYTES) {
+      return { ok: false, error: 'O comprovativo deve ter menos de 2 MB.' };
+    }
+    if (!validateReceiptMagicBytes(cleanMime, buffer)) {
+      return { ok: false, error: 'Conteúdo do ficheiro não corresponde a PDF ou foto válida (PNG, JPG, WebP).' };
+    }
+
+    memoryPixReceipts.set(orderId, { mimeType: cleanMime, buffer });
+    try {
+      const receiptsDir = path.resolve(AUTH_DATA_DIR, 'receipts');
+      if (!fs.existsSync(receiptsDir)) {
+        fs.mkdirSync(receiptsDir, { recursive: true });
+      }
+      const binPath = resolveReceiptPath(receiptsDir, `${orderId}.${ext}`);
+      const metaPath = resolveReceiptPath(receiptsDir, `${orderId}.meta.json`);
+      if (binPath && metaPath) {
+        fs.writeFileSync(binPath, buffer, { mode: 0o600 });
+        fs.writeFileSync(metaPath, JSON.stringify({ mimeType: cleanMime, ext }), { mode: 0o600 });
+      }
+    } catch {
+      // serverless read-only fallback uses memoryPixReceipts
+    }
+    return {
+      ok: true,
+      receiptUrl: `/api/orders/${orderId}/receipt`,
+      mimeType: cleanMime,
+      size: buffer.length
+    };
+  }
+
+  function storeSupportAttachmentFile(
+    attachmentId: string,
+    mimeType: unknown,
+    base64Data: unknown,
+    originalName?: unknown
+  ): {
+    ok: boolean;
+    attachmentUrl?: string;
+    attachmentName?: string;
+    attachmentMimeType?: string;
+    attachmentSize?: number;
+    error?: string;
+  } {
+    if (!/^[a-zA-Z0-9_-]{3,80}$/.test(attachmentId)) {
+      return { ok: false, error: 'Identificador de anexo inválido.' };
+    }
+    const cleanMime = String(mimeType || '').toLowerCase().trim();
+    const ext = PIX_RECEIPT_MIME_EXT[cleanMime];
+    if (!ext || typeof base64Data !== 'string' || !base64Data.trim()) {
+      return { ok: false, error: 'Formato inválido. Apenas PDF ou foto (PNG, JPG, WebP).' };
+    }
+    const stripped = base64Data.replace(/^data:[^;]+;base64,/i, '').trim();
+    const buffer = Buffer.from(stripped, 'base64');
+    if (!buffer.length || buffer.length >= MAX_PROOF_FILE_BYTES) {
+      return { ok: false, error: 'O comprovativo deve ter menos de 2 MB.' };
+    }
+    if (!validateReceiptMagicBytes(cleanMime, buffer)) {
+      return { ok: false, error: 'Conteúdo do ficheiro não corresponde a PDF ou foto válida (PNG, JPG, WebP).' };
+    }
+
+    const safeName = sanitizeAttachmentDownloadName(originalName, ext);
+    memorySupportAttachments.set(attachmentId, {
+      mimeType: cleanMime,
+      originalName: safeName,
+      buffer
+    });
+
+    try {
+      const attachDir = path.resolve(AUTH_DATA_DIR, 'support-attachments');
+      if (!fs.existsSync(attachDir)) {
+        fs.mkdirSync(attachDir, { recursive: true });
+      }
+      const binPath = resolveReceiptPath(attachDir, `${attachmentId}.${ext}`);
+      const metaPath = resolveReceiptPath(attachDir, `${attachmentId}.meta.json`);
+      if (binPath && metaPath) {
+        fs.writeFileSync(binPath, buffer, { mode: 0o600 });
+        fs.writeFileSync(
+          metaPath,
+          JSON.stringify({ mimeType: cleanMime, ext, originalName: safeName, size: buffer.length }),
+          { mode: 0o600 }
+        );
+      }
+    } catch {
+      // read-only container fallback uses memorySupportAttachments
+    }
+
+    return {
+      ok: true,
+      attachmentUrl: `/api/support-chat/attachments/${attachmentId}`,
+      attachmentName: safeName,
+      attachmentMimeType: cleanMime,
+      attachmentSize: buffer.length
+    };
+  }
 
   app.post('/api/orders/:orderId/receipt', (req, res) => {
     try {
@@ -8283,57 +9662,30 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       if (!/^[a-zA-Z0-9_-]{3,80}$/.test(orderId)) {
         return res.status(400).json({ error: 'Identificador de pedido inválido.' });
       }
-      const cleanEmail = String(payload.email || '').trim().toLowerCase();
-      const userOrders = authStore.ordersByUser?.[payload.uid] || [];
-      let order = userOrders.find((o) => o?.id === orderId);
-      if (!order && cleanEmail) {
-        for (const list of Object.values(authStore.ordersByUser || {})) {
-          const found = (list || []).find(
-            (o) => o?.id === orderId && String(o?.userEmail || '').trim().toLowerCase() === cleanEmail
-          );
-          if (found) {
-            order = found;
-            break;
-          }
+      const callerRec = resolveAuthenticatedUserRecord(payload);
+      const combinedOrders = getCombinedUserOrders(callerRec || payload.uid);
+      let order = combinedOrders.find((o) => o?.id === orderId) || null;
+      if (!order && callerRec?.email) {
+        const cleanEmail = String(callerRec.email).trim().toLowerCase();
+        const found = findOrderByIdAcrossStore(orderId);
+        if (found && String(found.userEmail || '').trim().toLowerCase() === cleanEmail) {
+          order = found;
         }
       }
       if (!order) {
         return res.status(404).json({ error: 'Pedido não encontrado.' });
       }
       const { mimeType, base64Data } = req.body || {};
-      const cleanMime = String(mimeType || '').toLowerCase().trim();
-      const ext = PIX_RECEIPT_MIME_EXT[cleanMime];
-      if (!ext || typeof base64Data !== 'string' || !base64Data.trim()) {
-        return res.status(400).json({ error: 'Formato inválido. Envie PNG, JPG, WebP ou PDF.' });
-      }
-      const stripped = base64Data.replace(/^data:[^;]+;base64,/i, '').trim();
-      const buffer = Buffer.from(stripped, 'base64');
-      if (!buffer.length || buffer.length > 1_500_000) {
-        return res.status(400).json({ error: 'Comprovante excede o limite de 1,5 MB.' });
+      const stored = storePixReceiptFile(orderId, mimeType, base64Data);
+      if (!stored.ok || !stored.receiptUrl) {
+        return res.status(400).json({ error: stored.error || 'Comprovante inválido.' });
       }
 
-      memoryPixReceipts.set(orderId, { mimeType: cleanMime, buffer });
-      try {
-        const receiptsDir = path.join(AUTH_DATA_DIR, 'receipts');
-        if (!fs.existsSync(receiptsDir)) {
-          fs.mkdirSync(receiptsDir, { recursive: true });
-        }
-        fs.writeFileSync(path.join(receiptsDir, `${orderId}.${ext}`), buffer, { mode: 0o600 });
-        fs.writeFileSync(
-          path.join(receiptsDir, `${orderId}.meta.json`),
-          JSON.stringify({ mimeType: cleanMime, ext }),
-          { mode: 0o600 }
-        );
-      } catch {
-        // serverless read-only fallback uses memoryPixReceipts
-      }
-
-      const receiptUrl = `/api/orders/${orderId}/receipt`;
-      order.receiptUrl = receiptUrl;
+      order.receiptUrl = stored.receiptUrl;
       order.updatedAt = new Date().toISOString();
       persistAuthStore();
 
-      return res.json({ success: true, receiptUrl });
+      return res.json({ success: true, receiptUrl: stored.receiptUrl });
     } catch (err) {
       console.error('Erro em POST /api/orders/:orderId/receipt:', err);
       return res.status(500).json({ error: 'Falha ao guardar o comprovante.' });
@@ -8354,27 +9706,38 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       const callerRec = resolveAuthenticatedUserRecord(payload);
       const isAdmin =
         callerRec?.role === 'admin' || ADMIN_EMAILS_BACKEND.has(String(payload.email || '').toLowerCase());
-      const ownsOrder = (authStore.ordersByUser?.[callerRec?.id || payload.uid] || []).some(
-        (o) => o?.id === orderId
-      );
+      const ownsOrder = getCombinedUserOrders(callerRec || payload.uid).some((o) => o?.id === orderId);
       if (!isAdmin && !ownsOrder) {
         return res.status(403).json({ error: 'Acesso negado ao comprovante.' });
       }
 
+      const wantsDownload = req.query.download === '1' || req.query.download === 'true';
       const mem = memoryPixReceipts.get(orderId);
       if (mem) {
+        const ext = PIX_RECEIPT_MIME_EXT[mem.mimeType.toLowerCase()] || 'bin';
         res.setHeader('Content-Type', mem.mimeType);
+        res.setHeader(
+          'Content-Disposition',
+          `${wantsDownload ? 'attachment' : 'inline'}; filename="comprovativo-${orderId}.${ext}"`
+        );
+        res.setHeader('X-Content-Type-Options', 'nosniff');
         res.setHeader('Cache-Control', 'private, max-age=300');
         return res.send(mem.buffer);
       }
 
-      const receiptsDir = path.join(AUTH_DATA_DIR, 'receipts');
-      const metaPath = path.join(receiptsDir, `${orderId}.meta.json`);
-      if (fs.existsSync(metaPath)) {
+      const receiptsDir = path.resolve(AUTH_DATA_DIR, 'receipts');
+      const metaPath = resolveReceiptPath(receiptsDir, `${orderId}.meta.json`);
+      if (metaPath && fs.existsSync(metaPath)) {
         const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
-        const filePath = path.join(receiptsDir, `${orderId}.${meta.ext}`);
-        if (fs.existsSync(filePath)) {
+        const safeExt = PIX_RECEIPT_MIME_EXT[String(meta.mimeType || '').toLowerCase()] || '';
+        const filePath = safeExt ? resolveReceiptPath(receiptsDir, `${orderId}.${safeExt}`) : null;
+        if (filePath && fs.existsSync(filePath)) {
           res.setHeader('Content-Type', meta.mimeType || 'application/octet-stream');
+          res.setHeader(
+            'Content-Disposition',
+            `${wantsDownload ? 'attachment' : 'inline'}; filename="comprovativo-${orderId}.${safeExt}"`
+          );
+          res.setHeader('X-Content-Type-Options', 'nosniff');
           res.setHeader('Cache-Control', 'private, max-age=300');
           return res.send(fs.readFileSync(filePath));
         }
@@ -8990,8 +10353,15 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         if (updates.status && ['active', 'suspended'].includes(updates.status)) rec.status = updates.status;
         if (typeof updates.creditsRemaining === 'number') rec.creditsRemaining = updates.creditsRemaining;
         if (typeof updates.creditsUsed === 'number') rec.creditsUsed = updates.creditsUsed;
+        if (typeof updates.billingCycle === 'string') {
+          rec.billingCycle = normalizeServerCycle(updates.billingCycle);
+        }
+        if (typeof updates.monthsPaid === 'number' && Number.isFinite(updates.monthsPaid) && updates.monthsPaid >= 0) {
+          rec.monthsPaid = Math.round(updates.monthsPaid);
+        }
         if (updates.subscriptionExpiresAt === null) {
           rec.subscriptionExpiresAt = undefined;
+          rec.monthsPaid = 0;
         } else if (typeof updates.subscriptionExpiresAt === 'string') {
           rec.subscriptionExpiresAt = updates.subscriptionExpiresAt;
         }
@@ -9116,18 +10486,21 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     // Sync target user's plan if present
     const targetUser = authStore.users[targetUid] || (order.userEmail ? findBackendUserByEmail(order.userEmail) : undefined);
     const normalizedCycle = normalizeServerCycle(order.billingCycle);
-    if (targetUser && order.status === 'paid' && ['pro', 'executive'].includes(order.plan)) {
-      const days = getServerCycleSpec(normalizedCycle).days;
-      const nowMs = Date.now();
-      targetUser.plan = order.plan;
-      targetUser.creditsRemaining = 9999;
-      targetUser.billingCycle = normalizedCycle;
-      targetUser.subscriptionExpiresAt = new Date(nowMs + days * 86400000).toISOString();
-      targetUser.stripeStatus = 'active';
-      targetUser.status = 'active';
-      targetUser.planUpdatedAt = nowMs;
-      targetUser.updatedAt = new Date(nowMs).toISOString();
-      syncDuplicateBackendUsers(targetUser);
+    const orderMonths = Math.max(
+      1,
+      Math.round(Number(order.monthsPaid) > 0 ? Number(order.monthsPaid) : getServerCycleSpec(normalizedCycle).months)
+    );
+    order.billingCycle = normalizedCycle;
+    order.monthsPaid = orderMonths;
+    if (order.status === 'paid' && ['pro', 'executive'].includes(order.plan)) {
+      activateUserSubscriptionForCycle({
+        user: targetUser || null,
+        plan: order.plan,
+        billingCycle: normalizedCycle,
+        monthsPaid: orderMonths,
+        order,
+        stackRemaining: true
+      });
     }
     persistAuthStore();
     appendServerAuditLog(req, {
@@ -9139,7 +10512,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       severity: 'info',
       status: 'success',
       targetResource: `orders/${String(order.id).slice(0, 64)}`,
-      details: `Fatura manual ${order.orderNumber} criada pelo admin para ${order.userEmail || targetUid} (${order.plan}).`
+      details: `Fatura manual ${order.orderNumber} criada pelo admin para ${order.userEmail || targetUid} (${order.plan}, ${orderMonths}m).`
     });
     return res.status(201).json({ success: true, order });
   });
@@ -9167,22 +10540,20 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
 
     if (updated && status === 'paid' && matchedOrder && ['pro', 'executive'].includes(matchedOrder.plan)) {
       const targetUser =
-        (matchedOrder.userId && authStore.users[matchedOrder.userId]) ||
+        (matchedOrder.userId && !String(matchedOrder.userId).startsWith('pending_') && authStore.users[matchedOrder.userId]) ||
         (matchedOrder.userEmail ? findBackendUserByEmail(matchedOrder.userEmail) : undefined);
       if (targetUser) {
-        const normalizedCycle = normalizeServerCycle(matchedOrder.billingCycle);
-        const days = getServerCycleSpec(normalizedCycle).days;
-        const nowMs = Date.now();
-        targetUser.plan = matchedOrder.plan;
-        targetUser.creditsRemaining = 9999;
-        targetUser.billingCycle = normalizedCycle;
-        targetUser.subscriptionExpiresAt = new Date(nowMs + days * 86400000).toISOString();
-        targetUser.stripeStatus = 'active';
-        targetUser.status = 'active';
-        targetUser.planUpdatedAt = nowMs;
-        targetUser.updatedAt = new Date(nowMs).toISOString();
-        syncDuplicateBackendUsers(targetUser);
+        matchedOrder.userId = targetUser.id;
+        upsertUserOrder(targetUser.id, matchedOrder);
       }
+      activateUserSubscriptionForCycle({
+        user: targetUser || null,
+        plan: matchedOrder.plan,
+        billingCycle: matchedOrder.billingCycle,
+        monthsPaid: matchedOrder.monthsPaid,
+        order: matchedOrder,
+        stackRemaining: true
+      });
     }
 
     if (updated) {
@@ -9261,6 +10632,238 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     }
     persistAuthStore();
     return res.json({ success: true, scope });
+  });
+
+  // Admin Stripe Diagnostics & Payment Links Management
+  app.get('/api/admin/stripe/diagnostics', async (req, res) => {
+    if (!requireAdminSession(req, res)) return;
+    const diag = await computeStripeDiagnostics();
+    return res.json(diag);
+  });
+
+  app.get('/api/admin/stripe/payment-links', async (req, res) => {
+    if (!requireAdminSession(req, res)) return;
+    const configuredLinks = getConfiguredStripePaymentLinks();
+    const gov = (authStore.adminConfig?.platformGovernance || {}) as Record<string, any>;
+    const configuredLinkIds =
+      gov?.stripePaymentLinkIds && typeof gov.stripePaymentLinkIds === 'object'
+        ? gov.stripePaymentLinkIds
+        : {};
+
+    if (!stripeClient) {
+      return res.json({
+        configuredLinks,
+        configuredLinkIds,
+        stripeLinks: [],
+        stripeConfigured: false
+      });
+    }
+
+    try {
+      const list = await stripeClient.paymentLinks.list({
+        active: true,
+        limit: 25
+      });
+      const stripeLinks = list.data.map((pl) => ({
+        id: pl.id,
+        url: pl.url,
+        active: pl.active,
+        livemode: pl.livemode,
+        allowPromotionCodes: pl.allow_promotion_codes,
+        metadata: pl.metadata || {}
+      }));
+      return res.json({
+        configuredLinks,
+        configuredLinkIds,
+        stripeLinks,
+        stripeConfigured: true
+      });
+    } catch (err: any) {
+      return res.json({
+        configuredLinks,
+        configuredLinkIds,
+        stripeLinks: [],
+        stripeConfigured: true,
+        warning: err?.message || 'Não foi possível listar Payment Links na Stripe.'
+      });
+    }
+  });
+
+  app.post('/api/admin/stripe/payment-links', async (req, res) => {
+    const adminPayload = requireAdminSession(req, res);
+    if (!adminPayload) return;
+
+    try {
+      const body = req.body || {};
+      const mode = body.mode === 'save_manual' ? 'save_manual' : 'create_api';
+      const plan: 'pro' | 'executive' = body.plan === 'executive' ? 'executive' : 'pro';
+      const billingCycle = normalizeServerCycle(body.billingCycle);
+      const mapKey = `${plan}_${billingCycle}`;
+
+      if (!authStore.adminConfig) authStore.adminConfig = {};
+      const currentGov = (authStore.adminConfig.platformGovernance || {}) as Record<string, any>;
+      const nextLinks: Record<string, string> = { ...getConfiguredStripePaymentLinks() };
+      const nextLinkIds: Record<string, string> = {
+        ...(currentGov.stripePaymentLinkIds && typeof currentGov.stripePaymentLinkIds === 'object'
+          ? currentGov.stripePaymentLinkIds
+          : {})
+      };
+
+      if (mode === 'save_manual') {
+        const rawUrl = String(body.url || '').trim();
+        if (!rawUrl) {
+          delete nextLinks[mapKey];
+          delete nextLinkIds[mapKey];
+        } else {
+          const cleanUrl = sanitizeStripePaymentLinkUrl(rawUrl);
+          if (!cleanUrl) {
+            return res.status(400).json({
+              error: 'URL inválida. Insira um link oficial criado no Dashboard da Stripe (https://buy.stripe.com/...).'
+            });
+          }
+          nextLinks[mapKey] = cleanUrl;
+        }
+        authStore.adminConfig.platformGovernance = {
+          ...currentGov,
+          stripePaymentLinks: nextLinks,
+          stripePaymentLinkIds: nextLinkIds,
+          updatedAt: new Date().toISOString(),
+          updatedBy: adminPayload.email
+        };
+        lastPublicConfigSyncAt = Date.now();
+        persistAuthStore();
+        appendServerAuditLog(req, {
+          actorUserId: adminPayload.uid,
+          actorEmail: adminPayload.email,
+          actorRole: 'admin',
+          action: 'admin_user_modified',
+          category: 'admin',
+          severity: 'info',
+          status: 'success',
+          targetResource: `stripe/payment-links/${mapKey}`,
+          details: rawUrl
+            ? `Payment Link Stripe (${mapKey}) atualizado manualmente pelo administrador.`
+            : `Payment Link Stripe (${mapKey}) removido pelo administrador.`
+        });
+        return res.json({
+          success: true,
+          key: mapKey,
+          url: nextLinks[mapKey] || '',
+          configuredLinks: nextLinks
+        });
+      }
+
+      if (!stripeClient) {
+        return res.status(503).json({ error: 'Stripe não configurado no servidor.' });
+      }
+
+      const billingType = body.billingType === 'one_time' ? 'one_time' : 'recurring';
+      const targetCurrency = String(body.currency || 'USD').toUpperCase() === 'BRL' ? 'brl' : 'usd';
+      const pricing = resolveServerPlanPricing(plan, billingCycle);
+      const chargeAmount =
+        targetCurrency === 'brl'
+          ? Math.round(pricing.finalPriceUSD * 5.4 * 100) / 100
+          : pricing.finalPriceUSD;
+      const unitAmountCents = Math.round(chargeAmount * 100);
+      if (unitAmountCents < 50) {
+        return res.status(400).json({ error: 'Valor mínimo do Payment Link é 0.50 na moeda selecionada.' });
+      }
+
+      const productId = await ensureGatewayProductId(plan);
+      const price = await stripeClient.prices.create({
+        currency: targetCurrency,
+        product: productId,
+        unit_amount: unitAmountCents,
+        ...(billingType === 'recurring'
+          ? {
+              recurring: {
+                interval: pricing.spec.recurringInterval,
+                interval_count: pricing.spec.recurringIntervalCount
+              }
+            }
+          : {}),
+        metadata: {
+          saasPlanId: plan,
+          billingCycle,
+          billingType
+        }
+      });
+
+      const appBaseUrl = resolveSafeAppRedirectUrl(req, body.originUrl);
+      const paymentLink = await stripeClient.paymentLinks.create({
+        line_items: [{ price: price.id, quantity: 1 }],
+        allow_promotion_codes: true,
+        after_completion: {
+          type: 'redirect',
+          redirect: {
+            url: `${appBaseUrl}?stripe_status=success&session_id={CHECKOUT_SESSION_ID}&plan=${plan}&cycle=${billingCycle}`
+          }
+        },
+        metadata: {
+          plan,
+          billingCycle,
+          billingType,
+          currency: targetCurrency.toUpperCase()
+        },
+        ...(billingType === 'recurring'
+          ? {
+              subscription_data: {
+                metadata: { plan, billingCycle }
+              }
+            }
+          : {
+              payment_intent_data: {
+                metadata: { plan, billingCycle }
+              },
+              invoice_creation: { enabled: true }
+            })
+      });
+
+      const cleanUrl = sanitizeStripePaymentLinkUrl(paymentLink.url) || paymentLink.url;
+      nextLinks[mapKey] = cleanUrl;
+      nextLinkIds[mapKey] = paymentLink.id;
+
+      authStore.adminConfig.platformGovernance = {
+        ...currentGov,
+        stripePaymentLinks: nextLinks,
+        stripePaymentLinkIds: nextLinkIds,
+        updatedAt: new Date().toISOString(),
+        updatedBy: adminPayload.email
+      };
+      lastPublicConfigSyncAt = Date.now();
+      persistAuthStore();
+
+      appendServerAuditLog(req, {
+        actorUserId: adminPayload.uid,
+        actorEmail: adminPayload.email,
+        actorRole: 'admin',
+        action: 'admin_user_modified',
+        category: 'admin',
+        severity: 'info',
+        status: 'success',
+        targetResource: `stripe/payment-links/${paymentLink.id}`,
+        details: `Payment Link Stripe criado via API (${mapKey}, ${billingType}, ${targetCurrency.toUpperCase()} ${chargeAmount}).`,
+        metadata: { plan, billingCycle, billingType, currency: targetCurrency.toUpperCase(), amount: chargeAmount }
+      });
+
+      return res.json({
+        success: true,
+        key: mapKey,
+        paymentLink: {
+          id: paymentLink.id,
+          url: cleanUrl,
+          active: paymentLink.active,
+          livemode: paymentLink.livemode
+        },
+        configuredLinks: nextLinks,
+        configuredLinkIds: nextLinkIds
+      });
+    } catch (err: any) {
+      console.error('Erro ao gerir Payment Link Stripe:', err);
+      return res.status(500).json({
+        error: err?.message || 'Não foi possível criar/guardar o Payment Link na Stripe.'
+      });
+    }
   });
 
   // Admin Error Logs & GDPR & Impersonation Audit
@@ -9509,7 +11112,106 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     }
   });
 
-  // Registered User: Send message to Admin / Moderator
+  function appendSupportChatAttachmentMessage(params: {
+    userRec: BackendUserRecord;
+    text: string;
+    attachment?: { name?: string; mimeType?: string; base64Data?: string } | null;
+  }): {
+    ok: boolean;
+    error?: string;
+    statusCode?: number;
+    thread?: ReturnType<typeof sanitizeSupportThreadSummary>;
+    message?: SupportChatMessageRecord;
+  } {
+    const rawText = String(params.text || '').trim();
+    const hasAttachment = Boolean(
+      params.attachment &&
+        typeof params.attachment.base64Data === 'string' &&
+        params.attachment.base64Data.trim()
+    );
+    if (!rawText && !hasAttachment) {
+      return { ok: false, statusCode: 400, error: 'Escreva uma mensagem ou anexe um comprovativo antes de enviar.' };
+    }
+
+    let attachmentMeta: {
+      attachmentUrl?: string;
+      attachmentName?: string;
+      attachmentMimeType?: string;
+      attachmentSize?: number;
+    } = {};
+
+    if (hasAttachment && params.attachment) {
+      const attachmentId = `att_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+      const stored = storeSupportAttachmentFile(
+        attachmentId,
+        params.attachment.mimeType,
+        params.attachment.base64Data,
+        params.attachment.name
+      );
+      if (!stored.ok || !stored.attachmentUrl) {
+        return {
+          ok: false,
+          statusCode: 400,
+          error: stored.error || 'Comprovativo inválido. Apenas PDF ou foto com menos de 2 MB.'
+        };
+      }
+      attachmentMeta = {
+        attachmentUrl: stored.attachmentUrl,
+        attachmentName: stored.attachmentName,
+        attachmentMimeType: stored.attachmentMimeType,
+        attachmentSize: stored.attachmentSize
+      };
+    }
+
+    const cleanText = (rawText || `Comprovativo anexado: ${attachmentMeta.attachmentName || 'comprovativo'}`).slice(
+      0,
+      2000
+    );
+    const nowIso = new Date().toISOString();
+
+    if (!authStore.supportChats) authStore.supportChats = {};
+    const thread = getOrBuildThreadForUser(params.userRec);
+    const msg: SupportChatMessageRecord = {
+      id: `msg_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
+      threadId: thread.id,
+      senderId: params.userRec.id,
+      senderName: params.userRec.name || params.userRec.email,
+      senderRole: 'user',
+      text: cleanText,
+      ...attachmentMeta,
+      createdAt: nowIso
+    };
+
+    thread.messages = [...(thread.messages || []), msg].slice(-250);
+    thread.status = 'open';
+    thread.lastMessageText = (
+      attachmentMeta.attachmentName ? `📎 ${attachmentMeta.attachmentName} — ${cleanText}` : cleanText
+    ).slice(0, 500);
+    thread.lastMessageSenderRole = 'user';
+    thread.lastMessageAt = nowIso;
+    thread.updatedAt = nowIso;
+    thread.unreadByAdmin = (Number(thread.unreadByAdmin) || 0) + 1;
+    thread.unreadByUser = 0;
+
+    authStore.supportChats[thread.id] = thread;
+    persistAuthStore();
+
+    const fullThread = sanitizeSupportThreadSummary(thread, true);
+    broadcastSupportChatEvent(
+      thread.userId,
+      {
+        type: 'support_chat_update',
+        action: 'message_created',
+        thread: fullThread,
+        message: msg
+      },
+      thread.userEmail
+    );
+
+    return { ok: true, thread: fullThread, message: msg };
+  }
+
+  // Registered User: Send message (and optional PDF/photo comprovativo < 2MB) to Admin / Moderator
   app.post('/api/support-chat/messages', (req, res) => {
     try {
       if (!checkTelemetryRateLimit(req)) {
@@ -9524,52 +11226,94 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       if (!userRec || userRec.status === 'suspended') {
         return res.status(403).json({ error: 'Conta indisponível ou suspensa.' });
       }
-      const rawText = String(req.body?.text || '').trim();
-      if (!rawText) {
-        return res.status(400).json({ error: 'Escreva uma mensagem antes de enviar.' });
+      const hasAttachment = Boolean(req.body?.attachment?.base64Data);
+      if (hasAttachment && !checkUploadRateLimit(req)) {
+        return res.status(429).json({ error: 'Demasiados uploads de comprovativo. Aguarde um minuto.' });
       }
-      const cleanText = rawText.slice(0, 2000);
-      const nowIso = new Date().toISOString();
 
-      if (!authStore.supportChats) authStore.supportChats = {};
-      const thread = getOrBuildThreadForUser(userRec);
-      const msg: SupportChatMessageRecord = {
-        id: `msg_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
-        threadId: thread.id,
-        senderId: userRec.id,
-        senderName: userRec.name || userRec.email,
-        senderRole: 'user',
-        text: cleanText,
-        createdAt: nowIso
-      };
+      const result = appendSupportChatAttachmentMessage({
+        userRec,
+        text: String(req.body?.text || ''),
+        attachment: req.body?.attachment || null
+      });
+      if (!result.ok) {
+        return res.status(result.statusCode || 400).json({ error: result.error });
+      }
 
-      thread.messages = [...(thread.messages || []), msg].slice(-250);
-      thread.status = 'open';
-      thread.lastMessageText = cleanText.slice(0, 500);
-      thread.lastMessageSenderRole = 'user';
-      thread.lastMessageAt = nowIso;
-      thread.updatedAt = nowIso;
-      thread.unreadByAdmin = (Number(thread.unreadByAdmin) || 0) + 1;
-      thread.unreadByUser = 0;
-
-      authStore.supportChats[thread.id] = thread;
-      persistAuthStore();
-
-      const fullThread = sanitizeSupportThreadSummary(thread, true);
-      broadcastSupportChatEvent(
-        thread.userId,
-        {
-          type: 'support_chat_update',
-          action: 'message_created',
-          thread: fullThread,
-          message: msg
-        },
-        thread.userEmail
-      );
-
-      return res.status(201).json({ success: true, thread: fullThread, message: msg });
+      return res.status(201).json({ success: true, thread: result.thread, message: result.message });
     } catch {
       return res.status(500).json({ error: 'Erro ao enviar mensagem de suporte.' });
+    }
+  });
+
+  // Authenticated User (thread owner) OR Admin: Download or preview support chat comprovativo attachment
+  app.get('/api/support-chat/attachments/:attachmentId', (req, res) => {
+    try {
+      const token = extractTokenFromRequest(req);
+      const payload = token ? verifySessionToken(token) : null;
+      if (!payload?.uid) {
+        return res.status(401).json({ error: 'Sessão não autenticada.' });
+      }
+      const attachmentId = String(req.params.attachmentId || '').trim();
+      if (!/^[a-zA-Z0-9_-]{3,80}$/.test(attachmentId)) {
+        return res.status(400).json({ error: 'Identificador de anexo inválido.' });
+      }
+
+      const callerRec = resolveAuthenticatedUserRecord(payload);
+      const isAdmin =
+        callerRec?.role === 'admin' || ADMIN_EMAILS_BACKEND.has(String(payload.email || '').toLowerCase());
+
+      const targetPath = `/api/support-chat/attachments/${attachmentId}`;
+      const callerEmail = String(callerRec?.email || payload.email || '').trim().toLowerCase();
+      const ownsAttachment = Object.values(authStore.supportChats || {}).some((th) => {
+        if (!th || !Array.isArray(th.messages)) return false;
+        const belongsToCaller =
+          th.userId === payload.uid ||
+          th.id === payload.uid ||
+          (callerRec && (th.userId === callerRec.id || th.id === callerRec.id)) ||
+          (callerRec?.firebaseUid &&
+            (th.userId === callerRec.firebaseUid || th.firebaseUid === callerRec.firebaseUid || th.id === callerRec.firebaseUid)) ||
+          (callerEmail && String(th.userEmail || '').trim().toLowerCase() === callerEmail);
+        if (!belongsToCaller) return false;
+        return th.messages.some((m) => m?.attachmentUrl === targetPath);
+      });
+
+      if (!isAdmin && !ownsAttachment) {
+        return res.status(403).json({ error: 'Acesso negado ao comprovativo.' });
+      }
+
+      const wantsDownload = req.query.download === '1' || req.query.download === 'true';
+      const mem = memorySupportAttachments.get(attachmentId);
+      if (mem) {
+        const ext = PIX_RECEIPT_MIME_EXT[mem.mimeType.toLowerCase()] || 'bin';
+        const safeName = sanitizeAttachmentDownloadName(mem.originalName, ext);
+        res.setHeader('Content-Type', mem.mimeType);
+        res.setHeader('Content-Disposition', `${wantsDownload ? 'attachment' : 'inline'}; filename="${safeName}"`);
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Cache-Control', 'private, max-age=300');
+        return res.send(mem.buffer);
+      }
+
+      const attachDir = path.resolve(AUTH_DATA_DIR, 'support-attachments');
+      const metaPath = resolveReceiptPath(attachDir, `${attachmentId}.meta.json`);
+      if (metaPath && fs.existsSync(metaPath)) {
+        const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+        const safeExt = PIX_RECEIPT_MIME_EXT[String(meta.mimeType || '').toLowerCase()] || '';
+        const filePath = safeExt ? resolveReceiptPath(attachDir, `${attachmentId}.${safeExt}`) : null;
+        if (filePath && fs.existsSync(filePath)) {
+          const safeName = sanitizeAttachmentDownloadName(meta.originalName, safeExt);
+          res.setHeader('Content-Type', meta.mimeType || 'application/octet-stream');
+          res.setHeader('Content-Disposition', `${wantsDownload ? 'attachment' : 'inline'}; filename="${safeName}"`);
+          res.setHeader('X-Content-Type-Options', 'nosniff');
+          res.setHeader('Cache-Control', 'private, max-age=300');
+          return res.send(fs.readFileSync(filePath));
+        }
+      }
+
+      return res.status(404).json({ error: 'Comprovativo não encontrado.' });
+    } catch (err) {
+      console.error('Erro em GET /api/support-chat/attachments:', err);
+      return res.status(500).json({ error: 'Erro ao carregar comprovativo.' });
     }
   });
 

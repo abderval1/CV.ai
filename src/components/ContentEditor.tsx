@@ -464,6 +464,7 @@ interface ContentEditorProps {
   jobDescription?: string;
   selectedGoalId?: OnboardingGoalId | null;
   onOpenGoalModal?: () => void;
+  onViewPreview?: () => void;
 }
 
 export type EditorStepId =
@@ -517,7 +518,8 @@ export const ContentEditor: React.FC<ContentEditorProps> = ({
   guideMode = 'guided',
   jobDescription = '',
   selectedGoalId,
-  onOpenGoalModal
+  onOpenGoalModal,
+  onViewPreview
 }) => {
   const [currentStepIndex, setCurrentStepIndex] = useState<number>(0);
   const [credentialsTab, setCredentialsTab] = useState<'academic' | 'skills'>('academic');
@@ -651,7 +653,7 @@ export const ContentEditor: React.FC<ContentEditorProps> = ({
     };
   }, []);
 
-  const { saveCurrentResume, isAuthenticated, hasActivePlan, user } = useAuth();
+  const { saveCurrentResume, savedResumes, activeResumeId, isAuthenticated, hasActivePlan, user } = useAuth();
   const { showSuccess, showError } = useToast();
   const { siteLanguage } = useLanguage();
   const ui = (EDITOR_UI_TRANSLATIONS[siteLanguage] || EDITOR_UI_TRANSLATIONS.en).editor;
@@ -773,7 +775,10 @@ export const ContentEditor: React.FC<ContentEditorProps> = ({
       onOpenAuthModal?.(ui.toasts.authPromptSave);
       return;
     }
-    if (!hasActivePlan && user?.role !== 'admin') {
+    const activeResume = activeResumeId
+      ? savedResumes.find((r) => r.id === activeResumeId)
+      : undefined;
+    if (!hasActivePlan && user?.role !== 'admin' && !activeResume && savedResumes.length >= 1) {
       onOpenPricingModal?.(ui.toasts.pricingPromptSave);
       return;
     }
@@ -781,8 +786,9 @@ export const ContentEditor: React.FC<ContentEditorProps> = ({
     try {
       const name = cv.personalDetails.name?.trim();
       const role = cv.personalDetails.title?.trim() || ui.toasts.defaultCvTitle;
-      const title = name ? `${name} - ${role}` : ui.toasts.defaultCvTitle;
-      await saveCurrentResume(cv, title, cv.personalDetails.title);
+      const fallbackTitle = name ? `${name} - ${role}` : ui.toasts.defaultCvTitle;
+      const title = activeResume?.title || fallbackTitle;
+      await saveCurrentResume(cv, title, cv.personalDetails.title, activeResume?.id);
       trackSessionStage('completed', { startedCv: true, completedCv: true });
       setHasUnsavedChanges(false);
       setLastSavedAt(Date.now());
@@ -965,6 +971,22 @@ export const ContentEditor: React.FC<ContentEditorProps> = ({
     const list = [...cv.experiences];
     const [item] = list.splice(index, 1);
     list.splice(targetIdx, 0, item);
+    setCollapsedExps((prev) => {
+      const next = { ...prev };
+      const a = Boolean(prev[index]);
+      const b = Boolean(prev[targetIdx]);
+      next[index] = b;
+      next[targetIdx] = a;
+      return next;
+    });
+    setDonorFieldsOpen((prev) => {
+      const next = { ...prev };
+      const a = Boolean(prev[index]);
+      const b = Boolean(prev[targetIdx]);
+      next[index] = b;
+      next[targetIdx] = a;
+      return next;
+    });
     commitChange({ ...cv, experiences: list }, true);
   };
 
@@ -1956,22 +1978,6 @@ export const ContentEditor: React.FC<ContentEditorProps> = ({
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
-                {snippets.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setShowSnippetPicker((prev) => !prev)}
-                    title={guides.achievementTemplatesTooltip}
-                    className={`min-h-[38px] px-2.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors flex items-center gap-1.5 whitespace-nowrap ${
-                      showSnippetPicker
-                        ? 'bg-slate-900 text-white border-slate-900'
-                        : 'bg-slate-50 text-slate-700 hover:bg-slate-100 border-slate-200'
-                    }`}
-                  >
-                    <BookOpen className="w-3.5 h-3.5 shrink-0" />
-                    <span className="hidden sm:inline">{ui.stage2.achievementTemplatesDesktop}</span>
-                    <span className="sm:hidden">{ui.stage2.achievementTemplatesMobile}</span>
-                  </button>
-                )}
                 <button
                   type="button"
                   onClick={handleAddExperience}
@@ -1983,35 +1989,6 @@ export const ContentEditor: React.FC<ContentEditorProps> = ({
                 </button>
               </div>
             </div>
-
-            {showSnippetPicker && snippets.length > 0 && (
-              <div className="px-4 sm:px-5 py-3 bg-slate-50 border-b border-slate-200 space-y-2">
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="font-bold text-slate-700 uppercase tracking-wider">
-                    {ui.stage2.insertByProfessionTitle}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setShowSnippetPicker(false)}
-                    className="text-slate-500 hover:text-slate-900 font-medium"
-                  >
-                    {ui.stage1.close}
-                  </button>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {snippets.map((snip) => (
-                    <button
-                      key={snip.id}
-                      type="button"
-                      onClick={() => handleApplySnippetBullets(snip)}
-                      className="px-2.5 py-1.5 bg-white hover:bg-slate-900 hover:text-white border border-slate-200 rounded-lg text-[11px] font-semibold text-slate-800 transition-colors"
-                    >
-                      + {snip.profession} ({snip.sampleBullets.length} {ui.stage2.metricsUnit})
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
 
             {cv.experiences.length === 0 ? (
               <div className="p-8 text-center">
@@ -2075,6 +2052,36 @@ export const ContentEditor: React.FC<ContentEditorProps> = ({
                         </button>
 
                         <div className="flex items-center gap-1 shrink-0">
+                          {cv.experiences.length > 1 && (
+                            <div className="flex items-center gap-0.5 mr-0.5 bg-slate-100/80 border border-slate-200/80 rounded-lg p-0.5">
+                              <button
+                                type="button"
+                                disabled={expIdx === 0}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleMoveExperience(expIdx, 'up');
+                                }}
+                                className="p-1 text-slate-600 hover:text-slate-900 hover:bg-white rounded-md transition-colors disabled:opacity-30 disabled:pointer-events-none"
+                                title={ui.stage2.moveUpTitle}
+                                aria-label={ui.stage2.moveUpTitle}
+                              >
+                                <ArrowUp className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={expIdx === cv.experiences.length - 1}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleMoveExperience(expIdx, 'down');
+                                }}
+                                className="p-1 text-slate-600 hover:text-slate-900 hover:bg-white rounded-md transition-colors disabled:opacity-30 disabled:pointer-events-none"
+                                title={ui.stage2.moveDownTitle}
+                                aria-label={ui.stage2.moveDownTitle}
+                              >
+                                <ArrowDown className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          )}
                           <div className="relative" data-editor-menu="true">
                             <button
                               type="button"
@@ -3597,16 +3604,28 @@ export const ContentEditor: React.FC<ContentEditorProps> = ({
               <span>{v2.finishApplyBtn}</span>
             </button>
           ) : (
-            onExportCv && (
-              <button
-                type="button"
-                onClick={onExportCv}
-                className="min-h-[42px] px-4 py-2 text-xs font-bold rounded-lg bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition-colors flex items-center gap-1.5 whitespace-nowrap touch-manipulation"
-              >
-                <Download className="w-4 h-4 shrink-0" />
-                <span>{v2.exportCvLabel}</span>
-              </button>
-            )
+            <div className="flex items-center gap-2">
+              {onViewPreview && (
+                <button
+                  type="button"
+                  onClick={onViewPreview}
+                  className="min-h-[42px] px-3.5 py-2 text-xs font-semibold rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 touch-manipulation shadow-xs"
+                >
+                  <Eye className="w-4 h-4 text-blue-600" />
+                  <span>{siteLanguage === 'en' ? 'View Resume' : 'Ver CV'}</span>
+                </button>
+              )}
+              {onExportCv && (
+                <button
+                  type="button"
+                  onClick={onExportCv}
+                  className="min-h-[42px] px-4 py-2 text-xs font-bold rounded-lg bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition-colors flex items-center gap-1.5 whitespace-nowrap touch-manipulation"
+                >
+                  <Download className="w-4 h-4 shrink-0" />
+                  <span>{v2.exportCvLabel}</span>
+                </button>
+              )}
+            </div>
           )}
         </div>
       </div>

@@ -23,6 +23,7 @@ import { InterviewSimulator } from './components/InterviewSimulator';
 import { JobMatchesPanel } from './components/JobMatchesPanel';
 import { SystemNotificationBanner } from './components/SystemNotificationBanner';
 import { SupportChatModal } from './components/SupportChatModal';
+import { CVAssistantChat } from './components/CVAssistantChat';
 import { OnboardingGoalModal } from './components/OnboardingGoalModal';
 import {
   OnboardingGoalId,
@@ -276,6 +277,7 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
   const [isTemplateAdvisorOpen, setIsTemplateAdvisorOpen] = useState<boolean>(false);
   const [isUserProfileModalOpen, setIsUserProfileModalOpen] = useState<boolean>(false);
   const [isSupportChatOpen, setIsSupportChatOpen] = useState<boolean>(false);
+  const [supportChatPrefillDraft, setSupportChatPrefillDraft] = useState<string | null>(null);
   const [supportChatUnreadCount, setSupportChatUnreadCount] = useState<number>(0);
   const [profileInitialSubTab, setProfileInitialSubTab] = useState<'overview' | 'resumes' | 'settings'>('overview');
   const [platformSettings, setPlatformSettings] = useState(() => getStoredPlatformSettingsSync());
@@ -1957,6 +1959,11 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
           setIsPricingModalOpen(false);
           handleOpenAuth(msg, mode);
         }}
+        onOpenSupport={(prefillDraft) => {
+          setIsPricingModalOpen(false);
+          if (prefillDraft) setSupportChatPrefillDraft(prefillDraft);
+          setIsSupportChatOpen(true);
+        }}
       />
 
       {/* Dedicated User Profile & Subscription Account Area Modal */}
@@ -1975,6 +1982,10 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
         currentCV={cv}
         onLoadResume={(loadedCV) => updateCvWithCache(loadedCV)}
         onOpenPricingModal={(msg) => handleOpenPricingModal(msg)}
+        onOpenAuthModal={(msg) => {
+          setIsMyResumesModalOpen(false);
+          handleOpenAuth(msg);
+        }}
       />
 
       {/* SaaS Admin Backend Portal & Database Management */}
@@ -2000,7 +2011,29 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
         isOpen={isSupportChatOpen}
         onClose={() => setIsSupportChatOpen(false)}
         onUnreadCountChange={setSupportChatUnreadCount}
+        prefillDraft={supportChatPrefillDraft}
+        onConsumedPrefill={() => setSupportChatPrefillDraft(null)}
       />
+
+      {/* Optional Floating Side Gemini CV Assistant inside the CV Studio */}
+      {isStudioMode && (
+        <CVAssistantChat
+          cv={cv}
+          onUpdateCV={updateCvWithCache}
+          jobDescription={jobDescription}
+          onUpdateJobDescription={setJobDescription}
+          contentLanguage={contentLanguage}
+          onOpenPricingModal={(msg) => handleOpenPricingModal(msg)}
+          onOpenAuthModal={(msg) => handleOpenAuth(msg)}
+          hideLauncher={
+            Boolean(exitReasonPrompt) ||
+            isSupportChatOpen ||
+            isAdminDashboardOpen ||
+            isAuthModalOpen ||
+            isPricingModalOpen
+          }
+        />
+      )}
 
       {/* Goal-Based Onboarding Modal ("Escolha seu objetivo") */}
       <OnboardingGoalModal

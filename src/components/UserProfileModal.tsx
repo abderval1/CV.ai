@@ -29,7 +29,12 @@ import { useToast } from '../context/ToastContext';
 import { SaaSOrder } from '../types/cv';
 import { fetchUserOrders, cancelUserSubscription } from '../services/saasDbService';
 import { getStoredPlatformSettingsSync, submitGdprRequest } from '../services/adminModulesService';
-import { formatCycleLabel, formatCycleWithDiscount, getPixKeyTypeLabel } from '../utils/billingCycles';
+import {
+  formatCycleLabel,
+  formatCycleWithDiscount,
+  formatPaidMonthsText,
+  getPixKeyTypeLabel
+} from '../utils/billingCycles';
 import { BILLING_UI_TRANSLATIONS } from '../i18n/billingUiTranslations';
 import { getIntlLocale } from '../i18n/toolsUiTranslations';
 
@@ -209,9 +214,12 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     }
   };
 
+  const isSubscriptionExpired = Boolean(
+    user.subscriptionExpiresAt && Date.parse(user.subscriptionExpiresAt) <= Date.now()
+  );
   const isSubscriptionCanceled = user.stripeStatus === 'canceled';
   const isSubscriptionActive =
-    (user.stripeStatus === 'active' || hasActivePlan) && !isSubscriptionCanceled;
+    hasActivePlan && !isSubscriptionCanceled && !isSubscriptionExpired;
 
   const planLabel =
     user.plan === 'executive'
@@ -348,6 +356,12 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     <p className="text-slate-400">{ui.billingCycleLabel}</p>
                     <p className="font-semibold text-slate-800">
                       {formatCycleWithDiscount(user.billingCycle, siteLanguage)}
+                      {user.plan !== 'free' && (
+                        <span className="text-slate-500 font-normal">
+                          {' '}
+                          · {formatPaidMonthsText(user.monthsPaid, siteLanguage, user.billingCycle)}
+                        </span>
+                      )}
                     </p>
                   </div>
                   <div>
@@ -565,13 +579,22 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                         : shortPlanNames.free}
                     </span>
                     <span className="text-[11px] text-slate-500 block">
-                      {ui.cyclePrefix}<strong className="text-slate-700">{formatCycleLabel(user.billingCycle, siteLanguage)}</strong>
+                      {ui.cyclePrefix}
+                      <strong className="text-slate-700">
+                        {formatCycleLabel(user.billingCycle, siteLanguage)}
+                      </strong>
+                      {user.plan !== 'free' && (
+                        <span>
+                          {' '}
+                          ({formatPaidMonthsText(user.monthsPaid, siteLanguage, user.billingCycle)})
+                        </span>
+                      )}
                     </span>
                   </div>
 
                   <div className="p-3 bg-white rounded-xl border border-slate-200 space-y-1">
                     <span className="text-[10px] text-slate-400 uppercase font-semibold block">
-                      {isSubscriptionCanceled ? ui.periodEndLabel : ui.nextRenewLabel}
+                      {isSubscriptionCanceled || isSubscriptionExpired ? ui.periodEndLabel : ui.nextRenewLabel}
                     </span>
                     <span className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
                       <Calendar className="w-3.5 h-3.5 text-slate-500" />
@@ -580,7 +603,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                         : ui.continuousRenew}
                     </span>
                     <span className="text-[11px] text-slate-500 block">
-                      {isSubscriptionCanceled ? ui.noAutoRenew : ui.autoBillingActive}
+                      {isSubscriptionCanceled || isSubscriptionExpired ? ui.noAutoRenew : ui.autoBillingActive}
                     </span>
                   </div>
                 </div>
