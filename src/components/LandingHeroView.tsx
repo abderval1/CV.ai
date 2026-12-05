@@ -5,7 +5,9 @@ import {
   Award,
   Briefcase,
   CheckCircle2,
+  ExternalLink,
   FileText,
+  Lock,
   Sparkles,
   Upload,
   UserPlus
@@ -18,6 +20,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { BillingCycle, CVData, SubscriptionPlan, TemplateStyle } from '../types/cv';
 import { DocumentMiniPreview } from './DocumentMiniPreview';
 import { ShowcaseMode } from './ShowcaseGalleryView';
+import { authorizedFetch } from '../utils/authHeaders';
 import {
   BILLING_CYCLES,
   BILLING_CYCLE_META,
@@ -41,6 +44,27 @@ interface LandingHeroViewProps {
   onOpenShowcase: (mode: ShowcaseMode) => void;
   currentCV?: CVData;
   onNavigateTab?: (tab: 'raw' | 'editor' | 'ats' | 'ai' | 'cover' | 'interview' | 'jobs') => void;
+  isAuthenticated?: boolean;
+  hasActivePlan?: boolean;
+  onOpenAuthModal?: (prompt?: string) => void;
+  onOpenPricingModal?: (prompt?: string) => void;
+}
+
+interface LandingJobPreview {
+  id: string;
+  title: string;
+  company: string;
+  workplace: string;
+  locations: string[];
+  sourceName: string;
+  postedAt?: string | null;
+  applyUrl: string;
+}
+
+function getSafeHttpJobUrl(raw?: string | null): string {
+  if (!raw || typeof raw !== 'string') return '#';
+  const trimmed = raw.trim();
+  return /^https?:\/\//i.test(trimmed) ? trimmed : '#';
 }
 
 const FEATURED_TEMPLATE_IDS: TemplateStyle[] = [
@@ -95,7 +119,12 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
   onSelectPlanForCheckout,
   onSelectTemplate,
   onOpenShowcase,
-  onNavigateTab
+  currentCV,
+  onNavigateTab,
+  isAuthenticated = false,
+  hasActivePlan = false,
+  onOpenAuthModal,
+  onOpenPricingModal
 }) => {
   const { currency, formatPrice, convertFromUSD } = useCurrency();
   const { siteText, siteLanguage } = useLanguage();
@@ -108,6 +137,10 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
   const [pricingCycle, setPricingCycle] = useState<BillingCycle>('monthly');
   const [adminTemplates, setAdminTemplates] = useState(() => getStoredTemplatesSync());
   const [adminPlans, setAdminPlans] = useState(() => getStoredPlansSync());
+  const [latestJobs, setLatestJobs] = useState<LandingJobPreview[]>([]);
+  const [totalJobsPool, setTotalJobsPool] = useState<number>(0);
+  const [isLoadingJobs, setIsLoadingJobs] = useState<boolean>(true);
+  const hasPaidPlan = Boolean(isAuthenticated && hasActivePlan);
 
   useEffect(() => {
     const refreshConfig = () => {
@@ -122,12 +155,67 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
     };
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    const loadLatestJobs = async () => {
+      setIsLoadingJobs(true);
+      try {
+        const res = await authorizedFetch('/api/jobs/match', {
+          method: 'POST',
+          body: JSON.stringify({
+            cv: currentCV || GENERIC_DEFAULT_CV,
+            search: '',
+            workplace: 'all',
+            source: 'all'
+          })
+        });
+        if (!res.ok) return;
+        const json = await res.json();
+        if (!active) return;
+        const list = Array.isArray(json?.matchedJobs) ? json.matchedJobs.slice(0, 6) : [];
+        setLatestJobs(
+          list.map((j: any) => ({
+            id: String(j.id || ''),
+            title: String(j.title || ''),
+            company: String(j.company || ''),
+            workplace: String(j.workplace || 'remote'),
+            locations: Array.isArray(j.locations) ? j.locations.map(String) : [],
+            sourceName: String(j.sourceName || ''),
+            postedAt: j.postedAt || null,
+            applyUrl: String(j.applyUrl || '')
+          }))
+        );
+        setTotalJobsPool(Number(json?.totalPlatformJobs || list.length || 0));
+      } catch {
+        // Fallback smoothly to CTA-only state
+      } finally {
+        if (active) setIsLoadingJobs(false);
+      }
+    };
+    void loadLatestJobs();
+    return () => {
+      active = false;
+    };
+  }, [hasPaidPlan]);
+
   const proPlan = adminPlans.find((p) => p.id === 'pro') || adminPlans[0];
   const execPlan = adminPlans.find((p) => p.id === 'executive') || adminPlans[1];
   const activeHeroModel = HERO_PREVIEW_MODELS[heroModelIdx] || HERO_PREVIEW_MODELS[0];
 
   const uiCopy = useMemo<{
     importCv: string;
+    viewLatestJobsBtn: string;
+    jobsTitle: string;
+    jobsSubtitle: string;
+    jobsLockHint: string;
+    jobsUnlockBtn: string;
+    jobsOpenBtn: string;
+    jobsEmptyText: string;
+    jobsRecent: string;
+    jobsToday: string;
+    jobsPoolLabel: string;
+    jobsAuthPrompt: string;
+    jobsPaidPrompt: string;
     featuredTitle: string;
     viewAllModels: string;
     formatsNote: string;
@@ -141,6 +229,18 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
       case 'en':
         return {
           importCv: 'Import CV',
+          viewLatestJobsBtn: 'View latest available jobs',
+          jobsTitle: 'Latest available jobs',
+          jobsSubtitle: 'Live opportunities from LinkedIn, ReliefWeb, Remotive, Himalayas and global boards matched to your profile.',
+          jobsLockHint: 'Browse all openings freely. Official application links unlock with an active paid plan.',
+          jobsUnlockBtn: 'Unlock link',
+          jobsOpenBtn: 'Apply now',
+          jobsEmptyText: 'Open the full jobs board to filter opportunities by country, role, and remote availability.',
+          jobsRecent: 'Recent',
+          jobsToday: 'Today',
+          jobsPoolLabel: 'live jobs indexed',
+          jobsAuthPrompt: 'Register and activate a paid plan to unlock the official job link and tailor your CV with AI!',
+          jobsPaidPrompt: 'Activate a paid plan (Pro or Executive) to unlock official job links and AI CV tailoring.',
           featuredTitle: 'Main templates',
           viewAllModels: 'See all templates',
           formatsNote: 'Word (.docx) & PDF · ATS & Europass',
@@ -198,6 +298,18 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
       case 'es':
         return {
           importCv: 'Importar CV',
+          viewLatestJobsBtn: 'Ver últimas vacantes disponibles',
+          jobsTitle: 'Últimas vacantes disponibles',
+          jobsSubtitle: 'Ofertas activas de LinkedIn, ReliefWeb, Remotive, Himalayas y portales globales listas para adaptar tu CV.',
+          jobsLockHint: 'Consulta todas las vacantes gratis. El enlace oficial de postulación se desbloquea al activar un plan de pago.',
+          jobsUnlockBtn: 'Desbloquear enlace',
+          jobsOpenBtn: 'Postular',
+          jobsEmptyText: 'Abre el panel completo de vacantes para filtrar por país, puesto y modalidad remota.',
+          jobsRecent: 'Reciente',
+          jobsToday: 'Hoy',
+          jobsPoolLabel: 'vacantes indexadas',
+          jobsAuthPrompt: '¡Regístrate y activa un plan de pago para desbloquear el enlace oficial de la vacante y adaptar tu CV con IA!',
+          jobsPaidPrompt: 'Activa un plan de pago (Pro o Ejecutivo) para desbloquear los enlaces oficiales de las vacantes.',
           featuredTitle: 'Plantillas principales',
           viewAllModels: 'Ver todas las plantillas',
           formatsNote: 'Word (.docx) y PDF · ATS y Europass',
@@ -255,6 +367,18 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
       case 'fr':
         return {
           importCv: 'Importer un CV',
+          viewLatestJobsBtn: 'Voir les dernières offres disponibles',
+          jobsTitle: 'Dernières offres disponibles',
+          jobsSubtitle: 'Opportunités en direct de LinkedIn, ReliefWeb, Remotive et portails internationaux.',
+          jobsLockHint: 'Parcourez toutes les offres librement. Le lien officiel de candidature est débloqué avec une offre payante.',
+          jobsUnlockBtn: 'Débloquer le lien',
+          jobsOpenBtn: 'Postuler',
+          jobsEmptyText: 'Ouvrez la page des offres pour filtrer par pays, poste et télétravail.',
+          jobsRecent: 'Récent',
+          jobsToday: 'Aujourd’hui',
+          jobsPoolLabel: 'offres en ligne',
+          jobsAuthPrompt: 'Inscrivez-vous et activez une offre payante pour débloquer le lien officiel et adapter votre CV !',
+          jobsPaidPrompt: 'Activez une offre payante (Pro ou Executive) pour débloquer les liens officiels des offres.',
           featuredTitle: 'Modèles principaux',
           viewAllModels: 'Voir tous les modèles',
           formatsNote: 'Word (.docx) & PDF · ATS & Europass',
@@ -312,6 +436,18 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
       case 'de':
         return {
           importCv: 'CV importieren',
+          viewLatestJobsBtn: 'Neueste verfügbare Stellen ansehen',
+          jobsTitle: 'Neueste verfügbare Stellen',
+          jobsSubtitle: 'Aktuelle Stellenangebote von LinkedIn, ReliefWeb, Remotive und globalen Jobportalen.',
+          jobsLockHint: 'Alle Stellen frei durchsuchen. Offizielle Bewerbungslinks werden nach Zahlung freigeschaltet.',
+          jobsUnlockBtn: 'Link freischalten',
+          jobsOpenBtn: 'Bewerben',
+          jobsEmptyText: 'Öffnen Sie die Stellenübersicht, um nach Land, Rolle und Remote-Optionen zu filtern.',
+          jobsRecent: 'Aktuell',
+          jobsToday: 'Heute',
+          jobsPoolLabel: 'Stellen indexiert',
+          jobsAuthPrompt: 'Registrieren Sie sich und aktivieren Sie einen kostenpflichtigen Tarif, um den offiziellen Stellenlink freizuschalten!',
+          jobsPaidPrompt: 'Aktivieren Sie einen kostenpflichtigen Tarif (Pro oder Executive), um offizielle Stellenlinks freizuschalten.',
           featuredTitle: 'Wichtigste Vorlagen',
           viewAllModels: 'Alle Vorlagen ansehen',
           formatsNote: 'Word (.docx) & PDF · ATS & Europass',
@@ -369,6 +505,18 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
       case 'it':
         return {
           importCv: 'Importa CV',
+          viewLatestJobsBtn: 'Vedi le ultime offerte disponibili',
+          jobsTitle: 'Ultime offerte disponibili',
+          jobsSubtitle: 'Posizioni attive da LinkedIn, ReliefWeb, Remotive e portali internazionali.',
+          jobsLockHint: 'Consulta le offerte gratuitamente. Il link ufficiale si sblocca attivando un piano a pagamento.',
+          jobsUnlockBtn: 'Sblocca link',
+          jobsOpenBtn: 'Candidati',
+          jobsEmptyText: 'Apri la sezione offerte per filtrare per paese, ruolo e lavoro da remoto.',
+          jobsRecent: 'Recente',
+          jobsToday: 'Oggi',
+          jobsPoolLabel: 'offerte attive',
+          jobsAuthPrompt: 'Registrati e attiva un piano a pagamento per sbloccare il link ufficiale dell’offerta!',
+          jobsPaidPrompt: 'Attiva un piano a pagamento (Pro o Executive) per sbloccare i link ufficiali delle offerte.',
           featuredTitle: 'Modelli principali',
           viewAllModels: 'Vedi tutti i modelli',
           formatsNote: 'Word (.docx) e PDF · ATS e Europass',
@@ -426,6 +574,18 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
       default:
         return {
           importCv: 'Importar CV',
+          viewLatestJobsBtn: 'Ver últimas vagas disponíveis',
+          jobsTitle: 'Últimas vagas disponíveis',
+          jobsSubtitle: 'Oportunidades ao vivo do LinkedIn, ReliefWeb (ONU), Remotive, Himalayas e portais globais.',
+          jobsLockHint: 'Consulte todas as vagas gratuitamente. O link oficial da candidatura só é libertado após o pagamento.',
+          jobsUnlockBtn: 'Desbloquear link',
+          jobsOpenBtn: 'Candidatar-se',
+          jobsEmptyText: 'Aceda ao painel de vagas para filtrar por país, cargo pretendido e regime remoto.',
+          jobsRecent: 'Recente',
+          jobsToday: 'Hoje',
+          jobsPoolLabel: 'vagas ativas',
+          jobsAuthPrompt: 'Registe-se e ative um plano pago para desbloquear o link oficial desta vaga e adaptar o seu CV com IA!',
+          jobsPaidPrompt: 'Ative um plano pago (Pro ou Executivo) para desbloquear os links oficiais das vagas.',
           featuredTitle: 'Modelos principais',
           viewAllModels: 'Ver todos os modelos',
           formatsNote: 'Word (.docx) e PDF · Padrão ATS e Europass',
@@ -537,6 +697,33 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
     }
   };
 
+  const handleLockedLandingJobClick = () => {
+    if (!isAuthenticated) {
+      if (onOpenAuthModal) {
+        onOpenAuthModal(uiCopy.jobsAuthPrompt);
+        return;
+      }
+      onOpenPricing();
+      return;
+    }
+    if (onOpenPricingModal) {
+      onOpenPricingModal(uiCopy.jobsPaidPrompt);
+      return;
+    }
+    onOpenPricing();
+  };
+
+  const formatJobDate = (iso?: string | null) => {
+    if (!iso) return uiCopy.jobsRecent;
+    const ms = Date.parse(iso);
+    if (!Number.isFinite(ms)) return uiCopy.jobsRecent;
+    const hours = Math.max(0, Math.floor((Date.now() - ms) / 3600000));
+    if (hours < 24) return uiCopy.jobsToday;
+    const days = Math.floor(hours / 24);
+    if (days < 30) return `${days}d`;
+    return new Date(ms).toLocaleDateString(siteLanguage === 'pt' ? 'pt-PT' : siteLanguage);
+  };
+
   const renderStepIcon = (step: FlowchartStep) => {
     if (step.num === '01') return <UserPlus className="w-4 h-4" />;
     if (step.num === '02') return <FileText className="w-4 h-4" />;
@@ -609,7 +796,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
                 </button>
               </div>
 
-              <div className="flex flex-wrap items-center justify-center lg:justify-start gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+              <div className="flex flex-wrap items-center justify-center lg:justify-start gap-x-4 gap-y-2 text-xs text-slate-500 dark:text-slate-400">
                 <span>{uiCopy.formatsNote}</span>
                 <span aria-hidden="true">·</span>
                 <button
@@ -626,6 +813,15 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
                   className="hover:text-slate-900 dark:hover:text-white underline underline-offset-4 transition-colors"
                 >
                   {l.linkRealExamples}
+                </button>
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  onClick={() => (onNavigateTab ? onNavigateTab('jobs') : onOpenPricing())}
+                  className="font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 underline underline-offset-4 inline-flex items-center gap-1 transition-colors whitespace-nowrap"
+                >
+                  <Briefcase className="w-3.5 h-3.5 shrink-0" />
+                  <span>{uiCopy.viewLatestJobsBtn}</span>
                 </button>
               </div>
             </div>
@@ -696,8 +892,147 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
         </div>
       </section>
 
-      {/* 2. USER JOURNEY FLOWCHART (REGISTRATION -> APPLYING -> JOB SUCCESS) */}
-      <section className="py-12 lg:py-16 bg-slate-50/60 dark:bg-[#0E131D] border-b border-slate-200/80 dark:border-slate-800/80">
+      {/* 2. LATEST AVAILABLE JOBS SHOWCASE (LINKS LOCKED UNTIL PAID) */}
+      <section id="ultimas-vagas" className="py-12 lg:py-16 bg-slate-50/60 dark:bg-[#0E131D] border-b border-slate-200/80 dark:border-slate-800/80">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div className="space-y-1.5 max-w-2xl">
+              <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+                {uiCopy.jobsTitle}
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+                {uiCopy.jobsSubtitle}
+                {totalJobsPool > 0 && (
+                  <>
+                    {' '}
+                    <span className="font-mono font-semibold text-slate-800 dark:text-slate-200 tabular-nums">
+                      ({totalJobsPool.toLocaleString()} {uiCopy.jobsPoolLabel})
+                    </span>
+                  </>
+                )}
+              </p>
+              {!hasPaidPlan && (
+                <p className="text-xs font-medium text-amber-800 dark:text-amber-300 flex items-center gap-1.5 pt-0.5">
+                  <Lock className="w-3.5 h-3.5 shrink-0" />
+                  <span>{uiCopy.jobsLockHint}</span>
+                </p>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => (onNavigateTab ? onNavigateTab('jobs') : onOpenPricing())}
+              className="min-h-[42px] px-4 py-2 bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-700 text-white rounded-lg text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto"
+            >
+              <Briefcase className="w-4 h-4 shrink-0" />
+              <span>{uiCopy.viewLatestJobsBtn}</span>
+              <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+            </button>
+          </div>
+
+          <div className="bg-white dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 rounded-xl divide-y divide-slate-200 dark:divide-slate-800 overflow-hidden">
+            {isLoadingJobs ? (
+              Array.from({ length: 4 }).map((_, idx) => (
+                <div key={idx} className="p-4 flex items-center justify-between gap-4 animate-pulse">
+                  <div className="space-y-2 flex-1">
+                    <div className="h-4 bg-slate-200 dark:bg-slate-800 rounded w-2/3" />
+                    <div className="h-3 bg-slate-100 dark:bg-slate-800/70 rounded w-1/2" />
+                  </div>
+                  <div className="h-8 bg-slate-100 dark:bg-slate-800 rounded w-28 shrink-0" />
+                </div>
+              ))
+            ) : latestJobs.length === 0 ? (
+              <div className="p-6 text-center space-y-3">
+                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+                  {uiCopy.jobsEmptyText}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => (onNavigateTab ? onNavigateTab('jobs') : onOpenPricing())}
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
+                >
+                  <span>{uiCopy.viewLatestJobsBtn}</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ) : (
+              latestJobs.map((job) => {
+                const safeUrl = getSafeHttpJobUrl(job.applyUrl);
+                const locLabel =
+                  job.locations && job.locations.length > 0
+                    ? job.locations.slice(0, 2).join(', ')
+                    : job.workplace;
+                return (
+                  <div
+                    key={job.id}
+                    className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-900/40 transition-colors"
+                  >
+                    <div className="min-w-0 flex-1 space-y-1">
+                      {hasPaidPlan && safeUrl !== '#' ? (
+                        <a
+                          href={safeUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-sm font-bold text-slate-950 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 transition-colors block truncate"
+                        >
+                          {job.title}
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={handleLockedLandingJobClick}
+                          className="text-left text-sm font-bold text-slate-950 dark:text-white hover:text-amber-700 dark:hover:text-amber-300 transition-colors block truncate max-w-full"
+                        >
+                          {job.title}
+                        </button>
+                      )}
+                      <p className="text-xs text-slate-600 dark:text-slate-400 truncate">
+                        <span className="font-semibold text-slate-800 dark:text-slate-200">{job.company}</span>
+                        {' · '}
+                        <span>{job.sourceName}</span>
+                        {locLabel ? (
+                          <>
+                            {' · '}
+                            <span>{locLabel}</span>
+                          </>
+                        ) : null}
+                        {' · '}
+                        <span className="tabular-nums">{formatJobDate(job.postedAt)}</span>
+                      </p>
+                    </div>
+
+                    <div className="shrink-0">
+                      {hasPaidPlan && safeUrl !== '#' ? (
+                        <a
+                          href={safeUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                        >
+                          <span>{uiCopy.jobsOpenBtn}</span>
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={handleLockedLandingJobClick}
+                          className="px-3.5 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                        >
+                          <Lock className="w-3.5 h-3.5" />
+                          <span>{uiCopy.jobsUnlockBtn}</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* 3. USER JOURNEY FLOWCHART (REGISTRATION -> APPLYING -> JOB SUCCESS) */}
+      <section className="py-12 lg:py-16 bg-white dark:bg-[#0B0F17] border-b border-slate-200/80 dark:border-slate-800/80">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
           <div className="max-w-2xl space-y-1.5">
             <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
@@ -813,8 +1148,8 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
         </div>
       </section>
 
-      {/* 3. ESSENTIAL FLAGSHIP TEMPLATES (JUST 3 KEY STYLES) */}
-      <section className="py-12 lg:py-16 bg-white dark:bg-[#0B0F17] border-b border-slate-200/80 dark:border-slate-800/80">
+      {/* 4. ESSENTIAL FLAGSHIP TEMPLATES (JUST 3 KEY STYLES) */}
+      <section className="py-12 lg:py-16 bg-slate-50/60 dark:bg-[#0E131D] border-b border-slate-200/80 dark:border-slate-800/80">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-7">
           <div className="flex items-baseline justify-between gap-4">
             <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
@@ -870,8 +1205,8 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
         </div>
       </section>
 
-      {/* 4. VISIBLE PRICING PLANS */}
-      <section id="planos" className="py-12 lg:py-16 bg-slate-50/60 dark:bg-[#0E131D] border-b border-slate-200/80 dark:border-slate-800/80">
+      {/* 5. VISIBLE PRICING PLANS */}
+      <section id="planos" className="py-12 lg:py-16 bg-white dark:bg-[#0B0F17] border-b border-slate-200/80 dark:border-slate-800/80">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div className="space-y-1.5 max-w-xl">
@@ -1059,13 +1394,20 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
         </div>
       </section>
 
-      {/* 5. QUIET FOOTER */}
-      <footer className="bg-white dark:bg-[#0B0F17]">
+      {/* 6. QUIET FOOTER */}
+      <footer className="bg-slate-50/60 dark:bg-[#0E131D]">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
           <p>
             © {new Date().getFullYear()} {siteText.brandName}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-4 text-slate-500 dark:text-slate-400">
+            <button
+              type="button"
+              onClick={() => (onNavigateTab ? onNavigateTab('jobs') : onOpenPricing())}
+              className="hover:text-slate-900 dark:hover:text-white transition-colors"
+            >
+              {uiCopy.viewLatestJobsBtn}
+            </button>
             <button
               type="button"
               onClick={() => onOpenShowcase('models-cv')}

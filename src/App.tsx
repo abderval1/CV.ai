@@ -1295,6 +1295,10 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
             onOpenShowcase={(mode) => setActiveTab(mode)}
             currentCV={cv}
             onNavigateTab={(tab) => setActiveTab(tab)}
+            isAuthenticated={isAuthenticated}
+            hasActivePlan={hasActivePlan}
+            onOpenAuthModal={(prompt) => handleOpenAuth(prompt)}
+            onOpenPricingModal={(msg) => handleOpenPricingModal(msg)}
           />
         </main>
       ) : isShowcaseMode ? (
@@ -1624,6 +1628,7 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
                     onOpenPricingModal={(msg) => handleOpenPricingModal(msg)}
                     guideMode={studioMode}
                     isAuthenticated={isAuthenticated}
+                    hasActivePlan={hasActivePlan}
                   />
                 )}
 

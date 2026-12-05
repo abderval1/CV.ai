@@ -1051,6 +1051,38 @@ export function createApiApp() {
 
   type QuotaFeatureKey = 'aiTailor' | 'atsRadar' | 'coverLetter' | 'interviewSim';
 
+  function hasRequestActivePaidPlan(req: express.Request): {
+    authenticated: boolean;
+    paid: boolean;
+    user?: BackendUserRecord;
+  } {
+    try {
+      const token = extractTokenFromRequest(req);
+      const payload = token ? verifySessionToken(token) : null;
+      if (!payload?.uid) return { authenticated: false, paid: false };
+      const record = resolveAuthenticatedUserRecord(payload);
+      if (!record || record.status === 'suspended') {
+        return { authenticated: false, paid: false };
+      }
+      applySyncSubscriptionExpiration(record);
+      const cleanEmail = String(record.email || '').trim().toLowerCase();
+      const isAdmin = record.role === 'admin' || ADMIN_EMAILS_BACKEND.has(cleanEmail);
+      const isPaidTier = record.plan === 'pro' || record.plan === 'executive';
+      const isSubscriptionTimeValid = Boolean(
+        !record.subscriptionExpiresAt ||
+          (Number.isFinite(Date.parse(record.subscriptionExpiresAt)) &&
+            Date.parse(record.subscriptionExpiresAt) > Date.now())
+      );
+      return {
+        authenticated: true,
+        paid: Boolean(isAdmin || (isPaidTier && isSubscriptionTimeValid)),
+        user: record
+      };
+    } catch {
+      return { authenticated: false, paid: false };
+    }
+  }
+
   function trackAuthenticatedAiUsage(
     req: express.Request,
     featureKey?: QuotaFeatureKey
@@ -1789,6 +1821,19 @@ Responda APENAS JSON válido: { "competencies": [{ "category": "Nome da Categori
   // Analyze job posting from URL or pasted text + suggest & adapt CV ("Aplicar a vagas")
   app.post('/api/jobs/analyze-url', aiRateLimitMiddleware, async (req, res) => {
     try {
+      const access = hasRequestActivePaidPlan(req);
+      if (!access.authenticated) {
+        return res.status(401).json({
+          error: 'Registe-se ou inicie sessão para analisar vagas e adaptar o seu CV.'
+        });
+      }
+      if (!access.paid) {
+        return res.status(403).json({
+          error: 'A análise de vagas e adaptação de CV está disponível apenas no plano pago.',
+          featureBlocked: true
+        });
+      }
+
       const { jobUrl, pastedJobText, cvData, language, adaptCv } = req.body || {};
       if (!cvData) {
         return res.status(400).json({ error: 'Dados do currículo não fornecidos.' });
@@ -12666,6 +12711,28 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         sourceCounts: sourceCountsAll
       });
 
+      const access = hasRequestActivePaidPlan(req);
+      const canSeeJobLinks = access.paid;
+
+      const sanitizedJobs = filteredBySource.slice(0, 80).map((job) =>
+        canSeeJobLinks
+          ? job
+          : {
+              ...job,
+              applyUrl: '',
+              radarUrl: ''
+            }
+      );
+
+      const sanitizedPortals = externalPortals.map((portal: any) =>
+        canSeeJobLinks
+          ? portal
+          : {
+              ...portal,
+              url: ''
+            }
+      );
+
       return res.json({
         sourceUrl: RADAR_BASE_URL,
         totalPlatformJobs: radarTotal + Number(remotiveMain.total || 0) + reliefWebJobs.length + himalayasJobs.length + theMuseJobs.length + workingNomadsJobs.length,
@@ -12673,8 +12740,9 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         compatibleCount: filteredBySource.length,
         totalCompatibleAllSources: allCompatibleJobs.length,
         sourceCounts: sourceCountsAll,
-        matchedJobs: filteredBySource.slice(0, 80),
-        externalPortals,
+        matchedJobs: sanitizedJobs,
+        externalPortals: sanitizedPortals,
+        linksLocked: !canSeeJobLinks,
         profileQueriesUsed: searchQueries.slice(0, 5),
         syncedAt: new Date().toISOString()
       });
@@ -12696,6 +12764,9 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         return res.status(400).json({ error: 'Parâmetro id é obrigatório.' });
       }
 
+      const detailAccess = hasRequestActivePaidPlan(req);
+      const canSeeDetailLinks = detailAccess.paid;
+
       if (id.startsWith('linkedin:')) {
         const numericId = id.replace(/^linkedin:/, '');
         if (/^\d+$/.test(numericId)) {
@@ -12714,8 +12785,8 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
             title: stripHtmlTags(titleMatch?.[1] || ''),
             company: stripHtmlTags(companyMatch?.[1] || ''),
             description: stripHtmlTags(descMatch?.[1] || ''),
-            applyUrl: `https://www.linkedin.com/jobs/view/${numericId}`,
-            radarUrl: `https://www.linkedin.com/jobs/view/${numericId}`
+            applyUrl: canSeeDetailLinks ? `https://www.linkedin.com/jobs/view/${numericId}` : '',
+            radarUrl: canSeeDetailLinks ? `https://www.linkedin.com/jobs/view/${numericId}` : ''
           });
         }
       }
@@ -12726,8 +12797,8 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         title: data.title,
         company: data.company,
         description: data.description || '',
-        applyUrl: data.applyUrl || data.url,
-        radarUrl: `${RADAR_BASE_URL}/jobs/${encodeURIComponent(data.id || id)}`,
+        applyUrl: canSeeDetailLinks ? (data.applyUrl || data.url) : '',
+        radarUrl: canSeeDetailLinks ? `${RADAR_BASE_URL}/jobs/${encodeURIComponent(data.id || id)}` : '',
         locations: data.locations || [],
         workplace: data.workplace || null,
         skills: data.skills || [],

@@ -31,7 +31,8 @@ import {
   Wand2,
   Link2,
   Sparkles,
-  CheckCircle2
+  CheckCircle2,
+  Lock
 } from 'lucide-react';
 
 export interface MatchedRadarJob {
@@ -99,6 +100,7 @@ interface JobMatchesPanelProps {
   onOpenPricingModal?: (prompt?: string) => void;
   guideMode?: StudioCreationMode;
   isAuthenticated?: boolean;
+  hasActivePlan?: boolean;
 }
 
 interface UrlJobAnalysisResult {
@@ -158,6 +160,7 @@ const APPLY_FLOW_COPY: Record<
     appliedOnLabel: string;
     closeBtn: string;
     authRequiredPrompt: string;
+    paidPlanRequiredPrompt: string;
   }
 > = {
   pt: {
@@ -185,7 +188,8 @@ const APPLY_FLOW_COPY: Record<
     backToStep1Btn: 'Voltar ao Passo 1',
     appliedOnLabel: 'Candidatura registada em',
     closeBtn: 'Fechar',
-    authRequiredPrompt: 'Registe-se gratuitamente para aceder ao link oficial desta vaga e criar um currículo adaptado com IA para triplicar as suas chances de entrevista!'
+    authRequiredPrompt: 'Registe-se e ative um plano pago para aceder ao link oficial desta vaga e criar um currículo adaptado com IA para triplicar as suas chances de entrevista!',
+    paidPlanRequiredPrompt: 'Ative um plano pago (Pro ou Executivo) para desbloquear o link oficial desta vaga e adaptar o seu CV com IA.'
   },
   en: {
     guide1: 'Filter or search your target role',
@@ -212,7 +216,8 @@ const APPLY_FLOW_COPY: Record<
     backToStep1Btn: 'Back to Step 1',
     appliedOnLabel: 'Applied on',
     closeBtn: 'Close',
-    authRequiredPrompt: 'Register for free to access the official job link and create an AI-tailored resume to maximize your interview chances!'
+    authRequiredPrompt: 'Register and activate a paid plan to access the official job link and create an AI-tailored resume to maximize your interview chances!',
+    paidPlanRequiredPrompt: 'Activate a paid plan (Pro or Executive) to unlock official job links and tailor your CV with AI.'
   },
   es: {
     guide1: 'Filtra o busca tu puesto ideal',
@@ -239,7 +244,8 @@ const APPLY_FLOW_COPY: Record<
     backToStep1Btn: 'Volver al Paso 1',
     appliedOnLabel: 'Postulado el',
     closeBtn: 'Cerrar',
-    authRequiredPrompt: '¡Regístrate gratis para acceder al enlace oficial de la vacante y crear un currículo adaptado con IA!'
+    authRequiredPrompt: '¡Regístrate y activa un plan de pago para acceder al enlace oficial de la vacante y crear un currículo adaptado con IA!',
+    paidPlanRequiredPrompt: 'Activa un plan de pago (Pro o Ejecutivo) para desbloquear los enlaces oficiales de las vacantes y adaptar tu CV con IA.'
   },
   fr: {
     guide1: 'Filtrez ou recherchez votre poste',
@@ -266,7 +272,8 @@ const APPLY_FLOW_COPY: Record<
     backToStep1Btn: 'Retour à l’étape 1',
     appliedOnLabel: 'Postulé le',
     closeBtn: 'Fermer',
-    authRequiredPrompt: 'Inscrivez-vous gratuitement pour accéder au lien officiel de l’offre et créer un CV adapté par l’IA !'
+    authRequiredPrompt: 'Inscrivez-vous et activez une offre payante pour accéder au lien officiel de l’offre et créer un CV adapté par l’IA !',
+    paidPlanRequiredPrompt: 'Activez une offre payante (Pro ou Executive) pour débloquer les liens officiels des offres et adapter votre CV avec l’IA.'
   },
   de: {
     guide1: 'Nach Wunschposition filtern',
@@ -293,7 +300,8 @@ const APPLY_FLOW_COPY: Record<
     backToStep1Btn: 'Zurück zu Schritt 1',
     appliedOnLabel: 'Beworben am',
     closeBtn: 'Schließen',
-    authRequiredPrompt: 'Registrieren Sie sich kostenlos, um auf den offiziellen Stellenlink zuzugreifen und einen KI-angepassten CV zu erstellen!'
+    authRequiredPrompt: 'Registrieren Sie sich und aktivieren Sie einen kostenpflichtigen Tarif, um den offiziellen Stellenlink freizuschalten!',
+    paidPlanRequiredPrompt: 'Aktivieren Sie einen kostenpflichtigen Tarif (Pro oder Executive), um offizielle Stellenlinks freizuschalten.'
   },
   it: {
     guide1: 'Filtra o cerca il ruolo target',
@@ -320,7 +328,8 @@ const APPLY_FLOW_COPY: Record<
     backToStep1Btn: 'Torna al Passo 1',
     appliedOnLabel: 'Candidatura del',
     closeBtn: 'Chiudi',
-    authRequiredPrompt: 'Registrati gratis per accedere al link ufficiale dell’offerta e creare un CV adattato con l’IA!'
+    authRequiredPrompt: 'Registrati e attiva un piano a pagamento per accedere al link ufficiale dell’offerta e creare un CV adattato con l’IA!',
+    paidPlanRequiredPrompt: 'Attiva un piano a pagamento (Pro o Executive) per sbloccare i link ufficiali delle offerte e adattare il tuo CV.'
   }
 };
 
@@ -346,6 +355,8 @@ const URL_ANALYZER_COPY: Record<
     adaptedToastMsg: string;
     errGeneric: string;
     errEmpty: string;
+    paidPlanRequiredMsg: string;
+    paidPlanUnlockCta: string;
   }
 > = {
   pt: {
@@ -367,7 +378,9 @@ const URL_ANALYZER_COPY: Record<
     adaptedToastTitle: 'CV adaptado com sucesso',
     adaptedToastMsg: 'Resumo, competências e destaques atualizados para esta vaga.',
     errGeneric: 'Não foi possível analisar a vaga agora.',
-    errEmpty: 'Cole o link da vaga ou o texto da descrição.'
+    errEmpty: 'Cole o link da vaga ou o texto da descrição.',
+    paidPlanRequiredMsg: 'A análise de vagas e adaptação de CV está disponível apenas no plano pago.',
+    paidPlanUnlockCta: 'Disponível apenas no plano pago · Ativar Plano'
   },
   en: {
     badge: 'Apply to jobs',
@@ -388,7 +401,9 @@ const URL_ANALYZER_COPY: Record<
     adaptedToastTitle: 'CV tailored successfully',
     adaptedToastMsg: 'Summary, skills, and bullet highlights updated for this job.',
     errGeneric: 'Could not analyze this job right now.',
-    errEmpty: 'Paste a job link or job description first.'
+    errEmpty: 'Paste a job link or job description first.',
+    paidPlanRequiredMsg: 'Job analysis and AI CV tailoring are available only on a paid plan.',
+    paidPlanUnlockCta: 'Paid plan required · Unlock now'
   },
   es: {
     badge: 'Aplicar a vacantes',
@@ -409,7 +424,9 @@ const URL_ANALYZER_COPY: Record<
     adaptedToastTitle: 'CV adaptado con éxito',
     adaptedToastMsg: 'Resumen, competencias y logros actualizados para esta oferta.',
     errGeneric: 'No se pudo analizar la vacante ahora.',
-    errEmpty: 'Pega el enlace o la descripción de la vacante.'
+    errEmpty: 'Pega el enlace o la descripción de la vacante.',
+    paidPlanRequiredMsg: 'El análisis de vacantes y adaptación de CV está disponible solo en planes de pago.',
+    paidPlanUnlockCta: 'Requiere plan de pago · Activar Plan'
   },
   fr: {
     badge: 'Postuler aux offres',
@@ -430,7 +447,9 @@ const URL_ANALYZER_COPY: Record<
     adaptedToastTitle: 'CV adapté avec succès',
     adaptedToastMsg: 'Profil, compétences et réalisations mis à jour pour cette offre.',
     errGeneric: 'Impossible d’analyser cette offre maintenant.',
-    errEmpty: 'Collez d’abord le lien ou le texte de l’offre.'
+    errEmpty: 'Collez d’abord le lien ou le texte de l’offre.',
+    paidPlanRequiredMsg: 'L’analyse d’offres et l’adaptation du CV sont réservées aux abonnés.',
+    paidPlanUnlockCta: 'Offre payante requise · Débloquer'
   },
   de: {
     badge: 'Auf Stellen bewerben',
@@ -451,7 +470,9 @@ const URL_ANALYZER_COPY: Record<
     adaptedToastTitle: 'Lebenslauf erfolgreich angepasst',
     adaptedToastMsg: 'Profil, Kompetenzen und Erfolge auf diese Stelle zugeschnitten.',
     errGeneric: 'Stelle konnte aktuell nicht analysiert werden.',
-    errEmpty: 'Bitte fügen Sie zuerst einen Link oder Text ein.'
+    errEmpty: 'Bitte fügen Sie zuerst einen Link oder Text ein.',
+    paidPlanRequiredMsg: 'Stellenanalyse & KI-Anpassung erfordern einen kostenpflichtigen Tarif.',
+    paidPlanUnlockCta: 'Bezahlter Tarif erforderlich · Freischalten'
   },
   it: {
     badge: 'Candidati alle offerte',
@@ -472,7 +493,9 @@ const URL_ANALYZER_COPY: Record<
     adaptedToastTitle: 'CV adattato con successo',
     adaptedToastMsg: 'Profilo, competenze ed esperienze aggiornati per questa offerta.',
     errGeneric: 'Impossibile analizzare l’offerta ora.',
-    errEmpty: 'Incolla prima un link o il testo dell’offerta.'
+    errEmpty: 'Incolla prima un link o il testo dell’offerta.',
+    paidPlanRequiredMsg: 'L’analisi delle offerte e l’adattamento del CV richiedono un piano a pagamento.',
+    paidPlanUnlockCta: 'Piano a pagamento richiesto · Attiva ora'
   }
 };
 
@@ -700,7 +723,8 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
   onOpenAuthModal,
   onOpenPricingModal,
   guideMode = 'guided',
-  isAuthenticated = true
+  isAuthenticated = false,
+  hasActivePlan = false
 }) => {
   const { siteLanguage } = useLanguage();
   const { showSuccess } = useToast();
@@ -708,24 +732,24 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
   const applyUi = APPLY_FLOW_COPY[siteLanguage] || APPLY_FLOW_COPY.en;
   const analyzerUi = URL_ANALYZER_COPY[siteLanguage] || URL_ANALYZER_COPY.en;
   const intlLocale = getIntlLocale(siteLanguage);
+  const hasPaidPlan = Boolean(isAuthenticated && hasActivePlan);
 
-  const handleApplyClick = (job: MatchedRadarJob) => {
+  const handleLockedJobClick = () => {
     if (!isAuthenticated) {
       if (onOpenAuthModal) {
         onOpenAuthModal(applyUi.authRequiredPrompt);
       }
       return;
     }
-    setQuickApplyJob(job);
-    setQuickApplyStep(appliedJobIds.has(job.id) ? 2 : 1);
+    if (onOpenPricingModal) {
+      onOpenPricingModal(applyUi.paidPlanRequiredPrompt);
+    }
   };
 
   const handleExternalLinkClick = (e: React.MouseEvent) => {
-    if (!isAuthenticated) {
+    if (!hasPaidPlan) {
       e.preventDefault();
-      if (onOpenAuthModal) {
-        onOpenAuthModal(applyUi.authRequiredPrompt);
-      }
+      handleLockedJobClick();
       return;
     }
   };
@@ -842,9 +866,8 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
       setIsLoading(true);
       setError(null);
       try {
-        const res = await fetch('/api/jobs/match', {
+        const res = await authorizedFetch('/api/jobs/match', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             cv,
             search: queryOverride !== undefined ? queryOverride : activeSearch,
@@ -867,13 +890,13 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
     [cv, activeSearch, workplaceFilter, sourceFilter, preferences, ui.errFetch]
   );
 
-  // Automatic debounced personalization whenever CV, filters, or user preferences change
+  // Automatic debounced personalization whenever CV, filters, preferences, or plan access change
   useEffect(() => {
     const timer = setTimeout(() => {
       void fetchMatches();
     }, 300);
     return () => clearTimeout(timer);
-  }, [profileSignature, prefsSignature, workplaceFilter, activeSearch, sourceFilter]);
+  }, [profileSignature, prefsSignature, workplaceFilter, activeSearch, sourceFilter, hasPaidPlan]);
 
   const toggleCountry = (id: string) => {
     const resolved = resolveCountryEntry(id)?.code || id;
@@ -985,7 +1008,7 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
         (job.sourcePortal === 'radar' || job.sourcePortal === 'linkedin' || !job.sourcePortal)
       ) {
         try {
-          const res = await fetch(`/api/jobs/detail?id=${encodeURIComponent(job.id)}`);
+          const res = await authorizedFetch(`/api/jobs/detail?id=${encodeURIComponent(job.id)}`);
           if (res.ok) {
             const detail = await res.json();
             if (detail?.description) {
@@ -1049,6 +1072,14 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
 
   const handleAnalyzeJobLink = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!hasPaidPlan) {
+      if (!isAuthenticated) {
+        onOpenAuthModal?.(applyUi.authRequiredPrompt);
+      } else {
+        onOpenPricingModal?.(analyzerUi.paidPlanRequiredMsg);
+      }
+      return;
+    }
     const cleanUrl = jobUrlInput.trim();
     const cleanText = pastedJobText.trim();
     if (!cleanUrl && cleanText.length < 20) {
@@ -1226,16 +1257,33 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
 
           <button
             type="submit"
-            disabled={isAnalyzingJob}
-            className="w-full min-h-[44px] px-4 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-bold transition-colors flex items-center justify-center gap-2 shadow-xs touch-manipulation"
+            disabled={!hasPaidPlan || isAnalyzingJob}
+            className={`w-full min-h-[44px] px-4 py-2.5 rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-2 shadow-xs touch-manipulation ${
+              !hasPaidPlan
+                ? 'bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-not-allowed'
+                : 'bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white'
+            }`}
           >
-            {isAnalyzingJob ? (
+            {!hasPaidPlan ? (
+              <Lock className="w-4 h-4 shrink-0" />
+            ) : isAnalyzingJob ? (
               <Loader2 className="w-4 h-4 animate-spin shrink-0" />
             ) : (
               <Wand2 className="w-4 h-4 shrink-0" />
             )}
             <span>{isAnalyzingJob ? analyzerUi.analyzingBtn : analyzerUi.analyzeBtn}</span>
           </button>
+
+          {!hasPaidPlan && (
+            <button
+              type="button"
+              onClick={handleLockedJobClick}
+              className="w-full py-2 px-3 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors"
+            >
+              <Lock className="w-3.5 h-3.5 shrink-0 text-amber-700" />
+              <span>{analyzerUi.paidPlanUnlockCta}</span>
+            </button>
+          )}
         </form>
 
         {urlAnalysisResult && (
@@ -1398,16 +1446,27 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
-                  <a
-                    href={getSafeExternalHttpUrl(item.applyUrl)}
-                    onClick={handleExternalLinkClick}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
-                  >
-                    <span>{applyUi.openPortalBtn}</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
+                  {hasPaidPlan ? (
+                    <a
+                      href={getSafeExternalHttpUrl(item.applyUrl)}
+                      onClick={handleExternalLinkClick}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
+                    >
+                      <span>{applyUi.openPortalBtn}</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleLockedJobClick}
+                      className="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
+                    >
+                      <Lock className="w-3 h-3" />
+                      <span>{applyUi.openPortalBtn}</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => handleRemoveApplied(item.id)}
@@ -1698,25 +1757,42 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
           </div>
           <div className="flex flex-wrap gap-1.5">
             {externalPortals
-              .filter((portal) => getSafeExternalHttpUrl(portal.url) !== '#')
-              .map((portal) => (
-              <a
-                key={portal.id}
-                href={getSafeExternalHttpUrl(portal.url)}
-                onClick={handleExternalLinkClick}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-2.5 py-1 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg text-xs font-medium text-slate-800 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
-              >
-                <span>{portal.name}</span>
-                {typeof portal.liveCount === 'number' && portal.liveCount > 0 && (
-                  <span className="text-[11px] text-slate-500 tabular-nums">
-                    ({portal.liveCount})
-                  </span>
-                )}
-                <ExternalLink className="w-3 h-3 text-slate-400" />
-              </a>
-            ))}
+              .filter((portal) => !hasPaidPlan || getSafeExternalHttpUrl(portal.url) !== '#')
+              .map((portal) =>
+                hasPaidPlan ? (
+                  <a
+                    key={portal.id}
+                    href={getSafeExternalHttpUrl(portal.url)}
+                    onClick={handleExternalLinkClick}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-2.5 py-1 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg text-xs font-medium text-slate-800 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <span>{portal.name}</span>
+                    {typeof portal.liveCount === 'number' && portal.liveCount > 0 && (
+                      <span className="text-[11px] text-slate-500 tabular-nums">
+                        ({portal.liveCount})
+                      </span>
+                    )}
+                    <ExternalLink className="w-3 h-3 text-slate-400" />
+                  </a>
+                ) : (
+                  <button
+                    key={portal.id}
+                    type="button"
+                    onClick={handleLockedJobClick}
+                    className="px-2.5 py-1 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <span>{portal.name}</span>
+                    {typeof portal.liveCount === 'number' && portal.liveCount > 0 && (
+                      <span className="text-[11px] text-slate-500 tabular-nums">
+                        ({portal.liveCount})
+                      </span>
+                    )}
+                    <Lock className="w-3 h-3 text-slate-400" />
+                  </button>
+                )
+              )}
           </div>
         </div>
       )}
@@ -1961,15 +2037,25 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
-                    <a
-                      href={getSafeExternalHttpUrl(job.applyUrl)}
-                      onClick={handleExternalLinkClick}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-sm font-bold text-slate-950 hover:text-blue-700 transition-colors leading-snug block"
-                    >
-                      {String(job.title || '')}
-                    </a>
+                    {hasPaidPlan ? (
+                      <a
+                        href={getSafeExternalHttpUrl(job.applyUrl)}
+                        onClick={handleExternalLinkClick}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-sm font-bold text-slate-950 hover:text-blue-700 transition-colors leading-snug block"
+                      >
+                        {String(job.title || '')}
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleLockedJobClick}
+                        className="text-left text-sm font-bold text-slate-950 hover:text-amber-700 transition-colors leading-snug block"
+                      >
+                        {String(job.title || '')}
+                      </button>
+                    )}
                     <p className="text-xs text-slate-600 mt-1">
                       <span className="font-semibold text-slate-800">{String(job.company || '')}</span>
                       {' · '}
@@ -2016,30 +2102,41 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                   <div className="flex items-center gap-2">
-                    <a
-                      href={getSafeExternalHttpUrl(job.applyUrl)}
-                      onClick={handleExternalLinkClick}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={`px-3.5 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
-                        appliedJobIds.has(job.id)
-                          ? 'bg-emerald-50 border border-emerald-300 text-emerald-800 hover:bg-emerald-100'
-                          : 'bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-2xs'
-                      }`}
-                    >
-                      {appliedJobIds.has(job.id) ? (
-                        <>
-                          <Check className="w-3.5 h-3.5" />
-                          <span>{applyUi.appliedBadge}</span>
-                        </>
-                      ) : (
-                        <>
-                          {guideMode === 'guided' && <Lightbulb className="w-3.5 h-3.5" />}
-                          <span>{applyUi.applyNowBtn}</span>
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </>
-                      )}
-                    </a>
+                    {hasPaidPlan ? (
+                      <a
+                        href={getSafeExternalHttpUrl(job.applyUrl)}
+                        onClick={handleExternalLinkClick}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={`px-3.5 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
+                          appliedJobIds.has(job.id)
+                            ? 'bg-emerald-50 border border-emerald-300 text-emerald-800 hover:bg-emerald-100'
+                            : 'bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-2xs'
+                        }`}
+                      >
+                        {appliedJobIds.has(job.id) ? (
+                          <>
+                            <Check className="w-3.5 h-3.5" />
+                            <span>{applyUi.appliedBadge}</span>
+                          </>
+                        ) : (
+                          <>
+                            {guideMode === 'guided' && <Lightbulb className="w-3.5 h-3.5" />}
+                            <span>{applyUi.applyNowBtn}</span>
+                            <ExternalLink className="w-3.5 h-3.5" />
+                          </>
+                        )}
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleLockedJobClick}
+                        className="px-3.5 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-2xs"
+                      >
+                        <Lock className="w-3.5 h-3.5" />
+                        <span>{applyUi.applyNowBtn}</span>
+                      </button>
+                    )}
                   </div>
 
                   <button
@@ -2175,15 +2272,26 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
                   </p>
 
                   <div className="space-y-2 pt-1">
-                    <a
-                      href={getSafeExternalHttpUrl(quickApplyJob.applyUrl)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-colors"
-                    >
-                      <span>{applyUi.openOfficialLinkBtn} ({quickApplyJob.sourceName})</span>
-                      <ExternalLink className="w-4 h-4 shrink-0" />
-                    </a>
+                    {hasPaidPlan ? (
+                      <a
+                        href={getSafeExternalHttpUrl(quickApplyJob.applyUrl)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-colors"
+                      >
+                        <span>{applyUi.openOfficialLinkBtn} ({quickApplyJob.sourceName})</span>
+                        <ExternalLink className="w-4 h-4 shrink-0" />
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleLockedJobClick}
+                        className="w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-colors"
+                      >
+                        <Lock className="w-4 h-4 shrink-0" />
+                        <span>{applyUi.openOfficialLinkBtn} ({quickApplyJob.sourceName})</span>
+                      </button>
+                    )}
 
                     <button
                       type="button"
