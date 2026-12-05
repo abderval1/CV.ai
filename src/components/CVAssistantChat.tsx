@@ -853,7 +853,7 @@ export const CVAssistantChat: React.FC<CVAssistantChatProps> = ({
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className="fixed bottom-[76px] lg:bottom-5 right-3 sm:right-5 z-40 group flex items-center gap-2.5 pl-3 pr-3.5 py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white shadow-xl border border-slate-700/80 dark:border-blue-400/40 transition-all hover:-translate-y-0.5 active:translate-y-0"
+          className="hidden lg:flex fixed bottom-[76px] lg:bottom-5 right-3 sm:right-5 z-40 group items-center gap-2.5 pl-3 pr-3.5 py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white shadow-xl border border-slate-700/80 dark:border-blue-400/40 transition-all hover:-translate-y-0.5 active:translate-y-0"
           aria-label={copy.launcherLabel}
           title={copy.title}
         >

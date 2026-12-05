@@ -2036,7 +2036,8 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
             isSupportChatOpen ||
             isAdminDashboardOpen ||
             isAuthModalOpen ||
-            isPricingModalOpen
+            isPricingModalOpen ||
+            mobileExportOpen
           }
         />
       )}
