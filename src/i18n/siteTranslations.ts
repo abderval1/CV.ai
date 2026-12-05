@@ -939,7 +939,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       createAccountBtn: 'Criar Conta',
       activateProBtn: 'Ativar Plano Pro',
       mobileEditorTab: 'Editar',
-      mobileViewA4Cv: 'Ver Folha',
+      mobileViewA4Cv: 'Ver CV',
       mobileViewA4Cover: 'Ver Carta',
       studioTabCv: 'Currículo',
       studioTabCover: 'Carta',
@@ -950,7 +950,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       bottomHome: 'Início',
       bottomEditor: 'Editar',
       bottomCover: 'Carta',
-      bottomViewA4: 'Ver Folha'
+      bottomViewA4: 'Ver CV'
     }
   },
   en: {
@@ -1522,8 +1522,8 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       createAccountBtn: 'Create Account',
       activateProBtn: 'Activate Pro Plan',
       mobileEditorTab: 'Editor & Tools',
-      mobileViewA4Cv: 'View A4 CV',
-      mobileViewA4Cover: 'View A4 Letter',
+      mobileViewA4Cv: 'View Resume',
+      mobileViewA4Cover: 'View Letter',
       studioTabCv: 'Resume',
       studioTabCover: 'Letter',
       studioTabAts: 'ATS Radar',
@@ -1533,7 +1533,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       bottomHome: 'Home',
       bottomEditor: 'Editor',
       bottomCover: 'Letter',
-      bottomViewA4: 'View A4'
+      bottomViewA4: 'View Resume'
     }
   },
   es: {
@@ -2100,8 +2100,8 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       createAccountBtn: 'Crear Cuenta',
       activateProBtn: 'Activar Plan Pro',
       mobileEditorTab: 'Editor y Panel',
-      mobileViewA4Cv: 'Ver CV A4',
-      mobileViewA4Cover: 'Ver Carta A4',
+      mobileViewA4Cv: 'Ver CV',
+      mobileViewA4Cover: 'Ver Carta',
       studioTabCv: 'Currículum',
       studioTabCover: 'Carta',
       studioTabAts: 'Radar ATS',
@@ -2111,7 +2111,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       bottomHome: 'Inicio',
       bottomEditor: 'Editor',
       bottomCover: 'Carta',
-      bottomViewA4: 'Ver A4'
+      bottomViewA4: 'Ver CV'
     }
   },
   fr: {
@@ -2678,8 +2678,8 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       createAccountBtn: 'Créer un Compte',
       activateProBtn: 'Activer Forfait Pro',
       mobileEditorTab: 'Éditeur & Outils',
-      mobileViewA4Cv: 'Voir CV A4',
-      mobileViewA4Cover: 'Voir Lettre A4',
+      mobileViewA4Cv: 'Voir CV',
+      mobileViewA4Cover: 'Voir Lettre',
       studioTabCv: 'CV',
       studioTabCover: 'Lettre',
       studioTabAts: 'Radar ATS',
@@ -2689,7 +2689,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       bottomHome: 'Accueil',
       bottomEditor: 'Éditeur',
       bottomCover: 'Lettre',
-      bottomViewA4: 'Voir A4'
+      bottomViewA4: 'Voir CV'
     }
   },
   de: {
@@ -3256,7 +3256,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       createAccountBtn: 'Konto erstellen',
       activateProBtn: 'Pro aktivieren',
       mobileEditorTab: 'Editor & Tools',
-      mobileViewA4Cv: 'A4-CV ansehen',
+      mobileViewA4Cv: 'CV ansehen',
       mobileViewA4Cover: 'Brief ansehen',
       studioTabCv: 'Lebenslauf',
       studioTabCover: 'Anschreiben',
@@ -3267,7 +3267,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       bottomHome: 'Start',
       bottomEditor: 'Editor',
       bottomCover: 'Brief',
-      bottomViewA4: 'A4-Ansicht'
+      bottomViewA4: 'CV ansehen'
     }
   },
   it: {
@@ -3834,18 +3834,18 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       createAccountBtn: 'Crea Account',
       activateProBtn: 'Attiva Piano Pro',
       mobileEditorTab: 'Editor & Strumenti',
-      mobileViewA4Cv: 'Vedi CV A4',
-      mobileViewA4Cover: 'Vedi Lettera A4',
+      mobileViewA4Cv: 'Vedi CV',
+      mobileViewA4Cover: 'Vedi Lettera',
       studioTabCv: 'Curriculum',
       studioTabCover: 'Lettera',
       studioTabAts: 'Radar ATS',
       studioTabJobs: 'Offerte',
       studioTabAi: 'Ottimizza IA',
-      studioTabImport: 'Importa',
+      studioTabImport: 'Import',
       bottomHome: 'Home',
       bottomEditor: 'Editor',
       bottomCover: 'Lettera',
-      bottomViewA4: 'Vedi A4'
+      bottomViewA4: 'Vedi CV'
     }
   }
 };

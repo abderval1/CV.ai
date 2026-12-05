@@ -2444,41 +2444,19 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                     </button>
                   </div>
 
-                  {/* 1. CARD PAYMENT CONTAINER */}
+                  {/* 1. CARD PAYMENT CONTAINER (External Hosted Checkout / Payment Links) */}
                   {(paymentMethod === 'stripe' || paymentMethod === 'card') && (
                     <div className="mt-3 p-4 sm:p-5 bg-white border border-slate-200 rounded-2xl shadow-xs space-y-4">
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                      <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
                         <div className="flex items-center gap-2">
                           <Lock className="w-4 h-4 text-emerald-600" />
                           <span className="text-xs font-bold text-slate-900">
                             {ui.cardSecurityTitle}
                           </span>
                         </div>
-
-                        <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg text-[10px] font-bold">
-                          <button
-                            type="button"
-                            onClick={() => setCardFlowMode('checkout')}
-                            className={`px-2.5 py-1 rounded-md transition-colors ${
-                              cardFlowMode === 'checkout'
-                                ? 'bg-white text-slate-900 shadow-2xs'
-                                : 'text-slate-500 hover:text-slate-800'
-                            }`}
-                          >
-                            {ui.cardModeCheckout}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setCardFlowMode('embedded')}
-                            className={`px-2.5 py-1 rounded-md transition-colors ${
-                              cardFlowMode === 'embedded'
-                                ? 'bg-white text-slate-900 shadow-2xs'
-                                : 'text-slate-500 hover:text-slate-800'
-                            }`}
-                          >
-                            {ui.cardModeEmbedded}
-                          </button>
-                        </div>
+                        <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold uppercase">
+                          Ativação Automática (Página Externa Stripe)
+                        </span>
                       </div>
 
                       {appliedDiscount >= 100 ? (
@@ -2488,75 +2466,6 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                             {ui.coupon100Notice}
                           </span>
                         </div>
-                      ) : cardFlowMode === 'embedded' ? (
-                        <div className="space-y-3">
-                          <div className="space-y-1">
-                            <label className="text-[11px] font-bold text-slate-700">{ui.cardholderLabel}</label>
-                            <input
-                              type="text"
-                              value={cardholderName}
-                              onChange={(e) => {
-                                setCardholderName(e.target.value);
-                                setCardError(null);
-                              }}
-                              placeholder={ui.cardholderPlaceholder}
-                              className="w-full min-h-[40px] px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-slate-900 focus:bg-white"
-                            />
-                          </div>
-
-                          <div className="space-y-1">
-                            <label className="text-[11px] font-bold text-slate-700 flex items-center justify-between">
-                              <span>{ui.cardDetailsLabel}</span>
-                              <span className="text-[10px] text-emerald-700 font-semibold flex items-center gap-1">
-                                <Lock className="w-3 h-3" /> {ui.cardTokenBadge}
-                              </span>
-                            </label>
-                            <div className="px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus-within:ring-2 focus-within:ring-slate-900 focus-within:bg-white transition-colors min-h-[42px]">
-                              <div ref={cardMountRef} />
-                              {!isCardElementReady && (
-                                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
-                                  <span>
-                                    {gatewayConfig && !gatewayConfig.cardEnabled
-                                      ? ui.cardUnavailable
-                                      : cardLoadFailed
-                                      ? 'Não foi possível carregar o formulário embutido aqui.'
-                                      : ui.cardLoading}
-                                  </span>
-                                  {(cardLoadFailed || (gatewayConfig && !gatewayConfig.cardEnabled)) && (
-                                    <button
-                                      type="button"
-                                      onClick={() => setCardFlowMode('checkout')}
-                                      className="font-bold text-slate-900 underline hover:text-slate-700"
-                                    >
-                                      Abrir Página Segura Stripe
-                                    </button>
-                                  )}
-                                </div>
-                              )}
-                            </div>
-                          </div>
-
-                          {cardError && (
-                            <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-xl flex items-center gap-2 text-rose-700 text-xs">
-                              <AlertCircle className="w-4 h-4 shrink-0" />
-                              <span>{cardError}</span>
-                            </div>
-                          )}
-
-                          <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-[11px] text-slate-800 space-y-1">
-                            <div className="flex items-center gap-1.5 font-bold text-slate-900">
-                              <RefreshCw className="w-3.5 h-3.5 text-slate-700" />
-                              <span>{ui.autoRenewPrefix}{localizedCycle.label})</span>
-                            </div>
-                            <p className="text-slate-600 leading-relaxed">
-                              {ui.autoRenewBodyPrefix}
-                              <strong className="text-slate-900">
-                                {currency === 'BRL' ? `R$ ${priceBRL.toFixed(2)} BRL` : `$${finalPriceUSD} USD`}
-                              </strong>
-                              {ui.autoRenewBodyMiddle}{cycleMeta.durationDays}{ui.autoRenewBodySuffix}
-                            </p>
-                          </div>
-                        </div>
                       ) : hostedCheckoutPending ? (
                         <div className="p-4 bg-emerald-50/70 rounded-xl border border-emerald-200 text-center space-y-3">
                           <ExternalLink className="w-7 h-7 text-emerald-700 mx-auto" />
@@ -2565,7 +2474,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                               Checkout Seguro Pronto
                             </h4>
                             <p className="text-[11px] text-slate-600 max-w-md mx-auto">
-                              Clique abaixo para concluir o pagamento em uma nova aba protegida. Assim que confirmar, o seu plano será ativado automaticamente aqui.
+                              Clique abaixo para concluir o pagamento em uma nova aba protegida na Stripe. Assim que confirmar, o seu plano será ativado automaticamente.
                             </p>
                           </div>
                           <div className="flex flex-wrap items-center justify-center gap-2">
@@ -2598,13 +2507,6 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                               <span>Verificar pagamento agora</span>
                             </button>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => setHostedCheckoutPending(null)}
-                            className="text-[11px] font-medium text-slate-500 hover:text-slate-800 underline"
-                          >
-                            Gerar novo link ou voltar para cartão no modal
-                          </button>
                         </div>
                       ) : (
                         <div className="space-y-3">
@@ -2634,7 +2536,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                                     Atalho: Payment Link Direto Stripe
                                   </span>
                                   <span className="text-[10.5px] text-indigo-900/80 block">
-                                    Link compartilhável oficial da Stripe — pague na hora ou escaneie o QR Code no telemóvel.
+                                    Link compartilhável oficial da Stripe — pague na página externa segura.
                                   </span>
                                 </div>
                                 <div className="flex flex-wrap items-center gap-1.5 shrink-0">
@@ -2666,7 +2568,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                                     className="w-28 h-28 rounded-lg border border-indigo-200 bg-white p-1"
                                   />
                                   <p className="text-[11px] text-indigo-900 leading-relaxed text-center sm:text-left">
-                                    Aponte a câmara do seu telemóvel para abrir a página hospedada pela Stripe com Apple Pay, Google Pay ou cartão salvo.
+                                    Aponte a câmara do seu telemóvel para abrir a página hospedada pela Stripe.
                                   </p>
                                 </div>
                               )}
@@ -2683,37 +2585,42 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                       onPaste={handlePastePixReceipt}
                       className="mt-3 p-4 sm:p-5 bg-white border border-amber-200 rounded-2xl shadow-xs space-y-4 animate-in fade-in duration-200"
                     >
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-amber-100 pb-3">
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700 shadow-2xs shrink-0">
-                            <Landmark className="w-5 h-5" />
-                          </div>
-                          <div>
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="text-xs font-bold text-slate-900">
-                                1. Transferência por Multicaixa Express ou IBAN
+                      {(() => {
+                        const priceAOA = Math.round(finalPriceUSD * 920);
+                        return (
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-amber-100 pb-3">
+                            <div className="flex items-center gap-2.5">
+                              <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700 shadow-2xs shrink-0">
+                                <Landmark className="w-5 h-5" />
+                              </div>
+                              <div>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="text-xs font-bold text-slate-900">
+                                    1. Transferência por Multicaixa Express ou IBAN
+                                  </span>
+                                  <span className="text-[9px] font-bold bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded font-mono uppercase">
+                                    Ativação Manual
+                                  </span>
+                                </div>
+                                <span className="text-[11px] text-slate-500 block">
+                                  Faça a transferência para o IBAN abaixo e envie o comprovativo (PDF ou foto com menos de 2 MB) no Suporte.
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="bg-amber-50/80 px-3 py-1.5 rounded-xl border border-amber-200 text-left sm:text-right self-start sm:self-auto shrink-0">
+                              <span className="text-[10px] text-amber-800 font-bold block uppercase tracking-wider">
+                                Valor a Pagar
                               </span>
-                              <span className="text-[9px] font-bold bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded font-mono uppercase">
-                                Ativação Manual
+                              <span className="text-sm font-black text-slate-950 font-mono tabular-nums">
+                                Kz {priceAOA.toLocaleString('pt-AO')}
                               </span>
                             </div>
-                            <span className="text-[11px] text-slate-500 block">
-                              Faça a transferência para o IBAN abaixo e envie o comprovativo (PDF ou foto com menos de 2 MB) no Suporte.
-                            </span>
                           </div>
-                        </div>
+                        );
+                      })()}
 
-                        <div className="bg-amber-50/80 px-3 py-1.5 rounded-xl border border-amber-200 text-left sm:text-right self-start sm:self-auto shrink-0">
-                          <span className="text-[10px] text-amber-800 font-bold block uppercase tracking-wider">
-                            Valor do Plano
-                          </span>
-                          <span className="text-sm font-black text-slate-950 font-mono tabular-nums">
-                            {currency === 'BRL' ? `R$ ${priceBRL.toFixed(2)} BRL` : `$${finalPriceUSD} USD`}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Official IBAN & Beneficiary Box */}
+                      {/* Official IBAN & Beneficiary Box (Without Reference) */}
                       <div className="p-4 rounded-2xl bg-slate-900 text-white space-y-3">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                           <div>
@@ -2738,22 +2645,16 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                           </button>
                         </div>
 
-                        <div className="pt-2.5 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
-                          <div>
-                            <span className="text-[10px] text-slate-400 uppercase block">Titular / Beneficiário</span>
-                            <strong className="text-sm text-white">{effectiveIbanBeneficiary}</strong>
-                          </div>
-                          <div className="text-right">
-                            <span className="text-[10px] text-slate-400 uppercase block">Referência sugerida</span>
-                            <span className="font-mono font-bold text-amber-300">{pixRefCode}</span>
-                          </div>
+                        <div className="pt-2.5 border-t border-slate-800 text-xs">
+                          <span className="text-[10px] text-slate-400 uppercase block">Titular / Beneficiário</span>
+                          <strong className="text-sm text-white">{effectiveIbanBeneficiary}</strong>
                         </div>
                       </div>
 
                       <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-950 flex items-start gap-2">
                         <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
                         <span>
-                          <strong>Importante:</strong> Apenas o pagamento com <strong>Cartão (Link da Stripe)</strong> ativa automaticamente. No Multicaixa Express / IBAN, envie o comprovativo no Suporte (PDF ou foto com menos de 2 MB) para conferência e ativação pelo Administrador.
+                          <strong>Importante:</strong> Apenas o pagamento com <strong>Cartão (Link da Stripe)</strong> ativa automaticamente. No Multicaixa Express / IBAN, envie o comprovativo no Suporte (PDF ou foto com menos de 2 MB) para conferência e ativação pelo Administrador. Tempo de ativação varia de 24 a 48h.
                         </span>
                       </div>
 
@@ -2778,51 +2679,23 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                           <div className="space-y-0.5">
                             <label className="text-[10.5px] font-bold text-slate-700 flex items-center gap-1">
                               <Mail className="w-3 h-3 text-slate-500" />
-                              <span>E-mail cadastrado no site *</span>
+                              <span>E-mail da conta (fixo)</span>
                             </label>
                             <input
                               type="email"
-                              required
-                              value={pixAccountEmail}
-                              onChange={(e) => {
-                                setPixAccountEmail(e.target.value);
-                                setPixError(null);
-                              }}
-                              placeholder="seu@email.com"
-                              className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-medium text-slate-800"
+                              readOnly
+                              value={pixAccountEmail || user?.email || ''}
+                              className="w-full px-2.5 py-1.5 bg-slate-100 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 cursor-not-allowed"
                             />
                           </div>
 
                           <div className="space-y-0.5">
                             <label className="text-[10.5px] font-bold text-slate-700">
-                              Plano escolhido *
+                              Plano escolhido (fixo)
                             </label>
-                            <div className="grid grid-cols-2 gap-1.5">
-                              <select
-                                value={selectedPlan === 'executive' ? 'executive' : 'pro'}
-                                onChange={(e) => {
-                                  setSelectedPlan(e.target.value as SubscriptionPlan);
-                                  setPixError(null);
-                                }}
-                                className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-800"
-                              >
-                                <option value="pro">{shortPlanNames.pro}</option>
-                                <option value="executive">{shortPlanNames.executive}</option>
-                              </select>
-                              <select
-                                value={billingCycle}
-                                onChange={(e) => {
-                                  setBillingCycle(e.target.value as BillingCycle);
-                                  setPixError(null);
-                                }}
-                                className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-700"
-                              >
-                                {BILLING_CYCLES.map((cy) => (
-                                  <option key={cy} value={cy}>
-                                    {formatCycleLabel(cy, siteLanguage)}
-                                  </option>
-                                ))}
-                              </select>
+                            <div className="px-3 py-1.5 bg-slate-100 border border-slate-200 rounded-lg text-xs font-bold text-slate-900 flex items-center justify-between">
+                              <span>{selectedPlan === 'executive' ? shortPlanNames.executive : shortPlanNames.pro}</span>
+                              <span className="font-semibold text-slate-600">({formatCycleLabel(billingCycle, siteLanguage)})</span>
                             </div>
                           </div>
 
@@ -3172,51 +3045,23 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                             <div className="space-y-0.5">
                               <label className="text-[10.5px] font-bold text-slate-700 flex items-center gap-1">
                                 <Mail className="w-3 h-3 text-slate-500" />
-                                <span>E-mail cadastrado no site *</span>
+                                <span>E-mail da conta (fixo)</span>
                               </label>
                               <input
                                 type="email"
-                                required
-                                value={pixAccountEmail}
-                                onChange={(e) => {
-                                  setPixAccountEmail(e.target.value);
-                                  setPixError(null);
-                                }}
-                                placeholder="seu@email.com"
-                                className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-medium text-slate-800"
+                                readOnly
+                                value={pixAccountEmail || user?.email || ''}
+                                className="w-full px-2.5 py-1.5 bg-slate-100 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 cursor-not-allowed"
                               />
                             </div>
 
                             <div className="space-y-0.5">
                               <label className="text-[10.5px] font-bold text-slate-700">
-                                Plano escolhido *
+                                Plano escolhido (fixo)
                               </label>
-                              <div className="grid grid-cols-2 gap-1.5">
-                                <select
-                                  value={selectedPlan === 'executive' ? 'executive' : 'pro'}
-                                  onChange={(e) => {
-                                    setSelectedPlan(e.target.value as SubscriptionPlan);
-                                    setPixError(null);
-                                  }}
-                                  className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-800"
-                                >
-                                  <option value="pro">{shortPlanNames.pro}</option>
-                                  <option value="executive">{shortPlanNames.executive}</option>
-                                </select>
-                                <select
-                                  value={billingCycle}
-                                  onChange={(e) => {
-                                    setBillingCycle(e.target.value as BillingCycle);
-                                    setPixError(null);
-                                  }}
-                                  className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-700"
-                                >
-                                  {BILLING_CYCLES.map((cy) => (
-                                    <option key={cy} value={cy}>
-                                      {formatCycleLabel(cy, siteLanguage)}
-                                    </option>
-                                  ))}
-                                </select>
+                              <div className="px-3 py-1.5 bg-slate-100 border border-slate-200 rounded-lg text-xs font-bold text-slate-900 flex items-center justify-between">
+                                <span>{selectedPlan === 'executive' ? shortPlanNames.executive : shortPlanNames.pro}</span>
+                                <span className="font-semibold text-slate-600">({formatCycleLabel(billingCycle, siteLanguage)})</span>
                               </div>
                             </div>
 

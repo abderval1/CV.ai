@@ -1623,6 +1623,7 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
                     onOpenAuthModal={(prompt) => handleOpenAuth(prompt)}
                     onOpenPricingModal={(msg) => handleOpenPricingModal(msg)}
                     guideMode={studioMode}
+                    isAuthenticated={isAuthenticated}
                   />
                 )}
 

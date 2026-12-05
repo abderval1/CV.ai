@@ -373,7 +373,7 @@ export const Header: React.FC<HeaderProps> = ({
           className="text-sm sm:text-base font-bold tracking-tight text-slate-900 dark:text-white hover:text-slate-700 transition-colors flex items-center gap-1.5 sm:gap-2 min-w-0 shrink touch-manipulation"
         >
           <span className="w-7 h-7 rounded-md bg-blue-600 text-white flex items-center justify-center font-bold text-[11px] tracking-tight shrink-0 shadow-xs">
-            CE
+            R2J
           </span>
           <span className="truncate max-w-[68px] min-[420px]:max-w-[125px] sm:max-w-[165px] xl:max-w-none">{siteText.brandName}</span>
         </a>

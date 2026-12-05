@@ -98,6 +98,7 @@ interface JobMatchesPanelProps {
   onOpenAuthModal?: (prompt?: string) => void;
   onOpenPricingModal?: (prompt?: string) => void;
   guideMode?: StudioCreationMode;
+  isAuthenticated?: boolean;
 }
 
 interface UrlJobAnalysisResult {
@@ -156,6 +157,7 @@ const APPLY_FLOW_COPY: Record<
     backToStep1Btn: string;
     appliedOnLabel: string;
     closeBtn: string;
+    authRequiredPrompt: string;
   }
 > = {
   pt: {
@@ -182,7 +184,8 @@ const APPLY_FLOW_COPY: Record<
     alreadyAppliedBtn: 'Guardado em Minhas Candidaturas',
     backToStep1Btn: 'Voltar ao Passo 1',
     appliedOnLabel: 'Candidatura registada em',
-    closeBtn: 'Fechar'
+    closeBtn: 'Fechar',
+    authRequiredPrompt: 'Registe-se gratuitamente para aceder ao link oficial desta vaga e criar um currículo adaptado com IA para triplicar as suas chances de entrevista!'
   },
   en: {
     guide1: 'Filter or search your target role',
@@ -208,7 +211,8 @@ const APPLY_FLOW_COPY: Record<
     alreadyAppliedBtn: 'Saved in My Applications',
     backToStep1Btn: 'Back to Step 1',
     appliedOnLabel: 'Applied on',
-    closeBtn: 'Close'
+    closeBtn: 'Close',
+    authRequiredPrompt: 'Register for free to access the official job link and create an AI-tailored resume to maximize your interview chances!'
   },
   es: {
     guide1: 'Filtra o busca tu puesto ideal',
@@ -234,7 +238,8 @@ const APPLY_FLOW_COPY: Record<
     alreadyAppliedBtn: 'Guardado en Mis Postulaciones',
     backToStep1Btn: 'Volver al Paso 1',
     appliedOnLabel: 'Postulado el',
-    closeBtn: 'Cerrar'
+    closeBtn: 'Cerrar',
+    authRequiredPrompt: '¡Regístrate gratis para acceder al enlace oficial de la vacante y crear un currículo adaptado con IA!'
   },
   fr: {
     guide1: 'Filtrez ou recherchez votre poste',
@@ -260,7 +265,8 @@ const APPLY_FLOW_COPY: Record<
     alreadyAppliedBtn: 'Enregistré dans Mes Candidatures',
     backToStep1Btn: 'Retour à l’étape 1',
     appliedOnLabel: 'Postulé le',
-    closeBtn: 'Fermer'
+    closeBtn: 'Fermer',
+    authRequiredPrompt: 'Inscrivez-vous gratuitement pour accéder au lien officiel de l’offre et créer un CV adapté par l’IA !'
   },
   de: {
     guide1: 'Nach Wunschposition filtern',
@@ -286,7 +292,8 @@ const APPLY_FLOW_COPY: Record<
     alreadyAppliedBtn: 'In Bewerbungen gespeichert',
     backToStep1Btn: 'Zurück zu Schritt 1',
     appliedOnLabel: 'Beworben am',
-    closeBtn: 'Schließen'
+    closeBtn: 'Schließen',
+    authRequiredPrompt: 'Registrieren Sie sich kostenlos, um auf den offiziellen Stellenlink zuzugreifen und einen KI-angepassten CV zu erstellen!'
   },
   it: {
     guide1: 'Filtra o cerca il ruolo target',
@@ -312,7 +319,8 @@ const APPLY_FLOW_COPY: Record<
     alreadyAppliedBtn: 'Salvato in Candidature',
     backToStep1Btn: 'Torna al Passo 1',
     appliedOnLabel: 'Candidatura del',
-    closeBtn: 'Chiudi'
+    closeBtn: 'Chiudi',
+    authRequiredPrompt: 'Registrati gratis per accedere al link ufficiale dell’offerta e creare un CV adattato con l’IA!'
   }
 };
 
@@ -691,7 +699,8 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
   onSetJobDescription,
   onOpenAuthModal,
   onOpenPricingModal,
-  guideMode = 'guided'
+  guideMode = 'guided',
+  isAuthenticated = true
 }) => {
   const { siteLanguage } = useLanguage();
   const { showSuccess } = useToast();
@@ -699,6 +708,27 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
   const applyUi = APPLY_FLOW_COPY[siteLanguage] || APPLY_FLOW_COPY.en;
   const analyzerUi = URL_ANALYZER_COPY[siteLanguage] || URL_ANALYZER_COPY.en;
   const intlLocale = getIntlLocale(siteLanguage);
+
+  const handleApplyClick = (job: MatchedRadarJob) => {
+    if (!isAuthenticated) {
+      if (onOpenAuthModal) {
+        onOpenAuthModal(applyUi.authRequiredPrompt);
+      }
+      return;
+    }
+    setQuickApplyJob(job);
+    setQuickApplyStep(appliedJobIds.has(job.id) ? 2 : 1);
+  };
+
+  const handleExternalLinkClick = (e: React.MouseEvent) => {
+    if (!isAuthenticated) {
+      e.preventDefault();
+      if (onOpenAuthModal) {
+        onOpenAuthModal(applyUi.authRequiredPrompt);
+      }
+      return;
+    }
+  };
   const [data, setData] = useState<JobMatchResponse | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -1370,6 +1400,7 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
                 <div className="flex items-center gap-2 shrink-0">
                   <a
                     href={getSafeExternalHttpUrl(item.applyUrl)}
+                    onClick={handleExternalLinkClick}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
@@ -1672,6 +1703,7 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
               <a
                 key={portal.id}
                 href={getSafeExternalHttpUrl(portal.url)}
+                onClick={handleExternalLinkClick}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="px-2.5 py-1 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg text-xs font-medium text-slate-800 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
@@ -1931,6 +1963,7 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
                   <div className="min-w-0 flex-1">
                     <a
                       href={getSafeExternalHttpUrl(job.applyUrl)}
+                      onClick={handleExternalLinkClick}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-sm font-bold text-slate-950 hover:text-blue-700 transition-colors leading-snug block"
@@ -1983,12 +2016,11 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                   <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setQuickApplyJob(job);
-                        setQuickApplyStep(appliedJobIds.has(job.id) ? 2 : 1);
-                      }}
+                    <a
+                      href={getSafeExternalHttpUrl(job.applyUrl)}
+                      onClick={handleExternalLinkClick}
+                      target="_blank"
+                      rel="noopener noreferrer"
                       className={`px-3.5 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
                         appliedJobIds.has(job.id)
                           ? 'bg-emerald-50 border border-emerald-300 text-emerald-800 hover:bg-emerald-100'
@@ -2004,19 +2036,9 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
                         <>
                           {guideMode === 'guided' && <Lightbulb className="w-3.5 h-3.5" />}
                           <span>{applyUi.applyNowBtn}</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
+                          <ExternalLink className="w-3.5 h-3.5" />
                         </>
                       )}
-                    </button>
-
-                    <a
-                      href={getSafeExternalHttpUrl(job.applyUrl)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-2.5 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-lg text-xs font-medium inline-flex items-center gap-1 transition-colors whitespace-nowrap shrink-0"
-                    >
-                      <span>{applyUi.openPortalBtn}</span>
-                      <ExternalLink className="w-3 h-3" />
                     </a>
                   </div>
 
