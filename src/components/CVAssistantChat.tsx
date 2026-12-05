@@ -11,7 +11,9 @@ import {
   Briefcase,
   ArrowUpRight,
   AlertCircle,
-  MessageSquarePlus
+  MessageSquarePlus,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
 import { CVData, Competency, Education, Experience, LanguageItem } from '../types/cv';
 import { useLanguage, SiteLanguageCode } from '../context/LanguageContext';
@@ -78,12 +80,15 @@ interface CVAssistantChatProps {
 }
 
 const SESSION_STORAGE_KEY = 'resume2job_cv_assistant_v1';
+const DOCK_STORAGE_KEY = 'resume2job_cv_assistant_docked_v1';
 
 const COPY: Record<
   SiteLanguageCode,
   {
     launcherLabel: string;
     launcherSub: string;
+    pullFromEdgeLabel: string;
+    pushToEdgeLabel: string;
     title: string;
     subtitle: string;
     autoApplyLabel: string;
@@ -113,6 +118,8 @@ const COPY: Record<
   pt: {
     launcherLabel: 'Assistente CV',
     launcherSub: 'Chat opcional · IA',
+    pullFromEdgeLabel: 'Puxar Assistente CV',
+    pushToEdgeLabel: 'Recolher para o canto',
     title: 'Assistente de Carreira & CV',
     subtitle: 'Opcional · Fale sobre a vaga e otimize o currículo',
     autoApplyLabel: 'Auto-aplicar',
@@ -169,6 +176,8 @@ const COPY: Record<
   en: {
     launcherLabel: 'CV Assistant',
     launcherSub: 'Optional AI chat',
+    pullFromEdgeLabel: 'Pull out CV Assistant',
+    pushToEdgeLabel: 'Tuck to edge',
     title: 'Career & CV Assistant',
     subtitle: 'Optional · Discuss your target role & update CV',
     autoApplyLabel: 'Auto-apply',
@@ -225,6 +234,8 @@ const COPY: Record<
   es: {
     launcherLabel: 'Asistente CV',
     launcherSub: 'Chat opcional · IA',
+    pullFromEdgeLabel: 'Sacar Asistente CV',
+    pushToEdgeLabel: 'Recoger al borde',
     title: 'Asistente de Carrera y CV',
     subtitle: 'Opcional · Habla sobre la vacante y optimiza tu CV',
     autoApplyLabel: 'Auto-aplicar',
@@ -281,6 +292,8 @@ const COPY: Record<
   fr: {
     launcherLabel: 'Assistant CV',
     launcherSub: 'Chat optionnel · IA',
+    pullFromEdgeLabel: 'Tirer l’Assistant CV',
+    pushToEdgeLabel: 'Replier au bord',
     title: 'Assistant Carrière & CV',
     subtitle: 'Optionnel · Décrivez le poste et optimisez le CV',
     autoApplyLabel: 'Auto-appliquer',
@@ -337,6 +350,8 @@ const COPY: Record<
   de: {
     launcherLabel: 'CV-Assistent',
     launcherSub: 'Optionaler KI-Chat',
+    pullFromEdgeLabel: 'CV-Assistent vorziehen',
+    pushToEdgeLabel: 'An den Rand schieben',
     title: 'Karriere- & CV-Assistent',
     subtitle: 'Optional · Zielstelle besprechen & CV anpassen',
     autoApplyLabel: 'Auto-Anwenden',
@@ -393,6 +408,8 @@ const COPY: Record<
   it: {
     launcherLabel: 'Assistente CV',
     launcherSub: 'Chat opzionale · IA',
+    pullFromEdgeLabel: 'Estrai Assistente CV',
+    pushToEdgeLabel: 'Spingi sul bordo',
     title: 'Assistente Carriera & CV',
     subtitle: 'Opzionale · Parla dell’offerta e aggiorna il CV',
     autoApplyLabel: 'Auto-applica',
@@ -628,6 +645,18 @@ export const CVAssistantChat: React.FC<CVAssistantChatProps> = ({
   const copy = COPY[siteLanguage] || COPY.pt;
 
   const [isOpen, setIsOpen] = useState<boolean>(false);
+  const [isEdgeDocked, setIsEdgeDocked] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem(DOCK_STORAGE_KEY);
+      if (saved === '1') return true;
+      if (saved === '0') return false;
+    } catch {
+      // ignore storage errors
+    }
+    return typeof window !== 'undefined' ? window.innerWidth < 1024 : false;
+  });
+  const [dragOffsetX, setDragOffsetX] = useState<number>(0);
+  const [isDraggingLauncher, setIsDraggingLauncher] = useState<boolean>(false);
   const [autoApply, setAutoApply] = useState<boolean>(true);
   const [draft, setDraft] = useState<string>('');
   const [isSending, setIsSending] = useState<boolean>(false);
@@ -649,6 +678,73 @@ export const CVAssistantChat: React.FC<CVAssistantChatProps> = ({
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const suppressClickUntilRef = useRef<number>(0);
+
+  const updateEdgeDocked = (docked: boolean) => {
+    setIsEdgeDocked(docked);
+    try {
+      localStorage.setItem(DOCK_STORAGE_KEY, docked ? '1' : '0');
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const handleLauncherPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    const startX = e.clientX;
+    const startY = e.clientY;
+    let draggingHoriz = false;
+    let currentDx = 0;
+
+    const onMove = (ev: PointerEvent) => {
+      const dx = ev.clientX - startX;
+      const dy = ev.clientY - startY;
+      if (!draggingHoriz) {
+        if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) {
+          draggingHoriz = true;
+          setIsDraggingLauncher(true);
+        } else if (Math.abs(dy) > 12) {
+          cleanup();
+          return;
+        }
+      }
+      if (draggingHoriz) {
+        currentDx = isEdgeDocked
+          ? Math.max(-135, Math.min(0, dx))
+          : Math.max(0, Math.min(135, dx));
+        setDragOffsetX(currentDx);
+      }
+    };
+
+    const cleanup = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onEnd);
+      window.removeEventListener('pointercancel', onEnd);
+      setIsDraggingLauncher(false);
+      setDragOffsetX(0);
+    };
+
+    const onEnd = () => {
+      if (draggingHoriz) {
+        suppressClickUntilRef.current = Date.now() + 200;
+        if (isEdgeDocked) {
+          if (currentDx <= -95) {
+            updateEdgeDocked(false);
+            setIsOpen(true);
+          } else if (currentDx <= -26) {
+            updateEdgeDocked(false);
+          }
+        } else if (currentDx >= 26) {
+          updateEdgeDocked(true);
+        }
+      }
+      cleanup();
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onEnd);
+    window.addEventListener('pointercancel', onEnd);
+  };
 
   useEffect(() => {
     try {
@@ -848,25 +944,73 @@ export const CVAssistantChat: React.FC<CVAssistantChatProps> = ({
 
   return (
     <div className="print:hidden">
-      {/* Collapsed Floating Side Launcher (completely optional) */}
+      {/* Collapsed Floating Side Launcher (tuckable & pullable edge handle) */}
       {!isOpen && (
-        <button
-          type="button"
-          onClick={() => setIsOpen(true)}
-          className="hidden lg:flex fixed bottom-[76px] lg:bottom-5 right-3 sm:right-5 z-40 group items-center gap-2.5 pl-3 pr-3.5 py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white shadow-xl border border-slate-700/80 dark:border-blue-400/40 transition-all hover:-translate-y-0.5 active:translate-y-0"
-          aria-label={copy.launcherLabel}
-          title={copy.title}
+        <div
+          onPointerDown={handleLauncherPointerDown}
+          style={{
+            transform: dragOffsetX !== 0 ? `translateX(${dragOffsetX}px)` : undefined
+          }}
+          className={`fixed bottom-[84px] lg:bottom-5 z-40 touch-pan-y select-none ${
+            isDraggingLauncher ? '' : 'transition-transform duration-200 ease-out'
+          } ${isEdgeDocked ? 'right-0' : 'right-2 sm:right-5'}`}
         >
-          <span className="w-8 h-8 rounded-xl bg-blue-500/20 dark:bg-white/15 border border-blue-400/30 flex items-center justify-center shrink-0">
-            <Sparkles className="w-4 h-4 text-blue-300 dark:text-white" />
-          </span>
-          <span className="text-left leading-tight">
-            <span className="block text-xs font-bold tracking-tight">{copy.launcherLabel}</span>
-            <span className="hidden sm:block text-[10px] text-slate-300 dark:text-blue-100 font-medium">
-              {copy.launcherSub}
-            </span>
-          </span>
-        </button>
+          {isEdgeDocked ? (
+            <button
+              type="button"
+              onClick={() => {
+                if (Date.now() < suppressClickUntilRef.current) return;
+                updateEdgeDocked(false);
+              }}
+              aria-label={copy.pullFromEdgeLabel}
+              title={copy.pullFromEdgeLabel}
+              className="min-h-[46px] pl-2 pr-2.5 py-2 rounded-l-2xl rounded-r-none border border-r-0 bg-slate-900/95 hover:bg-slate-800 dark:bg-blue-600/95 dark:hover:bg-blue-500 text-white shadow-lg border-slate-700/80 dark:border-blue-400/40 flex items-center gap-1 active:scale-95 transition-colors"
+            >
+              <ChevronLeft className="w-3.5 h-3.5 text-slate-300 dark:text-blue-100 shrink-0" />
+              <span className="w-7 h-7 rounded-lg bg-blue-500/20 dark:bg-white/15 border border-blue-400/30 flex items-center justify-center shrink-0">
+                <Sparkles className="w-3.5 h-3.5 text-blue-300 dark:text-white" />
+              </span>
+            </button>
+          ) : (
+            <div className="flex items-stretch rounded-2xl bg-slate-900 dark:bg-blue-600 text-white shadow-xl border border-slate-700/80 dark:border-blue-400/40 overflow-hidden">
+              <button
+                type="button"
+                onClick={() => {
+                  if (Date.now() < suppressClickUntilRef.current) return;
+                  setIsOpen(true);
+                }}
+                className="group flex items-center gap-2.5 pl-3 pr-2.5 py-2.5 hover:bg-slate-800 dark:hover:bg-blue-500 transition-colors"
+                aria-label={copy.launcherLabel}
+                title={copy.title}
+              >
+                <span className="w-8 h-8 rounded-xl bg-blue-500/20 dark:bg-white/15 border border-blue-400/30 flex items-center justify-center shrink-0">
+                  <Sparkles className="w-4 h-4 text-blue-300 dark:text-white" />
+                </span>
+                <span className="text-left leading-tight">
+                  <span className="block text-xs font-bold tracking-tight whitespace-nowrap">
+                    {copy.launcherLabel}
+                  </span>
+                  <span className="hidden sm:block text-[10px] text-slate-300 dark:text-blue-100 font-medium whitespace-nowrap">
+                    {copy.launcherSub}
+                  </span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (Date.now() < suppressClickUntilRef.current) return;
+                  updateEdgeDocked(true);
+                }}
+                aria-label={copy.pushToEdgeLabel}
+                title={copy.pushToEdgeLabel}
+                className="px-2 flex items-center justify-center border-l border-slate-700/80 dark:border-blue-400/30 text-slate-300 hover:text-white hover:bg-slate-800 dark:hover:bg-blue-500 transition-colors shrink-0"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+        </div>
       )}
 
       {/* Expanded Floating Side Chat Drawer */}

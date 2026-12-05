@@ -8,6 +8,7 @@ import {
   ExternalLink,
   FileText,
   Lock,
+  Search,
   Sparkles,
   Upload,
   UserPlus
@@ -205,6 +206,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
   const uiCopy = useMemo<{
     importCv: string;
     viewLatestJobsBtn: string;
+    findJobBtn: string;
     jobsTitle: string;
     jobsSubtitle: string;
     jobsLockHint: string;
@@ -230,6 +232,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
         return {
           importCv: 'Import CV',
           viewLatestJobsBtn: 'View latest available jobs',
+          findJobBtn: 'Find a job',
           jobsTitle: 'Latest available jobs',
           jobsSubtitle: 'Live opportunities from LinkedIn, ReliefWeb, Remotive, Himalayas and global boards matched to your profile.',
           jobsLockHint: 'Browse all openings freely. Official application links unlock with an active paid plan.',
@@ -299,6 +302,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
         return {
           importCv: 'Importar CV',
           viewLatestJobsBtn: 'Ver últimas vacantes disponibles',
+          findJobBtn: 'Encuentra una vacante',
           jobsTitle: 'Últimas vacantes disponibles',
           jobsSubtitle: 'Ofertas activas de LinkedIn, ReliefWeb, Remotive, Himalayas y portales globales listas para adaptar tu CV.',
           jobsLockHint: 'Consulta todas las vacantes gratis. El enlace oficial de postulación se desbloquea al activar un plan de pago.',
@@ -368,6 +372,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
         return {
           importCv: 'Importer un CV',
           viewLatestJobsBtn: 'Voir les dernières offres disponibles',
+          findJobBtn: 'Trouver une offre',
           jobsTitle: 'Dernières offres disponibles',
           jobsSubtitle: 'Opportunités en direct de LinkedIn, ReliefWeb, Remotive et portails internationaux.',
           jobsLockHint: 'Parcourez toutes les offres librement. Le lien officiel de candidature est débloqué avec une offre payante.',
@@ -437,6 +442,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
         return {
           importCv: 'CV importieren',
           viewLatestJobsBtn: 'Neueste verfügbare Stellen ansehen',
+          findJobBtn: 'Stelle finden',
           jobsTitle: 'Neueste verfügbare Stellen',
           jobsSubtitle: 'Aktuelle Stellenangebote von LinkedIn, ReliefWeb, Remotive und globalen Jobportalen.',
           jobsLockHint: 'Alle Stellen frei durchsuchen. Offizielle Bewerbungslinks werden nach Zahlung freigeschaltet.',
@@ -506,6 +512,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
         return {
           importCv: 'Importa CV',
           viewLatestJobsBtn: 'Vedi le ultime offerte disponibili',
+          findJobBtn: 'Trova un lavoro',
           jobsTitle: 'Ultime offerte disponibili',
           jobsSubtitle: 'Posizioni attive da LinkedIn, ReliefWeb, Remotive e portali internazionali.',
           jobsLockHint: 'Consulta le offerte gratuitamente. Il link ufficiale si sblocca attivando un piano a pagamento.',
@@ -575,6 +582,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
         return {
           importCv: 'Importar CV',
           viewLatestJobsBtn: 'Ver últimas vagas disponíveis',
+          findJobBtn: 'Encontre uma vaga',
           jobsTitle: 'Últimas vagas disponíveis',
           jobsSubtitle: 'Oportunidades ao vivo do LinkedIn, ReliefWeb (ONU), Remotive, Himalayas e portais globais.',
           jobsLockHint: 'Consulte todas as vagas gratuitamente. O link oficial da candidatura só é libertado após o pagamento.',
@@ -817,11 +825,29 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
                 <span aria-hidden="true">·</span>
                 <button
                   type="button"
-                  onClick={() => (onNavigateTab ? onNavigateTab('jobs') : onOpenPricing())}
+                  onClick={() => {
+                    const el = document.getElementById('ultimas-vagas');
+                    if (el) {
+                      el.scrollIntoView({ behavior: 'smooth' });
+                    } else if (onNavigateTab) {
+                      onNavigateTab('jobs');
+                    } else {
+                      onOpenPricing();
+                    }
+                  }}
                   className="font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 underline underline-offset-4 inline-flex items-center gap-1 transition-colors whitespace-nowrap"
                 >
                   <Briefcase className="w-3.5 h-3.5 shrink-0" />
                   <span>{uiCopy.viewLatestJobsBtn}</span>
+                </button>
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  onClick={() => (onNavigateTab ? onNavigateTab('jobs') : onOpenPricing())}
+                  className="font-semibold text-slate-800 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-4 inline-flex items-center gap-1 transition-colors whitespace-nowrap"
+                >
+                  <Search className="w-3.5 h-3.5 shrink-0" />
+                  <span>{uiCopy.findJobBtn}</span>
                 </button>
               </div>
             </div>
@@ -919,15 +945,26 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
               )}
             </div>
 
-            <button
-              type="button"
-              onClick={() => (onNavigateTab ? onNavigateTab('jobs') : onOpenPricing())}
-              className="min-h-[42px] px-4 py-2 bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-700 text-white rounded-lg text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto"
-            >
-              <Briefcase className="w-4 h-4 shrink-0" />
-              <span>{uiCopy.viewLatestJobsBtn}</span>
-              <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-            </button>
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0 self-start sm:self-auto">
+              <button
+                type="button"
+                onClick={() => (onNavigateTab ? onNavigateTab('jobs') : onOpenPricing())}
+                className="min-h-[42px] px-4 py-2 bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-700 text-white rounded-lg text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0"
+              >
+                <Briefcase className="w-4 h-4 shrink-0" />
+                <span>{uiCopy.viewLatestJobsBtn}</span>
+                <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => (onNavigateTab ? onNavigateTab('jobs') : onOpenPricing())}
+                className="min-h-[42px] px-4 py-2 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0"
+              >
+                <Search className="w-3.5 h-3.5 shrink-0 text-blue-600 dark:text-blue-400" />
+                <span>{uiCopy.findJobBtn}</span>
+              </button>
+            </div>
           </div>
 
           <div className="bg-white dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 rounded-xl divide-y divide-slate-200 dark:divide-slate-800 overflow-hidden">
@@ -946,14 +983,24 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
                 <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
                   {uiCopy.jobsEmptyText}
                 </p>
-                <button
-                  type="button"
-                  onClick={() => (onNavigateTab ? onNavigateTab('jobs') : onOpenPricing())}
-                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
-                >
-                  <span>{uiCopy.viewLatestJobsBtn}</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
+                <div className="flex flex-wrap items-center justify-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => (onNavigateTab ? onNavigateTab('jobs') : onOpenPricing())}
+                    className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                  >
+                    <span>{uiCopy.viewLatestJobsBtn}</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => (onNavigateTab ? onNavigateTab('jobs') : onOpenPricing())}
+                    className="px-4 py-2 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                  >
+                    <Search className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                    <span>{uiCopy.findJobBtn}</span>
+                  </button>
+                </div>
               </div>
             ) : (
               latestJobs.map((job) => {
@@ -1407,6 +1454,13 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
               className="hover:text-slate-900 dark:hover:text-white transition-colors"
             >
               {uiCopy.viewLatestJobsBtn}
+            </button>
+            <button
+              type="button"
+              onClick={() => (onNavigateTab ? onNavigateTab('jobs') : onOpenPricing())}
+              className="hover:text-slate-900 dark:hover:text-white transition-colors"
+            >
+              {uiCopy.findJobBtn}
             </button>
             <button
               type="button"
