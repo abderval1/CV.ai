@@ -5,6 +5,8 @@ import {
   Award,
   Briefcase,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   ExternalLink,
   FileText,
   Lock,
@@ -141,6 +143,8 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
   const [latestJobs, setLatestJobs] = useState<LandingJobPreview[]>([]);
   const [totalJobsPool, setTotalJobsPool] = useState<number>(0);
   const [isLoadingJobs, setIsLoadingJobs] = useState<boolean>(true);
+  const [spotlightIdx, setSpotlightIdx] = useState<number>(0);
+  const [isJobsHovered, setIsJobsHovered] = useState<boolean>(false);
   const hasPaidPlan = Boolean(isAuthenticated && hasActivePlan);
 
   useEffect(() => {
@@ -199,6 +203,17 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
     };
   }, [hasPaidPlan]);
 
+  useEffect(() => {
+    if (latestJobs.length <= 1 || isJobsHovered) return;
+    const timer = window.setInterval(() => {
+      setSpotlightIdx((prev) => (prev + 1) % latestJobs.length);
+    }, 3800);
+    return () => window.clearInterval(timer);
+  }, [latestJobs.length, isJobsHovered]);
+
+  const activeSpotlightJob =
+    latestJobs.length > 0 ? latestJobs[spotlightIdx % latestJobs.length] : null;
+
   const proPlan = adminPlans.find((p) => p.id === 'pro') || adminPlans[0];
   const execPlan = adminPlans.find((p) => p.id === 'executive') || adminPlans[1];
   const activeHeroModel = HERO_PREVIEW_MODELS[heroModelIdx] || HERO_PREVIEW_MODELS[0];
@@ -207,6 +222,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
     importCv: string;
     viewLatestJobsBtn: string;
     findJobBtn: string;
+    spotlightKicker: string;
     jobsTitle: string;
     jobsSubtitle: string;
     jobsLockHint: string;
@@ -233,6 +249,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
           importCv: 'Import CV',
           viewLatestJobsBtn: 'View latest available jobs',
           findJobBtn: 'Find a job',
+          spotlightKicker: 'Featured job right now',
           jobsTitle: 'Latest available jobs',
           jobsSubtitle: 'Live opportunities from LinkedIn, ReliefWeb, Remotive, Himalayas and global boards matched to your profile.',
           jobsLockHint: 'Browse all openings freely. Official application links unlock with an active paid plan.',
@@ -303,6 +320,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
           importCv: 'Importar CV',
           viewLatestJobsBtn: 'Ver últimas vacantes disponibles',
           findJobBtn: 'Encuentra una vacante',
+          spotlightKicker: 'Vacante destacada ahora',
           jobsTitle: 'Últimas vacantes disponibles',
           jobsSubtitle: 'Ofertas activas de LinkedIn, ReliefWeb, Remotive, Himalayas y portales globales listas para adaptar tu CV.',
           jobsLockHint: 'Consulta todas las vacantes gratis. El enlace oficial de postulación se desbloquea al activar un plan de pago.',
@@ -373,6 +391,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
           importCv: 'Importer un CV',
           viewLatestJobsBtn: 'Voir les dernières offres disponibles',
           findJobBtn: 'Trouver une offre',
+          spotlightKicker: 'Offre à la une',
           jobsTitle: 'Dernières offres disponibles',
           jobsSubtitle: 'Opportunités en direct de LinkedIn, ReliefWeb, Remotive et portails internationaux.',
           jobsLockHint: 'Parcourez toutes les offres librement. Le lien officiel de candidature est débloqué avec une offre payante.',
@@ -443,6 +462,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
           importCv: 'CV importieren',
           viewLatestJobsBtn: 'Neueste verfügbare Stellen ansehen',
           findJobBtn: 'Stelle finden',
+          spotlightKicker: 'Aktuelle Top-Stelle',
           jobsTitle: 'Neueste verfügbare Stellen',
           jobsSubtitle: 'Aktuelle Stellenangebote von LinkedIn, ReliefWeb, Remotive und globalen Jobportalen.',
           jobsLockHint: 'Alle Stellen frei durchsuchen. Offizielle Bewerbungslinks werden nach Zahlung freigeschaltet.',
@@ -513,6 +533,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
           importCv: 'Importa CV',
           viewLatestJobsBtn: 'Vedi le ultime offerte disponibili',
           findJobBtn: 'Trova un lavoro',
+          spotlightKicker: 'Offerta in evidenza',
           jobsTitle: 'Ultime offerte disponibili',
           jobsSubtitle: 'Posizioni attive da LinkedIn, ReliefWeb, Remotive e portali internazionali.',
           jobsLockHint: 'Consulta le offerte gratuitamente. Il link ufficiale si sblocca attivando un piano a pagamento.',
@@ -583,6 +604,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
           importCv: 'Importar CV',
           viewLatestJobsBtn: 'Ver últimas vagas disponíveis',
           findJobBtn: 'Encontre uma vaga',
+          spotlightKicker: 'Vaga em destaque agora',
           jobsTitle: 'Últimas vagas disponíveis',
           jobsSubtitle: 'Oportunidades ao vivo do LinkedIn, ReliefWeb (ONU), Remotive, Himalayas e portais globais.',
           jobsLockHint: 'Consulte todas as vagas gratuitamente. O link oficial da candidatura só é libertado após o pagamento.',
@@ -822,7 +844,9 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
                 >
                   {l.linkRealExamples}
                 </button>
-                <span aria-hidden="true">·</span>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2.5 pt-1">
                 <button
                   type="button"
                   onClick={() => {
@@ -835,19 +859,21 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
                       onOpenPricing();
                     }
                   }}
-                  className="font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 underline underline-offset-4 inline-flex items-center gap-1 transition-colors whitespace-nowrap"
+                  className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/70 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap group"
                 >
-                  <Briefcase className="w-3.5 h-3.5 shrink-0" />
+                  <Briefcase className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
                   <span>{uiCopy.viewLatestJobsBtn}</span>
+                  <ArrowDown className="w-3 h-3 text-slate-400 transition-transform group-hover:translate-y-0.5 shrink-0" />
                 </button>
-                <span aria-hidden="true">·</span>
+
                 <button
                   type="button"
                   onClick={() => (onNavigateTab ? onNavigateTab('jobs') : onOpenPricing())}
-                  className="font-semibold text-slate-800 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-4 inline-flex items-center gap-1 transition-colors whitespace-nowrap"
+                  className="marketing-sheen-btn marketing-sheen-btn-subtle px-4 py-2 rounded-lg border border-blue-200 dark:border-blue-500/40 bg-blue-50/90 dark:bg-blue-950/40 hover:bg-blue-100/80 dark:hover:bg-blue-900/50 hover:-translate-y-0.5 text-xs font-bold text-blue-700 dark:text-blue-300 inline-flex items-center gap-1.5 whitespace-nowrap group shadow-2xs"
                 >
-                  <Search className="w-3.5 h-3.5 shrink-0" />
+                  <Search className="w-3.5 h-3.5 shrink-0 transition-transform duration-200 group-hover:scale-110" />
                   <span>{uiCopy.findJobBtn}</span>
+                  <ArrowRight className="w-3.5 h-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-1" />
                 </button>
               </div>
             </div>
@@ -919,7 +945,12 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
       </section>
 
       {/* 2. LATEST AVAILABLE JOBS SHOWCASE (LINKS LOCKED UNTIL PAID) */}
-      <section id="ultimas-vagas" className="py-12 lg:py-16 bg-slate-50/60 dark:bg-[#0E131D] border-b border-slate-200/80 dark:border-slate-800/80">
+      <section
+        id="ultimas-vagas"
+        onMouseEnter={() => setIsJobsHovered(true)}
+        onMouseLeave={() => setIsJobsHovered(false)}
+        className="py-12 lg:py-16 bg-slate-50/60 dark:bg-[#0E131D] border-b border-slate-200/80 dark:border-slate-800/80"
+      >
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div className="space-y-1.5 max-w-2xl">
@@ -949,23 +980,132 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
               <button
                 type="button"
                 onClick={() => (onNavigateTab ? onNavigateTab('jobs') : onOpenPricing())}
-                className="min-h-[42px] px-4 py-2 bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-700 text-white rounded-lg text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0"
+                className="min-h-[42px] px-4 py-2 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 group"
               >
-                <Briefcase className="w-4 h-4 shrink-0" />
+                <Briefcase className="w-4 h-4 shrink-0 text-slate-600 dark:text-slate-300" />
                 <span>{uiCopy.viewLatestJobsBtn}</span>
-                <ArrowRight className="w-3.5 h-3.5 shrink-0" />
               </button>
 
               <button
                 type="button"
                 onClick={() => (onNavigateTab ? onNavigateTab('jobs') : onOpenPricing())}
-                className="min-h-[42px] px-4 py-2 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0"
+                className="marketing-sheen-btn min-h-[42px] px-5 py-2 bg-blue-600 hover:bg-blue-700 hover:-translate-y-0.5 text-white rounded-lg text-xs font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 shadow-sm group"
               >
-                <Search className="w-3.5 h-3.5 shrink-0 text-blue-600 dark:text-blue-400" />
+                <Search className="w-4 h-4 shrink-0 transition-transform duration-200 group-hover:scale-110" />
                 <span>{uiCopy.findJobBtn}</span>
+                <ArrowRight className="w-3.5 h-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-1" />
               </button>
             </div>
           </div>
+
+          {/* Animated Rotating Job Spotlight Card */}
+          {!isLoadingJobs && activeSpotlightJob && (
+            <div className="relative overflow-hidden rounded-xl border border-blue-200/90 dark:border-blue-500/30 bg-white dark:bg-[#0B0F17] shadow-xs">
+              <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div key={activeSpotlightJob.id} className="jobs-spotlight-enter min-w-0 flex-1 space-y-1.5">
+                  <div className="flex items-center gap-2 text-[11px] font-semibold text-blue-700 dark:text-blue-400">
+                    <span>{uiCopy.spotlightKicker}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                      {String((spotlightIdx % latestJobs.length) + 1).padStart(2, '0')} /{' '}
+                      {String(latestJobs.length).padStart(2, '0')}
+                    </span>
+                  </div>
+
+                  {hasPaidPlan && getSafeHttpJobUrl(activeSpotlightJob.applyUrl) !== '#' ? (
+                    <a
+                      href={getSafeHttpJobUrl(activeSpotlightJob.applyUrl)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block text-base sm:text-lg font-bold text-slate-950 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 transition-colors truncate"
+                    >
+                      {activeSpotlightJob.title}
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleLockedLandingJobClick}
+                      className="block text-left text-base sm:text-lg font-bold text-slate-950 dark:text-white hover:text-amber-700 dark:hover:text-amber-300 transition-colors truncate max-w-full"
+                    >
+                      {activeSpotlightJob.title}
+                    </button>
+                  )}
+
+                  <p className="text-xs text-slate-600 dark:text-slate-400 truncate">
+                    <span className="font-semibold text-slate-800 dark:text-slate-200">
+                      {activeSpotlightJob.company}
+                    </span>
+                    {' · '}
+                    <span>{activeSpotlightJob.sourceName}</span>
+                    {' · '}
+                    <span>
+                      {activeSpotlightJob.locations.length > 0
+                        ? activeSpotlightJob.locations.slice(0, 2).join(', ')
+                        : activeSpotlightJob.workplace}
+                    </span>
+                    {' · '}
+                    <span className="tabular-nums">{formatJobDate(activeSpotlightJob.postedAt)}</span>
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0 self-start sm:self-center">
+                  {latestJobs.length > 1 && (
+                    <div className="flex items-center gap-1 mr-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSpotlightIdx((prev) => (prev - 1 + latestJobs.length) % latestJobs.length)
+                        }
+                        aria-label="Anterior"
+                        className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                      >
+                        <ChevronLeft className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSpotlightIdx((prev) => (prev + 1) % latestJobs.length)}
+                        aria-label="Seguinte"
+                        className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                      >
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
+
+                  {hasPaidPlan && getSafeHttpJobUrl(activeSpotlightJob.applyUrl) !== '#' ? (
+                    <a
+                      href={getSafeHttpJobUrl(activeSpotlightJob.applyUrl)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                    >
+                      <span>{uiCopy.jobsOpenBtn}</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleLockedLandingJobClick}
+                      className="px-4 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                    >
+                      <Lock className="w-3.5 h-3.5" />
+                      <span>{uiCopy.jobsUnlockBtn}</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {latestJobs.length > 1 && (
+                <div className="h-0.5 w-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                  <div
+                    key={`progress-${activeSpotlightJob.id}`}
+                    style={{ animationPlayState: isJobsHovered ? 'paused' : 'running' }}
+                    className="jobs-progress-fill h-full w-full bg-blue-600 dark:bg-blue-400"
+                  />
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="bg-white dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 rounded-xl divide-y divide-slate-200 dark:divide-slate-800 overflow-hidden">
             {isLoadingJobs ? (
@@ -987,7 +1127,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
                   <button
                     type="button"
                     onClick={() => (onNavigateTab ? onNavigateTab('jobs') : onOpenPricing())}
-                    className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                    className="px-4 py-2 bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 text-white rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
                   >
                     <span>{uiCopy.viewLatestJobsBtn}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -995,24 +1135,31 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
                   <button
                     type="button"
                     onClick={() => (onNavigateTab ? onNavigateTab('jobs') : onOpenPricing())}
-                    className="px-4 py-2 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                    className="marketing-sheen-btn px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap group"
                   >
-                    <Search className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                    <Search className="w-3.5 h-3.5 transition-transform duration-200 group-hover:scale-110" />
                     <span>{uiCopy.findJobBtn}</span>
                   </button>
                 </div>
               </div>
             ) : (
-              latestJobs.map((job) => {
+              latestJobs.map((job, idx) => {
                 const safeUrl = getSafeHttpJobUrl(job.applyUrl);
                 const locLabel =
                   job.locations && job.locations.length > 0
                     ? job.locations.slice(0, 2).join(', ')
                     : job.workplace;
+                const isSpotlighted = idx === spotlightIdx % latestJobs.length;
                 return (
                   <div
                     key={job.id}
-                    className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-900/40 transition-colors"
+                    onMouseEnter={() => setSpotlightIdx(idx)}
+                    style={{ animationDelay: `${idx * 55}ms` }}
+                    className={`jobs-spotlight-enter p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
+                      isSpotlighted
+                        ? 'bg-blue-50/55 dark:bg-blue-950/25'
+                        : 'hover:bg-slate-50/70 dark:hover:bg-slate-900/40'
+                    }`}
                   >
                     <div className="min-w-0 flex-1 space-y-1">
                       {hasPaidPlan && safeUrl !== '#' ? (
