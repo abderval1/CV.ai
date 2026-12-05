@@ -471,6 +471,16 @@ async function adminApiFetch(path: string, options: RequestInit = {}): Promise<a
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   }
+  if (auth.currentUser) {
+    try {
+      const fbToken = await auth.currentUser.getIdToken();
+      if (fbToken) {
+        headers['x-firebase-id-token'] = fbToken;
+      }
+    } catch {
+      // ignore Firebase token error
+    }
+  }
   const res = await fetch(path, {
     ...options,
     headers,
@@ -522,17 +532,19 @@ async function fetchPublicAdminConfig(): Promise<Record<string, any> | null> {
   }
 }
 
-async function saveAdminConfigScope(scope: string, payload: any): Promise<void> {
+async function saveAdminConfigScope(scope: string, payload: any): Promise<{ ok: boolean; firestoreSynced?: boolean }> {
   try {
-    await adminApiFetch(`/api/admin/config/${encodeURIComponent(scope)}`, {
+    const res = await adminApiFetch(`/api/admin/config/${encodeURIComponent(scope)}`, {
       method: 'POST',
       body: JSON.stringify({ data: payload })
     });
+    return { ok: true, firestoreSynced: Boolean(res?.firestoreSynced) };
   } catch (e: any) {
     if (e?.status && e.status !== 401) {
       throw e;
     }
     console.warn(`Aviso ao sincronizar ${scope} no servidor:`, e);
+    return { ok: false, firestoreSynced: false };
   }
 }
 
@@ -1407,42 +1419,88 @@ export function getStoredPlatformSettingsSync(): PlatformSettingsConfig {
 }
 
 export async function fetchPlatformSettings(): Promise<PlatformSettingsConfig> {
+  let firestoreData: PlatformSettingsConfig | null = null;
   try {
     const docRef = doc(db, 'systemSettings', 'platformGovernance');
     const snap = await getDoc(docRef);
     if (snap.exists()) {
-      const merged = mergePlatformSettings(snap.data() as PlatformSettingsConfig);
-      setStored('curriculopro_platform_settings', merged);
-      return merged;
+      firestoreData = mergePlatformSettings(snap.data() as PlatformSettingsConfig);
     }
   } catch (e) {
     console.warn('Usando fallback para configurações globais locais:', e);
   }
 
-  const pub = await fetchPublicAdminConfig();
-  if (pub?.platformGovernance && typeof pub.platformGovernance === 'object') {
-    const merged = mergePlatformSettings(pub.platformGovernance);
+  let publicGov: PlatformSettingsConfig | null = null;
+  try {
+    const pub = await fetchPublicAdminConfig();
+    if (pub?.platformGovernance && typeof pub.platformGovernance === 'object') {
+      publicGov = mergePlatformSettings(pub.platformGovernance);
+    }
+  } catch {
+    // ignore public config error
+  }
+
+  if (firestoreData && publicGov) {
+    const fsTs = firestoreData.updatedAt ? Date.parse(String(firestoreData.updatedAt)) : 0;
+    const pubTs = publicGov.updatedAt ? Date.parse(String(publicGov.updatedAt)) : 0;
+    const base = Number.isFinite(pubTs) && pubTs > fsTs ? publicGov : firestoreData;
+    const merged = mergePlatformSettings({
+      ...base,
+      pixKey: String(base.pixKey || publicGov.pixKey || firestoreData.pixKey || '').trim(),
+      stripePaymentLinks:
+        base.stripePaymentLinks && Object.keys(base.stripePaymentLinks).length > 0
+          ? base.stripePaymentLinks
+          : publicGov.stripePaymentLinks && Object.keys(publicGov.stripePaymentLinks).length > 0
+          ? publicGov.stripePaymentLinks
+          : firestoreData.stripePaymentLinks || {}
+    });
     setStored('curriculopro_platform_settings', merged);
     return merged;
+  }
+
+  if (firestoreData) {
+    setStored('curriculopro_platform_settings', firestoreData);
+    return firestoreData;
+  }
+
+  if (publicGov) {
+    setStored('curriculopro_platform_settings', publicGov);
+    return publicGov;
   }
 
   return getStoredPlatformSettingsSync();
 }
 
-export async function savePlatformSettings(settings: PlatformSettingsConfig): Promise<void> {
+export async function savePlatformSettings(
+  settings: PlatformSettingsConfig
+): Promise<{ serverSynced: boolean; firestoreSynced: boolean; reason?: string }> {
   const updated = mergePlatformSettings({ ...settings, updatedAt: new Date().toISOString() });
   setStored('curriculopro_platform_settings', updated);
   emitAdminConfigUpdated('platform');
 
-  await saveAdminConfigScope('platformGovernance', updated);
+  const serverRes = await saveAdminConfigScope('platformGovernance', updated);
+  let firestoreSynced = Boolean(serverRes.firestoreSynced);
+  let reason: string | undefined;
 
   if (auth.currentUser) {
     try {
       await setDoc(doc(db, 'systemSettings', 'platformGovernance'), updated, { merge: true });
-    } catch (e) {
+      firestoreSynced = true;
+    } catch (e: any) {
       console.warn('Erro ao salvar configurações da plataforma no Firestore:', e);
+      if (!firestoreSynced) {
+        reason = e?.code || 'firestore-write-failed';
+      }
     }
+  } else if (!firestoreSynced) {
+    reason = 'no-firebase-session';
   }
+
+  return {
+    serverSynced: serverRes.ok,
+    firestoreSynced,
+    reason
+  };
 }
 
 // -------------------------------------------------------------

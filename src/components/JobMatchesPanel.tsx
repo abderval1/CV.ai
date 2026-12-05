@@ -11,6 +11,12 @@ import {
   getCountryDisplayName
 } from '../data/worldLocations';
 import {
+  JOB_SECTOR_ORDER,
+  JOB_SECTOR_LABELS,
+  JobSectorFilterId,
+  getJobSectorLabel
+} from '../data/jobSectors';
+import {
   Briefcase,
   ExternalLink,
   RefreshCw,
@@ -44,6 +50,7 @@ export interface MatchedRadarJob {
   locations: string[];
   allowedCountries: string[];
   category?: string | null;
+  sector?: string | null;
   seniority?: string | null;
   employmentType?: string | null;
   salary?:
@@ -78,6 +85,7 @@ interface JobMatchResponse {
   compatibleCount: number;
   totalCompatibleAllSources?: number;
   sourceCounts?: Record<string, number>;
+  sectorCounts?: Record<string, number>;
   matchedJobs: MatchedRadarJob[];
   externalPortals?: ExternalPortalLink[];
   profileQueriesUsed: string[];
@@ -568,6 +576,7 @@ const GLOBAL_LOC_LABELS: Record<
     allCountriesGroup: string;
     addAnyCountryLabel: string;
     applyCustomProv: string;
+    areaLabel: string;
   }
 > = {
   pt: {
@@ -579,7 +588,8 @@ const GLOBAL_LOC_LABELS: Record<
     popularGroup: 'Mais Procurados',
     allCountriesGroup: 'Todos os Países do Mundo (A–Z)',
     addAnyCountryLabel: 'Adicionar qualquer país do mundo...',
-    applyCustomProv: 'Aplicar'
+    applyCustomProv: 'Aplicar',
+    areaLabel: 'Área Profissional'
   },
   en: {
     countryLabel: 'Country (Worldwide)',
@@ -590,7 +600,8 @@ const GLOBAL_LOC_LABELS: Record<
     popularGroup: 'Popular Markets',
     allCountriesGroup: 'All World Countries (A–Z)',
     addAnyCountryLabel: 'Add any country worldwide...',
-    applyCustomProv: 'Apply'
+    applyCustomProv: 'Apply',
+    areaLabel: 'Professional Area'
   },
   es: {
     countryLabel: 'País (Todo el Mundo)',
@@ -601,7 +612,8 @@ const GLOBAL_LOC_LABELS: Record<
     popularGroup: 'Más Buscados',
     allCountriesGroup: 'Todos los Países del Mundo (A–Z)',
     addAnyCountryLabel: 'Agregar cualquier país...',
-    applyCustomProv: 'Aplicar'
+    applyCustomProv: 'Aplicar',
+    areaLabel: 'Área Profesional'
   },
   fr: {
     countryLabel: 'Pays (Monde entier)',
@@ -612,7 +624,8 @@ const GLOBAL_LOC_LABELS: Record<
     popularGroup: 'Marchés populaires',
     allCountriesGroup: 'Tous les pays du monde (A–Z)',
     addAnyCountryLabel: 'Ajouter n’importe quel pays...',
-    applyCustomProv: 'Appliquer'
+    applyCustomProv: 'Appliquer',
+    areaLabel: 'Domaine Professionnel'
   },
   de: {
     countryLabel: 'Land (Weltweit)',
@@ -623,7 +636,8 @@ const GLOBAL_LOC_LABELS: Record<
     popularGroup: 'Beliebte Märkte',
     allCountriesGroup: 'Alle Länder weltweit (A–Z)',
     addAnyCountryLabel: 'Beliebiges Land hinzufügen...',
-    applyCustomProv: 'Anwenden'
+    applyCustomProv: 'Anwenden',
+    areaLabel: 'Berufsfeld'
   },
   it: {
     countryLabel: 'Paese (Tutto il Mondo)',
@@ -634,7 +648,8 @@ const GLOBAL_LOC_LABELS: Record<
     popularGroup: 'Mercati principali',
     allCountriesGroup: 'Tutti i paesi del mondo (A–Z)',
     addAnyCountryLabel: 'Aggiungi qualsiasi paese...',
-    applyCustomProv: 'Applica'
+    applyCustomProv: 'Applica',
+    areaLabel: 'Area Professionale'
   }
 };
 
@@ -760,6 +775,7 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
   const [activeSearch, setActiveSearch] = useState<string>('');
   const [workplaceFilter, setWorkplaceFilter] = useState<'all' | 'remote' | 'hybrid' | 'onsite'>('all');
   const [sourceFilter, setSourceFilter] = useState<string>('all');
+  const [areaFilter, setAreaFilter] = useState<JobSectorFilterId>('all');
   const [tailoringJobId, setTailoringJobId] = useState<string | null>(null);
 
   // Hero "Aplicar a vagas" URL/Description AI Analyzer state
@@ -861,7 +877,8 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
       queryOverride?: string,
       workplaceOverride?: 'all' | 'remote' | 'hybrid' | 'onsite',
       sourceOverride?: string,
-      prefsOverride?: JobPreferences
+      prefsOverride?: JobPreferences,
+      areaOverride?: JobSectorFilterId
     ) => {
       setIsLoading(true);
       setError(null);
@@ -873,6 +890,7 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
             search: queryOverride !== undefined ? queryOverride : activeSearch,
             workplace: workplaceOverride !== undefined ? workplaceOverride : workplaceFilter,
             source: sourceOverride !== undefined ? sourceOverride : sourceFilter,
+            area: areaOverride !== undefined ? areaOverride : areaFilter,
             preferences: prefsOverride !== undefined ? prefsOverride : preferences
           })
         });
@@ -887,7 +905,7 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
         setIsLoading(false);
       }
     },
-    [cv, activeSearch, workplaceFilter, sourceFilter, preferences, ui.errFetch]
+    [cv, activeSearch, workplaceFilter, sourceFilter, areaFilter, preferences, ui.errFetch]
   );
 
   // Automatic debounced personalization whenever CV, filters, preferences, or plan access change
@@ -896,7 +914,7 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
       void fetchMatches();
     }, 300);
     return () => clearTimeout(timer);
-  }, [profileSignature, prefsSignature, workplaceFilter, activeSearch, sourceFilter, hasPaidPlan]);
+  }, [profileSignature, prefsSignature, workplaceFilter, activeSearch, sourceFilter, areaFilter, hasPaidPlan]);
 
   const toggleCountry = (id: string) => {
     const resolved = resolveCountryEntry(id)?.code || id;
@@ -1195,7 +1213,13 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
   const totalPlatformJobs = data?.totalPlatformJobs ?? 0;
   const jobs = data?.matchedJobs ?? [];
   const sourceCounts = data?.sourceCounts ?? {};
+  const sectorCounts = data?.sectorCounts ?? {};
   const externalPortals = data?.externalPortals ?? [];
+  const sectorLabels = JOB_SECTOR_LABELS[siteLanguage] || JOB_SECTOR_LABELS.en;
+  const totalAllSectorsCount = Object.values(sectorCounts).reduce(
+    (sum, n) => sum + (Number.isFinite(Number(n)) ? Number(n) : 0),
+    0
+  );
 
   return (
     <div className="space-y-4">
@@ -1913,6 +1937,34 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
           )}
         </form>
 
+        {/* Professional Area / Sector Filter Bar */}
+        <div className="space-y-1.5 border-t border-slate-100 pt-2">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
+            {locUi.areaLabel}
+          </span>
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            {JOB_SECTOR_ORDER.map((sectorId) => {
+              const countVal =
+                sectorId === 'all' ? totalAllSectorsCount : sectorCounts[sectorId] ?? 0;
+              return (
+                <button
+                  key={sectorId}
+                  type="button"
+                  onClick={() => setAreaFilter(sectorId)}
+                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 tabular-nums ${
+                    areaFilter === sectorId
+                      ? 'bg-blue-600 text-white font-semibold'
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  }`}
+                >
+                  {sectorLabels[sectorId]}
+                  {data && countVal > 0 ? ` (${countVal})` : ''}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         {/* Source Filter Tabs */}
         <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5">
           {SOURCE_IDS.map((tabId) => {
@@ -1995,7 +2047,7 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
               {ui.emptyDesc}
             </p>
           </div>
-          {(activeSearch || workplaceFilter !== 'all' || sourceFilter !== 'all' || activePrefCount > 0) && (
+          {(activeSearch || workplaceFilter !== 'all' || sourceFilter !== 'all' || areaFilter !== 'all' || activePrefCount > 0) && (
             <button
               type="button"
               onClick={() => {
@@ -2003,6 +2055,7 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
                 setActiveSearch('');
                 setWorkplaceFilter('all');
                 setSourceFilter('all');
+                setAreaFilter('all');
                 handleResetPreferences();
               }}
               className="px-3.5 py-1.5 bg-slate-900 text-white rounded-lg text-xs font-semibold hover:bg-slate-800 transition-colors"
@@ -2058,6 +2111,14 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
                     )}
                     <p className="text-xs text-slate-600 mt-1">
                       <span className="font-semibold text-slate-800">{String(job.company || '')}</span>
+                      {job.sector ? (
+                        <>
+                          {' · '}
+                          <span className="font-semibold text-blue-700">
+                            {getJobSectorLabel(job.sector, siteLanguage)}
+                          </span>
+                        </>
+                      ) : null}
                       {' · '}
                       <span className="font-semibold text-slate-700">{String(job.sourceName || '')}</span>
                       {' · '}

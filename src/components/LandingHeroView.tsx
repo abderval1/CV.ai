@@ -15,6 +15,7 @@ import {
   Upload,
   UserPlus
 } from 'lucide-react';
+import { getJobSectorLabel } from '../data/jobSectors';
 import { CV_TEMPLATES } from '../data/templateCatalog';
 import { GENERIC_DEFAULT_CV, GENERIC_DEFAULT_CV_PT } from '../data/initialCV';
 import { TEMPLATE_CATALOG_I18N } from '../i18n/editorUiTranslations';
@@ -59,6 +60,7 @@ interface LandingJobPreview {
   company: string;
   workplace: string;
   locations: string[];
+  sector?: string;
   sourceName: string;
   postedAt?: string | null;
   applyUrl: string;
@@ -171,13 +173,15 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
             cv: currentCV || GENERIC_DEFAULT_CV,
             search: '',
             workplace: 'all',
-            source: 'all'
+            source: 'all',
+            area: 'all',
+            diversifyAreas: true
           })
         });
         if (!res.ok) return;
         const json = await res.json();
         if (!active) return;
-        const list = Array.isArray(json?.matchedJobs) ? json.matchedJobs.slice(0, 6) : [];
+        const list = Array.isArray(json?.matchedJobs) ? json.matchedJobs.slice(0, 8) : [];
         setLatestJobs(
           list.map((j: any) => ({
             id: String(j.id || ''),
@@ -185,6 +189,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
             company: String(j.company || ''),
             workplace: String(j.workplace || 'remote'),
             locations: Array.isArray(j.locations) ? j.locations.map(String) : [],
+            sector: j.sector ? String(j.sector) : undefined,
             sourceName: String(j.sourceName || ''),
             postedAt: j.postedAt || null,
             applyUrl: String(j.applyUrl || '')
@@ -220,10 +225,8 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
 
   const uiCopy = useMemo<{
     importCv: string;
-    viewLatestJobsBtn: string;
     findJobBtn: string;
     spotlightKicker: string;
-    jobsTitle: string;
     jobsSubtitle: string;
     jobsLockHint: string;
     jobsUnlockBtn: string;
@@ -247,11 +250,9 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
       case 'en':
         return {
           importCv: 'Import CV',
-          viewLatestJobsBtn: 'View latest available jobs',
           findJobBtn: 'Find a job',
           spotlightKicker: 'Featured job right now',
-          jobsTitle: 'Latest available jobs',
-          jobsSubtitle: 'Live opportunities from LinkedIn, ReliefWeb, Remotive, Himalayas and global boards matched to your profile.',
+          jobsSubtitle: 'Live opportunities across Finance, Healthcare, Engineering, Legal, Marketing, Sales, HR, Education, Operations, and Tech.',
           jobsLockHint: 'Browse all openings freely. Official application links unlock with an active paid plan.',
           jobsUnlockBtn: 'Unlock link',
           jobsOpenBtn: 'Apply now',
@@ -318,11 +319,9 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
       case 'es':
         return {
           importCv: 'Importar CV',
-          viewLatestJobsBtn: 'Ver últimas vacantes disponibles',
           findJobBtn: 'Encuentra una vacante',
           spotlightKicker: 'Vacante destacada ahora',
-          jobsTitle: 'Últimas vacantes disponibles',
-          jobsSubtitle: 'Ofertas activas de LinkedIn, ReliefWeb, Remotive, Himalayas y portales globales listas para adaptar tu CV.',
+          jobsSubtitle: 'Ofertas activas en Finanzas, Salud, Ingeniería, Derecho, Marketing, Ventas, RRHH, Educación, Operaciones y Tecnología.',
           jobsLockHint: 'Consulta todas las vacantes gratis. El enlace oficial de postulación se desbloquea al activar un plan de pago.',
           jobsUnlockBtn: 'Desbloquear enlace',
           jobsOpenBtn: 'Postular',
@@ -389,11 +388,9 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
       case 'fr':
         return {
           importCv: 'Importer un CV',
-          viewLatestJobsBtn: 'Voir les dernières offres disponibles',
           findJobBtn: 'Trouver une offre',
           spotlightKicker: 'Offre à la une',
-          jobsTitle: 'Dernières offres disponibles',
-          jobsSubtitle: 'Opportunités en direct de LinkedIn, ReliefWeb, Remotive et portails internationaux.',
+          jobsSubtitle: 'Opportunités en direct en Finance, Santé, Ingénierie, Droit, Marketing, Ventes, RH, Éducation, Opérations et Tech.',
           jobsLockHint: 'Parcourez toutes les offres librement. Le lien officiel de candidature est débloqué avec une offre payante.',
           jobsUnlockBtn: 'Débloquer le lien',
           jobsOpenBtn: 'Postuler',
@@ -460,11 +457,9 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
       case 'de':
         return {
           importCv: 'CV importieren',
-          viewLatestJobsBtn: 'Neueste verfügbare Stellen ansehen',
           findJobBtn: 'Stelle finden',
           spotlightKicker: 'Aktuelle Top-Stelle',
-          jobsTitle: 'Neueste verfügbare Stellen',
-          jobsSubtitle: 'Aktuelle Stellenangebote von LinkedIn, ReliefWeb, Remotive und globalen Jobportalen.',
+          jobsSubtitle: 'Aktuelle Stellen aus Finanzen, Gesundheit, Ingenieurwesen, Recht, Marketing, Vertrieb, HR, Bildung, Logistik und IT.',
           jobsLockHint: 'Alle Stellen frei durchsuchen. Offizielle Bewerbungslinks werden nach Zahlung freigeschaltet.',
           jobsUnlockBtn: 'Link freischalten',
           jobsOpenBtn: 'Bewerben',
@@ -531,11 +526,9 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
       case 'it':
         return {
           importCv: 'Importa CV',
-          viewLatestJobsBtn: 'Vedi le ultime offerte disponibili',
           findJobBtn: 'Trova un lavoro',
           spotlightKicker: 'Offerta in evidenza',
-          jobsTitle: 'Ultime offerte disponibili',
-          jobsSubtitle: 'Posizioni attive da LinkedIn, ReliefWeb, Remotive e portali internazionali.',
+          jobsSubtitle: 'Posizioni attive in Finanza, Salute, Ingegneria, Legale, Marketing, Vendite, HR, Istruzione, Operazioni e Tecnologia.',
           jobsLockHint: 'Consulta le offerte gratuitamente. Il link ufficiale si sblocca attivando un piano a pagamento.',
           jobsUnlockBtn: 'Sblocca link',
           jobsOpenBtn: 'Candidati',
@@ -602,11 +595,9 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
       default:
         return {
           importCv: 'Importar CV',
-          viewLatestJobsBtn: 'Ver últimas vagas disponíveis',
           findJobBtn: 'Encontre uma vaga',
           spotlightKicker: 'Vaga em destaque agora',
-          jobsTitle: 'Últimas vagas disponíveis',
-          jobsSubtitle: 'Oportunidades ao vivo do LinkedIn, ReliefWeb (ONU), Remotive, Himalayas e portais globais.',
+          jobsSubtitle: 'Oportunidades ao vivo em Finanças, Saúde, Engenharia, Direito, Marketing, Vendas, RH, Educação, Logística e Tecnologia.',
           jobsLockHint: 'Consulte todas as vagas gratuitamente. O link oficial da candidatura só é libertado após o pagamento.',
           jobsUnlockBtn: 'Desbloquear link',
           jobsOpenBtn: 'Candidatar-se',
@@ -849,25 +840,6 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
               <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2.5 pt-1">
                 <button
                   type="button"
-                  onClick={() => {
-                    const el = document.getElementById('ultimas-vagas');
-                    if (el) {
-                      el.scrollIntoView({ behavior: 'smooth' });
-                    } else if (onNavigateTab) {
-                      onNavigateTab('jobs');
-                    } else {
-                      onOpenPricing();
-                    }
-                  }}
-                  className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/70 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap group"
-                >
-                  <Briefcase className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
-                  <span>{uiCopy.viewLatestJobsBtn}</span>
-                  <ArrowDown className="w-3 h-3 text-slate-400 transition-transform group-hover:translate-y-0.5 shrink-0" />
-                </button>
-
-                <button
-                  type="button"
                   onClick={() => (onNavigateTab ? onNavigateTab('jobs') : onOpenPricing())}
                   className="marketing-sheen-btn marketing-sheen-btn-subtle px-4 py-2 rounded-lg border border-blue-200 dark:border-blue-500/40 bg-blue-50/90 dark:bg-blue-950/40 hover:bg-blue-100/80 dark:hover:bg-blue-900/50 hover:-translate-y-0.5 text-xs font-bold text-blue-700 dark:text-blue-300 inline-flex items-center gap-1.5 whitespace-nowrap group shadow-2xs"
                 >
@@ -983,15 +955,6 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
               <button
                 type="button"
                 onClick={() => (onNavigateTab ? onNavigateTab('jobs') : onOpenPricing())}
-                className="min-h-[42px] px-4 py-2 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 group"
-              >
-                <Briefcase className="w-4 h-4 shrink-0 text-slate-600 dark:text-slate-300" />
-                <span>{uiCopy.viewLatestJobsBtn}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => (onNavigateTab ? onNavigateTab('jobs') : onOpenPricing())}
                 className="marketing-sheen-btn min-h-[42px] px-5 py-2 bg-blue-600 hover:bg-blue-700 hover:-translate-y-0.5 text-white rounded-lg text-xs font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 shadow-sm group"
               >
                 <Search className="w-4 h-4 shrink-0 transition-transform duration-200 group-hover:scale-110" />
@@ -1038,6 +1001,14 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
                     <span className="font-semibold text-slate-800 dark:text-slate-200">
                       {activeSpotlightJob.company}
                     </span>
+                    {activeSpotlightJob.sector ? (
+                      <>
+                        {' · '}
+                        <span className="font-semibold text-blue-700 dark:text-blue-400">
+                          {getJobSectorLabel(activeSpotlightJob.sector, siteLanguage)}
+                        </span>
+                      </>
+                    ) : null}
                     {' · '}
                     <span>{activeSpotlightJob.sourceName}</span>
                     {' · '}
@@ -1130,14 +1101,6 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
                   <button
                     type="button"
                     onClick={() => (onNavigateTab ? onNavigateTab('jobs') : onOpenPricing())}
-                    className="px-4 py-2 bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 text-white rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
-                  >
-                    <span>{uiCopy.viewLatestJobsBtn}</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => (onNavigateTab ? onNavigateTab('jobs') : onOpenPricing())}
                     className="marketing-sheen-btn px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap group"
                   >
                     <Search className="w-3.5 h-3.5 transition-transform duration-200 group-hover:scale-110" />
@@ -1185,6 +1148,14 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
                       )}
                       <p className="text-xs text-slate-600 dark:text-slate-400 truncate">
                         <span className="font-semibold text-slate-800 dark:text-slate-200">{job.company}</span>
+                        {job.sector ? (
+                          <>
+                            {' · '}
+                            <span className="font-semibold text-blue-700 dark:text-blue-400">
+                              {getJobSectorLabel(job.sector, siteLanguage)}
+                            </span>
+                          </>
+                        ) : null}
                         {' · '}
                         <span>{job.sourceName}</span>
                         {locLabel ? (
@@ -1620,13 +1591,6 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
             © {new Date().getFullYear()} {siteText.brandName}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-4 text-slate-500 dark:text-slate-400">
-            <button
-              type="button"
-              onClick={() => (onNavigateTab ? onNavigateTab('jobs') : onOpenPricing())}
-              className="hover:text-slate-900 dark:hover:text-white transition-colors"
-            >
-              {uiCopy.viewLatestJobsBtn}
-            </button>
             <button
               type="button"
               onClick={() => (onNavigateTab ? onNavigateTab('jobs') : onOpenPricing())}

@@ -1408,10 +1408,17 @@ export function createApiApp() {
   }
 
   // Initialize Stripe client if secret key is available (Secret Key + Publishable Key + optional Webhook Secret)
-  const stripeSecretKey = process.env.STRIPE_SECRET_KEY || process.env.STRIPE_KEY || '';
-  const stripePublishableKey =
-    process.env.STRIPE_PUBLISHABLE_KEY || process.env.VITE_STRIPE_PUBLISHABLE_KEY || '';
-  const stripeWebhookSecret = (process.env.STRIPE_WEBHOOK_SECRET || '').trim();
+  const stripeSecretKey = String(process.env.STRIPE_SECRET_KEY || process.env.STRIPE_KEY || '')
+    .trim()
+    .replace(/^["']|["']$/g, '');
+  const stripePublishableKey = String(
+    process.env.STRIPE_PUBLISHABLE_KEY || process.env.VITE_STRIPE_PUBLISHABLE_KEY || ''
+  )
+    .trim()
+    .replace(/^["']|["']$/g, '');
+  const stripeWebhookSecret = String(process.env.STRIPE_WEBHOOK_SECRET || '')
+    .trim()
+    .replace(/^["']|["']$/g, '');
 
   let stripeClient: Stripe | null = null;
   if (stripeSecretKey) {
@@ -4344,11 +4351,12 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     const proMonthly = resolveServerPlanPricing('pro', 'monthly').baseUSD;
     const execMonthly = resolveServerPlanPricing('executive', 'monthly').baseUSD;
     const stripePaymentLinks = getConfiguredStripePaymentLinks();
+    const hasPaymentLinks = Object.keys(stripePaymentLinks).length > 0;
 
     return {
-      cardEnabled: Boolean(stripeClient && stripePublishableKey),
-      checkoutReady: Boolean(stripeClient),
-      configured: Boolean(stripeClient),
+      cardEnabled: Boolean((stripeClient && stripePublishableKey) || stripeClient || hasPaymentLinks),
+      checkoutReady: Boolean(stripeClient || hasPaymentLinks),
+      configured: Boolean(stripeClient || hasPaymentLinks),
       publishableKey: stripePublishableKey,
       isTestMode: Boolean(stripeSecretKey && !stripeSecretKey.startsWith('sk_live_') && !stripeSecretKey.startsWith('rk_live_')),
       supportedCurrencies: ['usd', 'brl'],
@@ -4356,9 +4364,9 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       paymentLinksCount: Object.keys(stripePaymentLinks).length,
       pixConfig: {
         pixKey: String(gov.pixKey || process.env.PIX_KEY || '').trim(),
-        pixKeyType: gov.pixKeyType || 'evp',
-        pixBeneficiaryName: gov.pixBeneficiaryName || 'CURRICULO ESTRATEGICO',
-        pixCity: gov.pixCity || 'SAO PAULO',
+        pixKeyType: String(gov.pixKeyType || process.env.PIX_KEY_TYPE || 'evp').trim(),
+        pixBeneficiaryName: String(gov.pixBeneficiaryName || process.env.PIX_BENEFICIARY_NAME || 'CURRICULO ESTRATEGICO').trim(),
+        pixCity: String(gov.pixCity || process.env.PIX_CITY || 'SAO PAULO').trim(),
         pixStaticQrImage: typeof gov.pixStaticQrImage === 'string' ? gov.pixStaticQrImage : '',
         pixActivationHours:
           typeof gov.pixActivationHours === 'string' && gov.pixActivationHours.trim()
@@ -4399,11 +4407,13 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
   }
 
   // 1. Public Payment Configuration (vendor-agnostic alias + backwards-compatible route)
-  app.get('/api/payments/config', (_req, res) => {
+  app.get('/api/payments/config', async (_req, res) => {
+    await syncPublicConfigFromFirestore(false).catch(() => {});
     res.json(buildPaymentConfigPayload());
   });
 
-  app.get('/api/stripe/config', (_req, res) => {
+  app.get('/api/stripe/config', async (_req, res) => {
+    await syncPublicConfigFromFirestore(false).catch(() => {});
     res.json(buildPaymentConfigPayload());
   });
 
@@ -5041,8 +5051,24 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       }
 
       if (!stripeClient) {
+        const configuredLinks = getConfiguredStripePaymentLinks();
+        const fallbackUrl = configuredLinks[`${pricing.plan}_${pricing.billingCycle}`];
+        if (fallbackUrl) {
+          try {
+            const parsed = new URL(fallbackUrl);
+            if (cleanEmail) parsed.searchParams.set('prefilled_email', cleanEmail);
+            if (verifiedUserId) parsed.searchParams.set('client_reference_id', verifiedUserId);
+            return res.json({
+              success: true,
+              mode: 'payment_link',
+              url: parsed.toString()
+            });
+          } catch {
+            // ignore malformed fallback link
+          }
+        }
         return res.status(503).json({
-          error: 'O pagamento por cartão não está disponível neste momento. Utilize o Pix ou tente mais tarde.'
+          error: 'O pagamento por cartão não está disponível neste momento. Utilize o Pix ou Multicaixa Express / IBAN.'
         });
       }
 
@@ -5434,8 +5460,24 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       }
 
       if (!stripeClient) {
+        const configuredLinks = getConfiguredStripePaymentLinks();
+        const fallbackUrl = configuredLinks[`${pricing.plan}_${pricing.billingCycle}`];
+        if (fallbackUrl) {
+          try {
+            const parsed = new URL(fallbackUrl);
+            if (verifiedUserEmail) parsed.searchParams.set('prefilled_email', verifiedUserEmail);
+            if (verifiedUserId) parsed.searchParams.set('client_reference_id', verifiedUserId);
+            return res.json({
+              success: true,
+              mode: 'payment_link',
+              url: parsed.toString()
+            });
+          } catch {
+            // ignore malformed fallback link
+          }
+        }
         return res.status(503).json({
-          error: 'O pagamento por cartão não está disponível neste momento. Utilize o pagamento via Pix.'
+          error: 'O pagamento por cartão não está disponível neste momento. Utilize o pagamento via Pix ou Multicaixa Express / IBAN.'
         });
       }
 
@@ -5761,8 +5803,8 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           createdAt: now.toISOString(),
           notes: `${
             isPaymentLink
-              ? 'Pagamento confirmado via Payment Link Stripe'
-              : `Assinatura ${spec.label.toLowerCase()} confirmada via Checkout Seguro Stripe`
+              ? 'Pagamento confirmado via Link de Pagamento'
+              : `Assinatura ${spec.label.toLowerCase()} confirmada via Checkout Seguro`
           } (${monthsPaid} ${monthsPaid === 1 ? 'mês' : 'meses'}).`
         };
       }
@@ -6128,7 +6170,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
               stripePaymentIntentId: invoiceRef,
               receiptUrl: obj?.hosted_invoice_url || obj?.invoice_pdf || undefined,
               createdAt: now.toISOString(),
-              notes: `Fatura paga via Stripe (${billingCycle} · ${spec.months} ${
+              notes: `Fatura paga via Cartão (${billingCycle} · ${spec.months} ${
                 spec.months === 1 ? 'mês' : 'meses'
               }).`
             };
@@ -6480,6 +6522,72 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     }
   }
 
+  function encodeFirestoreValue(val: any): Record<string, any> | null {
+    if (val === undefined) return null;
+    if (val === null) return { nullValue: null };
+    if (typeof val === 'boolean') return { booleanValue: val };
+    if (typeof val === 'number') {
+      if (!Number.isFinite(val)) return { integerValue: '0' };
+      return Number.isInteger(val) ? { integerValue: String(val) } : { doubleValue: val };
+    }
+    if (typeof val === 'string') return { stringValue: val };
+    if (Array.isArray(val)) {
+      const values = val.map((item) => encodeFirestoreValue(item)).filter(Boolean);
+      return { arrayValue: { values } };
+    }
+    if (typeof val === 'object') {
+      const fields: Record<string, any> = {};
+      for (const [k, v] of Object.entries(val)) {
+        const encoded = encodeFirestoreValue(v);
+        if (encoded) fields[k] = encoded;
+      }
+      return { mapValue: { fields } };
+    }
+    return { stringValue: String(val) };
+  }
+
+  async function patchFirestoreDoc(
+    docPath: string,
+    data: Record<string, any>,
+    firebaseIdToken: string
+  ): Promise<{ ok: boolean; error?: string }> {
+    if (!firebaseIdToken || !data || typeof data !== 'object') {
+      return { ok: false, error: 'missing-token' };
+    }
+    try {
+      const fields: Record<string, any> = {};
+      const fieldPaths: string[] = [];
+      for (const [k, v] of Object.entries(data)) {
+        const encoded = encodeFirestoreValue(v);
+        if (encoded) {
+          fields[k] = encoded;
+          fieldPaths.push(k);
+        }
+      }
+      if (fieldPaths.length === 0) return { ok: true };
+      const maskParams = fieldPaths.map((fp) => `updateMask.fieldPaths=${encodeURIComponent(fp)}`).join('&');
+      const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_PROJECT_ID)}/databases/${encodeURIComponent(FIREBASE_DATABASE_ID)}/documents/${docPath}?${maskParams}`;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 4500);
+      const resp = await fetch(url, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${firebaseIdToken}`
+        },
+        body: JSON.stringify({ fields }),
+        signal: controller.signal
+      }).finally(() => clearTimeout(timer));
+      if (!resp.ok) {
+        const txt = await resp.text().catch(() => '');
+        return { ok: false, error: `firestore-${resp.status}:${txt.slice(0, 120)}` };
+      }
+      return { ok: true };
+    } catch (e: any) {
+      return { ok: false, error: e?.message || 'firestore-network-error' };
+    }
+  }
+
   let lastPublicConfigSyncAt = 0;
   let publicConfigSyncPromise: Promise<void> | null = null;
   async function syncPublicConfigFromFirestore(force = false): Promise<void> {
@@ -6514,10 +6622,22 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           changed = true;
         }
         if (govDoc && typeof govDoc === 'object') {
-          authStore.adminConfig.platformGovernance = {
-            ...(authStore.adminConfig.platformGovernance || {}),
-            ...govDoc
-          };
+          const currentGov = (authStore.adminConfig.platformGovernance || {}) as Record<string, any>;
+          const currentTs = currentGov.updatedAt ? Date.parse(String(currentGov.updatedAt)) : 0;
+          const remoteTs = govDoc.updatedAt ? Date.parse(String(govDoc.updatedAt)) : 0;
+          const preferLocal = Number.isFinite(currentTs) && Number.isFinite(remoteTs) && currentTs > remoteTs;
+          const nextGov = preferLocal ? { ...govDoc, ...currentGov } : { ...currentGov, ...govDoc };
+          if (!String(nextGov.pixKey || '').trim() && String(currentGov.pixKey || '').trim()) {
+            nextGov.pixKey = currentGov.pixKey;
+          }
+          if (
+            (!nextGov.stripePaymentLinks || Object.keys(nextGov.stripePaymentLinks).length === 0) &&
+            currentGov.stripePaymentLinks &&
+            Object.keys(currentGov.stripePaymentLinks).length > 0
+          ) {
+            nextGov.stripePaymentLinks = currentGov.stripePaymentLinks;
+          }
+          authStore.adminConfig.platformGovernance = nextGov;
           changed = true;
         }
         if (plansDoc && Array.isArray(plansDoc.plans)) {
@@ -10653,7 +10773,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
   });
 
   // Admin Module Config Persistence
-  app.post('/api/admin/config/:scope', (req, res) => {
+  app.post('/api/admin/config/:scope', async (req, res) => {
     if (!requireAdminSession(req, res)) return;
     const scope = String(req.params.scope || '');
     const allowedScopes = new Set([
@@ -10671,12 +10791,29 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       return res.status(400).json({ error: 'Escopo de configuração inválido.' });
     }
     if (!authStore.adminConfig) authStore.adminConfig = {};
-    authStore.adminConfig[scope] = req.body?.data ?? req.body;
-    if (scope === 'planQuotas' || scope === 'platformGovernance') {
+    const scopePayload = req.body?.data ?? req.body;
+    authStore.adminConfig[scope] = scopePayload;
+    if (scope === 'planQuotas' || scope === 'platformGovernance' || scope === 'editablePlans') {
       lastPublicConfigSyncAt = Date.now();
     }
     persistAuthStore();
-    return res.json({ success: true, scope });
+
+    let firestoreSynced = false;
+    const fbToken = String(req.headers['x-firebase-id-token'] || '').trim();
+    if (fbToken && (scope === 'platformGovernance' || scope === 'editablePlans')) {
+      const targetDoc =
+        scope === 'platformGovernance'
+          ? 'systemSettings/platformGovernance'
+          : 'systemSettings/editablePlans';
+      const firestorePayload =
+        scope === 'editablePlans'
+          ? { plans: Array.isArray(scopePayload) ? scopePayload : [], updatedAt: new Date().toISOString() }
+          : scopePayload;
+      const syncResult = await patchFirestoreDoc(targetDoc, firestorePayload, fbToken);
+      firestoreSynced = syncResult.ok;
+    }
+
+    return res.json({ success: true, scope, firestoreSynced });
   });
 
   // Admin Stripe Diagnostics & Payment Links Management
@@ -10777,6 +10914,16 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         };
         lastPublicConfigSyncAt = Date.now();
         persistAuthStore();
+        const fbToken = String(req.headers['x-firebase-id-token'] || '').trim();
+        let firestoreSynced = false;
+        if (fbToken) {
+          const syncRes = await patchFirestoreDoc(
+            'systemSettings/platformGovernance',
+            authStore.adminConfig.platformGovernance,
+            fbToken
+          );
+          firestoreSynced = syncRes.ok;
+        }
         appendServerAuditLog(req, {
           actorUserId: adminPayload.uid,
           actorEmail: adminPayload.email,
@@ -10787,14 +10934,15 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           status: 'success',
           targetResource: `stripe/payment-links/${mapKey}`,
           details: rawUrl
-            ? `Payment Link Stripe (${mapKey}) atualizado manualmente pelo administrador.`
-            : `Payment Link Stripe (${mapKey}) removido pelo administrador.`
+            ? `Payment Link (${mapKey}) atualizado manualmente pelo administrador.`
+            : `Payment Link (${mapKey}) removido pelo administrador.`
         });
         return res.json({
           success: true,
           key: mapKey,
           url: nextLinks[mapKey] || '',
-          configuredLinks: nextLinks
+          configuredLinks: nextLinks,
+          firestoreSynced
         });
       }
 
@@ -10877,6 +11025,16 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       };
       lastPublicConfigSyncAt = Date.now();
       persistAuthStore();
+      const fbTokenApi = String(req.headers['x-firebase-id-token'] || '').trim();
+      let firestoreSyncedApi = false;
+      if (fbTokenApi) {
+        const syncRes = await patchFirestoreDoc(
+          'systemSettings/platformGovernance',
+          authStore.adminConfig.platformGovernance,
+          fbTokenApi
+        );
+        firestoreSyncedApi = syncRes.ok;
+      }
 
       appendServerAuditLog(req, {
         actorUserId: adminPayload.uid,
@@ -10887,7 +11045,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         severity: 'info',
         status: 'success',
         targetResource: `stripe/payment-links/${paymentLink.id}`,
-        details: `Payment Link Stripe criado via API (${mapKey}, ${billingType}, ${targetCurrency.toUpperCase()} ${chargeAmount}).`,
+        details: `Payment Link criado via API (${mapKey}, ${billingType}, ${targetCurrency.toUpperCase()} ${chargeAmount}).`,
         metadata: { plan, billingCycle, billingType, currency: targetCurrency.toUpperCase(), amount: chargeAmount }
       });
 
@@ -10901,7 +11059,8 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           livemode: paymentLink.livemode
         },
         configuredLinks: nextLinks,
-        configuredLinkIds: nextLinkIds
+        configuredLinkIds: nextLinkIds,
+        firestoreSynced: firestoreSyncedApi
       });
     } catch (err: any) {
       console.error('Erro ao gerir Payment Link Stripe:', err);
@@ -11679,10 +11838,163 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     sap: ['sap', 'erp'],
     banco: ['database', 'sql', 'dba'],
     redes: ['network', 'security', 'infrastructure'],
-    saude: ['health', 'healthcare', 'medical'],
-    educacao: ['education', 'learning', 'training'],
+    saude: ['health', 'healthcare', 'medical', 'nurse', 'clinical'],
+    educacao: ['education', 'learning', 'training', 'teacher'],
+    direito: ['legal', 'attorney', 'counsel', 'compliance'],
+    advogado: ['legal', 'attorney', 'lawyer', 'counsel'],
+    enfermagem: ['nurse', 'nursing', 'healthcare', 'clinical'],
+    medico: ['medical', 'doctor', 'physician', 'clinical'],
+    construcao: ['construction', 'civil', 'architecture', 'engineering'],
+    turismo: ['hospitality', 'travel', 'hotel', 'tourism'],
     remoto: ['remote']
   };
+
+  type JobSectorId =
+    | 'tech'
+    | 'finance'
+    | 'health'
+    | 'sales_marketing'
+    | 'admin_hr'
+    | 'engineering'
+    | 'legal'
+    | 'education'
+    | 'operations'
+    | 'support'
+    | 'creative';
+
+  const ALL_JOB_SECTORS: JobSectorId[] = [
+    'finance',
+    'health',
+    'sales_marketing',
+    'admin_hr',
+    'engineering',
+    'legal',
+    'education',
+    'operations',
+    'support',
+    'creative',
+    'tech'
+  ];
+
+  const SECTOR_QUERY_KEYWORDS: Record<JobSectorId, string> = {
+    tech: 'Software Engineer Data Cloud',
+    finance: 'Accountant Finance Financial Analyst',
+    health: 'Healthcare Nurse Medical Clinical',
+    sales_marketing: 'Sales Marketing Account Executive',
+    admin_hr: 'Human Resources Recruiting Administration',
+    engineering: 'Civil Mechanical Industrial Engineer',
+    legal: 'Legal Counsel Compliance Attorney',
+    education: 'Teacher Education Learning Training',
+    operations: 'Operations Supply Chain Logistics',
+    support: 'Customer Support Success Hospitality',
+    creative: 'Designer Brand Content Communication'
+  };
+
+  function classifyJobSector(job: any): JobSectorId {
+    const titleRaw = normalizeTextToken(String(job?.title || ''));
+    const categoryRaw = normalizeTextToken(String(job?.category || ''));
+    const tagsRaw = normalizeTextToken(Array.isArray(job?.tags) ? job.tags.join(' ') : '');
+    const primaryText = `${titleRaw} ${categoryRaw} ${tagsRaw}`.trim();
+
+    const isTechTitle =
+      /\b(software|developer|programmer|frontend|backend|fullstack|full-stack|devops|sre|cloud|data engineer|data scientist|data analyst|data architect|data governance|chief data|machine learning|deep learning|ai engineer|ai research|ml engineer|qa|tester|automacao|cybersecurity|sysadmin|systems engineer|network engineer|solutions architect|enterprise architect|azure|aws|kubernetes|react|python|typescript|golang|rust)\b/i.test(
+        titleRaw
+      );
+    if (isTechTitle) {
+      return 'tech';
+    }
+
+    const rules: Array<{ sector: JobSectorId; pattern: RegExp }> = [
+      {
+        sector: 'health',
+        pattern: /\b(healthcare|medical|nurse|nursing|clinical|doctor|physician|pharma|pharmacist|therapist|behavior analyst|bcba|patient care|hospital|dental|biotech|saude|medico|enfermagem|clinico|farmacia|nutritionist|dietitian)\b/i
+      },
+      {
+        sector: 'legal',
+        pattern: /\b(legal|lawyer|attorney|counsel|paralegal|claims compliance|compliance officer|compliance manager|regulatory affairs|juridico|direito|advogado|advocacia)\b/i
+      },
+      {
+        sector: 'finance',
+        pattern: /\b(finance|financial|accountant|accounting|cpa|controller|audit|auditor|bookkeeper|tax|treasury|payroll|accounts payable|accounts receivable|fintech|banking|investment|billing|fp&a|financeiro|contabilidade|contabil|faturacao|auditoria|tesouraria)\b/i
+      },
+      {
+        sector: 'admin_hr',
+        pattern: /\b(human resources|hr|recruiter|recruiting|talent acquisition|people ops|people operations|executive assistant|office manager|administrative assistant|administration|recursos humanos|recrutamento|administrativo|secretaria)\b/i
+      },
+      {
+        sector: 'education',
+        pattern: /\b(teacher|tutor|instructor|professor|educator|education|curriculum|e-learning|learning & development|learning partner|instructional design|academic|school|university|educacao|docente|formador|ensino)\b/i
+      },
+      {
+        sector: 'sales_marketing',
+        pattern: /\b(sales|account executive|account manager|account director|account strategist|business development|sdr|bdr|partner manager|marketing|growth|seo|sem|paid media|social media|brand manager|copywriter|e-commerce|retail|vendas|comercial|publicidade)\b/i
+      },
+      {
+        sector: 'support',
+        pattern: /\b(customer support|customer success|customer service|help desk|service desk|support specialist|client partner|hospitality|hotel|travel|tourism|atendimento|suporte ao cliente|turismo)\b/i
+      },
+      {
+        sector: 'creative',
+        pattern: /\b(ui\/ux|ux design|ui design|product design|graphic design|creative director|illustrator|video editor|multimedia|journalist|editor|writer|communications|public relations|design grafico|comunicacao|jornalismo)\b/i
+      },
+      {
+        sector: 'engineering',
+        pattern: /\b(civil engineer|mechanical engineer|electrical engineer|industrial engineer|manufacturing|structural engineer|construction|hvac|solar|autocad|engenheiro civil|engenheiro mecanico|engenheiro eletrico|arquitetura|construcao)\b/i
+      },
+      {
+        sector: 'operations',
+        pattern: /\b(operations|supply chain|logistics|procurement|warehouse|inventory|freight|fleet|project manager|program manager|programme lead|coo|chief operating|operacoes|logistica|compras|suprimentos)\b/i
+      },
+      {
+        sector: 'tech',
+        pattern: /\b(software|developer|programmer|frontend|backend|fullstack|full-stack|devops|sre|cloud|data engineer|data scientist|machine learning|ai engineer|qa|tester|cybersecurity|sysadmin|it support|desenvolvedor|programador)\b/i
+      }
+    ];
+
+    for (const rule of rules) {
+      if (rule.pattern.test(titleRaw)) return rule.sector;
+    }
+    for (const rule of rules) {
+      if (rule.pattern.test(primaryText)) return rule.sector;
+    }
+    return 'operations';
+  }
+
+  function interleaveJobsBySector(jobs: any[], limit: number = 80): any[] {
+    const buckets = new Map<string, any[]>();
+    for (const job of jobs) {
+      const sec = String(job.sector || 'operations');
+      if (!buckets.has(sec)) buckets.set(sec, []);
+      buckets.get(sec)!.push(job);
+    }
+
+    const orderedSectors = [
+      ...ALL_JOB_SECTORS.filter((s) => (buckets.get(s)?.length || 0) > 0),
+      ...Array.from(buckets.keys()).filter((k) => !ALL_JOB_SECTORS.includes(k as JobSectorId))
+    ];
+
+    const result: any[] = [];
+    const seenIds = new Set<string>();
+    let round = 0;
+    while (result.length < limit && orderedSectors.length > 0) {
+      let addedInRound = false;
+      for (const sec of orderedSectors) {
+        const list = buckets.get(sec);
+        if (list && round < list.length) {
+          const candidate = list[round];
+          if (!seenIds.has(candidate.id)) {
+            seenIds.add(candidate.id);
+            result.push(candidate);
+            addedInRound = true;
+            if (result.length >= limit) break;
+          }
+        }
+      }
+      if (!addedInRound) break;
+      round += 1;
+    }
+    return result;
+  }
 
   function normalizeTextToken(raw: string): string {
     return (raw || '')
@@ -11884,9 +12196,13 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     return null;
   }
 
-  async function fetchRemotiveJobs(searchTerm?: string): Promise<{ jobs: any[]; total: number }> {
-    const q = searchTerm ? `?search=${encodeURIComponent(searchTerm)}&limit=50` : '?limit=60';
-    const data = await fetchCachedExternal(`remotive:${q}`, `https://remotive.com/api/remote-jobs${q}`, 'json', 5 * 60 * 1000, 6000);
+  async function fetchRemotiveJobs(searchTerm?: string, categorySlug?: string): Promise<{ jobs: any[]; total: number }> {
+    const queryParams: string[] = [];
+    if (categorySlug) queryParams.push(`category=${encodeURIComponent(categorySlug)}`);
+    if (searchTerm) queryParams.push(`search=${encodeURIComponent(searchTerm)}`);
+    queryParams.push('limit=40');
+    const q = `?${queryParams.join('&')}`;
+    const data = await fetchCachedExternal(`remotive:${q}`, `https://remotive.com/api/remote-jobs${q}`, 'json', 8 * 60 * 1000, 6000);
     const list = Array.isArray(data?.jobs) ? data.jobs : [];
     const normalized = list.map((j: any) => {
       const desc = stripHtmlTags(String(j.description || '')).slice(0, 2600);
@@ -11914,9 +12230,42 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     return { jobs: normalized, total: Number(data?.['total-job-count'] || data?.['job-count'] || normalized.length) };
   }
 
+  async function fetchRemotiveMultiSector(requestedArea?: string): Promise<{ jobs: any[]; total: number }> {
+    const areaMap: Record<string, string[]> = {
+      finance: ['finance'],
+      health: ['medical'],
+      admin_hr: ['human-resources'],
+      sales_marketing: ['sales', 'marketing'],
+      legal: ['legal', 'compliance'],
+      education: ['education'],
+      operations: ['operations', 'supply-chain', 'project-management'],
+      support: ['customer-service', 'travel-and-hospitality'],
+      creative: ['design', 'writing'],
+      engineering: ['engineering'],
+      tech: ['software-development']
+    };
+    const slugs =
+      requestedArea && requestedArea !== 'all' && areaMap[requestedArea]
+        ? areaMap[requestedArea]
+        : ['finance', 'medical', 'human-resources', 'sales', 'marketing', 'legal', 'education', 'operations', 'customer-service', 'design'];
+
+    const batches = await Promise.all(
+      slugs.map((slug) => fetchRemotiveJobs(undefined, slug).catch(() => ({ jobs: [], total: 0 })))
+    );
+    const jobs = batches.flatMap((b) => b.jobs);
+    const total = batches.reduce((acc, b) => acc + Number(b.total || 0), 0);
+    return { jobs, total };
+  }
+
   async function fetchArbeitnowJobs(): Promise<any[]> {
-    const data = await fetchCachedExternal('arbeitnow:p1', 'https://www.arbeitnow.com/api/job-board-api', 'json', 5 * 60 * 1000, 6500);
-    const list = Array.isArray(data?.data) ? data.data.slice(0, 120) : [];
+    const [p1, p2] = await Promise.all([
+      fetchCachedExternal('arbeitnow:p1', 'https://www.arbeitnow.com/api/job-board-api?page=1', 'json', 8 * 60 * 1000, 6500).catch(() => null),
+      fetchCachedExternal('arbeitnow:p2', 'https://www.arbeitnow.com/api/job-board-api?page=2', 'json', 8 * 60 * 1000, 6500).catch(() => null)
+    ]);
+    const list = [
+      ...(Array.isArray(p1?.data) ? p1.data : []),
+      ...(Array.isArray(p2?.data) ? p2.data : [])
+    ];
     return list.map((j: any) => {
       const desc = stripHtmlTags(String(j.description || '')).slice(0, 2600);
       const types = Array.isArray(j.job_types) ? j.job_types.map((t: any) => String(t)) : [];
@@ -11943,41 +12292,85 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     });
   }
 
-  async function fetchJobicyJobs(tag?: string): Promise<any[]> {
-    const q = tag ? `?count=40&tag=${encodeURIComponent(tag)}` : '?count=50';
-    const data = await fetchCachedExternal(`jobicy:${q}`, `https://jobicy.com/api/v2/remote-jobs${q}`, 'json', 5 * 60 * 1000, 6000);
-    const list = Array.isArray(data?.jobs) ? data.jobs : [];
-    return list.map((j: any) => {
-      const desc = stripHtmlTags(String(j.jobDescription || j.jobExcerpt || '')).slice(0, 2600);
-      const types = Array.isArray(j.jobType) ? j.jobType.map((t: any) => String(t)) : [];
-      const titleStr = decodeHtmlEntities(String(j.jobTitle || ''));
-      return {
-        id: `jobicy:${j.id}`,
-        title: titleStr,
-        company: decodeHtmlEntities(String(j.companyName || '')),
-        workplace: 'remote',
-        locations: j.jobGeo ? [String(j.jobGeo)] : ['Worldwide'],
-        allowedCountries: [],
-        category: Array.isArray(j.jobIndustry) ? j.jobIndustry.map((x: any) => decodeHtmlEntities(String(x))).join(', ') : null,
-        seniority: j.jobLevel && j.jobLevel !== 'Any' ? String(j.jobLevel).toLowerCase() : null,
-        employmentType: detectNormalizedContractType(types, titleStr, desc),
-        salary: formatSalaryField(
-          { min: j.salaryMin, max: j.salaryMax, currency: j.salaryCurrency, period: j.salaryPeriod }
-        ),
-        skills: [],
-        tags: types,
-        descriptionSnippet: desc,
-        sourcePortal: 'jobicy',
-        sourceName: 'Jobicy',
-        postedAt: j.pubDate || null,
-        applyUrl: String(j.url || ''),
-        portalUrl: String(j.url || '')
-      };
-    });
+  function mapJobicyItem(j: any): any {
+    const desc = stripHtmlTags(String(j.jobDescription || j.jobExcerpt || '')).slice(0, 2600);
+    const types = Array.isArray(j.jobType) ? j.jobType.map((t: any) => String(t)) : [];
+    const titleStr = decodeHtmlEntities(String(j.jobTitle || ''));
+    return {
+      id: `jobicy:${j.id}`,
+      title: titleStr,
+      company: decodeHtmlEntities(String(j.companyName || '')),
+      workplace: 'remote',
+      locations: j.jobGeo ? [String(j.jobGeo)] : ['Worldwide'],
+      allowedCountries: [],
+      category: Array.isArray(j.jobIndustry) ? j.jobIndustry.map((x: any) => decodeHtmlEntities(String(x))).join(', ') : null,
+      seniority: j.jobLevel && j.jobLevel !== 'Any' ? String(j.jobLevel).toLowerCase() : null,
+      employmentType: detectNormalizedContractType(types, titleStr, desc),
+      salary: formatSalaryField(
+        { min: j.salaryMin, max: j.salaryMax, currency: j.salaryCurrency, period: j.salaryPeriod }
+      ),
+      skills: [],
+      tags: types,
+      descriptionSnippet: desc,
+      sourcePortal: 'jobicy',
+      sourceName: 'Jobicy',
+      postedAt: j.pubDate || null,
+      applyUrl: String(j.url || ''),
+      portalUrl: String(j.url || '')
+    };
+  }
+
+  async function fetchJobicyJobs(tag?: string, requestedArea?: string): Promise<any[]> {
+    const industryMap: Record<string, string[]> = {
+      finance: ['accounting-finance'],
+      health: ['healthcare'],
+      admin_hr: ['hr'],
+      sales_marketing: ['sales', 'marketing'],
+      legal: ['legal'],
+      education: ['education'],
+      support: ['supporting'],
+      creative: ['design'],
+      operations: ['admin', 'supporting'],
+      engineering: ['admin'],
+      tech: ['dev']
+    };
+
+    const industriesToFetch =
+      requestedArea && requestedArea !== 'all' && industryMap[requestedArea]
+        ? industryMap[requestedArea]
+        : ['healthcare', 'accounting-finance', 'hr', 'marketing', 'sales', 'legal', 'education', 'supporting', 'design'];
+
+    const q = tag ? `?count=40&tag=${encodeURIComponent(tag)}` : '?count=60';
+    const requests: Promise<any>[] = [
+      fetchCachedExternal(`jobicy:${q}`, `https://jobicy.com/api/v2/remote-jobs${q}`, 'json', 8 * 60 * 1000, 6000).catch(() => null),
+      ...industriesToFetch.map((ind) =>
+        fetchCachedExternal(
+          `jobicy:ind:${ind}`,
+          `https://jobicy.com/api/v2/remote-jobs?count=35&industry=${encodeURIComponent(ind)}`,
+          'json',
+          10 * 60 * 1000,
+          6000
+        ).catch(() => null)
+      )
+    ];
+
+    const responses = await Promise.all(requests);
+    const seenIds = new Set<string>();
+    const results: any[] = [];
+    for (const data of responses) {
+      const list = Array.isArray(data?.jobs) ? data.jobs : [];
+      for (const j of list) {
+        const mapped = mapJobicyItem(j);
+        if (!mapped.id || seenIds.has(mapped.id)) continue;
+        seenIds.add(mapped.id);
+        results.push(mapped);
+      }
+    }
+    return results;
   }
 
   async function fetchRemoteOkJobs(): Promise<any[]> {
-    const data = await fetchCachedExternal('remoteok:all', 'https://remoteok.com/api', 'json', 5 * 60 * 1000, 6000);
+    const data = await fetchCachedExternal('remoteok:all', 'https://remoteok.com/api', 'json', 8 * 60 * 1000, 6000);
     const list = Array.isArray(data) ? data.slice(1, 100) : [];
     return list
       .filter((j: any) => j && j.position && j.company)
@@ -12010,8 +12403,8 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
   async function fetchReliefWebJobs(searchTerm?: string, countryNameEn?: string): Promise<any[]> {
     const queryParts = [searchTerm, countryNameEn].filter((v) => v && v.trim()).join(' ').trim();
     const qParam = queryParts ? `&query[value]=${encodeURIComponent(queryParts)}` : '';
-    const url = `https://api.reliefweb.int/v1/jobs?appname=cv-studio&limit=40&preset=latest${qParam}`;
-    const data = await fetchCachedExternal(`reliefweb:${queryParts}`, url, 'json', 5 * 60 * 1000, 6000);
+    const url = `https://api.reliefweb.int/v2/jobs?appname=cv-studio&limit=40&preset=latest${qParam}`;
+    const data = await fetchCachedExternal(`reliefweb:${queryParts}`, url, 'json', 10 * 60 * 1000, 4500);
     const list = Array.isArray(data?.data) ? data.data : [];
     return list.map((item: any) => {
       const f = item?.fields || {};
@@ -12048,8 +12441,14 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
   }
 
   async function fetchHimalayasJobs(): Promise<any[]> {
-    const data = await fetchCachedExternal('himalayas:p1', 'https://himalayas.app/jobs/api?limit=60', 'json', 5 * 60 * 1000, 6000);
-    const list = Array.isArray(data?.jobs) ? data.jobs : [];
+    const [p1, p2] = await Promise.all([
+      fetchCachedExternal('himalayas:p1', 'https://himalayas.app/jobs/api?limit=100', 'json', 8 * 60 * 1000, 6000).catch(() => null),
+      fetchCachedExternal('himalayas:p2', 'https://himalayas.app/jobs/api?limit=100&offset=100', 'json', 8 * 60 * 1000, 6000).catch(() => null)
+    ]);
+    const list = [
+      ...(Array.isArray(p1?.jobs) ? p1.jobs : []),
+      ...(Array.isArray(p2?.jobs) ? p2.jobs : [])
+    ];
     return list.map((j: any) => {
       const desc = stripHtmlTags(String(j.description || j.excerpt || '')).slice(0, 2400);
       const cats = Array.isArray(j.categories) ? j.categories.map((c: any) => String(c)) : [];
@@ -12155,12 +12554,16 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         search = '',
         workplace = 'all',
         source = 'all',
+        area = 'all',
+        diversifyAreas = false,
         preferences
       } = (req.body || {}) as {
         cv?: any;
         search?: string;
         workplace?: string;
         source?: string;
+        area?: string;
+        diversifyAreas?: boolean;
         preferences?: {
           countries?: string[];
           provinces?: string[];
@@ -12168,6 +12571,11 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           contractTypes?: string[];
         };
       };
+
+      const normalizedArea = String(area || 'all').trim().toLowerCase();
+      const areaKey = ALL_JOB_SECTORS.includes(normalizedArea as JobSectorId)
+        ? (normalizedArea as JobSectorId)
+        : 'all';
 
       const prefCountries = Array.isArray(preferences?.countries)
         ? preferences!.countries.map((c) => String(c).trim()).filter(Boolean)
@@ -12345,13 +12753,22 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         }
       }
 
+      const sectorFallbackKeyword =
+        areaKey !== 'all'
+          ? SECTOR_QUERY_KEYWORDS[areaKey]
+          : 'Management Finance Healthcare Sales Operations';
+
       const linkedInKeywordPrimary =
         (typeof search === 'string' && search.trim()) ||
+        (areaKey !== 'all' ? SECTOR_QUERY_KEYWORDS[areaKey] : '') ||
         prefRoles[0] ||
         personalTitle.trim() ||
         searchQueries.slice(0, 2).join(' ') ||
-        'software engineer';
-      const linkedInKeywordEn = searchQueries.slice(0, 2).join(' ') || linkedInKeywordPrimary;
+        sectorFallbackKeyword;
+      const linkedInKeywordEn =
+        (areaKey !== 'all' ? SECTOR_QUERY_KEYWORDS[areaKey] : '') ||
+        searchQueries.slice(0, 2).join(' ') ||
+        linkedInKeywordPrimary;
       const primaryCountryNameEn =
         selectedSpecificEntries[0] && selectedSpecificEntries[0].code !== 'europa'
           ? selectedSpecificEntries[0].nameEn
@@ -12372,6 +12789,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         liGlobal,
         remotiveMain,
         remotiveFiltered,
+        remotiveMulti,
         arbeitnowJobs,
         jobicyJobs,
         remoteOkJobs,
@@ -12392,10 +12810,11 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         searchQueries[0]
           ? fetchRemotiveJobs(searchQueries[0]).catch(() => ({ jobs: [], total: 0 }))
           : Promise.resolve({ jobs: [], total: 0 }),
+        fetchRemotiveMultiSector(areaKey).catch(() => ({ jobs: [], total: 0 })),
         fetchArbeitnowJobs().catch(() => []),
-        fetchJobicyJobs(searchQueries[0]).catch(() => []),
+        fetchJobicyJobs(searchQueries[0], areaKey).catch(() => []),
         fetchRemoteOkJobs().catch(() => []),
-        fetchReliefWebJobs(searchQueries[0], primaryCountryNameEn).catch(() => []),
+        fetchReliefWebJobs(areaKey === 'all' ? '' : SECTOR_QUERY_KEYWORDS[areaKey], primaryCountryNameEn).catch(() => []),
         fetchHimalayasJobs().catch(() => []),
         fetchTheMuseJobs().catch(() => []),
         fetchWorkingNomadsJobs().catch(() => [])
@@ -12445,6 +12864,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
 
       unifiedPool.push(
         ...liCombined,
+        ...remotiveMulti.jobs,
         ...remotiveMain.jobs,
         ...remotiveFiltered.jobs,
         ...arbeitnowJobs,
@@ -12488,9 +12908,14 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         themuse: 0,
         workingnomads: 0
       };
+      const sectorCountsAll: Record<string, number> = Object.fromEntries(
+        ALL_JOB_SECTORS.map((s) => [s, 0])
+      );
       const allCompatibleJobs: any[] = [];
+      const isGenericBrowseMode = Boolean(diversifyAreas) || (areaKey === 'all' && !userSearchNorm && prefRoles.length === 0);
 
       for (const job of deduped.values()) {
+        const jobSector = classifyJobSector(job);
         const jobTitleNorm = normalizeTextToken(job.title);
         const jobTagsNorm = normalizeTextToken(job.tags.join(' '));
         const jobSkillsNorm = normalizeTextToken(job.skills.join(' '));
@@ -12519,7 +12944,6 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
               continue;
             }
           } else {
-            // Unspecified jobs (common on LinkedIn guest cards) pass when full_time is accepted
             if (!prefContracts.includes('full_time')) {
               continue;
             }
@@ -12567,7 +12991,6 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           }
         }
 
-        // If user explicitly picked a Province/State filter and this is a localized non-worldwide job, require province match unless it's a broad country/remote match
         if (userProvinceHints.length > 0 && !isGlobalRemoteJob && !matchesConfiguredProvince && !matchesConfiguredCountry) {
           continue;
         }
@@ -12606,7 +13029,14 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           }
         }
 
-        if (!userSearchNorm && rawPoints < 12 && matchedKeywords.length === 0 && !(userProvinceHints.length > 0 && matchesConfiguredProvince)) {
+        if (
+          !userSearchNorm &&
+          areaKey === 'all' &&
+          !isGenericBrowseMode &&
+          rawPoints < 6 &&
+          matchedKeywords.length === 0 &&
+          !(userProvinceHints.length > 0 && matchesConfiguredProvince)
+        ) {
           continue;
         }
 
@@ -12637,9 +13067,10 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           rawPoints += 6;
         }
 
-        const matchScore = userSearchNorm && rawPoints < 14
-          ? 52
-          : Math.min(98, Math.max(36, Math.round(32 + rawPoints * 1.15)));
+        const matchScore =
+          (userSearchNorm || areaKey !== 'all' || isGenericBrowseMode) && rawPoints < 14
+            ? Math.min(82, Math.max(54, Math.round(52 + rawPoints * 1.4)))
+            : Math.min(98, Math.max(38, Math.round(34 + rawPoints * 1.15)));
 
         const topKeywords = matchedKeywords.slice(0, 6);
         const fitParts: string[] = [];
@@ -12655,6 +13086,12 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           );
         }
 
+        sectorCountsAll[jobSector] = (sectorCountsAll[jobSector] || 0) + 1;
+
+        if (areaKey !== 'all' && jobSector !== areaKey) {
+          continue;
+        }
+
         if (typeof sourceCountsAll[job.sourcePortal] === 'number') {
           sourceCountsAll[job.sourcePortal] += 1;
         }
@@ -12668,6 +13105,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           locations: job.locations,
           allowedCountries: job.allowedCountries,
           category: job.category,
+          sector: jobSector,
           seniority: job.seniority,
           salary: job.salary,
           skills: job.skills.slice(0, 8),
@@ -12680,7 +13118,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           radarUrl: job.portalUrl,
           matchScore,
           matchedKeywords: topKeywords,
-          fitReason: fitParts.join(' · ') || 'Perfil compatível com a vaga'
+          fitReason: fitParts.join(' · ') || 'Vaga aberta nesta área profissional'
         });
       }
 
@@ -12696,12 +13134,18 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           ? allCompatibleJobs.filter((j) => j.sourcePortal === source)
           : allCompatibleJobs;
 
+      const balancedJobs =
+        diversifyAreas || (areaKey === 'all' && !userSearchNorm && source === 'all')
+          ? interleaveJobsBySector(filteredBySource, 90)
+          : filteredBySource.slice(0, 90);
+
       const roleQueryForExternal =
         (typeof search === 'string' && search.trim()) ||
+        (areaKey !== 'all' ? SECTOR_QUERY_KEYWORDS[areaKey] : '') ||
         prefRoles[0] ||
         personalTitle.trim() ||
         searchQueries[0] ||
-        'Software';
+        'Jobs';
 
       const externalPortals = getCountrySpecificPortals({
         countryCode: primaryCountryCode || undefined,
@@ -12714,7 +13158,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       const access = hasRequestActivePaidPlan(req);
       const canSeeJobLinks = access.paid;
 
-      const sanitizedJobs = filteredBySource.slice(0, 80).map((job) =>
+      const sanitizedJobs = balancedJobs.map((job) =>
         canSeeJobLinks
           ? job
           : {
@@ -12735,11 +13179,12 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
 
       return res.json({
         sourceUrl: RADAR_BASE_URL,
-        totalPlatformJobs: radarTotal + Number(remotiveMain.total || 0) + reliefWebJobs.length + himalayasJobs.length + theMuseJobs.length + workingNomadsJobs.length,
+        totalPlatformJobs: radarTotal + Number(remotiveMain.total || 0) + Number(remotiveMulti.total || 0) + arbeitnowJobs.length + jobicyJobs.length + reliefWebJobs.length + himalayasJobs.length + theMuseJobs.length + workingNomadsJobs.length,
         scannedPoolCount: deduped.size,
         compatibleCount: filteredBySource.length,
         totalCompatibleAllSources: allCompatibleJobs.length,
         sourceCounts: sourceCountsAll,
+        sectorCounts: sectorCountsAll,
         matchedJobs: sanitizedJobs,
         externalPortals: sanitizedPortals,
         linksLocked: !canSeeJobLinks,
