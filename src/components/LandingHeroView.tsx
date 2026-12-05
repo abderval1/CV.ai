@@ -953,9 +953,12 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
       >
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-            <div className="space-y-1.5 max-w-2xl">
-              <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-                {uiCopy.jobsTitle}
+            <div className="space-y-2 max-w-2xl">
+              <h2 className="text-2xl sm:text-3xl lg:text-[2.1rem] font-extrabold text-slate-950 dark:text-white tracking-[-0.025em] leading-tight flex items-center gap-2.5">
+                <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-blue-600 text-white inline-flex items-center justify-center shrink-0 shadow-xs">
+                  <Search className="w-4 h-4 sm:w-5 sm:h-5" />
+                </span>
+                <span>{uiCopy.findJobBtn}</span>
               </h2>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
                 {uiCopy.jobsSubtitle}
