@@ -97,6 +97,11 @@ export class ErrorBoundary extends Component<Props, State> {
   private handleResetDraft = () => {
     try {
       localStorage.removeItem('curriculo_draft_v1');
+      localStorage.removeItem('curriculopro_editable_plans');
+      const savedCurrency = localStorage.getItem('saas_currency');
+      if (savedCurrency && !['USD', 'EUR', 'AOA', 'BRL'].includes(savedCurrency)) {
+        localStorage.removeItem('saas_currency');
+      }
     } catch {
       // Ignore
     }

@@ -7,8 +7,10 @@ import { ToastProvider } from './context/ToastContext.tsx';
 import { ThemeProvider } from './context/ThemeContext.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { initClientErrorMonitoring } from './services/errorMonitoringService.ts';
+import { installDomTranslateGuard } from './utils/domTranslateGuard.ts';
 import './index.css';
 
+installDomTranslateGuard();
 initClientErrorMonitoring();
 
 createRoot(document.getElementById('root')!).render(

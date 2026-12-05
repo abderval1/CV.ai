@@ -46,8 +46,10 @@ export const PlanGateGuard: React.FC<PlanGateGuardProps> = ({
   const proPlanConfig = livePlans.find((p) => p.id === 'pro');
   const execPlanConfig = livePlans.find((p) => p.id === 'executive');
 
-  const proPriceMonthly = proPlanConfig?.priceMonthlyValue ?? 8;
-  const execPriceMonthly = execPlanConfig?.priceMonthlyValue ?? 12;
+  const rawProPrice = Number(proPlanConfig?.priceMonthlyValue);
+  const rawExecPrice = Number(execPlanConfig?.priceMonthlyValue);
+  const proPriceMonthly = Number.isFinite(rawProPrice) && rawProPrice > 0 ? rawProPrice : 8;
+  const execPriceMonthly = Number.isFinite(rawExecPrice) && rawExecPrice > 0 ? rawExecPrice : 12;
 
   const proDisplayName =
     siteLanguage === 'pt' ? proPlanConfig?.name || l.proDefaultName : l.proDefaultName;
@@ -174,7 +176,7 @@ export const PlanGateGuard: React.FC<PlanGateGuardProps> = ({
         {/* Primary CTA Buttons */}
         <div className="space-y-3 pt-1">
           {isAuthRequired ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div key="gate-auth" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={onOpenAuthModal}
@@ -188,19 +190,28 @@ export const PlanGateGuard: React.FC<PlanGateGuardProps> = ({
                 onClick={() => onOpenPricingModal(badgeConfig.targetPlan)}
                 className="w-full min-h-[44px] py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs rounded-lg transition-colors border border-slate-700 flex items-center justify-center gap-2 touch-manipulation"
               >
-                <span>{g.seePlans} ({formatPrice(proPriceMonthly)}+)</span>
+                <span>
+                  {g.seePlans}{' '}
+                  <span translate="no">({formatPrice(proPriceMonthly)}+)</span>
+                </span>
               </button>
             </div>
           ) : (
             <button
+              key="gate-paid"
               type="button"
               onClick={() => onOpenPricingModal(badgeConfig.targetPlan)}
               className={`w-full min-h-[46px] py-3 px-5 ${badgeConfig.btnBg} font-semibold text-xs sm:text-sm rounded-lg transition-colors flex items-center justify-center gap-2 group touch-manipulation`}
             >
               <span>
                 {isExecutiveRequired
-                  ? `${g.activatePrefix} ${execDisplayName} — ${formatPrice(execPriceMonthly)}/${siteText.billingCycles.monthly.shortUnit}`
-                  : `${g.activatePrefix} ${proDisplayName} — ${formatPrice(proPriceMonthly)}/${siteText.billingCycles.monthly.shortUnit}`}
+                  ? `${g.activatePrefix} ${execDisplayName} — `
+                  : `${g.activatePrefix} ${proDisplayName} — `}
+                <span translate="no">
+                  {isExecutiveRequired
+                    ? `${formatPrice(execPriceMonthly)}/${siteText.billingCycles.monthly.shortUnit}`
+                    : `${formatPrice(proPriceMonthly)}/${siteText.billingCycles.monthly.shortUnit}`}
+                </span>
               </span>
               <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
             </button>

@@ -12,7 +12,9 @@ export interface CurrencyConfig {
 }
 
 const formatDecimal = (val: number) => {
-  const rounded = Math.round(val * 100) / 100;
+  const num = Number(val);
+  const safeVal = Number.isFinite(num) ? Math.max(0, num) : 0;
+  const rounded = Math.round(safeVal * 100) / 100;
   return Number.isInteger(rounded) ? `${rounded}` : rounded.toFixed(2);
 };
 
@@ -31,7 +33,10 @@ export const CURRENCIES: Record<SupportedCurrency, CurrencyConfig> = {
     name: 'Brazilian Real (BRL)',
     flag: '🇧🇷',
     exchangeRateToUSD: 5.4,
-    format: (amt) => `R$ ${formatDecimal(amt * 5.4)}`
+    format: (amt) => {
+      const safeAmt = Number.isFinite(Number(amt)) ? Number(amt) : 0;
+      return `R$ ${formatDecimal(safeAmt * 5.4)}`;
+    }
   }
 };
 
@@ -47,13 +52,22 @@ const CurrencyContext = createContext<CurrencyContextType | undefined>(undefined
 
 export const CurrencyProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currency, setCurrencyState] = useState<SupportedCurrency>(() => {
-    const saved = localStorage.getItem('saas_currency');
-    return saved === 'BRL' || saved === 'USD' ? saved : 'USD';
+    try {
+      const saved = localStorage.getItem('saas_currency');
+      return saved === 'BRL' || saved === 'USD' ? saved : 'USD';
+    } catch {
+      return 'USD';
+    }
   });
 
   const setCurrency = (c: SupportedCurrency) => {
-    setCurrencyState(c);
-    localStorage.setItem('saas_currency', c);
+    const safeCurrency: SupportedCurrency = c === 'BRL' ? 'BRL' : 'USD';
+    setCurrencyState(safeCurrency);
+    try {
+      localStorage.setItem('saas_currency', safeCurrency);
+    } catch {
+      // ignore storage restrictions
+    }
   };
 
   const config = CURRENCIES[currency] || CURRENCIES.USD;
@@ -65,7 +79,8 @@ export const CurrencyProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const convertFromUSD = (amountInUSD: number, targetCurrency?: SupportedCurrency) => {
     const target = targetCurrency || currency;
     const rate = CURRENCIES[target]?.exchangeRateToUSD ?? 1;
-    return Math.round(amountInUSD * rate * 100) / 100;
+    const safeAmt = Number.isFinite(Number(amountInUSD)) ? Number(amountInUSD) : 0;
+    return Math.round(safeAmt * rate * 100) / 100;
   };
 
   return (

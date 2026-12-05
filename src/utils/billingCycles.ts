@@ -171,29 +171,29 @@ export interface PlanPricingSource {
 }
 
 export function getCyclePriceUSD(plan: PlanPricingSource | undefined, cycle: BillingCycle): number {
+  const safeCycle = normalizeBillingCycle(cycle);
   const defaultMonthly = plan?.id === 'executive' ? 12 : 8;
-  const monthly = Number(plan?.priceMonthlyValue) > 0 ? Number(plan?.priceMonthlyValue) : defaultMonthly;
+  const rawMonthly = Number(plan?.priceMonthlyValue);
+  const monthly = Number.isFinite(rawMonthly) && rawMonthly > 0 ? rawMonthly : defaultMonthly;
 
-  if (cycle === 'monthly') return monthly;
-  if (cycle === 'quarterly') {
-    return Number(plan?.priceQuarterlyValue) > 0
-      ? Number(plan?.priceQuarterlyValue)
-      : getDefaultCyclePriceUSD(monthly, 'quarterly');
+  if (safeCycle === 'monthly') return monthly;
+  if (safeCycle === 'quarterly') {
+    const rawQ = Number(plan?.priceQuarterlyValue);
+    return Number.isFinite(rawQ) && rawQ > 0 ? rawQ : getDefaultCyclePriceUSD(monthly, 'quarterly');
   }
-  if (cycle === 'semiannual') {
-    return Number(plan?.priceSemiannualValue) > 0
-      ? Number(plan?.priceSemiannualValue)
-      : getDefaultCyclePriceUSD(monthly, 'semiannual');
+  if (safeCycle === 'semiannual') {
+    const rawS = Number(plan?.priceSemiannualValue);
+    return Number.isFinite(rawS) && rawS > 0 ? rawS : getDefaultCyclePriceUSD(monthly, 'semiannual');
   }
-  return Number(plan?.priceYearlyValue) > 0
-    ? Number(plan?.priceYearlyValue)
-    : getDefaultCyclePriceUSD(monthly, 'yearly');
+  const rawY = Number(plan?.priceYearlyValue);
+  return Number.isFinite(rawY) && rawY > 0 ? rawY : getDefaultCyclePriceUSD(monthly, 'yearly');
 }
 
 export function getMonthlyEquivalentUSD(plan: PlanPricingSource | undefined, cycle: BillingCycle): number | null {
-  if (cycle === 'monthly') return null;
-  const total = getCyclePriceUSD(plan, cycle);
-  const months = BILLING_CYCLE_META[cycle].months;
+  const safeCycle = normalizeBillingCycle(cycle);
+  if (safeCycle === 'monthly') return null;
+  const total = getCyclePriceUSD(plan, safeCycle);
+  const months = BILLING_CYCLE_META[safeCycle].months || 1;
   return Math.round((total / months) * 100) / 100;
 }
 

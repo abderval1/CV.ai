@@ -233,7 +233,9 @@ export const PricingModal: React.FC<PricingModalProps> = ({
   const shortPlanNames = billingDict.plans.shortNames;
   const intlLocale = getIntlLocale(siteLanguage);
 
-  const [billingCycle, setBillingCycle] = useState<BillingCycle>(initialCycle || 'monthly');
+  const [billingCycle, setBillingCycle] = useState<BillingCycle>(() =>
+    normalizeBillingCycle(initialCycle)
+  );
   const [selectedPlan, setSelectedPlan] = useState<SubscriptionPlan>(
     initialPlan === 'executive' ? 'executive' : 'pro'
   );
@@ -520,7 +522,8 @@ export const PricingModal: React.FC<PricingModalProps> = ({
   ]);
 
   const mergedPlans = useMemo(() => {
-    const adminMap = new Map(adminPlans.map((p) => [p.id, p]));
+    const safeAdminPlans = Array.isArray(adminPlans) ? adminPlans : [];
+    const adminMap = new Map(safeAdminPlans.filter((p) => p && p.id).map((p) => [p.id, p]));
     return SAAS_PLANS.map((basePlan) => {
       const cfg = adminMap.get(basePlan.id as 'pro' | 'executive');
       const localizedPlan =
@@ -529,21 +532,34 @@ export const PricingModal: React.FC<PricingModalProps> = ({
           : basePlan.id === 'pro'
           ? billingDict.plans.pro
           : billingDict.plans.free;
+      const cfgFeatures = Array.isArray(cfg?.features)
+        ? cfg.features.filter((f): f is string => typeof f === 'string' && f.trim().length > 0)
+        : [];
+      const locFeatures = Array.isArray(localizedPlan?.features) ? localizedPlan.features : basePlan.features;
 
       return {
         ...basePlan,
         name: siteLanguage === 'pt' && cfg?.name ? cfg.name : localizedPlan.name,
         tagline: siteLanguage === 'pt' && cfg?.tagline ? cfg.tagline : localizedPlan.tagline,
         ctaText: localizedPlan.ctaText || basePlan.ctaText,
-        priceMonthlyValue: cfg?.priceMonthlyValue ?? basePlan.priceMonthlyValue,
-        priceQuarterlyValue: cfg?.priceQuarterlyValue ?? basePlan.priceQuarterlyValue,
-        priceSemiannualValue: cfg?.priceSemiannualValue ?? basePlan.priceSemiannualValue,
-        priceYearlyValue: cfg?.priceYearlyValue ?? basePlan.priceYearlyValue,
+        priceMonthlyValue:
+          Number.isFinite(Number(cfg?.priceMonthlyValue)) && Number(cfg?.priceMonthlyValue) > 0
+            ? Number(cfg?.priceMonthlyValue)
+            : basePlan.priceMonthlyValue,
+        priceQuarterlyValue:
+          Number.isFinite(Number(cfg?.priceQuarterlyValue)) && Number(cfg?.priceQuarterlyValue) > 0
+            ? Number(cfg?.priceQuarterlyValue)
+            : basePlan.priceQuarterlyValue,
+        priceSemiannualValue:
+          Number.isFinite(Number(cfg?.priceSemiannualValue)) && Number(cfg?.priceSemiannualValue) > 0
+            ? Number(cfg?.priceSemiannualValue)
+            : basePlan.priceSemiannualValue,
+        priceYearlyValue:
+          Number.isFinite(Number(cfg?.priceYearlyValue)) && Number(cfg?.priceYearlyValue) > 0
+            ? Number(cfg?.priceYearlyValue)
+            : basePlan.priceYearlyValue,
         isPopular: cfg?.isPopular ?? basePlan.isPopular,
-        features:
-          siteLanguage === 'pt' && cfg?.features && cfg.features.length > 0
-            ? cfg.features
-            : localizedPlan.features
+        features: siteLanguage === 'pt' && cfgFeatures.length > 0 ? cfgFeatures : locFeatures
       };
     });
   }, [adminPlans, billingDict.plans, siteLanguage]);
@@ -743,13 +759,17 @@ export const PricingModal: React.FC<PricingModalProps> = ({
   // Pricing Math
   const activePlanObj = mergedPlans.find((p) => p.id === selectedPlan) || mergedPlans[0];
   const basePriceUSD = getCyclePriceUSD(activePlanObj, billingCycle);
-  const discountAmountUSD = (basePriceUSD * appliedDiscount) / 100;
-  const finalPriceUSD = Math.max(0, Math.round((basePriceUSD - discountAmountUSD) * 100) / 100);
-  const convertedFinalPrice = Math.round(finalPriceUSD * currencyConfig.exchangeRateToUSD * 100) / 100;
+  const safeDiscount = Number.isFinite(Number(appliedDiscount)) ? Math.max(0, Math.min(100, Number(appliedDiscount))) : 0;
+  const discountAmountUSD = (basePriceUSD * safeDiscount) / 100;
+  const rawFinalUSD = Math.max(0, Math.round((basePriceUSD - discountAmountUSD) * 100) / 100);
+  const finalPriceUSD = Number.isFinite(rawFinalUSD) ? rawFinalUSD : 0;
+  const exchangeRate = Number.isFinite(Number(currencyConfig?.exchangeRateToUSD)) ? Number(currencyConfig.exchangeRateToUSD) : 1;
+  const convertedFinalPrice = Math.round(finalPriceUSD * exchangeRate * 100) / 100;
 
   const priceBRL = useMemo(() => {
-    if (currency === 'BRL') return convertedFinalPrice;
-    return Math.round(finalPriceUSD * 5.4 * 100) / 100;
+    if (currency === 'BRL') return Number.isFinite(convertedFinalPrice) ? convertedFinalPrice : 0;
+    const calc = Math.round(finalPriceUSD * 5.4 * 100) / 100;
+    return Number.isFinite(calc) ? calc : 0;
   }, [currency, convertedFinalPrice, finalPriceUSD]);
 
   const activeStripePaymentLinkHref = useMemo(() => {
@@ -1751,8 +1771,9 @@ export const PricingModal: React.FC<PricingModalProps> = ({
     }
   };
 
-  const cycleMeta = BILLING_CYCLE_META[billingCycle];
-  const localizedCycle = billingDict.cycles[billingCycle] || cycleMeta;
+  const safeCycleKey = normalizeBillingCycle(billingCycle);
+  const cycleMeta = BILLING_CYCLE_META[safeCycleKey] || BILLING_CYCLE_META.monthly;
+  const localizedCycle = billingDict.cycles[safeCycleKey] || cycleMeta;
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/75 backdrop-blur-xs animate-in fade-in duration-200 overflow-x-hidden overflow-y-auto">
@@ -2186,22 +2207,26 @@ export const PricingModal: React.FC<PricingModalProps> = ({
 
                       <div className="pt-2 border-t border-slate-100">
                         <div className="text-2xl font-black font-mono tabular-nums text-slate-900">
-                          {displayPrice}
+                          <span translate="no">{displayPrice}</span>
                           <span className="text-xs font-normal text-slate-500">{periodSuffix}</span>
                         </div>
-                        <span className="text-[11px] text-slate-500 font-mono tabular-nums block">
+                        <span translate="no" className="text-[11px] text-slate-500 font-mono tabular-nums block">
                           {currency === 'BRL'
                             ? `${ui.equivUsdPrefix}${cycleUsd} USD`
                             : `${ui.equivBrlPrefix}${(cycleUsd * 5.4).toFixed(2)} BRL`}
                         </span>
                         {monthlyEquivalent && (
                           <span className="text-[11px] text-emerald-700 font-medium block">
-                            {ui.monthlyEquivPrefix}{formatPrice(monthlyEquivalent)}{ui.monthlyEquivUnit} ({localizedCycle.badgeText ?? cycleMeta.badgeText})
+                            <span>{ui.monthlyEquivPrefix}</span>
+                            <span translate="no">{formatPrice(monthlyEquivalent)}</span>
+                            <span>{ui.monthlyEquivUnit} (</span>
+                            <span translate="no">{localizedCycle.badgeText ?? cycleMeta.badgeText}</span>
+                            <span>)</span>
                           </span>
                         )}
                         <span className="text-[10px] text-slate-400">
-                          {ui.accessDaysPrefix}
-                          {formatPaidMonthsText(cycleMeta.months, siteLanguage, billingCycle)}
+                          <span>{ui.accessDaysPrefix}</span>
+                          <span>{formatPaidMonthsText(cycleMeta.months, siteLanguage, billingCycle)}</span>
                         </span>
                       </div>
 
@@ -2230,7 +2255,9 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                             : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
                         }`}
                       >
-                        {isCurrent ? ui.currentPlanBtn : isSelected ? ui.selectedPlanBtn : plan.ctaText}
+                        <span key={isCurrent ? 'current' : isSelected ? 'selected' : 'default'}>
+                          {isCurrent ? ui.currentPlanBtn : isSelected ? ui.selectedPlanBtn : plan.ctaText}
+                        </span>
                       </button>
                     </div>
                   </div>
@@ -2255,14 +2282,21 @@ export const PricingModal: React.FC<PricingModalProps> = ({
 
                   <div className="text-right">
                     {appliedDiscount > 0 && (
-                      <span className="text-xs text-slate-400 line-through mr-2 font-mono">
+                      <span translate="no" className="text-xs text-slate-400 line-through mr-2 font-mono">
                         {formatPrice(basePriceUSD)}
                       </span>
                     )}
-                    <span className="text-2xl font-black text-slate-900 font-mono tabular-nums">
+                    <span
+                      key={paymentMethod === 'pix' ? 'sum-pix' : 'sum-main'}
+                      translate="no"
+                      className="text-2xl font-black text-slate-900 font-mono tabular-nums"
+                    >
                       {paymentMethod === 'pix' ? `R$ ${priceBRL.toFixed(2)}` : formatPrice(finalPriceUSD)}
                     </span>
-                    <span className="text-[11px] text-slate-500 block font-medium">
+                    <span
+                      key={paymentMethod === 'pix' ? 'eq-pix' : 'eq-main'}
+                      className="text-[11px] text-slate-500 block font-medium"
+                    >
                       {paymentMethod === 'pix'
                         ? `${ui.pixEquivPrefix}${finalPriceUSD}${ui.pixEquivPlanPrefix}${localizedCycle.label} · ${formatPaidMonthsText(cycleMeta.months, siteLanguage, billingCycle)})`
                         : `${ui.cardEquivPrefix}${priceBRL.toFixed(2)}${ui.cardEquivCyclePrefix}${localizedCycle.label} (${formatPaidMonthsText(cycleMeta.months, siteLanguage, billingCycle)})`}
@@ -2446,7 +2480,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
 
                   {/* 1. CARD PAYMENT CONTAINER (External Hosted Checkout / Payment Links) */}
                   {(paymentMethod === 'stripe' || paymentMethod === 'card') && (
-                    <div className="mt-3 p-4 sm:p-5 bg-white border border-slate-200 rounded-2xl shadow-xs space-y-4">
+                    <div key="panel-card" className="mt-3 p-4 sm:p-5 bg-white border border-slate-200 rounded-2xl shadow-xs space-y-4">
                       <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
                         <div className="flex items-center gap-2">
                           <Lock className="w-4 h-4 text-emerald-600" />
@@ -2582,6 +2616,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                   {/* 2. MULTICAIXA EXPRESS / TRANSFERÊNCIA IBAN CONTAINER */}
                   {(paymentMethod === 'multicaixa' || paymentMethod === 'transfer') && (
                     <div
+                      key="panel-multicaixa"
                       onPaste={handlePastePixReceipt}
                       className="mt-3 p-4 sm:p-5 bg-white border border-amber-200 rounded-2xl shadow-xs space-y-4 animate-in fade-in duration-200"
                     >
@@ -2794,6 +2829,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                   {/* 3. PIX PAYMENT CONTAINER (Display Valor + Chave Pix + QR Code Estático + Proof Form + Support Chat) */}
                   {paymentMethod === 'pix' && (
                     <div
+                      key="panel-pix"
                       onPaste={handlePastePixReceipt}
                       className="mt-3 p-4 sm:p-5 bg-white border border-teal-200 rounded-2xl shadow-xs space-y-4 animate-in fade-in duration-200"
                     >
@@ -2810,6 +2846,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                                 {pixKeyTypeLabel}
                               </span>
                               <span
+                                translate="no"
                                 className="text-[10px] font-mono font-bold bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded border border-slate-200"
                                 title="Código incluído para identificar o seu pagamento no extrato"
                               >
@@ -2826,8 +2863,8 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                           <span className="text-[10px] text-teal-700 font-bold block uppercase tracking-wider">
                             Valor Exato a Pagar
                           </span>
-                          <span className="text-sm font-black text-teal-950 font-mono tabular-nums">
-                            R$ {priceBRL.toFixed(2)} BRL{' '}
+                          <span translate="no" className="text-sm font-black text-teal-950 font-mono tabular-nums">
+                            <span>R$ {priceBRL.toFixed(2)} BRL </span>
                             <span className="text-[10px] text-slate-500 font-normal">(${finalPriceUSD} USD)</span>
                           </span>
                         </div>
@@ -3160,11 +3197,18 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                   )}
                 </div>
 
+                {cardError && (
+                  <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-xl flex items-center gap-2 text-rose-700 text-xs">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{cardError}</span>
+                  </div>
+                )}
+
                 {/* Final Action Button */}
                 <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-slate-200">
                   <div className="flex items-center gap-2 text-[11px] text-slate-500">
                     <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>
+                    <span key={paymentMethod === 'pix' || paymentMethod === 'multicaixa' || paymentMethod === 'transfer' ? 'note-manual' : 'note-card'}>
                       {paymentMethod === 'pix' || paymentMethod === 'multicaixa' || paymentMethod === 'transfer'
                         ? 'O plano fica Pendente e só é ativado após conferência do comprovativo pelo Administrador. Apenas Cartão (Stripe) ativa automaticamente.'
                         : ui.footerCardNote}
@@ -3198,12 +3242,12 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                     }`}
                   >
                     {isProcessing || isCheckingHostedStatus ? (
-                      <>
+                      <React.Fragment key="btn-processing">
                         <RefreshCw className="w-4 h-4 animate-spin text-white" />
                         <span>{ui.processingBtn}</span>
-                      </>
+                      </React.Fragment>
                     ) : paymentMethod === 'multicaixa' || paymentMethod === 'transfer' ? (
-                      <>
+                      <React.Fragment key="btn-multicaixa">
                         <FileCheck2 className="w-4 h-4 text-amber-200" />
                         <span>
                           {appliedDiscount >= 100
@@ -3211,9 +3255,9 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                             : `Enviar Comprovativo IBAN (${currency === 'BRL' ? `R$ ${priceBRL.toFixed(2)}` : `$${finalPriceUSD}`})`}
                         </span>
                         <ArrowRight className="w-3.5 h-3.5 text-white/80" />
-                      </>
+                      </React.Fragment>
                     ) : paymentMethod === 'pix' ? (
-                      <>
+                      <React.Fragment key="btn-pix">
                         <FileCheck2 className="w-4 h-4 text-amber-300" />
                         <span>
                           {appliedDiscount >= 100
@@ -3221,27 +3265,33 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                             : `Enviar Comprovante Pix (R$ ${priceBRL.toFixed(2)})`}
                         </span>
                         <ArrowRight className="w-3.5 h-3.5 text-white/80" />
-                      </>
+                      </React.Fragment>
                     ) : cardFlowMode === 'checkout' && hostedCheckoutPending ? (
-                      <>
+                      <React.Fragment key="btn-hosted-verify">
                         <RefreshCw className="w-4 h-4 text-emerald-300" />
                         <span>Verificar pagamento agora</span>
                         <ArrowRight className="w-3.5 h-3.5 text-white/80" />
-                      </>
+                      </React.Fragment>
                     ) : cardFlowMode === 'checkout' ? (
-                      <>
-                        <Zap className="w-4 h-4 text-amber-300 fill-amber-300" />
-                        <span>{ui.continueCheckoutPrefix}{formatPrice(finalPriceUSD)})</span>
-                        <ArrowRight className="w-3.5 h-3.5 text-white/80" />
-                      </>
-                    ) : (
-                      <>
+                      <React.Fragment key="btn-checkout">
                         <Zap className="w-4 h-4 text-amber-300 fill-amber-300" />
                         <span>
-                          {ui.payCardPrefix}{formatPrice(finalPriceUSD)} / {localizedCycle.shortUnit})
+                          <span>{ui.continueCheckoutPrefix}</span>
+                          <span translate="no">{formatPrice(finalPriceUSD)}</span>
+                          <span>)</span>
                         </span>
                         <ArrowRight className="w-3.5 h-3.5 text-white/80" />
-                      </>
+                      </React.Fragment>
+                    ) : (
+                      <React.Fragment key="btn-card">
+                        <Zap className="w-4 h-4 text-amber-300 fill-amber-300" />
+                        <span>
+                          <span>{ui.payCardPrefix}</span>
+                          <span translate="no">{formatPrice(finalPriceUSD)}</span>
+                          <span> / {localizedCycle.shortUnit})</span>
+                        </span>
+                        <ArrowRight className="w-3.5 h-3.5 text-white/80" />
+                      </React.Fragment>
                     )}
                   </button>
                 </div>

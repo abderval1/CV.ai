@@ -766,13 +766,13 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
   const execCycleUsd = getCyclePriceUSD(execPlan, pricingCycle);
   const proMonthlyEq = getMonthlyEquivalentUSD(proPlan, pricingCycle);
   const execMonthlyEq = getMonthlyEquivalentUSD(execPlan, pricingCycle);
-  const cycleMeta = BILLING_CYCLE_META[pricingCycle];
-  const cycleText = cycles[pricingCycle];
+  const cycleMeta = BILLING_CYCLE_META[pricingCycle] || BILLING_CYCLE_META.monthly;
+  const cycleText = cycles[pricingCycle] || cycles.monthly;
   const proDisplayName = siteLanguage === 'pt' ? proPlan?.name || l.proDefaultName : l.proDefaultName;
   const proDisplayBadge =
     siteLanguage === 'pt' ? proPlan?.badgeText || l.proPopularBadge : l.proPopularBadge;
   const proDisplayFeatures =
-    siteLanguage === 'pt' && proPlan?.features && proPlan.features.length > 0
+    siteLanguage === 'pt' && Array.isArray(proPlan?.features) && proPlan.features.length > 0
       ? proPlan.features
       : l.proFeatures;
   const execDisplayName =
@@ -780,7 +780,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
   const execDisplayBadge =
     siteLanguage === 'pt' ? execPlan?.badgeText || l.execBadge : l.execBadge;
   const execDisplayFeatures =
-    siteLanguage === 'pt' && execPlan?.features && execPlan.features.length > 0
+    siteLanguage === 'pt' && Array.isArray(execPlan?.features) && execPlan.features.length > 0
       ? execPlan.features
       : l.execFeatures;
 
@@ -1457,7 +1457,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
 
                 <div className="space-y-1">
                   <p className="text-3xl font-bold text-slate-900 dark:text-white tracking-tight tabular-nums">
-                    $0{' '}
+                    <span translate="no">$0</span>{' '}
                     <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
                       {l.freeTierPriceUnit}
                     </span>
@@ -1498,19 +1498,30 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
 
                 <div className="space-y-1">
                   <p className="text-3xl font-bold text-slate-900 dark:text-white tracking-tight tabular-nums">
-                    {formatPrice(proCycleUsd)}{' '}
+                    <span translate="no">{formatPrice(proCycleUsd)}</span>{' '}
                     <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
                       / {cycleText.shortUnit}
                     </span>
                   </p>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
-                    {currency === 'USD'
-                      ? `$${proCycleUsd} USD · ${l.cardAndPix}`
-                      : `${l.equivalentPrefix} $${proCycleUsd} USD · R$ ${convertFromUSD(proCycleUsd, 'BRL').toFixed(2).replace('.', ',')} BRL`}
+                    {currency === 'USD' ? (
+                      <span key="pro-usd">
+                        <span translate="no">${proCycleUsd} USD</span> · {l.cardAndPix}
+                      </span>
+                    ) : (
+                      <span key="pro-conv">
+                        {l.equivalentPrefix}{' '}
+                        <span translate="no">
+                          ${proCycleUsd} USD · R$ {convertFromUSD(proCycleUsd, 'BRL').toFixed(2).replace('.', ',')} BRL
+                        </span>
+                      </span>
+                    )}
                   </p>
                   {proMonthlyEq && (
-                    <p className="text-xs text-emerald-600 dark:text-emerald-400 tabular-nums">
-                      {`${l.equivalentMonthlyPrefix} ${formatPrice(proMonthlyEq)}${l.perMonth} (${cycleMeta.badgeText})`}
+                    <p key="pro-eq" className="text-xs text-emerald-600 dark:text-emerald-400 tabular-nums">
+                      <span>{l.equivalentMonthlyPrefix} </span>
+                      <span translate="no">{formatPrice(proMonthlyEq)}</span>
+                      <span>{`${l.perMonth} (${cycleMeta.badgeText})`}</span>
                     </p>
                   )}
                 </div>
@@ -1549,19 +1560,30 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
 
                 <div className="space-y-1">
                   <p className="text-3xl font-bold text-slate-900 dark:text-white tracking-tight tabular-nums">
-                    {formatPrice(execCycleUsd)}{' '}
+                    <span translate="no">{formatPrice(execCycleUsd)}</span>{' '}
                     <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
                       / {cycleText.shortUnit}
                     </span>
                   </p>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
-                    {currency === 'USD'
-                      ? `$${execCycleUsd} USD · ${l.cardAndPix}`
-                      : `${l.equivalentPrefix} $${execCycleUsd} USD · R$ ${convertFromUSD(execCycleUsd, 'BRL').toFixed(2).replace('.', ',')} BRL`}
+                    {currency === 'USD' ? (
+                      <span key="exec-usd">
+                        <span translate="no">${execCycleUsd} USD</span> · {l.cardAndPix}
+                      </span>
+                    ) : (
+                      <span key="exec-conv">
+                        {l.equivalentPrefix}{' '}
+                        <span translate="no">
+                          ${execCycleUsd} USD · R$ {convertFromUSD(execCycleUsd, 'BRL').toFixed(2).replace('.', ',')} BRL
+                        </span>
+                      </span>
+                    )}
                   </p>
                   {execMonthlyEq && (
-                    <p className="text-xs text-slate-600 dark:text-slate-300 tabular-nums">
-                      {`${l.equivalentMonthlyPrefix} ${formatPrice(execMonthlyEq)}${l.perMonth} (${cycleMeta.badgeText})`}
+                    <p key="exec-eq" className="text-xs text-slate-600 dark:text-slate-300 tabular-nums">
+                      <span>{l.equivalentMonthlyPrefix} </span>
+                      <span translate="no">{formatPrice(execMonthlyEq)}</span>
+                      <span>{`${l.perMonth} (${cycleMeta.badgeText})`}</span>
                     </p>
                   )}
                 </div>
