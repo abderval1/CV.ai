@@ -355,36 +355,74 @@ export function createApiApp() {
   }
 
   function resolveSafeAppRedirectUrl(req: express.Request, candidate?: string): string {
-    const hostHeader = req.get('host');
-    const proto = req.headers['x-forwarded-proto'] === 'https' || req.secure ? 'https' : req.protocol || 'http';
-    const fallbackOrigin = process.env.APP_URL || (hostHeader ? `${proto}://${hostHeader}` : `http://localhost:${PORT}`);
+    const rawForwardedHost = String(req.headers['x-forwarded-host'] || '').split(',')[0].trim();
+    const hostHeader = rawForwardedHost || req.get('host') || '';
+    const rawProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+    const isLocalHost = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(hostHeader);
+    const proto =
+      rawProto === 'https' || req.secure || (isVercelEnv && !isLocalHost)
+        ? 'https'
+        : rawProto === 'http' || isLocalHost
+        ? 'http'
+        : req.protocol || 'http';
+
+    const rawAppUrl = String(process.env.APP_URL || '').trim().replace(/^["']|["']$/g, '');
+    let validEnvAppOrigin = '';
+    if (/^https?:\/\//i.test(rawAppUrl)) {
+      try {
+        validEnvAppOrigin = new URL(rawAppUrl).origin;
+      } catch {
+        validEnvAppOrigin = '';
+      }
+    }
+
+    const requestOrigin = hostHeader ? `${proto}://${hostHeader}` : '';
+    const vercelProdHost = String(process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL || '')
+      .trim()
+      .replace(/^https?:\/\//i, '');
+    const vercelProdOrigin = vercelProdHost ? `https://${vercelProdHost}` : '';
+
+    const fallbackOrigin = requestOrigin || validEnvAppOrigin || vercelProdOrigin || `http://localhost:${PORT}`;
     if (!candidate || typeof candidate !== 'string') return fallbackOrigin;
+
     try {
       const target = new URL(candidate);
       if (target.protocol !== 'http:' && target.protocol !== 'https:') return fallbackOrigin;
       const allowedOrigins = new Set<string>();
-      if (process.env.APP_URL) {
-        try {
-          allowedOrigins.add(new URL(process.env.APP_URL).origin);
-        } catch { /* ignore */ }
-      }
+      if (validEnvAppOrigin) allowedOrigins.add(validEnvAppOrigin);
+      if (vercelProdOrigin) allowedOrigins.add(vercelProdOrigin);
       if (hostHeader) {
         allowedOrigins.add(`https://${hostHeader}`);
         allowedOrigins.add(`http://${hostHeader}`);
       }
+      if (req.get('host')) {
+        const directHost = String(req.get('host')).trim();
+        allowedOrigins.add(`https://${directHost}`);
+        allowedOrigins.add(`http://${directHost}`);
+      }
       if (req.headers.origin) {
         try {
           const reqOrig = new URL(String(req.headers.origin));
-          if (reqOrig.host === hostHeader || reqOrig.hostname.endsWith('.run.app') || reqOrig.hostname.endsWith('.vercel.app') || reqOrig.hostname === 'localhost') {
+          if (
+            reqOrig.host === hostHeader ||
+            reqOrig.host === vercelProdHost ||
+            reqOrig.hostname.endsWith('.run.app') ||
+            reqOrig.hostname.endsWith('.vercel.app') ||
+            reqOrig.hostname === 'localhost'
+          ) {
             allowedOrigins.add(reqOrig.origin);
           }
         } catch { /* ignore */ }
       }
       if (
         allowedOrigins.has(target.origin) ||
-        (target.protocol === 'https:' && (target.hostname.endsWith('.run.app') || target.hostname.endsWith('.vercel.app')))
+        (target.protocol === 'https:' &&
+          (target.host === hostHeader ||
+            target.hostname.endsWith('.run.app') ||
+            target.hostname.endsWith('.vercel.app')))
       ) {
-        return `${target.origin}${target.pathname}`;
+        const cleanPath = target.pathname && target.pathname !== '//' ? target.pathname : '/';
+        return `${target.origin}${cleanPath}`;
       }
       return fallbackOrigin;
     } catch {
@@ -1407,26 +1445,64 @@ export function createApiApp() {
     throw lastError || new Error('Serviço de IA temporariamente indisponível.');
   }
 
-  // Initialize Stripe client if secret key is available (Secret Key + Publishable Key + optional Webhook Secret)
-  const stripeSecretKey = String(process.env.STRIPE_SECRET_KEY || process.env.STRIPE_KEY || '')
-    .trim()
-    .replace(/^["']|["']$/g, '');
-  const stripePublishableKey = String(
-    process.env.STRIPE_PUBLISHABLE_KEY || process.env.VITE_STRIPE_PUBLISHABLE_KEY || ''
-  )
-    .trim()
-    .replace(/^["']|["']$/g, '');
-  const stripeWebhookSecret = String(process.env.STRIPE_WEBHOOK_SECRET || '')
-    .trim()
-    .replace(/^["']|["']$/g, '');
+  // Initialize Stripe client if secret key is available (only 2 essential keys required: Secret + Publishable)
+  const cleanStripeVal = (val: unknown): string =>
+    String(val || '')
+      .trim()
+      .replace(/^["']|["']$/g, '')
+      .replace(/[\r\n]+/g, '')
+      .trim();
+
+  const readCleanEnvKey = (...envNames: string[]): string => {
+    for (const name of envNames) {
+      const cleaned = cleanStripeVal(process.env[name]);
+      if (cleaned && !/^sk_live_sua_|^pk_live_sua_|^whsec_opcional/i.test(cleaned)) {
+        return cleaned;
+      }
+    }
+    return '';
+  };
+
+  const scanEnvByPrefix = (prefixes: string[]): string => {
+    for (const [k, v] of Object.entries(process.env)) {
+      if (!/stripe/i.test(k)) continue;
+      const cleaned = cleanStripeVal(v);
+      if (cleaned && prefixes.some((p) => cleaned.startsWith(p)) && !/^sk_live_sua_|^pk_live_sua_/i.test(cleaned)) {
+        return cleaned;
+      }
+    }
+    return '';
+  };
+
+  const stripeSecretKey =
+    readCleanEnvKey(
+      'STRIPE_SECRET_KEY',
+      'STRIPE_KEY',
+      'STRIPE_SECRET',
+      'STRIPE_API_KEY',
+      'STRIPE_PRIVATE_KEY',
+      'STRIPE_LIVE_SECRET_KEY',
+      'VITE_STRIPE_SECRET_KEY'
+    ) || scanEnvByPrefix(['sk_live_', 'rk_live_', 'sk_test_', 'rk_test_']);
+
+  const stripePublishableKey =
+    readCleanEnvKey(
+      'STRIPE_PUBLISHABLE_KEY',
+      'STRIPE_PUBLIC_KEY',
+      'STRIPE_LIVE_PUBLISHABLE_KEY',
+      'VITE_STRIPE_PUBLISHABLE_KEY',
+      'NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY'
+    ) || scanEnvByPrefix(['pk_live_', 'pk_test_']);
+
+  const stripeWebhookSecret = readCleanEnvKey('STRIPE_WEBHOOK_SECRET');
 
   let stripeClient: Stripe | null = null;
   if (stripeSecretKey) {
     try {
       stripeClient = new Stripe(stripeSecretKey);
-      console.log('💳 Stripe inicializado com sucesso no backend.');
+      console.log('💳 Gateway de cartão inicializado com sucesso no backend.');
     } catch (e) {
-      console.warn('⚠️ Falha ao inicializar Stripe:', e);
+      console.warn('⚠️ Falha ao inicializar gateway de cartão:', e);
     }
   }
 
@@ -4363,14 +4439,22 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       stripePaymentLinks,
       paymentLinksCount: Object.keys(stripePaymentLinks).length,
       pixConfig: {
-        pixKey: String(gov.pixKey || process.env.PIX_KEY || '').trim(),
-        pixKeyType: String(gov.pixKeyType || process.env.PIX_KEY_TYPE || 'evp').trim(),
+        pixKey: String(gov.pixKey || process.env.PIX_KEY || '092.033.758.99').trim(),
+        pixKeyType: String(
+          gov.pixKey && String(gov.pixKey).trim()
+            ? gov.pixKeyType || 'cpf'
+            : process.env.PIX_KEY
+            ? process.env.PIX_KEY_TYPE || 'cpf'
+            : 'cpf'
+        ).trim(),
         pixBeneficiaryName: String(gov.pixBeneficiaryName || process.env.PIX_BENEFICIARY_NAME || 'CURRICULO ESTRATEGICO').trim(),
         pixCity: String(gov.pixCity || process.env.PIX_CITY || 'SAO PAULO').trim(),
         pixStaticQrImage: typeof gov.pixStaticQrImage === 'string' ? gov.pixStaticQrImage : '',
         pixActivationHours:
           typeof gov.pixActivationHours === 'string' && gov.pixActivationHours.trim()
             ? gov.pixActivationHours
+            : typeof process.env.PIX_ACTIVATION_HOURS === 'string' && process.env.PIX_ACTIVATION_HOURS.trim()
+            ? process.env.PIX_ACTIVATION_HOURS.trim()
             : 'Ativação em até 30 minutos durante o horário comercial (Seg–Sex 08h–20h, Sáb 09h–14h)',
         pixSupportWhatsApp: typeof gov.pixSupportWhatsApp === 'string' ? gov.pixSupportWhatsApp.trim() : ''
       },
@@ -4434,7 +4518,10 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     if (!stripeClient) {
       return {
         ready: false,
-        checkoutReady: false,
+        checkoutReady: Object.keys(configuredLinks).length > 0,
+        runtime: isVercelEnv ? 'vercel' : 'node',
+        hasSecretKey: Boolean(stripeSecretKey),
+        hasPublishableKey: Boolean(stripePublishableKey),
         secretMode,
         publishableMode,
         keysMatchMode,
@@ -4443,7 +4530,9 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         paymentLinksApiReachable: false,
         configuredPaymentLinksCount: Object.keys(configuredLinks).length,
         checkedAt: new Date().toISOString(),
-        error: 'Chave secreta Stripe não configurada.'
+        error: isVercelEnv
+          ? 'STRIPE_SECRET_KEY ausente nas Environment Variables do Vercel.'
+          : 'Chave secreta Stripe não configurada (STRIPE_SECRET_KEY).'
       };
     }
 
@@ -4452,9 +4541,17 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         stripeClient.products.list({ limit: 1 }),
         stripeClient.paymentLinks.list({ active: true, limit: 1 }).catch(() => null)
       ]);
+      const modeWarning = !stripePublishableKey
+        ? 'STRIPE_PUBLISHABLE_KEY ausente no ambiente (Cartão Direto/Element precisa da chave pk_).'
+        : !keysMatchMode
+        ? `Chaves com modos diferentes (${secretMode} vs ${publishableMode}). Use ambas Live ou ambas Test.`
+        : undefined;
       return {
         ready: Boolean(stripeClient && stripePublishableKey && keysMatchMode),
         checkoutReady: Boolean(stripeClient && productsList),
+        runtime: isVercelEnv ? 'vercel' : 'node',
+        hasSecretKey: Boolean(stripeSecretKey),
+        hasPublishableKey: Boolean(stripePublishableKey),
         secretMode,
         publishableMode,
         keysMatchMode,
@@ -4462,12 +4559,16 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         apiReachable: true,
         paymentLinksApiReachable: Boolean(paymentLinksList),
         configuredPaymentLinksCount: Object.keys(configuredLinks).length,
-        checkedAt: new Date().toISOString()
+        checkedAt: new Date().toISOString(),
+        ...(modeWarning ? { error: modeWarning } : {})
       };
     } catch (err: any) {
       return {
         ready: false,
         checkoutReady: false,
+        runtime: isVercelEnv ? 'vercel' : 'node',
+        hasSecretKey: Boolean(stripeSecretKey),
+        hasPublishableKey: Boolean(stripePublishableKey),
         secretMode,
         publishableMode,
         keysMatchMode,

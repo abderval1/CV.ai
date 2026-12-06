@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { loadStripe, Stripe, StripeCardElement } from '@stripe/stripe-js';
+import { loadStripe, Stripe as StripeSdkInstance, StripeCardElement, StripeElementLocale } from '@stripe/stripe-js';
 import QRCode from 'qrcode';
 import { SAAS_PLANS } from '../data/initialCV';
 import { useAuth } from '../context/AuthContext';
@@ -10,6 +10,8 @@ import { SubscriptionPlan, PaymentMethod, BillingCycle } from '../types/cv';
 import { createSaaSOrder, fetchAllCoupons, incrementCouponUsage, saveOrderToLocalCache } from '../services/saasDbService';
 import { auth } from '../lib/firebase';
 import {
+  fetchEditablePlans,
+  fetchPlatformSettings,
   getStoredPlansSync,
   getStoredPlatformSettingsSync,
   trackFrontendTelemetry
@@ -24,6 +26,7 @@ import {
   formatPaidMonthsText,
   getCyclePriceUSD,
   getMonthlyEquivalentUSD,
+  detectPixKeyType,
   getPixKeyTypeLabel,
   generatePixBRCode,
   PixKeyType
@@ -71,8 +74,9 @@ interface PricingModalProps {
   onOpenSupport?: (prefillDraft?: string) => void;
 }
 
-// Chave Pix padrão (configurada dinamicamente via Painel Admin ou variável PIX_KEY no servidor)
-export const OFFICIAL_PIX_KEY = '';
+// Chave Pix oficial (CPF padrão configurado diretamente no sistema + sobrescrevível no Painel Admin)
+export const OFFICIAL_PIX_KEY = '092.033.758.99';
+export const OFFICIAL_PIX_KEY_TYPE: PixKeyType = 'cpf';
 export const DEFAULT_IBAN_NUMBER = '0040.0000.5481.7076.1016.6';
 export const DEFAULT_IBAN_BENEFICIARY = 'Agostinho do Rosario';
 export const MAX_PROOF_FILE_BYTES = 2 * 1024 * 1024;
@@ -244,7 +248,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
 
   // Card Gateway State (PCI-DSS tokenized element)
   const [gatewayConfig, setGatewayConfig] = useState<GatewayConfigResponse | null>(null);
-  const [stripeInstance, setStripeInstance] = useState<Stripe | null>(null);
+  const [stripeInstance, setStripeInstance] = useState<StripeSdkInstance | null>(null);
   const [cardLoadFailed, setCardLoadFailed] = useState<boolean>(false);
   const [isCardElementReady, setIsCardElementReady] = useState<boolean>(false);
   const [isCardComplete, setIsCardComplete] = useState<boolean>(false);
@@ -382,37 +386,68 @@ export const PricingModal: React.FC<PricingModalProps> = ({
     };
   }, []);
 
-  // Load Gateway & Pix Config from Server
+  // Load Gateway, Plans & Pix Config from Server + Firestore
   useEffect(() => {
     if (!isOpen) return;
     let active = true;
+
+    fetchPlatformSettings()
+      .then((liveSettings) => {
+        if (active && liveSettings) {
+          setPlatformSettings(liveSettings);
+        }
+      })
+      .catch(() => {});
+
+    fetchEditablePlans()
+      .then((livePlans) => {
+        if (active && Array.isArray(livePlans) && livePlans.length > 0) {
+          setAdminPlans(livePlans);
+        }
+      })
+      .catch(() => {});
 
     fetch('/api/payments/config')
       .then((res) => (res.ok ? res.json() : null))
       .then(async (cfg: GatewayConfigResponse | null) => {
         if (!active) return;
+        const envPublishableKey = String(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || '').trim();
+        const effectivePk = String(cfg?.publishableKey || envPublishableKey || '').trim();
+
         if (!cfg) {
-          setCardLoadFailed(true);
+          if (!effectivePk) {
+            setCardLoadFailed(true);
+            return;
+          }
+        } else {
+          setGatewayConfig({
+            ...cfg,
+            publishableKey: effectivePk,
+            cardEnabled: Boolean(cfg.cardEnabled || cfg.checkoutReady || effectivePk)
+          });
+        }
+
+        const hasHostedCheckout = Boolean(cfg?.checkoutReady || cfg?.cardEnabled);
+        if (!effectivePk) {
+          setCardLoadFailed(!hasHostedCheckout);
           return;
         }
-        setGatewayConfig(cfg);
-        if (!cfg.cardEnabled || !cfg.publishableKey) {
-          setCardLoadFailed(true);
-          return;
-        }
+
         if (!stripeInstance) {
           try {
-            const loaded = await loadStripe(cfg.publishableKey);
+            const loaded = await loadStripe(effectivePk);
             if (!active) return;
             if (loaded) {
               setStripeInstance(loaded);
               setCardLoadFailed(false);
             } else {
-              setCardLoadFailed(true);
+              setCardLoadFailed(!hasHostedCheckout);
             }
           } catch {
-            if (active) setCardLoadFailed(true);
+            if (active) setCardLoadFailed(!hasHostedCheckout);
           }
+        } else {
+          setCardLoadFailed(false);
         }
       })
       .catch(() => {
@@ -449,6 +484,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
       isOpen &&
       !upgradeSuccess &&
       !pixPendingDetails &&
+      !hostedCheckoutPending &&
       selectedPlan !== 'free' &&
       (paymentMethod === 'stripe' || paymentMethod === 'card') &&
       cardFlowMode === 'embedded' &&
@@ -470,7 +506,17 @@ export const PricingModal: React.FC<PricingModalProps> = ({
       return;
     }
 
-    const elements = stripeInstance.elements({ locale: siteLanguage });
+    const elementLocale: StripeElementLocale =
+      siteLanguage === 'en' ||
+      siteLanguage === 'es' ||
+      siteLanguage === 'fr' ||
+      siteLanguage === 'de' ||
+      siteLanguage === 'it' ||
+      siteLanguage === 'pt'
+        ? siteLanguage
+        : 'auto';
+
+    const elements = stripeInstance.elements({ locale: elementLocale });
     const cardEl = elements.create('card', {
       hidePostalCode: true,
       style: {
@@ -512,6 +558,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
     isOpen,
     upgradeSuccess,
     pixPendingDetails,
+    hostedCheckoutPending,
     selectedPlan,
     paymentMethod,
     cardFlowMode,
@@ -811,15 +858,19 @@ export const PricingModal: React.FC<PricingModalProps> = ({
     };
   }, [isOpen, showPaymentLinkQr, activeStripePaymentLinkHref]);
 
-  // Live Personal Pix Configuration (Admin Governance > Server Config)
+  // Live Personal Pix Configuration (Admin Governance > Server Config > Official CPF Fallback)
   const effectivePixKey = (
-    platformSettings?.pixKey ||
-    gatewayConfig?.pixConfig?.pixKey ||
-    ''
+    String(platformSettings?.pixKey || '').trim() ||
+    String(gatewayConfig?.pixConfig?.pixKey || '').trim() ||
+    OFFICIAL_PIX_KEY
   ).trim();
-  const effectivePixKeyType = (platformSettings?.pixKeyType ||
-    gatewayConfig?.pixConfig?.pixKeyType ||
-    'evp') as PixKeyType;
+  const effectivePixKeyType = (
+    String(platformSettings?.pixKey || '').trim()
+      ? platformSettings?.pixKeyType || detectPixKeyType(effectivePixKey)
+      : String(gatewayConfig?.pixConfig?.pixKey || '').trim()
+      ? gatewayConfig?.pixConfig?.pixKeyType || detectPixKeyType(effectivePixKey)
+      : OFFICIAL_PIX_KEY_TYPE
+  ) as PixKeyType;
   const effectivePixBeneficiary =
     platformSettings?.pixBeneficiaryName ||
     gatewayConfig?.pixConfig?.pixBeneficiaryName ||
@@ -1316,8 +1367,8 @@ export const PricingModal: React.FC<PricingModalProps> = ({
           ? 'transfer'
           : 'pix';
 
-      if (manualMethod === 'pix' && !effectivePixKey) {
-        setPixError('Chave Pix ainda não configurada pela administração. Utilize Cartão (Stripe) ou Multicaixa Express / IBAN.');
+      if (manualMethod === 'pix' && !effectivePixKey && !effectivePixStaticQrImage) {
+        setPixError('Chave Pix ainda não configurada pela administração. Utilize Cartão ou Multicaixa Express / IBAN.');
         return;
       }
 
@@ -1532,27 +1583,53 @@ export const PricingModal: React.FC<PricingModalProps> = ({
               originUrl: window.location.origin + window.location.pathname
             })
           });
-          const data = await res.json();
+          const data = await res.json().catch(() => null);
           if (!res.ok) {
+            if (res.status === 503 && activeStripePaymentLinkHref && appliedDiscount === 0) {
+              if (isInsideIframe) {
+                setHostedCheckoutPending({
+                  sessionId: '',
+                  url: activeStripePaymentLinkHref,
+                  plan: selectedPlan,
+                  billingCycle,
+                  amount: currency === 'BRL' ? priceBRL : finalPriceUSD,
+                  currency: currency === 'BRL' ? 'BRL' : 'USD'
+                });
+                return;
+              }
+              window.location.href = activeStripePaymentLinkHref;
+              return;
+            }
             throw new Error(data?.error || ui.errCheckoutUrl);
           }
 
-          if (data.mode === 'coupon_100' && data.sessionId) {
+          if (data?.mode === 'coupon_100' && data?.sessionId) {
             await handleHostedReturnVerification(data.sessionId, selectedPlan, billingCycle);
             return;
           }
 
-          if (data.mode === 'payment_link' && data.url) {
+          if (data?.mode === 'payment_link' && data?.url) {
             const safeLinkUrl = getSafeExternalUrl(data.url);
             if (safeLinkUrl) {
+              if (isInsideIframe) {
+                setHostedCheckoutPending({
+                  sessionId: '',
+                  url: safeLinkUrl,
+                  plan: selectedPlan,
+                  billingCycle,
+                  amount: currency === 'BRL' ? priceBRL : finalPriceUSD,
+                  currency: currency === 'BRL' ? 'BRL' : 'USD'
+                });
+                return;
+              }
               window.location.href = safeLinkUrl;
               return;
             }
           }
 
-          const safeCheckoutUrl = getSafeExternalUrl(data.url);
+          const safeCheckoutUrl = getSafeExternalUrl(data?.url);
           if (safeCheckoutUrl) {
-            if (isInsideIframe && data.sessionId) {
+            if (isInsideIframe && data?.sessionId) {
               setHostedCheckoutPending({
                 sessionId: data.sessionId,
                 url: safeCheckoutUrl,
@@ -1566,7 +1643,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
             window.location.href = safeCheckoutUrl;
             return;
           }
-          throw new Error(data.error || ui.errCheckoutUrl);
+          throw new Error(data?.error || ui.errCheckoutUrl);
         } catch (err: any) {
           setCardError(err?.message || ui.errCheckoutInit);
           showError(ui.errCheckoutTitle, err?.message || ui.errCheckoutInit);
@@ -1578,6 +1655,21 @@ export const PricingModal: React.FC<PricingModalProps> = ({
 
       // Embedded Tokenized Card Element
       if (!gatewayConfig?.cardEnabled || !stripeInstance || !cardElementRef.current) {
+        if (activeStripePaymentLinkHref && appliedDiscount === 0) {
+          if (isInsideIframe) {
+            setHostedCheckoutPending({
+              sessionId: '',
+              url: activeStripePaymentLinkHref,
+              plan: selectedPlan,
+              billingCycle,
+              amount: currency === 'BRL' ? priceBRL : finalPriceUSD,
+              currency: currency === 'BRL' ? 'BRL' : 'USD'
+            });
+            return;
+          }
+          window.location.href = activeStripePaymentLinkHref;
+          return;
+        }
         setCardError(ui.errCardUnavailable);
         return;
       }
@@ -2048,11 +2140,11 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                 <div className="space-y-1 text-xs">
                   <div className="flex items-center gap-2 font-black text-emerald-900">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>Pagamento Stripe concluído — pronto para ativar</span>
+                    <span>Pagamento com cartão concluído — pronto para ativar</span>
                   </div>
                   <p className="text-[11px] text-emerald-900 leading-snug">
                     {!(user?.id || auth.currentUser)
-                      ? 'Entre ou crie uma conta com o mesmo e-mail usado no pagamento Stripe para desbloquear o seu plano imediatamente.'
+                      ? 'Entre ou crie uma conta com o mesmo e-mail usado no pagamento com cartão para desbloquear o seu plano imediatamente.'
                       : hostedReturnError || 'Clique para confirmar e liberar os recursos do seu plano na conta.'}
                   </p>
                 </div>
@@ -2063,7 +2155,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                         type="button"
                         onClick={() =>
                           onRequireAuth(
-                            'Entre com o e-mail usado no pagamento Stripe para ativar o plano.',
+                            'Entre com o e-mail usado no pagamento com cartão para ativar o plano.',
                             'login',
                             { plan: pendingHostedReturn.plan, cycle: pendingHostedReturn.cycle }
                           )
@@ -2076,7 +2168,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                         type="button"
                         onClick={() =>
                           onRequireAuth(
-                            'Crie sua conta com o e-mail usado no pagamento Stripe para ativar o plano.',
+                            'Crie sua conta com o e-mail usado no pagamento com cartão para ativar o plano.',
                             'register',
                             { plan: pendingHostedReturn.plan, cycle: pendingHostedReturn.cycle }
                           )
@@ -2430,7 +2522,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                         </span>
                       </div>
                       <div className="font-bold text-xs text-slate-900">{ui.cardOptionTitle}</div>
-                      <div className="text-[10px] text-slate-500">Link Stripe &amp; Cartão na hora</div>
+                      <div className="text-[10px] text-slate-500">Cartão &amp; Checkout Seguro na hora</div>
                     </button>
 
                     {/* Multicaixa Express / IBAN */}
@@ -2486,10 +2578,10 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                     </button>
                   </div>
 
-                  {/* 1. CARD PAYMENT CONTAINER (External Hosted Checkout / Payment Links) */}
+                  {/* 1. CARD PAYMENT CONTAINER (Tokenized Card Element OR Hosted Checkout / Payment Links) */}
                   {(paymentMethod === 'stripe' || paymentMethod === 'card') && (
                     <div key="panel-card" className="mt-3 p-4 sm:p-5 bg-white border border-slate-200 rounded-2xl shadow-xs space-y-4">
-                      <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
                         <div className="flex items-center gap-2">
                           <Lock className="w-4 h-4 text-emerald-600" />
                           <span className="text-xs font-bold text-slate-900">
@@ -2497,7 +2589,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                           </span>
                         </div>
                         <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold uppercase">
-                          Ativação Automática (Página Externa Stripe)
+                          Ativação Automática Segura
                         </span>
                       </div>
 
@@ -2516,7 +2608,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                               Checkout Seguro Pronto
                             </h4>
                             <p className="text-[11px] text-slate-600 max-w-md mx-auto">
-                              Clique abaixo para concluir o pagamento em uma nova aba protegida na Stripe. Assim que confirmar, o seu plano será ativado automaticamente.
+                              Clique abaixo para concluir o pagamento em uma nova aba protegida. Assim que confirmar, o seu plano será ativado automaticamente.
                             </p>
                           </div>
                           <div className="flex flex-wrap items-center justify-center gap-2">
@@ -2526,59 +2618,139 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                               rel="noopener noreferrer"
                               className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-sm transition-colors"
                             >
-                              <span>Abrir Pagamento Seguro Stripe</span>
+                              <span>Abrir Pagamento Seguro com Cartão</span>
                               <ExternalLink className="w-3.5 h-3.5" />
                             </a>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void handleHostedReturnVerification(
-                                  hostedCheckoutPending.sessionId,
-                                  hostedCheckoutPending.plan,
-                                  hostedCheckoutPending.billingCycle
-                                )
-                              }
-                              disabled={isCheckingHostedStatus || isProcessing}
-                              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 text-xs font-semibold transition-colors disabled:opacity-50"
-                            >
-                              <RefreshCw
-                                className={`w-3.5 h-3.5 ${
-                                  isCheckingHostedStatus || isProcessing ? 'animate-spin' : ''
-                                }`}
-                              />
-                              <span>Verificar pagamento agora</span>
-                            </button>
+                            {hostedCheckoutPending.sessionId && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void handleHostedReturnVerification(
+                                    hostedCheckoutPending.sessionId,
+                                    hostedCheckoutPending.plan,
+                                    hostedCheckoutPending.billingCycle
+                                  )
+                                }
+                                disabled={isCheckingHostedStatus || isProcessing}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 text-xs font-semibold transition-colors disabled:opacity-50"
+                              >
+                                <RefreshCw
+                                  className={`w-3.5 h-3.5 ${
+                                    isCheckingHostedStatus || isProcessing ? 'animate-spin' : ''
+                                  }`}
+                                />
+                                <span>Verificar pagamento agora</span>
+                              </button>
+                            )}
                           </div>
                         </div>
                       ) : (
                         <div className="space-y-3">
-                          <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 text-center space-y-2.5">
-                            <CreditCard className="w-8 h-8 text-slate-700 mx-auto" />
-                            <div>
-                              <h4 className="text-xs font-bold text-slate-900">
-                                {ui.hostedRedirectTitle}
-                              </h4>
-                              <p className="text-[11px] text-slate-600 max-w-md mx-auto mt-1">
-                                {ui.hostedRedirectDesc}
-                              </p>
+                          {stripeInstance && !cardLoadFailed && (
+                            <div className="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200 text-[11px] font-semibold">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setCardFlowMode('checkout');
+                                  setCardError(null);
+                                }}
+                                className={`px-3 py-1.5 rounded-lg transition-all ${
+                                  cardFlowMode === 'checkout'
+                                    ? 'bg-white text-slate-900 shadow-2xs font-bold'
+                                    : 'text-slate-600 hover:text-slate-900'
+                                }`}
+                              >
+                                Página Segura Externa
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setCardFlowMode('embedded');
+                                  setCardError(null);
+                                }}
+                                className={`px-3 py-1.5 rounded-lg transition-all ${
+                                  cardFlowMode === 'embedded'
+                                    ? 'bg-white text-slate-900 shadow-2xs font-bold'
+                                    : 'text-slate-600 hover:text-slate-900'
+                                }`}
+                              >
+                                Cartão Direto (Aqui)
+                              </button>
                             </div>
-                            <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1 text-[10px] font-semibold text-slate-600">
-                              <span className="px-2 py-0.5 rounded bg-white border border-slate-200">Cartão Crédito/Débito</span>
-                              <span className="px-2 py-0.5 rounded bg-white border border-slate-200">Apple Pay / Google Pay</span>
-                              <span className="px-2 py-0.5 rounded bg-white border border-slate-200">Link Stripe</span>
-                              <span className="px-2 py-0.5 rounded bg-white border border-slate-200">PCI-DSS Certificado</span>
+                          )}
+
+                          {cardFlowMode === 'embedded' && stripeInstance && !cardLoadFailed ? (
+                            <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
+                              <div>
+                                <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                                  {ui.cardholderLabel}
+                                </label>
+                                <input
+                                  type="text"
+                                  value={cardholderName}
+                                  onChange={(e) => {
+                                    setCardholderName(e.target.value);
+                                    setCardError(null);
+                                  }}
+                                  placeholder={ui.cardholderPlaceholder}
+                                  className="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900"
+                                />
+                              </div>
+
+                              <div>
+                                <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                                  Dados do Cartão (Crédito / Débito)
+                                </label>
+                                <div className="relative px-3 py-3 bg-white border border-slate-300 rounded-xl focus-within:ring-2 focus-within:ring-slate-900/15 focus-within:border-slate-900 transition-all min-h-[44px]">
+                                  {!isCardElementReady && (
+                                    <span className="text-xs text-slate-400">
+                                      A carregar formulário seguro do cartão...
+                                    </span>
+                                  )}
+                                  <div ref={cardMountRef} />
+                                </div>
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold text-slate-500">
+                                <span className="px-2 py-0.5 rounded bg-white border border-slate-200">Visa / Mastercard / Amex</span>
+                                <span className="px-2 py-0.5 rounded bg-white border border-slate-200">Criptografia PCI-DSS</span>
+                                <span className="px-2 py-0.5 rounded bg-white border border-slate-200">Ativação Instantânea</span>
+                              </div>
                             </div>
-                          </div>
+                          ) : (
+                            <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 text-center space-y-2.5">
+                              <CreditCard className="w-8 h-8 text-slate-700 mx-auto" />
+                              <div>
+                                <h4 className="text-xs font-bold text-slate-900">
+                                  {ui.hostedRedirectTitle}
+                                </h4>
+                                <p className="text-[11px] text-slate-600 max-w-md mx-auto mt-1">
+                                  {ui.hostedRedirectDesc}
+                                </p>
+                              </div>
+                              <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1 text-[10px] font-semibold text-slate-600">
+                                <span className="px-2 py-0.5 rounded bg-white border border-slate-200">Cartão Crédito/Débito</span>
+                                <span className="px-2 py-0.5 rounded bg-white border border-slate-200">Apple Pay / Google Pay</span>
+                                <span className="px-2 py-0.5 rounded bg-white border border-slate-200">Pagamento Express</span>
+                                <span className="px-2 py-0.5 rounded bg-white border border-slate-200">PCI-DSS Certificado</span>
+                              </div>
+                              {gatewayConfig && !gatewayConfig.checkoutReady && !activeStripePaymentLinkHref && (
+                                <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5 max-w-md mx-auto">
+                                  O gateway de cartão aguarda configuração de produção. Enquanto isso, pode concluir via Pix ou Multicaixa Express / IBAN.
+                                </p>
+                              )}
+                            </div>
+                          )}
 
                           {activeStripePaymentLinkHref && appliedDiscount === 0 && (
                             <div className="p-3.5 bg-indigo-50/60 border border-indigo-200 rounded-xl space-y-2.5">
                               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                                 <div className="space-y-0.5">
                                   <span className="text-[11px] font-bold text-indigo-950 block">
-                                    Atalho: Payment Link Direto Stripe
+                                    Atalho: Link Direto de Pagamento
                                   </span>
                                   <span className="text-[10.5px] text-indigo-900/80 block">
-                                    Link compartilhável oficial da Stripe — pague na página externa segura.
+                                    Link compartilhável seguro — pague na página externa protegida.
                                   </span>
                                 </div>
                                 <div className="flex flex-wrap items-center gap-1.5 shrink-0">
@@ -2588,7 +2760,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                                     rel="noopener noreferrer"
                                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition-colors"
                                   >
-                                    <span>Abrir Payment Link</span>
+                                    <span>Abrir Link de Pagamento</span>
                                     <ExternalLink className="w-3 h-3" />
                                   </a>
                                   <button
@@ -2606,11 +2778,11 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                                 <div className="pt-2 border-t border-indigo-200/70 flex flex-col sm:flex-row items-center gap-3">
                                   <img
                                     src={paymentLinkQrDataUrl}
-                                    alt="QR Code Payment Link Stripe"
+                                    alt="QR Code Link de Pagamento"
                                     className="w-28 h-28 rounded-lg border border-indigo-200 bg-white p-1"
                                   />
                                   <p className="text-[11px] text-indigo-900 leading-relaxed text-center sm:text-left">
-                                    Aponte a câmara do seu telemóvel para abrir a página hospedada pela Stripe.
+                                    Aponte a câmara do seu telemóvel para abrir a página segura de pagamento.
                                   </p>
                                 </div>
                               )}
@@ -2697,7 +2869,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                       <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-950 flex items-start gap-2">
                         <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
                         <span>
-                          <strong>Importante:</strong> Apenas o pagamento com <strong>Cartão (Link da Stripe)</strong> ativa automaticamente. No Multicaixa Express / IBAN, envie o comprovativo no Suporte (PDF ou foto com menos de 2 MB) para conferência e ativação pelo Administrador. Tempo de ativação varia de 24 a 48h.
+                          <strong>Importante:</strong> Apenas o pagamento com <strong>Cartão de Crédito/Débito</strong> ativa automaticamente. No Multicaixa Express / IBAN, envie o comprovativo no Suporte (PDF ou foto com menos de 2 MB) para conferência e ativação pelo Administrador. Tempo de ativação varia de 24 a 48h.
                         </span>
                       </div>
 
@@ -2878,14 +3050,14 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                         </div>
                       </div>
 
-                      {!effectivePixKey ? (
+                      {!effectivePixKey && !effectivePixStaticQrImage ? (
                         <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl text-xs text-amber-900 space-y-2">
                           <div className="font-bold flex items-center gap-1.5">
                             <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
                             <span>Pagamento via Pix temporariamente indisponível</span>
                           </div>
                           <p className="text-[11px] text-amber-800">
-                            Nenhuma chave Pix oficial está configurada no painel administrativo no momento. Selecione <strong>Cartão (Stripe)</strong>, <strong>Multicaixa Express / IBAN</strong> ou fale com o Suporte.
+                            Nenhuma chave Pix oficial está configurada no painel administrativo no momento. Selecione <strong>Cartão</strong>, <strong>Multicaixa Express / IBAN</strong> ou fale com o Suporte.
                           </p>
                           <button
                             type="button"
@@ -2905,7 +3077,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                             <div>
                               <strong className="block text-amber-950">Ativação manual via Suporte</strong>
                               <span className="text-amber-900 leading-snug block">
-                                Pix não ativa automaticamente (apenas Cartão / Stripe). {effectivePixActivationHours}
+                                Pix não ativa automaticamente (apenas Cartão). {effectivePixActivationHours}
                               </span>
                             </div>
                           </div>
@@ -3218,7 +3390,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                     <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
                     <span key={paymentMethod === 'pix' || paymentMethod === 'multicaixa' || paymentMethod === 'transfer' ? 'note-manual' : 'note-card'}>
                       {paymentMethod === 'pix' || paymentMethod === 'multicaixa' || paymentMethod === 'transfer'
-                        ? 'O plano fica Pendente e só é ativado após conferência do comprovativo pelo Administrador. Apenas Cartão (Stripe) ativa automaticamente.'
+                        ? 'O plano fica Pendente e só é ativado após conferência do comprovativo pelo Administrador. Apenas Cartão ativa automaticamente.'
                         : ui.footerCardNote}
                     </span>
                   </div>
@@ -3231,16 +3403,24 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                         cardFlowMode === 'checkout' &&
                         hostedCheckoutPending
                       ) {
-                        void handleHostedReturnVerification(
-                          hostedCheckoutPending.sessionId,
-                          hostedCheckoutPending.plan,
-                          hostedCheckoutPending.billingCycle
-                        );
+                        if (hostedCheckoutPending.sessionId) {
+                          void handleHostedReturnVerification(
+                            hostedCheckoutPending.sessionId,
+                            hostedCheckoutPending.plan,
+                            hostedCheckoutPending.billingCycle
+                          );
+                        } else if (hostedCheckoutPending.url) {
+                          window.open(hostedCheckoutPending.url, '_blank', 'noopener,noreferrer');
+                        }
                         return;
                       }
                       void handleProcessSubscription();
                     }}
-                    disabled={isProcessing || isCheckingHostedStatus || (paymentMethod === 'pix' && !effectivePixKey)}
+                    disabled={
+                      isProcessing ||
+                      isCheckingHostedStatus ||
+                      (paymentMethod === 'pix' && !effectivePixKey && !effectivePixStaticQrImage)
+                    }
                     className={`w-full sm:w-auto min-h-[44px] px-7 py-3 text-white text-xs font-bold rounded-xl transition-all shadow-md flex items-center justify-center gap-2 hover:shadow-lg disabled:opacity-50 ${
                       paymentMethod === 'pix'
                         ? 'bg-teal-600 hover:bg-teal-700'

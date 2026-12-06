@@ -115,6 +115,7 @@ import {
   mergeAuditLogLists,
   AuditStreamStatus
 } from '../services/auditLogService';
+import { auth } from '../lib/firebase';
 import { useAuth } from '../context/AuthContext';
 import {
   TrendingUp,
@@ -275,7 +276,7 @@ const ADMIN_AUDIT_CATEGORY_LABELS: Record<AuditLogCategory, string> = {
 };
 
 export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, onClose }) => {
-  const { user, firebaseUser, impersonateUser, isImpersonating, refreshUser } = useAuth();
+  const { user, firebaseUser, impersonateUser, isImpersonating, refreshUser, loginWithProvider } = useAuth();
   const [activeModule, setActiveModule] = useState<AdminActiveModule>('financial');
   const [mobileNavOpen, setMobileNavOpen] = useState<boolean>(false);
   const [periodFilter, setPeriodFilter] = useState<PeriodFilter>('30d');
@@ -381,6 +382,9 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
   const [cardGatewayHealth, setCardGatewayHealth] = useState<{
     ready: boolean;
     checkoutReady?: boolean;
+    runtime?: 'vercel' | 'node';
+    hasSecretKey?: boolean;
+    hasPublishableKey?: boolean;
     secretMode?: string;
     publishableMode?: string;
     keysMatchMode?: boolean;
@@ -392,6 +396,7 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
     error?: string;
   } | null>(null);
   const [isTestingStripe, setIsTestingStripe] = useState<boolean>(false);
+  const [isConnectingGoogleSync, setIsConnectingGoogleSync] = useState<boolean>(false);
   const [stripeLinkPlan, setStripeLinkPlan] = useState<'pro' | 'executive'>('pro');
   const [stripeLinkCycle, setStripeLinkCycle] = useState<BillingCycle>('monthly');
   const [stripeLinkCurrency, setStripeLinkCurrency] = useState<'USD' | 'BRL'>('USD');
@@ -623,7 +628,7 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
     };
   }, [stripeLinkPlan, stripeLinkCycle, platformSettings?.stripePaymentLinks]);
 
-  const getAdminStripeAuthHeaders = (): Record<string, string> => {
+  const getAdminStripeAuthHeaders = async (): Promise<Record<string, string>> => {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     try {
       const token =
@@ -633,20 +638,43 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
     } catch {
       // ignore storage access issues
     }
+    if (auth.currentUser) {
+      try {
+        const fbIdToken = await auth.currentUser.getIdToken();
+        if (fbIdToken) headers['x-firebase-id-token'] = fbIdToken;
+      } catch {
+        // ignore Firebase ID token read errors
+      }
+    }
     return headers;
+  };
+
+  const handleConnectGoogleAdminSync = async () => {
+    setIsConnectingGoogleSync(true);
+    try {
+      const ok = await loginWithProvider('google');
+      if (ok) {
+        showNotification('Google Admin autenticado! Clique em Guardar Pix & IBAN para gravar no Firestore global.');
+      }
+    } catch (err: any) {
+      showNotification(err?.message || 'Não foi possível iniciar o login Google Admin.');
+    } finally {
+      setIsConnectingGoogleSync(false);
+    }
   };
 
   const handleTestStripeConnection = async () => {
     setIsTestingStripe(true);
     try {
+      const headers = await getAdminStripeAuthHeaders();
       const [diagRes, linksRes] = await Promise.all([
         fetch('/api/admin/stripe/diagnostics', {
           credentials: 'include',
-          headers: getAdminStripeAuthHeaders()
+          headers
         }),
         fetch('/api/admin/stripe/payment-links', {
           credentials: 'include',
-          headers: getAdminStripeAuthHeaders()
+          headers
         })
       ]);
       if (diagRes.ok) {
@@ -676,10 +704,11 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
   const handleCreateStripePaymentLinkApi = async () => {
     setIsSavingStripeLink(true);
     try {
+      const headers = await getAdminStripeAuthHeaders();
       const res = await fetch('/api/admin/stripe/payment-links', {
         method: 'POST',
         credentials: 'include',
-        headers: getAdminStripeAuthHeaders(),
+        headers,
         body: JSON.stringify({
           mode: 'create_api',
           plan: stripeLinkPlan,
@@ -694,14 +723,18 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
         throw new Error(data?.error || 'Não foi possível gerar Payment Link na Stripe.');
       }
       if (platformSettings) {
-        setPlatformSettings({
+        const updatedSettings: PlatformSettingsConfig = {
           ...platformSettings,
           stripePaymentLinks: data.configuredLinks || {
             ...(platformSettings.stripePaymentLinks || {}),
             [data.key]: data.paymentLink.url
           },
           stripePaymentLinkIds: data.configuredLinkIds || platformSettings.stripePaymentLinkIds
-        });
+        };
+        setPlatformSettings(updatedSettings);
+        if (!data.firestoreSynced) {
+          await savePlatformSettings({ ...updatedSettings, updatedBy: user?.email || 'admin' });
+        }
       }
       setStripeLinkManualInput(data.paymentLink.url);
       emitAdminConfigUpdated('platform');
@@ -717,10 +750,11 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
   const handleSaveManualStripePaymentLink = async (clearOnly = false) => {
     setIsSavingStripeLink(true);
     try {
+      const headers = await getAdminStripeAuthHeaders();
       const res = await fetch('/api/admin/stripe/payment-links', {
         method: 'POST',
         credentials: 'include',
-        headers: getAdminStripeAuthHeaders(),
+        headers,
         body: JSON.stringify({
           mode: 'save_manual',
           plan: stripeLinkPlan,
@@ -732,15 +766,27 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
       if (!res.ok) {
         throw new Error(data?.error || 'Não foi possível guardar o Payment Link.');
       }
+      let fsSynced = Boolean(data?.firestoreSynced);
       if (platformSettings) {
-        setPlatformSettings({
+        const updatedSettings: PlatformSettingsConfig = {
           ...platformSettings,
           stripePaymentLinks: data.configuredLinks || {}
-        });
+        };
+        setPlatformSettings(updatedSettings);
+        if (!fsSynced) {
+          const fsRes = await savePlatformSettings({ ...updatedSettings, updatedBy: user?.email || 'admin' });
+          fsSynced = fsRes.firestoreSynced;
+        }
       }
       if (clearOnly) setStripeLinkManualInput('');
       emitAdminConfigUpdated('platform');
-      showNotification(clearOnly ? 'Payment Link removido.' : 'Payment Link Stripe salvo e ativo no checkout!');
+      showNotification(
+        clearOnly
+          ? 'Payment Link removido.'
+          : fsSynced
+          ? 'Payment Link Stripe salvo no Firestore e ativo no checkout!'
+          : 'Payment Link salvo localmente (conecte Google Admin para sincronizar em produção).'
+      );
     } catch (err: any) {
       showNotification(err?.message || 'Erro ao guardar Payment Link.');
     } finally {
@@ -7138,16 +7184,44 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                             </div>
                           </div>
 
-                          <div className="flex justify-end pt-1">
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                              {firebaseUser?.emailVerified ? (
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 font-semibold border border-emerald-200">
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                  <span>Firestore Global: Persistência em Produção Ativa</span>
+                                </span>
+                              ) : (
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 font-semibold border border-amber-200">
+                                    <AlertTriangle className="w-3.5 h-3.5" />
+                                    <span>Sessão sem token Firestore — alterações podem ficar só no servidor local</span>
+                                  </span>
+                                  <button
+                                    type="button"
+                                    disabled={isConnectingGoogleSync}
+                                    onClick={() => void handleConnectGoogleAdminSync()}
+                                    className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white font-bold text-[11px]"
+                                  >
+                                    {isConnectingGoogleSync ? 'A conectar...' : 'Conectar Google Admin (Firestore)'}
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+
                             <button
                               type="button"
                               onClick={async () => {
-                                await savePlatformSettings({
+                                const res = await savePlatformSettings({
                                   ...platformSettings,
                                   updatedBy: user?.email || 'admin'
                                 });
                                 emitAdminConfigUpdated('platform');
-                                showNotification('Dados de Pix, Multicaixa Express e IBAN salvos ao vivo!');
+                                if (res.firestoreSynced) {
+                                  showNotification('Dados de Pix, Multicaixa Express e IBAN salvos no Firestore global!');
+                                } else {
+                                  showNotification('Salvo no servidor atual. Conecte o Google Admin acima para sincronizar alterações personalizadas entre deploys.');
+                                }
                               }}
                               className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white font-bold rounded-lg flex items-center gap-1.5 text-xs"
                             >
@@ -7190,7 +7264,7 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                                 }`}
                               >
                                 {cardGatewayHealth
-                                  ? `${cardGatewayHealth.secretMode === 'live' ? 'Produção (Live)' : 'Teste'} · ${
+                                  ? `${cardGatewayHealth.secretMode === 'live' ? 'Produção (Live)' : cardGatewayHealth.secretMode === 'missing' ? 'Ausente' : 'Teste'} · ${
                                       cardGatewayHealth.keysMatchMode ? 'Chaves OK' : 'Verificar'
                                     }`
                                   : 'A verificar...'}
@@ -7219,6 +7293,28 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                               </span>
                             </div>
                           </div>
+
+                          {cardGatewayHealth && (!cardGatewayHealth.ready || !cardGatewayHealth.apiReachable) && (
+                            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-950 space-y-1.5">
+                              <div className="font-bold flex items-center gap-1.5 text-amber-900">
+                                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                                <span>
+                                  {cardGatewayHealth.error || 'Chaves Stripe precisam de atenção neste ambiente'}
+                                </span>
+                              </div>
+                              <p className="text-amber-900 leading-relaxed">
+                                No <strong>Vercel</strong> (Project Settings &rarr; Environment Variables &rarr; Production), confirme apenas as 2 chaves essenciais:{' '}
+                                <code className="px-1 py-0.5 bg-white rounded font-mono text-[10px]">
+                                  STRIPE_SECRET_KEY ({cardGatewayHealth.hasSecretKey ? 'OK' : 'ausente'})
+                                </code>{' '}
+                                e{' '}
+                                <code className="px-1 py-0.5 bg-white rounded font-mono text-[10px]">
+                                  STRIPE_PUBLISHABLE_KEY ({cardGatewayHealth.hasPublishableKey ? 'OK' : 'ausente'})
+                                </code>{' '}
+                                no mesmo modo (ambas <code className="font-mono">live</code> ou ambas <code className="font-mono">test</code>) e clique em <strong>Redeploy</strong>.
+                              </p>
+                            </div>
+                          )}
 
                           {/* Payment Link Generator / Dashboard Paste */}
                           <div className="p-3.5 bg-white rounded-xl border border-indigo-100 space-y-3">

@@ -235,20 +235,26 @@ export function getPixKeyTypeLabel(
 export function normalizePixKeyForEmv(rawKey: string, explicitType?: PixKeyType): string {
   const trimmed = String(rawKey || '').trim();
   if (!trimmed) return '';
-  const type = explicitType || detectPixKeyType(trimmed);
+  const detected = detectPixKeyType(trimmed);
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed);
+  const type =
+    explicitType === 'evp' && !isUuid
+      ? detected
+      : explicitType || detected;
 
   if (type === 'cpf' || type === 'cnpj') {
-    return trimmed.replace(/\D/g, '');
+    const digits = trimmed.replace(/\D/g, '');
+    return digits || trimmed.replace(/\s+/g, '');
   }
   if (type === 'phone') {
     const digits = trimmed.replace(/\D/g, '');
-    if (!digits) return trimmed;
+    if (!digits) return trimmed.replace(/\s+/g, '');
     return digits.startsWith('55') ? `+${digits}` : `+55${digits}`;
   }
   if (type === 'email' || type === 'evp') {
-    return trimmed.toLowerCase();
+    return trimmed.replace(/\s+/g, '').toLowerCase();
   }
-  return trimmed;
+  return trimmed.replace(/\s+/g, '');
 }
 
 function sanitizeEmvText(value: string, maxLen: number, fallback: string): string {

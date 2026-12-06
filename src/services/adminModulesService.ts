@@ -1358,8 +1358,8 @@ export const DEFAULT_PLATFORM_SETTINGS: PlatformSettingsConfig = {
   requirePaidPlanForExport: true,
   enableAiFeaturesGlobally: true,
   maxDailyFreeAiCalls: 5,
-  pixKey: '',
-  pixKeyType: 'evp',
+  pixKey: '092.033.758.99',
+  pixKeyType: 'cpf',
   pixBeneficiaryName: 'CURRICULO ESTRATEGICO',
   pixCity: 'SAO PAULO',
   pixStaticQrImage: '',
@@ -1375,12 +1375,15 @@ export const DEFAULT_PLATFORM_SETTINGS: PlatformSettingsConfig = {
 };
 
 function mergePlatformSettings(raw: Partial<PlatformSettingsConfig> | null | undefined): PlatformSettingsConfig {
+  const cleanPixKey = raw?.pixKey !== undefined ? String(raw.pixKey).trim() : '';
   return {
     ...DEFAULT_PLATFORM_SETTINGS,
     ...(raw || {}),
     enableBotProtection: raw?.enableBotProtection !== false,
-    pixKey: raw?.pixKey !== undefined ? raw.pixKey : DEFAULT_PLATFORM_SETTINGS.pixKey,
-    pixKeyType: raw?.pixKeyType || DEFAULT_PLATFORM_SETTINGS.pixKeyType,
+    pixKey: cleanPixKey || DEFAULT_PLATFORM_SETTINGS.pixKey,
+    pixKeyType: cleanPixKey
+      ? raw?.pixKeyType || DEFAULT_PLATFORM_SETTINGS.pixKeyType
+      : DEFAULT_PLATFORM_SETTINGS.pixKeyType,
     pixBeneficiaryName: raw?.pixBeneficiaryName || DEFAULT_PLATFORM_SETTINGS.pixBeneficiaryName,
     pixCity: raw?.pixCity || DEFAULT_PLATFORM_SETTINGS.pixCity,
     pixStaticQrImage:
@@ -1446,7 +1449,7 @@ export async function fetchPlatformSettings(): Promise<PlatformSettingsConfig> {
     const base = Number.isFinite(pubTs) && pubTs > fsTs ? publicGov : firestoreData;
     const merged = mergePlatformSettings({
       ...base,
-      pixKey: String(base.pixKey || publicGov.pixKey || firestoreData.pixKey || '').trim(),
+      pixKey: String(base.pixKey || publicGov.pixKey || firestoreData.pixKey || DEFAULT_PLATFORM_SETTINGS.pixKey).trim(),
       stripePaymentLinks:
         base.stripePaymentLinks && Object.keys(base.stripePaymentLinks).length > 0
           ? base.stripePaymentLinks
