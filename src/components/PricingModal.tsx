@@ -1542,6 +1542,14 @@ export const PricingModal: React.FC<PricingModalProps> = ({
             return;
           }
 
+          if (data.mode === 'payment_link' && data.url) {
+            const safeLinkUrl = getSafeExternalUrl(data.url);
+            if (safeLinkUrl) {
+              window.location.href = safeLinkUrl;
+              return;
+            }
+          }
+
           const safeCheckoutUrl = getSafeExternalUrl(data.url);
           if (safeCheckoutUrl) {
             if (isInsideIframe && data.sessionId) {
