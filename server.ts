@@ -4492,11 +4492,13 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
 
   // 1. Public Payment Configuration (vendor-agnostic alias + backwards-compatible route)
   app.get('/api/payments/config', async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     await syncPublicConfigFromFirestore(false).catch(() => {});
     res.json(buildPaymentConfigPayload());
   });
 
   app.get('/api/stripe/config', async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     await syncPublicConfigFromFirestore(false).catch(() => {});
     res.json(buildPaymentConfigPayload());
   });
@@ -4583,6 +4585,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
   }
 
   app.get('/api/payments/card-health', async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     const diag = await computeStripeDiagnostics();
     return res.json(diag);
   });

@@ -116550,11 +116550,13 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
     };
   }
   app.get("/api/payments/config", async (_req, res) => {
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
     await syncPublicConfigFromFirestore(false).catch(() => {
     });
     res.json(buildPaymentConfigPayload());
   });
   app.get("/api/stripe/config", async (_req, res) => {
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
     await syncPublicConfigFromFirestore(false).catch(() => {
     });
     res.json(buildPaymentConfigPayload());
@@ -116624,6 +116626,7 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
     }
   }
   app.get("/api/payments/card-health", async (_req, res) => {
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
     const diag = await computeStripeDiagnostics();
     return res.json(diag);
   });

@@ -84,6 +84,9 @@ export const MAX_PROOF_FILE_BYTES = 2 * 1024 * 1024;
 interface GatewayConfigResponse {
   cardEnabled: boolean;
   checkoutReady?: boolean;
+  configured?: boolean;
+  isTestMode?: boolean;
+  paymentLinksCount?: number;
   publishableKey?: string;
   stripePaymentLinks?: Record<string, string>;
   pixConfig?: {
@@ -101,6 +104,13 @@ interface GatewayConfigResponse {
     multicaixaExpressLabel?: string;
     activationHours?: string;
   };
+}
+
+function maskStripePk(pk?: string | null): string {
+  const clean = String(pk || '').trim();
+  if (!clean) return '(ausente)';
+  if (clean.length <= 16) return `${clean.slice(0, 8)}***`;
+  return `${clean.slice(0, 12)}...${clean.slice(-4)} (len=${clean.length})`;
 }
 
 function generatePixRefCode(prefix = 'CV'): string {
@@ -256,6 +266,8 @@ export const PricingModal: React.FC<PricingModalProps> = ({
   const [cardError, setCardError] = useState<string | null>(null);
   const cardMountRef = useRef<HTMLDivElement | null>(null);
   const cardElementRef = useRef<StripeCardElement | null>(null);
+  const loadedPublishableKeyRef = useRef<string>('');
+  const stripeLoadPromiseRef = useRef<Promise<StripeSdkInstance | null> | null>(null);
 
   // Personal Pix & Multicaixa Express / IBAN States
   const [copiedPixKey, setCopiedPixKey] = useState<boolean>(false);
@@ -407,14 +419,75 @@ export const PricingModal: React.FC<PricingModalProps> = ({
       })
       .catch(() => {});
 
-    fetch('/api/payments/config')
-      .then((res) => (res.ok ? res.json() : null))
+    console.info('[Stripe Diagnostics] 1. Iniciando carregamento de /api/payments/config...', {
+      origin: window.location.origin,
+      hostname: window.location.hostname,
+      isInsideIframe,
+      cardFlowMode
+    });
+
+    fetch('/api/payments/config', { cache: 'no-store' })
+      .then(async (res) => {
+        const contentType = res.headers.get('content-type') || '';
+        if (!res.ok) {
+          const errPreview = await res.text().catch(() => '');
+          console.error('[Stripe Diagnostics] Falha HTTP em /api/payments/config:', {
+            status: res.status,
+            statusText: res.statusText,
+            contentType,
+            bodyPreview: errPreview.slice(0, 300)
+          });
+          return null;
+        }
+        if (!contentType.toLowerCase().includes('application/json')) {
+          const nonJsonPreview = await res.text().catch(() => '');
+          console.error(
+            '[Stripe Diagnostics] /api/payments/config não retornou JSON (possível fallback HTML/SPA no Vercel rewrite):',
+            {
+              status: res.status,
+              contentType,
+              bodyPreview: nonJsonPreview.slice(0, 300)
+            }
+          );
+          return null;
+        }
+        return (await res.json()) as GatewayConfigResponse;
+      })
       .then(async (cfg: GatewayConfigResponse | null) => {
         if (!active) return;
         const envPublishableKey = String(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || '').trim();
-        const effectivePk = String(cfg?.publishableKey || envPublishableKey || '').trim();
+        const serverPublishableKey = String(cfg?.publishableKey || '').trim();
+        const effectivePk = serverPublishableKey || envPublishableKey;
+        const pkMode = effectivePk.startsWith('pk_live_')
+          ? 'live'
+          : effectivePk.startsWith('pk_test_')
+          ? 'test'
+          : effectivePk
+          ? 'unknown_prefix'
+          : 'missing';
+
+        console.info('[Stripe Diagnostics] 2. Configuração recebida do backend:', {
+          hasConfigPayload: Boolean(cfg),
+          cardEnabled: cfg?.cardEnabled ?? false,
+          checkoutReady: cfg?.checkoutReady ?? false,
+          configured: cfg?.configured ?? false,
+          isTestMode: cfg?.isTestMode ?? null,
+          serverHasPublishableKey: Boolean(serverPublishableKey),
+          viteBuildHasPublishableKey: Boolean(envPublishableKey),
+          effectivePkSource: serverPublishableKey
+            ? 'server:/api/payments/config'
+            : envPublishableKey
+            ? 'vite:VITE_STRIPE_PUBLISHABLE_KEY'
+            : 'none',
+          effectivePkMasked: maskStripePk(effectivePk),
+          pkMode,
+          paymentLinksCount: cfg?.paymentLinksCount ?? Object.keys(cfg?.stripePaymentLinks || {}).length
+        });
 
         if (!cfg) {
+          console.warn(
+            '[Stripe Diagnostics] Payload de /api/payments/config veio nulo. Verifique logs da Vercel Function (/api/index).'
+          );
           if (!effectivePk) {
             setCardLoadFailed(true);
             return;
@@ -425,32 +498,108 @@ export const PricingModal: React.FC<PricingModalProps> = ({
             publishableKey: effectivePk,
             cardEnabled: Boolean(cfg.cardEnabled || cfg.checkoutReady || effectivePk)
           });
+          if (!cfg.checkoutReady) {
+            console.warn(
+              '[Stripe Diagnostics] Backend reportou checkoutReady=false -> STRIPE_SECRET_KEY ausente ou inválida em runtime! Lembre que .env local não vai para o Git (.gitignore); configure STRIPE_SECRET_KEY e STRIPE_PUBLISHABLE_KEY no painel Environment Variables do Vercel e faça Redeploy.'
+            );
+          }
         }
 
         const hasHostedCheckout = Boolean(cfg?.checkoutReady || cfg?.cardEnabled);
         if (!effectivePk) {
+          console.error(
+            '[Stripe Diagnostics] STRIPE_PUBLISHABLE_KEY ausente tanto no servidor (/api/payments/config) quanto no build (VITE_STRIPE_PUBLISHABLE_KEY). O @stripe/stripe-js (CardElement) não pode ser inicializado.'
+          );
           setCardLoadFailed(!hasHostedCheckout);
           return;
         }
 
-        if (!stripeInstance) {
-          try {
-            const loaded = await loadStripe(effectivePk);
-            if (!active) return;
-            if (loaded) {
-              setStripeInstance(loaded);
-              setCardLoadFailed(false);
-            } else {
-              setCardLoadFailed(!hasHostedCheckout);
-            }
-          } catch {
-            if (active) setCardLoadFailed(!hasHostedCheckout);
+        if (loadedPublishableKeyRef.current === effectivePk && stripeLoadPromiseRef.current) {
+          const cached = await stripeLoadPromiseRef.current.catch(() => null);
+          if (active && cached) {
+            setStripeInstance(cached);
+            setCardLoadFailed(false);
+            return;
           }
-        } else {
-          setCardLoadFailed(false);
+        }
+
+        const existingStripeScripts = Array.from(document.querySelectorAll('script')).filter((s) =>
+          s.src.includes('js.stripe.com')
+        );
+        console.info('[Stripe Diagnostics] 3. Iniciando loadStripe (@stripe/stripe-js)...', {
+          effectivePkMasked: maskStripePk(effectivePk),
+          pkMode,
+          stripeScriptsInDom: existingStripeScripts.map((s) => s.src),
+          hasWindowStripeGlobal: typeof (window as unknown as { Stripe?: unknown }).Stripe
+        });
+
+        const loadStartMs = performance.now();
+        const slowLoadTimer = window.setTimeout(() => {
+          console.warn(
+            '[Stripe Diagnostics] loadStripe (https://js.stripe.com/v3) ainda está pendente após 10s — possível bloqueio de rede, extensão/AdBlock ou CSP.'
+          );
+        }, 10_000);
+
+        try {
+          loadedPublishableKeyRef.current = effectivePk;
+          const loadPromise = loadStripe(effectivePk);
+          stripeLoadPromiseRef.current = loadPromise;
+          const loaded = await loadPromise;
+          window.clearTimeout(slowLoadTimer);
+          const durationMs = Math.round(performance.now() - loadStartMs);
+
+          const scriptsAfter = Array.from(document.querySelectorAll('script'))
+            .filter((s) => s.src.includes('js.stripe.com'))
+            .map((s) => s.src);
+
+          if (loaded) {
+            console.info('[Stripe Diagnostics] 4. @stripe/stripe-js carregado com sucesso!', {
+              durationMs,
+              effectivePkMasked: maskStripePk(effectivePk),
+              hasElementsFn: typeof loaded.elements === 'function',
+              scriptsAfter
+            });
+            if (!active) return;
+            setStripeInstance(loaded);
+            setCardLoadFailed(false);
+          } else {
+            loadedPublishableKeyRef.current = '';
+            stripeLoadPromiseRef.current = null;
+            console.error(
+              '[Stripe Diagnostics] loadStripe() resolveu como NULL! Motivos prováveis no Vercel: (1) script https://js.stripe.com/v3 bloqueado por AdBlock/Brave/Firewall/CSP ou (2) chave publicável inválida/corrompida.',
+              {
+                durationMs,
+                effectivePkMasked: maskStripePk(effectivePk),
+                scriptsAfter,
+                hasWindowStripeGlobal: typeof (window as unknown as { Stripe?: unknown }).Stripe,
+                hasHostedCheckout
+              }
+            );
+            if (!active) return;
+            setCardLoadFailed(!hasHostedCheckout);
+          }
+        } catch (stripeLoadErr: any) {
+          window.clearTimeout(slowLoadTimer);
+          loadedPublishableKeyRef.current = '';
+          stripeLoadPromiseRef.current = null;
+          const durationMs = Math.round(performance.now() - loadStartMs);
+          console.error('[Stripe Diagnostics] Exceção crítica ao carregar @stripe/stripe-js (loadStripe rejeitou):', {
+            durationMs,
+            effectivePkMasked: maskStripePk(effectivePk),
+            name: stripeLoadErr?.name,
+            message: stripeLoadErr?.message,
+            stack: stripeLoadErr?.stack,
+            hasWindowStripeGlobal: typeof (window as unknown as { Stripe?: unknown }).Stripe
+          });
+          if (active) setCardLoadFailed(!hasHostedCheckout);
         }
       })
-      .catch(() => {
+      .catch((configErr: any) => {
+        console.error('[Stripe Diagnostics] Erro de rede/execução ao consultar /api/payments/config:', {
+          name: configErr?.name,
+          message: configErr?.message,
+          stack: configErr?.stack
+        });
         if (active) setCardLoadFailed(true);
       });
 
@@ -476,7 +625,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
     return () => {
       active = false;
     };
-  }, [isOpen, stripeInstance]);
+  }, [isOpen]);
 
   // Mount / Unmount Tokenized Card Element cleanly
   useEffect(() => {
@@ -516,32 +665,59 @@ export const PricingModal: React.FC<PricingModalProps> = ({
         ? siteLanguage
         : 'auto';
 
-    const elements = stripeInstance.elements({ locale: elementLocale });
-    const cardEl = elements.create('card', {
-      hidePostalCode: true,
-      style: {
-        base: {
-          fontSize: '14px',
-          color: '#0f172a',
-          fontFamily: 'ui-sans-serif, system-ui, -apple-system, sans-serif',
-          '::placeholder': {
-            color: '#94a3b8'
+    let cardEl: StripeCardElement;
+    try {
+      const elements = stripeInstance.elements({ locale: elementLocale });
+      cardEl = elements.create('card', {
+        hidePostalCode: true,
+        style: {
+          base: {
+            fontSize: '14px',
+            color: '#0f172a',
+            fontFamily: 'ui-sans-serif, system-ui, -apple-system, sans-serif',
+            '::placeholder': {
+              color: '#94a3b8'
+            }
+          },
+          invalid: {
+            color: '#e11d48',
+            iconColor: '#e11d48'
           }
-        },
-        invalid: {
-          color: '#e11d48',
-          iconColor: '#e11d48'
         }
-      }
-    });
+      });
 
-    cardEl.mount(cardMountRef.current!);
-    cardEl.on('ready', () => setIsCardElementReady(true));
-    cardEl.on('change', (ev) => {
-      setIsCardComplete(ev.complete);
-      setCardError(ev.error ? translateCardGatewayError(ev.error.message, ui) : null);
-    });
-    cardElementRef.current = cardEl;
+      cardEl.mount(cardMountRef.current!);
+      cardEl.on('ready', () => {
+        console.info('[Stripe Diagnostics] CardElement montado e pronto (event: ready).');
+        setIsCardElementReady(true);
+      });
+      cardEl.on('loaderror', (ev) => {
+        console.error('[Stripe Diagnostics] Falha ao carregar iframe do Stripe CardElement (event: loaderror):', ev);
+        setCardLoadFailed(true);
+        setCardError(ui.errCardUnavailable);
+      });
+      cardEl.on('change', (ev) => {
+        if (ev.error) {
+          console.warn('[Stripe Diagnostics] Erro de validação no CardElement:', {
+            code: ev.error.code,
+            type: ev.error.type,
+            message: ev.error.message
+          });
+        }
+        setIsCardComplete(ev.complete);
+        setCardError(ev.error ? translateCardGatewayError(ev.error.message, ui) : null);
+      });
+      cardElementRef.current = cardEl;
+    } catch (mountErr: any) {
+      console.error('[Stripe Diagnostics] Exceção ao inicializar/montar Stripe CardElement:', {
+        name: mountErr?.name,
+        message: mountErr?.message,
+        stack: mountErr?.stack
+      });
+      setCardLoadFailed(true);
+      setCardError(ui.errCardUnavailable);
+      return;
+    }
 
     return () => {
       try {
@@ -670,11 +846,17 @@ export const PricingModal: React.FC<PricingModalProps> = ({
         headers,
         body: JSON.stringify({ sessionId })
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
       if (!res.ok || !data?.verified) {
         if (silent && res.status === 402) {
           return false;
         }
+        console.error('[Stripe Diagnostics] Falha ao verificar sessão em /api/stripe/verify-session:', {
+          status: res.status,
+          sessionId,
+          silent,
+          error: data?.error
+        });
         throw new Error(data?.error || ui.errHostedVerify);
       }
 
@@ -1568,6 +1750,15 @@ export const PricingModal: React.FC<PricingModalProps> = ({
         setIsProcessing(true);
         try {
           const authHeaders = await ensurePaymentAuthHeaders(refreshUser);
+          console.info('[Stripe Diagnostics] Criando sessão Stripe Checkout (/api/stripe/create-checkout-session)...', {
+            plan: selectedPlan,
+            billingCycle,
+            currency: currency === 'BRL' ? 'BRL' : 'USD',
+            hasAuthHeader: Boolean(authHeaders.Authorization),
+            hasFirebaseToken: Boolean(authHeaders['x-firebase-id-token']),
+            checkoutReady: gatewayConfig?.checkoutReady ?? null,
+            isInsideIframe
+          });
           const res = await fetch('/api/stripe/create-checkout-session', {
             method: 'POST',
             credentials: 'include',
@@ -1583,9 +1774,22 @@ export const PricingModal: React.FC<PricingModalProps> = ({
               originUrl: window.location.origin + window.location.pathname
             })
           });
-          const data = await res.json().catch(() => null);
+          const contentType = res.headers.get('content-type') || '';
+          const data = contentType.toLowerCase().includes('application/json')
+            ? await res.json().catch(() => null)
+            : null;
           if (!res.ok) {
+            console.error('[Stripe Diagnostics] Erro em /api/stripe/create-checkout-session:', {
+              status: res.status,
+              statusText: res.statusText,
+              contentType,
+              error: data?.error,
+              hasPaymentLinkFallback: Boolean(activeStripePaymentLinkHref && appliedDiscount === 0)
+            });
             if (res.status === 503 && activeStripePaymentLinkHref && appliedDiscount === 0) {
+              console.warn('[Stripe Diagnostics] Ativando fallback para Stripe Payment Link configurado.', {
+                activeStripePaymentLinkHref
+              });
               if (isInsideIframe) {
                 setHostedCheckoutPending({
                   sessionId: '',
@@ -1602,6 +1806,12 @@ export const PricingModal: React.FC<PricingModalProps> = ({
             }
             throw new Error(data?.error || ui.errCheckoutUrl);
           }
+
+          console.info('[Stripe Diagnostics] Sessão Stripe Checkout criada:', {
+            mode: data?.mode || 'checkout_session',
+            hasSessionId: Boolean(data?.sessionId),
+            hasUrl: Boolean(data?.url)
+          });
 
           if (data?.mode === 'coupon_100' && data?.sessionId) {
             await handleHostedReturnVerification(data.sessionId, selectedPlan, billingCycle);
@@ -1645,6 +1855,11 @@ export const PricingModal: React.FC<PricingModalProps> = ({
           }
           throw new Error(data?.error || ui.errCheckoutUrl);
         } catch (err: any) {
+          console.error('[Stripe Diagnostics] Exceção no fluxo Checkout Externo:', {
+            name: err?.name,
+            message: err?.message,
+            stack: err?.stack
+          });
           setCardError(err?.message || ui.errCheckoutInit);
           showError(ui.errCheckoutTitle, err?.message || ui.errCheckoutInit);
         } finally {
@@ -1655,6 +1870,14 @@ export const PricingModal: React.FC<PricingModalProps> = ({
 
       // Embedded Tokenized Card Element
       if (!gatewayConfig?.cardEnabled || !stripeInstance || !cardElementRef.current) {
+        console.error('[Stripe Diagnostics] Bloqueio no modo Cartão Direto (Element):', {
+          cardEnabled: gatewayConfig?.cardEnabled ?? false,
+          checkoutReady: gatewayConfig?.checkoutReady ?? false,
+          hasStripeInstance: Boolean(stripeInstance),
+          hasCardElementRef: Boolean(cardElementRef.current),
+          cardLoadFailed,
+          publishableKeyMasked: maskStripePk(gatewayConfig?.publishableKey)
+        });
         if (activeStripePaymentLinkHref && appliedDiscount === 0) {
           if (isInsideIframe) {
             setHostedCheckoutPending({
@@ -1685,6 +1908,13 @@ export const PricingModal: React.FC<PricingModalProps> = ({
       setIsProcessing(true);
       try {
         const authHeaders = await ensurePaymentAuthHeaders(refreshUser);
+        console.info('[Stripe Diagnostics] Criando Payment/Setup Intent (/api/payments/create-subscription-intent)...', {
+          plan: selectedPlan,
+          billingCycle,
+          currency: currency === 'BRL' ? 'BRL' : 'USD',
+          hasAuthHeader: Boolean(authHeaders.Authorization),
+          hasFirebaseToken: Boolean(authHeaders['x-firebase-id-token'])
+        });
         const intentRes = await fetch('/api/payments/create-subscription-intent', {
           method: 'POST',
           credentials: 'include',
@@ -1699,8 +1929,12 @@ export const PricingModal: React.FC<PricingModalProps> = ({
             currency: currency === 'BRL' ? 'BRL' : 'USD'
           })
         });
-        const intentData = await intentRes.json();
+        const intentData = await intentRes.json().catch(() => null);
         if (!intentRes.ok || !intentData?.clientSecret) {
+          console.error('[Stripe Diagnostics] Falha em /api/payments/create-subscription-intent:', {
+            status: intentRes.status,
+            error: intentData?.error
+          });
           throw new Error(intentData?.error || ui.errCreateIntent);
         }
 
@@ -1719,9 +1953,18 @@ export const PricingModal: React.FC<PricingModalProps> = ({
             }
           });
           if (setupConfirmation.error) {
+            console.error('[Stripe Diagnostics] Erro em stripe.confirmCardSetup:', {
+              type: setupConfirmation.error.type,
+              code: setupConfirmation.error.code,
+              decline_code: setupConfirmation.error.decline_code,
+              message: setupConfirmation.error.message
+            });
             throw new Error(translateCardGatewayError(setupConfirmation.error.message, ui));
           }
           if (setupConfirmation.setupIntent?.status !== 'succeeded') {
+            console.warn('[Stripe Diagnostics] SetupIntent não concluiu como succeeded:', {
+              status: setupConfirmation.setupIntent?.status
+            });
             throw new Error(ui.errNotCompleted);
           }
           confirmedSetupIntentId = setupConfirmation.setupIntent.id;
@@ -1736,9 +1979,18 @@ export const PricingModal: React.FC<PricingModalProps> = ({
             }
           });
           if (confirmation.error) {
+            console.error('[Stripe Diagnostics] Erro em stripe.confirmCardPayment:', {
+              type: confirmation.error.type,
+              code: confirmation.error.code,
+              decline_code: confirmation.error.decline_code,
+              message: confirmation.error.message
+            });
             throw new Error(translateCardGatewayError(confirmation.error.message, ui));
           }
           if (confirmation.paymentIntent?.status !== 'succeeded') {
+            console.warn('[Stripe Diagnostics] PaymentIntent não concluiu como succeeded:', {
+              status: confirmation.paymentIntent?.status
+            });
             throw new Error(ui.errNotCompleted);
           }
           confirmedPaymentIntentId = confirmation.paymentIntent.id;
@@ -1756,8 +2008,12 @@ export const PricingModal: React.FC<PricingModalProps> = ({
             billingCycle
           })
         });
-        const confirmData = await confirmRes.json();
+        const confirmData = await confirmRes.json().catch(() => null);
         if (!confirmRes.ok || !confirmData?.verified) {
+          console.error('[Stripe Diagnostics] Erro em /api/payments/confirm-subscription:', {
+            status: confirmRes.status,
+            error: confirmData?.error
+          });
           throw new Error(confirmData?.error || ui.errVerifySub);
         }
 
