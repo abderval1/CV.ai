@@ -443,11 +443,11 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       mobileSignInRegister: 'Entrar / Registar'
     },
     landing: {
-      heroKicker: 'Estúdio Executivo · Padrão ATS · Word & PDF',
-      heroTitle: 'Crie um currículo impecável do zero ou melhore o seu CV existente para conquistar entrevistas e salários melhores.',
+      heroKicker: 'Match Score % · Tradutor ATS & Recrutador (~7s)',
+      heroTitle: 'Escreva o CV uma vez. Adapte para todas as vagas em 1 clique.',
       heroSubtitle:
-        'O método definitivo aprovado por recrutadores globais. Passe nos filtros ATS, organize o seu histórico com impacto mensurável e exporte em Word (.docx) ou PDF em segundos.',
-      ctaBuild: 'Criar ou Melhorar CV Agora',
+        'Você cola o link da vaga (ou escolhe nas 40 mil já dentro do sistema) e recebe um CV reescrito com as palavras que o recrutador dela procura — com nota de compatibilidade antes de enviar.',
+      ctaBuild: 'Adaptar CV em 1 Clique',
       ctaExploreModels: 'Explorar 40+ Modelos',
       ctaMatchJobs: 'Filtrar Vagas pelo CV',
       linkCvModels: 'Modelos de CV',
@@ -1026,11 +1026,11 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       mobileSignInRegister: 'Sign In / Register'
     },
     landing: {
-      heroKicker: 'Executive Studio · ATS Standard · Word & PDF',
-      heroTitle: 'Create a flawless resume from scratch or improve your existing CV to secure interviews and better salaries.',
+      heroKicker: 'Match Score % · ATS & Recruiter Translator (~7s)',
+      heroTitle: 'Write your CV once. Tailor it to every job in 1 click.',
       heroSubtitle:
-        'The ultimate professional method approved by top recruiters. Pass ATS filters, organize your career history with measurable impact, and export in Word (.docx) or PDF in seconds.',
-      ctaBuild: 'Create or Improve CV Now',
+        'Paste the job link (or pick from 40,000 openings already inside the platform) and receive a rewritten CV with the exact words the recruiter looks for — plus your compatibility score before you send.',
+      ctaBuild: 'Tailor My CV in 1 Click',
       ctaExploreModels: 'Explore 40+ Templates',
       ctaMatchJobs: 'Match Jobs to My CV',
       linkCvModels: 'CV Templates',
@@ -1608,11 +1608,11 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       mobileSignInRegister: 'Entrar / Registro'
     },
     landing: {
-      heroKicker: 'IA para Postulaciones · Puntuación ATS · PDF y Word',
-      heroTitle: 'IA que adapta automáticamente tu CV a cualquier vacante y multiplica tus entrevistas.',
+      heroKicker: 'Match Score % · Traductor ATS y Reclutador (~7s)',
+      heroTitle: 'Escribe tu CV una vez. Adáptalo a cada vacante en 1 clic.',
       heroSubtitle:
-        'Pega el enlace de cualquier oferta, mira tu compatibilidad ATS al instante y adapta tu resumen, logros y palabras clave en 1 clic — listo en PDF o Word.',
-      ctaBuild: 'Adaptar mi CV con IA',
+        'Pega el enlace de la oferta (o elige entre las 40 mil ya dentro del sistema) y recibe un CV reescrito con las palabras que su reclutador busca — con nota de compatibilidad antes de enviar.',
+      ctaBuild: 'Adaptar CV en 1 Clic',
       ctaExploreModels: 'Explorar 40+ Plantillas',
       ctaMatchJobs: 'Filtrar Vacantes por CV',
       linkCvModels: 'Plantillas de CV',
@@ -2186,11 +2186,11 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       mobileSignInRegister: 'Connexion / Inscription'
     },
     landing: {
-      heroKicker: 'IA de Candidature · Score ATS · PDF & Word',
-      heroTitle: 'L’IA qui adapte automatiquement votre CV à chaque offre et augmente vos chances d’entretien.',
+      heroKicker: 'Match Score % · Traducteur ATS & Recruteur (~7s)',
+      heroTitle: 'Rédigez votre CV une fois. Adaptez-le à chaque offre en 1 clic.',
       heroSubtitle:
-        'Collez le lien d’une offre, obtenez votre score ATS instantané et adaptez votre profil, réalisations et mots-clés en 1 clic — prêt en PDF ou Word.',
-      ctaBuild: 'Adapter mon CV avec l’IA',
+        'Collez le lien de l’offre (ou choisissez parmi les 40 000 déjà intégrées) et recevez un CV réécrit avec les mots attendus par le recruteur — avec votre score de compatibilité avant d’envoyer.',
+      ctaBuild: 'Adapter mon CV en 1 Clic',
       ctaExploreModels: 'Explorer 40+ Modèles',
       ctaMatchJobs: 'Filtrer les Offres par CV',
       linkCvModels: 'Modèles de CV',
@@ -2764,11 +2764,11 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       mobileSignInRegister: 'Anmelden / Registrieren'
     },
     landing: {
-      heroKicker: 'KI-Bewerbungsanpassung · ATS-Score · PDF & Word',
-      heroTitle: 'KI, die Ihren Lebenslauf automatisch an jede Stelle anpasst und Ihre Einladungsquote steigert.',
+      heroKicker: 'Match Score % · ATS- & Recruiter-Übersetzer (~7s)',
+      heroTitle: 'Einmal Lebenslauf schreiben. Per 1-Klick auf jede Stelle anpassen.',
       heroSubtitle:
-        'Stellenlink einfügen, sofort ATS-Score prüfen und Profil, Erfolge sowie Keywords per 1-Klick anpassen — direkt als PDF oder Word.',
-      ctaBuild: 'CV mit KI anpassen',
+        'Stellenlink einfügen (oder aus 40.000 integrierten Jobs wählen) und einen umgeschriebenen Lebenslauf mit genau den Wörtern erhalten, die der Recruiter sucht — inklusive Match-Score vor dem Absenden.',
+      ctaBuild: 'CV per 1-Klick anpassen',
       ctaExploreModels: '40+ Vorlagen ansehen',
       ctaMatchJobs: 'Jobs nach Profil filtern',
       linkCvModels: 'CV-Vorlagen',
@@ -3342,11 +3342,11 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       mobileSignInRegister: 'Accedi / Registrati'
     },
     landing: {
-      heroKicker: 'AI per Candidature · Punteggio ATS · PDF & Word',
-      heroTitle: 'L’AI che adatta automaticamente il tuo CV a qualsiasi offerta e aumenta i colloqui.',
+      heroKicker: 'Match Score % · Traduttore ATS & Recruiter (~7s)',
+      heroTitle: 'Scrivi il CV una volta. Adattalo a ogni offerta in 1 clic.',
       heroSubtitle:
-        'Incolla il link di un annuncio, verifica subito la compatibilità ATS e adatta riepilogo, risultati e parole chiave in 1 clic — pronto in PDF o Word.',
-      ctaBuild: 'Adatta il CV con l’AI',
+        'Incolla il link dell’annuncio (o scegli tra le 40 mila offerte già nel sistema) e ricevi un CV riscritto con le parole che il recruiter cerca — con punteggio di compatibilità prima di inviare.',
+      ctaBuild: 'Adatta CV in 1 Clic',
       ctaExploreModels: 'Esplora 40+ Modelli',
       ctaMatchJobs: 'Filtra Offerte dal CV',
       linkCvModels: 'Modelli di CV',

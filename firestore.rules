@@ -318,11 +318,13 @@ service cloud.firestore {
           isSignedIn() &&
           request.auth.uid == userId &&
           incoming().id == request.auth.uid &&
-          incoming().email == request.auth.token.email &&
+          incoming().email.lower() == request.auth.token.email.lower() &&
           (!('role' in incoming()) || incoming().role == 'user') &&
           (!('status' in incoming()) || incoming().status == 'active') &&
           incoming().plan == 'free' &&
-          (!('creditsRemaining' in incoming()) || incoming().creditsRemaining <= 5)
+          (!('creditsRemaining' in incoming()) || incoming().creditsRemaining <= 5) &&
+          (!('creditsUsed' in incoming()) || incoming().creditsUsed == 0) &&
+          (!('totalCvGenerated' in incoming()) || incoming().totalCvGenerated == 0)
         )
       );
 
@@ -528,7 +530,17 @@ service cloud.firestore {
       allow get, delete: if isAdmin() && isValidId(logId);
       allow list: if isAdmin();
       allow update: if isAdmin() && isValidId(logId) && isValidErrorLog(incoming());
-      allow create: if isSignedIn() && isValidId(logId) && isValidErrorLog(incoming()) && incoming().resolved == false;
+      allow create: if isSignedIn() &&
+                       isValidId(logId) &&
+                       isValidErrorLog(incoming()) &&
+                       incoming().id == logId &&
+                       incoming().resolved == false &&
+                       (
+                         !('userEmail' in incoming()) ||
+                         incoming().userEmail == null ||
+                         incoming().userEmail == request.auth.token.email ||
+                         incoming().userEmail in ['Anônimo', 'system']
+                       );
     }
 
     // GDPR / LGPD Requests

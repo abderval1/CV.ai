@@ -117,6 +117,18 @@ interface OutcomeDriver {
   desc: string;
 }
 
+interface PainMetric {
+  stat: string;
+  text: string;
+}
+
+interface ObjectionItem {
+  question: string;
+  answer: string;
+  actionLabel?: string;
+  actionType?: 'raw' | 'models';
+}
+
 export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
   onStartCreating,
   onStartGuided,
@@ -136,6 +148,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
   const l = siteText.landing;
   const cycles = siteText.billingCycles;
   const [heroModelIdx, setHeroModelIdx] = useState<number>(0);
+  const [heroMatchMode, setHeroMatchMode] = useState<'tailored' | 'generic'>('tailored');
   const [heroPreviewLang, setHeroPreviewLang] = useState<'en' | 'pt'>(
     siteLanguage === 'pt' ? 'pt' : 'en'
   );
@@ -226,6 +239,18 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
   const uiCopy = useMemo<{
     importCv: string;
     findJobBtn: string;
+    positioningStatement: string;
+    matchScoreTitle: string;
+    matchScoreSub: string;
+    matchScoreGenericLabel: string;
+    matchScoreTailoredLabel: string;
+    matchScoreCheckCta: string;
+    painTitle: string;
+    painBody: string;
+    painMetrics: PainMetric[];
+    objectionsTitle: string;
+    objectionsSubtitle: string;
+    objections: ObjectionItem[];
     spotlightKicker: string;
     jobsSubtitle: string;
     jobsLockHint: string;
@@ -249,8 +274,48 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
     switch (siteLanguage) {
       case 'en':
         return {
-          importCv: 'Import CV',
-          findJobBtn: 'Find a job',
+          importCv: 'Upload my PDF',
+          findJobBtn: 'Explore 40,000+ jobs',
+          positioningStatement:
+            'Everyone has a CV. Few have the right CV for that job. We build both and show you the score before you hit "send".',
+          matchScoreTitle: 'Match Score %',
+          matchScoreSub:
+            'Recruiters and ATS read your CV in ~7 seconds — we translate your history for those 7 seconds.',
+          matchScoreGenericLabel: 'Generic CV',
+          matchScoreTailoredLabel: '1-click tailored',
+          matchScoreCheckCta: 'Test my Match Score',
+          painTitle: 'You do not lack experience. You lack the CV for that job.',
+          painBody:
+            'The same Analyst title shows up 200 times on the same board, and 200 postings ask for different things. Sending the same PDF to all 200 is why you get silence. It is not a rejection of your talent — it is a rejection of how your story is formatted.',
+          painMetrics: [
+            { stat: '4 of 5', text: '4 out of 5 CVs are discarded before any human reads them' },
+            { stat: '38 min → 90s', text: 'Each application took 38 min of manual tweaking. Now it takes 90 seconds' },
+            { stat: '3.1×', text: 'A tailored candidate is contacted 3.1× more often than a generic one' }
+          ],
+          objectionsTitle: 'Questions before choosing a plan',
+          objectionsSubtitle:
+            'Everyone has a CV. Few have the right CV for that job — and you see the score before clicking send.',
+          objections: [
+            {
+              question: '"Is this just another CV generator?"',
+              answer:
+                'No. A generator gives you paper. We give you a decision: whether the role is worth applying to and exactly where you are losing points.'
+            },
+            {
+              question: '"Will I have to write everything from scratch?"',
+              answer:
+                'No. Upload the PDF you already have and the system returns the mirrored version.',
+              actionLabel: 'Upload my PDF',
+              actionType: 'raw'
+            },
+            {
+              question: '"My industry is not digital?"',
+              answer:
+                'Templates for industry, logistics, healthcare, sales, legal, and creative roles — all run through the exact same keyword engine.',
+              actionLabel: 'Browse industry templates',
+              actionType: 'models'
+            }
+          ],
           spotlightKicker: 'Featured job right now',
           jobsSubtitle: 'Live opportunities across Finance, Healthcare, Engineering, Legal, Marketing, Sales, HR, Education, Operations, and Tech.',
           jobsLockHint: 'Browse all openings freely. Official application links unlock with an active paid plan.',
@@ -318,8 +383,48 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
         };
       case 'es':
         return {
-          importCv: 'Importar CV',
-          findJobBtn: 'Encuentra una vacante',
+          importCv: 'Subir mi PDF',
+          findJobBtn: 'Explorar 40 mil vacantes',
+          positioningStatement:
+            'Todo el mundo tiene CV. Pocos tienen el CV correcto para esa vacante. Hacemos ambos y te mostramos la nota antes de pulsar "enviar".',
+          matchScoreTitle: 'Match Score %',
+          matchScoreSub:
+            'Reclutadores y ATS leen tu CV en ~7 segundos — traducimos tu historial para esos 7 segundos.',
+          matchScoreGenericLabel: 'CV genérico',
+          matchScoreTailoredLabel: 'Adaptado en 1 clic',
+          matchScoreCheckCta: 'Calcular mi Match Score',
+          painTitle: 'No te falta experiencia. Te falta el CV de esa vacante.',
+          painBody:
+            'El mismo puesto de Analista aparece 200 veces en el mismo portal y 200 vacantes piden cosas distintas. Enviar el mismo PDF a las 200 es por qué recibes silencio. No es rechazo a tu talento — es rechazo al formato de tu historia.',
+          painMetrics: [
+            { stat: '4 de 5', text: '4 de cada 5 CVs son descartados antes de que un humano los lea' },
+            { stat: '38 min → 90s', text: 'Cada vacante llevaba 38 min de retoque manual. Ahora lleva 90 segundos' },
+            { stat: '3,1×', text: 'El candidato adaptado es contactado 3,1× más que el candidato genérico' }
+          ],
+          objectionsTitle: 'Antes de elegir tu plan',
+          objectionsSubtitle:
+            'Todo el mundo tiene CV. Pocos tienen el CV correcto para esa vacante — y ves tu nota antes de enviar.',
+          objections: [
+            {
+              question: '"¿Es solo otro generador de CV?"',
+              answer:
+                'No. Un generador entrega papel. Nosotros entregamos decisión: si esa vacante vale tu postulación y dónde pierdes puntos.'
+            },
+            {
+              question: '"¿Tendré que escribir desde cero?"',
+              answer:
+                'No. Subes el PDF que ya tienes y el sistema devuelve la versión espejada.',
+              actionLabel: 'Subir mi PDF',
+              actionType: 'raw'
+            },
+            {
+              question: '"¿Mi área no es digital?"',
+              answer:
+                'Plantillas de industria, logística, salud, comercial, jurídico y diseño — todas pasan por el mismo motor de keywords.',
+              actionLabel: 'Ver plantillas por área',
+              actionType: 'models'
+            }
+          ],
           spotlightKicker: 'Vacante destacada ahora',
           jobsSubtitle: 'Ofertas activas en Finanzas, Salud, Ingeniería, Derecho, Marketing, Ventas, RRHH, Educación, Operaciones y Tecnología.',
           jobsLockHint: 'Consulta todas las vacantes gratis. El enlace oficial de postulación se desbloquea al activar un plan de pago.',
@@ -387,8 +492,48 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
         };
       case 'fr':
         return {
-          importCv: 'Importer un CV',
-          findJobBtn: 'Trouver une offre',
+          importCv: 'Importer mon PDF',
+          findJobBtn: 'Explorer 40 000 offres',
+          positioningStatement:
+            'Tout le monde a un CV. Peu ont le bon CV pour ce poste. Nous faisons les deux et vous montrons la note avant de cliquer sur "envoyer".',
+          matchScoreTitle: 'Match Score %',
+          matchScoreSub:
+            'Recruteurs et ATS lisent votre CV en ~7 secondes — nous traduisons votre parcours pour ces 7 secondes.',
+          matchScoreGenericLabel: 'CV générique',
+          matchScoreTailoredLabel: 'Adapté en 1 clic',
+          matchScoreCheckCta: 'Tester mon Match Score',
+          painTitle: 'Vous ne manquez pas d’expérience. Il vous manque le CV de cette offre.',
+          painBody:
+            'Le même intitulé d’Analyste apparaît 200 fois sur le même portail et 200 offres exigent des critères différents. Envoyer le même PDF aux 200 explique le silence. Ce n’est pas un rejet de votre talent — c’est un rejet de la mise en forme de votre histoire.',
+          painMetrics: [
+            { stat: '4 sur 5', text: '4 CV sur 5 sont écartés avant même qu’un humain ne les lise' },
+            { stat: '38 min → 90s', text: 'Chaque candidature prenait 38 min de retouche manuelle. Désormais 90 secondes' },
+            { stat: '3,1×', text: 'Un candidat adapté est contacté 3,1× plus souvent qu’un candidat générique' }
+          ],
+          objectionsTitle: 'Questions avant de choisir',
+          objectionsSubtitle:
+            'Tout le monde a un CV. Peu ont le bon CV pour ce poste — et vous voyez la note avant d’envoyer.',
+          objections: [
+            {
+              question: '"Est-ce juste un énième générateur de CV ?"',
+              answer:
+                'Non. Un générateur livre du papier. Nous livrons une décision : cette offre vaut-elle votre candidature et où perdez-vous des points.'
+            },
+            {
+              question: '"Vais-je devoir tout réécrire de zéro ?"',
+              answer:
+                'Non. Importez le PDF que vous avez déjà et le système vous renvoie la version miroir.',
+              actionLabel: 'Importer mon PDF',
+              actionType: 'raw'
+            },
+            {
+              question: '"Mon secteur n’est pas numérique ?"',
+              answer:
+                'Modèles pour industrie, logistique, santé, commerce, juridique et création — tous passent par le même moteur de mots-clés.',
+              actionLabel: 'Voir les modèles par secteur',
+              actionType: 'models'
+            }
+          ],
           spotlightKicker: 'Offre à la une',
           jobsSubtitle: 'Opportunités en direct en Finance, Santé, Ingénierie, Droit, Marketing, Ventes, RH, Éducation, Opérations et Tech.',
           jobsLockHint: 'Parcourez toutes les offres librement. Le lien officiel de candidature est débloqué avec une offre payante.',
@@ -456,8 +601,48 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
         };
       case 'de':
         return {
-          importCv: 'CV importieren',
-          findJobBtn: 'Stelle finden',
+          importCv: 'PDF hochladen',
+          findJobBtn: '40.000 Stellen ansehen',
+          positioningStatement:
+            'Jeder hat einen Lebenslauf. Wenige haben den richtigen Lebenslauf für genau diese Stelle. Wir liefern beides und zeigen Ihnen den Score, bevor Sie auf "Senden" klicken.',
+          matchScoreTitle: 'Match Score %',
+          matchScoreSub:
+            'Recruiter und ATS lesen Ihren Lebenslauf in ~7 Sekunden — wir übersetzen Ihren Werdegang für genau diese 7 Sekunden.',
+          matchScoreGenericLabel: 'Standard-CV',
+          matchScoreTailoredLabel: '1-Klick-angepasst',
+          matchScoreCheckCta: 'Meinen Match-Score prüfen',
+          painTitle: 'Ihnen fehlt keine Erfahrung. Ihnen fehlt der CV für genau diese Stelle.',
+          painBody:
+            'Derselbe Analysten-Titel steht 200-mal im selben Portal — und 200 Stellen verlangen unterschiedliche Schwerpunkte. Dasselbe PDF an alle 200 zu schicken erklärt das Schweigen. Keine Ablehnung Ihres Talents, sondern der Formatierung Ihrer Geschichte.',
+          painMetrics: [
+            { stat: '4 von 5', text: '4 von 5 Lebensläufen werden aussortiert, bevor ein Mensch sie liest' },
+            { stat: '38 Min → 90s', text: 'Jede Bewerbung kostete 38 Min Feinschliff. Jetzt dauert es 90 Sekunden' },
+            { stat: '3,1×', text: 'Angepasste Kandidaten werden 3,1× häufiger kontaktiert als generische Bewerber' }
+          ],
+          objectionsTitle: 'Vor Ihrer Entscheidung',
+          objectionsSubtitle:
+            'Jeder hat einen Lebenslauf. Wenige haben den richtigen für diese Stelle — Sie sehen den Score vor dem Absenden.',
+          objections: [
+            {
+              question: '"Ist das nur ein weiterer CV-Generator?"',
+              answer:
+                'Nein. Ein Generator liefert Papier. Wir liefern eine Entscheidung: Lohnt sich die Bewerbung und wo verlieren Sie Punkte.'
+            },
+            {
+              question: '"Muss ich alles von Grund auf neu schreiben?"',
+              answer:
+                'Nein. Laden Sie Ihr vorhandenes PDF hoch und das System erstellt die gespiegelte Version.',
+              actionLabel: 'Mein PDF hochladen',
+              actionType: 'raw'
+            },
+            {
+              question: '"Meine Branche ist nicht digital?"',
+              answer:
+                'Vorlagen für Industrie, Logistik, Gesundheit, Vertrieb, Recht und Kreation — alle laufen über dieselbe Keyword-Engine.',
+              actionLabel: 'Branchen-Vorlagen ansehen',
+              actionType: 'models'
+            }
+          ],
           spotlightKicker: 'Aktuelle Top-Stelle',
           jobsSubtitle: 'Aktuelle Stellen aus Finanzen, Gesundheit, Ingenieurwesen, Recht, Marketing, Vertrieb, HR, Bildung, Logistik und IT.',
           jobsLockHint: 'Alle Stellen frei durchsuchen. Offizielle Bewerbungslinks werden nach Zahlung freigeschaltet.',
@@ -525,8 +710,48 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
         };
       case 'it':
         return {
-          importCv: 'Importa CV',
-          findJobBtn: 'Trova un lavoro',
+          importCv: 'Carica il tuo PDF',
+          findJobBtn: 'Esplora 40 mila offerte',
+          positioningStatement:
+            'Tutti hanno un CV. Pochi hanno il CV giusto per quell’offerta. Facciamo entrambi e ti mostriamo il punteggio prima che tu clicchi "invia".',
+          matchScoreTitle: 'Match Score %',
+          matchScoreSub:
+            'Recruiter e ATS leggono il tuo CV in ~7 secondi — traduciamo la tua esperienza per quei 7 secondi.',
+          matchScoreGenericLabel: 'CV generico',
+          matchScoreTailoredLabel: 'Adattato in 1 clic',
+          matchScoreCheckCta: 'Verifica il mio Match Score',
+          painTitle: 'Non ti manca esperienza. Ti manca il CV per quell’annuncio.',
+          painBody:
+            'Lo stesso ruolo di Analista compare 200 volte sullo stesso portale e 200 annunci chiedono cose diverse. Inviare lo stesso PDF a tutti e 200 è il motivo del silenzio. Non è un rifiuto al tuo talento — è un rifiuto al formato della tua storia.',
+          painMetrics: [
+            { stat: '4 su 5', text: '4 CV su 5 vengono scartati prima ancora che un umano li legga' },
+            { stat: '38 min → 90s', text: 'Ogni candidatura richiedeva 38 min di ritocco manuale. Ora richiede 90 secondi' },
+            { stat: '3,1×', text: 'Un candidato adattato viene contattato 3,1× volte in più rispetto a uno generico' }
+          ],
+          objectionsTitle: 'Prima di scegliere il piano',
+          objectionsSubtitle:
+            'Tutti hanno un CV. Pochi hanno quello giusto per l’offerta — e vedi il voto prima di inviare.',
+          objections: [
+            {
+              question: '"È solo un altro generatore di CV?"',
+              answer:
+                'No. Un generatore consegna carta. Noi consegniamo decisione: se l’offerta merita la candidatura e dove stai perdendo punti.'
+            },
+            {
+              question: '"Dovrò riscrivere tutto da zero?"',
+              answer:
+                'No. Carica il PDF che hai già e il sistema restituisce la versione specchiata.',
+              actionLabel: 'Carica il mio PDF',
+              actionType: 'raw'
+            },
+            {
+              question: '"Il mio settore non è digitale?"',
+              answer:
+                'Modelli per industria, logistica, sanità, commerciale, legale e creatività — tutti passano dallo stesso motore di parole chiave.',
+              actionLabel: 'Vedi modelli per settore',
+              actionType: 'models'
+            }
+          ],
           spotlightKicker: 'Offerta in evidenza',
           jobsSubtitle: 'Posizioni attive in Finanza, Salute, Ingegneria, Legale, Marketing, Vendite, HR, Istruzione, Operazioni e Tecnologia.',
           jobsLockHint: 'Consulta le offerte gratuitamente. Il link ufficiale si sblocca attivando un piano a pagamento.',
@@ -594,8 +819,48 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
         };
       default:
         return {
-          importCv: 'Importar CV',
-          findJobBtn: 'Encontre uma vaga',
+          importCv: 'Subir meu PDF',
+          findJobBtn: 'Ver 40 mil vagas',
+          positioningStatement:
+            'Todo mundo tem CV. Poucos têm o CV certo para aquela vaga. Nós fazemos os dois e te mostramos a nota antes de você clicar em "enviar".',
+          matchScoreTitle: 'Match Score %',
+          matchScoreSub:
+            'Recrutador e ATS leem seu CV em ~7 segundos — traduzimos seu histórico para essa janela.',
+          matchScoreGenericLabel: 'CV genérico',
+          matchScoreTailoredLabel: 'Adaptado em 1 clique',
+          matchScoreCheckCta: 'Ver minha nota agora',
+          painTitle: 'Você não está sem experiência. Você está sem o CV dela.',
+          painBody:
+            'O mesmo Cargo de Analista aparece 200 vezes no mesmo portal e 200 vagas exigem coisas diferentes. Mandar o mesmo PDF para as 200 é por que você recebe silêncio. Não é rejeição ao seu talento — é rejeição à formatação da sua história.',
+          painMetrics: [
+            { stat: '4 de 5', text: '4 de 5 CVs são descartados antes de qualquer humano ler' },
+            { stat: '38 min → 90s', text: 'Cada vaga levava 38 min de retoque manual. Agora leva 90 segundos' },
+            { stat: '3,1×', text: 'Candidato adaptado é contatado 3,1× mais que candidato genérico' }
+          ],
+          objectionsTitle: 'Antes de escolher o seu plano',
+          objectionsSubtitle:
+            'Todo mundo tem CV. Poucos têm o CV certo para aquela vaga — e você confere a nota antes de enviar.',
+          objections: [
+            {
+              question: '"Isso é só mais um gerador de CV?"',
+              answer:
+                'Não. Gerador entrega papel. Nós entregamos decisão: essa vaga vale sua candidatura e onde você está perdendo ponto.'
+            },
+            {
+              question: '"Vou precisar escrever do zero?"',
+              answer:
+                'Não. Sobe o PDF que você já tem e o sistema devolve a versão espelhada.',
+              actionLabel: 'Subir meu PDF',
+              actionType: 'raw'
+            },
+            {
+              question: '"Minha área não é digital?"',
+              answer:
+                'Templates de indústria, logística, saúde, comercial, jurídico e criação — todos passam pelo mesmo motor de keywords.',
+              actionLabel: 'Ver modelos por área',
+              actionType: 'models'
+            }
+          ],
           spotlightKicker: 'Vaga em destaque agora',
           jobsSubtitle: 'Oportunidades ao vivo em Finanças, Saúde, Engenharia, Direito, Marketing, Vendas, RH, Educação, Logística e Tecnologia.',
           jobsLockHint: 'Consulte todas as vagas gratuitamente. O link oficial da candidatura só é libertado após o pagamento.',
@@ -777,21 +1042,29 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
 
   return (
     <div className="theme-dual-native w-full max-w-full bg-white dark:bg-[#0B0F17] text-slate-900 dark:text-white min-h-full overflow-x-hidden selection:bg-amber-400 selection:text-slate-950 transition-colors flex flex-col justify-between">
-      {/* 1. CLEAN FOCUSED HERO + LIVE A4 PREVIEW */}
-      <section className="pt-10 pb-14 lg:pt-16 lg:pb-18 border-b border-slate-200/80 dark:border-slate-800/80">
+      {/* 1. CLEAN FOCUSED HERO + MATCH SCORE % & LIVE A4 PREVIEW */}
+      <section className="pt-10 pb-14 lg:pt-16 lg:pb-18 bg-white dark:bg-[#0B0F17] border-b border-slate-200/80 dark:border-slate-800/80">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-            {/* Left Column: Core Proposition + Primary Actions */}
-            <div className="lg:col-span-6 space-y-6 text-center lg:text-left">
+            {/* Left Column: Core Proposition + Positioning + Primary Actions */}
+            <div className="lg:col-span-6 space-y-5 text-center lg:text-left">
+              <p className="text-xs font-mono font-semibold uppercase tracking-[0.08em] text-blue-700 dark:text-blue-400">
+                {l.heroKicker}
+              </p>
+
               <h1
                 className="font-bold tracking-[-0.03em] text-slate-950 dark:text-slate-50 leading-[1.08]"
-                style={{ fontSize: 'clamp(2rem, 3.6vw, 3.1rem)', textWrap: 'balance' }}
+                style={{ fontSize: 'clamp(2rem, 3.4vw, 3.05rem)', textWrap: 'balance' }}
               >
                 {l.heroTitle}
               </h1>
 
-              <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed max-w-lg mx-auto lg:mx-0">
+              <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl mx-auto lg:mx-0">
                 {l.heroSubtitle}
+              </p>
+
+              <p className="text-sm font-medium text-slate-800 dark:text-slate-100 leading-relaxed max-w-xl mx-auto lg:mx-0 pt-3 border-t border-slate-200/80 dark:border-slate-800/80">
+                {uiCopy.positioningStatement}
               </p>
 
               {/* Focused Action Pair */}
@@ -850,9 +1123,80 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
               </div>
             </div>
 
-            {/* Right Column: Clean Interactive A4 Stage */}
+            {/* Right Column: Interactive Match Score % + A4 Stage */}
             <div className="lg:col-span-6">
-              <div className="bg-slate-50/90 dark:bg-[#111724] border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
+              <div className="bg-slate-50/90 dark:bg-[#111724] border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3.5">
+                {/* Match Score % Interactive Translator Bar */}
+                <div className="bg-white dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-baseline gap-2.5">
+                      <span className="text-xs font-mono font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        {uiCopy.matchScoreTitle}
+                      </span>
+                      <span
+                        className={`text-2xl font-extrabold tabular-nums tracking-tight transition-colors ${
+                          heroMatchMode === 'tailored'
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-amber-600 dark:text-amber-400'
+                        }`}
+                      >
+                        {heroMatchMode === 'tailored' ? '94%' : '41%'}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1 p-0.5 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() => setHeroMatchMode('generic')}
+                        className={`px-2.5 py-1 rounded-md font-semibold transition-colors whitespace-nowrap ${
+                          heroMatchMode === 'generic'
+                            ? 'bg-white dark:bg-slate-800 text-slate-950 dark:text-white shadow-2xs'
+                            : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                        }`}
+                      >
+                        {uiCopy.matchScoreGenericLabel}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setHeroMatchMode('tailored')}
+                        className={`px-2.5 py-1 rounded-md font-semibold transition-colors whitespace-nowrap ${
+                          heroMatchMode === 'tailored'
+                            ? 'bg-emerald-600 text-white'
+                            : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                        }`}
+                      >
+                        {uiCopy.matchScoreTailoredLabel}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="h-1.5 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                    <div
+                      className={`h-full transition-all duration-300 ${
+                        heroMatchMode === 'tailored'
+                          ? 'w-[94%] bg-emerald-600 dark:bg-emerald-400'
+                          : 'w-[41%] bg-amber-500 dark:bg-amber-400'
+                      }`}
+                    />
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-[11px]">
+                    <span className="text-slate-600 dark:text-slate-400 leading-snug">
+                      {uiCopy.matchScoreSub}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onNavigateTab ? onNavigateTab('ai') : (onStartGuided || onStartCreating)()
+                      }
+                      className="font-semibold text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0 self-start sm:self-auto"
+                    >
+                      <span>{uiCopy.matchScoreCheckCta}</span>
+                      <ArrowRight className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1 p-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-xs">
                     {HERO_PREVIEW_MODELS.map((m, idx) => (
@@ -897,9 +1241,9 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
                     });
                     onSelectTemplate(activeHeroModel.id);
                   }}
-                  className="flex items-center justify-center py-2 cursor-pointer group"
+                  className="flex items-center justify-center py-1 cursor-pointer group"
                 >
-                  <div className="a4-paper-preserve w-full max-w-[285px] aspect-[210/297] bg-white shadow-xl border border-slate-200/80 rounded-xs overflow-hidden transition-transform duration-200 group-hover:scale-[1.015]">
+                  <div className="a4-paper-preserve w-full max-w-[275px] aspect-[210/297] bg-white shadow-xl border border-slate-200/80 rounded-xs overflow-hidden transition-transform duration-200 group-hover:scale-[1.015]">
                     <DocumentMiniPreview
                       kind="cv"
                       templateStyle={activeHeroModel.id}
@@ -916,12 +1260,53 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
         </div>
       </section>
 
-      {/* 2. LATEST AVAILABLE JOBS SHOWCASE (LINKS LOCKED UNTIL PAID) */}
+      {/* 2. PAIN / MIRROR SECTION + 3 COST ANCHORS */}
+      <section
+        id="diagnostico"
+        className="py-14 lg:py-16 bg-slate-50/60 dark:bg-[#0E131D] border-b border-slate-200/80 dark:border-slate-800/80"
+      >
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-9">
+          <div className="max-w-3xl space-y-4">
+            <h2
+              className="text-2xl sm:text-3xl lg:text-[2.25rem] font-extrabold text-slate-950 dark:text-white tracking-[-0.025em] leading-[1.15]"
+              style={{ textWrap: 'balance' }}
+            >
+              {uiCopy.painTitle}
+            </h2>
+            <p className="text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed">
+              {uiCopy.painBody}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-slate-200 dark:divide-slate-800 bg-white dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+            {uiCopy.painMetrics.map((metric, idx) => (
+              <div key={metric.stat} className="p-6 sm:p-7 space-y-2.5 flex flex-col justify-between">
+                <p
+                  className={`text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums ${
+                    idx === 0
+                      ? 'text-slate-950 dark:text-white'
+                      : idx === 1
+                        ? 'text-blue-600 dark:text-blue-400'
+                        : 'text-emerald-600 dark:text-emerald-400'
+                  }`}
+                >
+                  {metric.stat}
+                </p>
+                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                  {metric.text}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 3. LATEST AVAILABLE JOBS SHOWCASE (LINKS LOCKED UNTIL PAID) */}
       <section
         id="ultimas-vagas"
         onMouseEnter={() => setIsJobsHovered(true)}
         onMouseLeave={() => setIsJobsHovered(false)}
-        className="py-12 lg:py-16 bg-slate-50/60 dark:bg-[#0E131D] border-b border-slate-200/80 dark:border-slate-800/80"
+        className="py-12 lg:py-16 bg-white dark:bg-[#0B0F17] border-b border-slate-200/80 dark:border-slate-800/80"
       >
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
@@ -966,7 +1351,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
 
           {/* Animated Rotating Job Spotlight Card */}
           {!isLoadingJobs && activeSpotlightJob && (
-            <div className="relative overflow-hidden rounded-xl border border-blue-200/90 dark:border-blue-500/30 bg-white dark:bg-[#0B0F17] shadow-xs">
+            <div className="relative overflow-hidden rounded-xl border border-blue-200/90 dark:border-blue-500/30 bg-slate-50/75 dark:bg-[#111724] shadow-xs">
               <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div key={activeSpotlightJob.id} className="jobs-spotlight-enter min-w-0 flex-1 space-y-1.5">
                   <div className="flex items-center gap-2 text-[11px] font-semibold text-blue-700 dark:text-blue-400">
@@ -1199,8 +1584,8 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
         </div>
       </section>
 
-      {/* 3. USER JOURNEY FLOWCHART (REGISTRATION -> APPLYING -> JOB SUCCESS) */}
-      <section className="py-12 lg:py-16 bg-white dark:bg-[#0B0F17] border-b border-slate-200/80 dark:border-slate-800/80">
+      {/* 4. USER JOURNEY FLOWCHART (REGISTRATION -> APPLYING -> JOB SUCCESS) */}
+      <section className="py-12 lg:py-16 bg-slate-50/60 dark:bg-[#0E131D] border-b border-slate-200/80 dark:border-slate-800/80">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
           <div className="max-w-2xl space-y-1.5">
             <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
@@ -1316,8 +1701,8 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
         </div>
       </section>
 
-      {/* 4. ESSENTIAL FLAGSHIP TEMPLATES (JUST 3 KEY STYLES) */}
-      <section className="py-12 lg:py-16 bg-slate-50/60 dark:bg-[#0E131D] border-b border-slate-200/80 dark:border-slate-800/80">
+      {/* 5. ESSENTIAL FLAGSHIP TEMPLATES (JUST 3 KEY STYLES) */}
+      <section className="py-12 lg:py-16 bg-white dark:bg-[#0B0F17] border-b border-slate-200/80 dark:border-slate-800/80">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-7">
           <div className="flex items-baseline justify-between gap-4">
             <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
@@ -1342,7 +1727,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
                   trackFrontendTelemetry({ type: 'template_selected', templateStyle: tmpl.id });
                   onSelectTemplate(tmpl.id);
                 }}
-                className="text-left bg-white dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 rounded-xl p-5 hover:border-slate-400 dark:hover:border-slate-600 transition-colors group flex flex-col gap-4"
+                className="text-left bg-slate-50/70 dark:bg-[#111724] border border-slate-200 dark:border-slate-800 rounded-xl p-5 hover:border-slate-400 dark:hover:border-slate-600 transition-colors group flex flex-col gap-4"
               >
                 <div className="w-full bg-slate-100 dark:bg-slate-900 rounded-lg py-4 px-3 flex items-center justify-center">
                   <div className="a4-paper-preserve w-full max-w-[155px] aspect-[210/297] bg-white shadow-md rounded-xs overflow-hidden transition-transform duration-200 group-hover:scale-[1.02]">
@@ -1373,7 +1758,62 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
         </div>
       </section>
 
-      {/* 5. VISIBLE PRICING PLANS */}
+      {/* 6. OBJECTIONS BLOCK (PLACED DIRECTLY BEFORE PRICING) */}
+      <section className="py-12 lg:py-16 bg-slate-50/60 dark:bg-[#0E131D] border-b border-slate-200/80 dark:border-slate-800/80">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-7">
+          <div className="max-w-2xl space-y-2">
+            <h2
+              className="text-xl sm:text-2xl font-bold text-slate-950 dark:text-white tracking-tight"
+              style={{ textWrap: 'balance' }}
+            >
+              {uiCopy.objectionsTitle}
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+              {uiCopy.objectionsSubtitle}
+            </p>
+          </div>
+
+          <div className="bg-white dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 rounded-xl divide-y divide-slate-200 dark:divide-slate-800 overflow-hidden">
+            {uiCopy.objections.map((item) => (
+              <div
+                key={item.question}
+                className="p-5 sm:p-6 grid grid-cols-1 md:grid-cols-12 gap-2.5 md:gap-8 items-baseline"
+              >
+                <h3 className="md:col-span-5 text-sm sm:text-base font-bold text-slate-950 dark:text-white tracking-tight">
+                  {item.question}
+                </h3>
+                <div className="md:col-span-7 space-y-2">
+                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                    {item.answer}
+                  </p>
+                  {item.actionLabel && item.actionType && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (item.actionType === 'raw') {
+                          if (onNavigateTab) {
+                            onNavigateTab('raw');
+                          } else {
+                            onOpenShowcase('models-cv');
+                          }
+                        } else {
+                          onOpenShowcase('models-cv');
+                        }
+                      }}
+                      className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-1"
+                    >
+                      <span>{item.actionLabel}</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 7. VISIBLE PRICING PLANS */}
       <section id="planos" className="py-12 lg:py-16 bg-white dark:bg-[#0B0F17] border-b border-slate-200/80 dark:border-slate-800/80">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">

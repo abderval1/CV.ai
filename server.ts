@@ -188,7 +188,22 @@ export function createApiApp() {
     next();
   });
 
-  // Security HTTP headers (iframe-compatible for AI Studio preview, allows Stripe Payment APIs)
+  // Security HTTP headers (iframe-compatible for AI Studio preview, allows Stripe & Firebase Auth)
+  const CONTENT_SECURITY_POLICY = [
+    "default-src 'self'",
+    "base-uri 'self'",
+    "object-src 'none'",
+    "frame-ancestors 'self' https://aistudio.google.com https://*.google.com https://*.googleusercontent.com",
+    "form-action 'self' https://checkout.stripe.com https://accounts.google.com",
+    "script-src 'self' 'unsafe-inline' https://js.stripe.com https://apis.google.com https://www.gstatic.com https://accounts.google.com",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' data: https://fonts.gstatic.com",
+    "img-src 'self' data: blob: https:",
+    "connect-src 'self' https://api.stripe.com https://checkout.stripe.com https://r.stripe.com https://m.stripe.network https://*.googleapis.com https://*.gstatic.com https://*.firebaseio.com https://*.firebaseapp.com wss://*.firebaseio.com https://accounts.google.com",
+    "frame-src 'self' https://js.stripe.com https://hooks.stripe.com https://checkout.stripe.com https://accounts.google.com https://*.firebaseapp.com",
+    "worker-src 'self' blob:"
+  ].join('; ');
+
   app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -198,8 +213,66 @@ export function createApiApp() {
     );
     res.setHeader('X-DNS-Prefetch-Control', 'off');
     res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
+    res.setHeader('Content-Security-Policy', CONTENT_SECURITY_POLICY);
     if (isProduction || req.secure || req.headers['x-forwarded-proto'] === 'https') {
       res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
+    next();
+  });
+
+  // CSRF Defense for state-changing /api/* requests authenticated via ambient ce_session cookie
+  app.use('/api', (req, res, next) => {
+    const method = req.method.toUpperCase();
+    if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') {
+      return next();
+    }
+    if (req.path === '/stripe/webhook') {
+      return next();
+    }
+    const authHeader = String(req.headers.authorization || '').trim();
+    const firebaseHeader = String(req.headers['x-firebase-id-token'] || '').trim();
+    const hasExplicitBearer = authHeader.startsWith('Bearer ') && authHeader.length > 10;
+    const hasFirebaseHeader = firebaseHeader.length > 10;
+    const rawCookie = String(req.headers.cookie || '');
+    const usesSessionCookieOnly = !hasExplicitBearer && !hasFirebaseHeader && /\bce_session=/.test(rawCookie);
+
+    if (!usesSessionCookieOnly) {
+      return next();
+    }
+
+    const secFetchSite = String(req.headers['sec-fetch-site'] || '').trim().toLowerCase();
+    if (secFetchSite === 'cross-site') {
+      return res.status(403).json({ error: 'Origem da solicitação não autorizada (CSRF).' });
+    }
+
+    const allowedHosts = new Set<string>();
+    const addHostCandidate = (raw: string | undefined) => {
+      if (!raw) return;
+      const clean = String(raw).split(',')[0].trim().toLowerCase().replace(/^https?:\/\//, '').split('/')[0];
+      if (!clean) return;
+      allowedHosts.add(clean);
+      allowedHosts.add(clean.replace(/:\d+$/, ''));
+    };
+    addHostCandidate(req.get('x-forwarded-host'));
+    addHostCandidate(req.get('host'));
+    addHostCandidate(process.env.APP_URL);
+    addHostCandidate(process.env.VERCEL_PROJECT_PRODUCTION_URL);
+    addHostCandidate(process.env.VERCEL_URL);
+
+    const originHeader = String(req.headers.origin || '').trim();
+    const refererHeader = String(req.headers.referer || '').trim();
+    const sourceUrl = originHeader || refererHeader;
+    if (sourceUrl) {
+      try {
+        const parsed = new URL(sourceUrl);
+        const sourceHost = parsed.host.toLowerCase();
+        const sourceHostname = parsed.hostname.toLowerCase();
+        if (!allowedHosts.has(sourceHost) && !allowedHosts.has(sourceHostname)) {
+          return res.status(403).json({ error: 'Origem da solicitação não corresponde ao domínio do site.' });
+        }
+      } catch {
+        return res.status(403).json({ error: 'Cabeçalho de origem inválido.' });
+      }
     }
     next();
   });
@@ -352,6 +425,59 @@ export function createApiApp() {
       }
     }
     return parsed;
+  }
+
+  function stripBinaryFromCvData(cvData: any): any {
+    if (!cvData || typeof cvData !== 'object') return cvData;
+    const copy = { ...cvData };
+    if (copy.personalDetails && typeof copy.personalDetails === 'object') {
+      const { photoUrl: _omitPhoto, ...restPersonal } = copy.personalDetails;
+      copy.personalDetails = restPersonal;
+    }
+    return copy;
+  }
+
+  function isOversizedJsonPayload(value: unknown, maxBytes = 90_000): boolean {
+    try {
+      const serialized = JSON.stringify(value);
+      return typeof serialized === 'string' && Buffer.byteLength(serialized, 'utf8') > maxBytes;
+    } catch {
+      return true;
+    }
+  }
+
+  async function readBoundedResponseText(resp: Response, maxBytes = 1_048_576): Promise<string> {
+    if (!resp.body) {
+      const txt = await resp.text();
+      return txt.slice(0, maxBytes);
+    }
+    const reader = resp.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          const remaining = maxBytes - total;
+          if (remaining <= 0) break;
+          if (value.byteLength > remaining) {
+            chunks.push(value.subarray(0, remaining));
+            total += remaining;
+            break;
+          }
+          chunks.push(value);
+          total += value.byteLength;
+        }
+      }
+    } finally {
+      try {
+        await reader.cancel();
+      } catch {
+        // ignore cancel errors
+      }
+    }
+    return Buffer.concat(chunks).toString('utf8');
   }
 
   function resolveSafeAppRedirectUrl(req: express.Request, candidate?: string): string {
@@ -1707,6 +1833,10 @@ export function createApiApp() {
       if (!cvData) {
         return res.status(400).json({ error: 'Dados do currículo não fornecidos.' });
       }
+      const promptSafeCvData = stripBinaryFromCvData(cvData);
+      if (isOversizedJsonPayload(promptSafeCvData, 90_000)) {
+        return res.status(413).json({ error: 'Os dados do currículo excedem o tamanho máximo permitido.' });
+      }
 
       if (isAiGloballyPaused()) {
         return res.status(503).json({
@@ -1747,7 +1877,7 @@ Sua missão é reescrever e otimizar estrategicamente os componentes deste curr�
 PADRÃO SOLICITADO: ${targetStandard || 'Padrão Corporativo Internacional & Executivo'}
 
 DADOS ATUAIS DO CANDIDATO:
-${JSON.stringify(cvData, null, 2)}
+${JSON.stringify(promptSafeCvData, null, 2)}
 
 DESCRIÇÃO DA VAGA (Termos de Referência / Requisitos):
 ${safeJobDescription || 'Posição de Liderança Executiva, Gestão de Operações ou Direção Estratégica.'}
@@ -1817,6 +1947,10 @@ Responda ESTRITAMENTE em formato JSON válido com esta estrutura:
       const { field, cvData, experienceIndex, language, jobContext } = req.body || {};
       if (!cvData || !['summary', 'experience', 'competencies'].includes(field)) {
         return res.status(400).json({ error: 'Campo ou dados do currículo inválidos.' });
+      }
+      const safeImproveCvData = stripBinaryFromCvData(cvData);
+      if (isOversizedJsonPayload(safeImproveCvData, 90_000)) {
+        return res.status(413).json({ error: 'Os dados do currículo excedem o limite permitido.' });
       }
       if (isAiGloballyPaused()) {
         return res.status(503).json({
@@ -1921,38 +2055,73 @@ Responda APENAS JSON válido: { "competencies": [{ "category": "Nome da Categori
       if (!cvData) {
         return res.status(400).json({ error: 'Dados do currículo não fornecidos.' });
       }
+      const promptSafeCvData = stripBinaryFromCvData(cvData);
+      if (isOversizedJsonPayload(promptSafeCvData, 90_000)) {
+        return res.status(413).json({ error: 'Os dados do currículo excedem o tamanho máximo permitido.' });
+      }
 
       let rawText = typeof pastedJobText === 'string' ? pastedJobText.trim() : '';
       let fetchedTitleHint = '';
 
       if (typeof jobUrl === 'string' && jobUrl.trim()) {
-        let safeUrl: URL;
+        let currentUrl: URL;
         try {
-          safeUrl = await assertSafeExternalUrl(jobUrl.trim());
+          currentUrl = await assertSafeExternalUrl(jobUrl.trim());
         } catch (urlErr: any) {
+          appendServerAuditLog(req, {
+            action: 'unauthorized_access_attempt',
+            category: 'security',
+            severity: 'critical',
+            status: 'blocked',
+            targetResource: '/api/jobs/analyze-url',
+            details: `Tentativa de SSRF / URL externa bloqueada na análise de vaga: ${String(urlErr?.message || '').slice(0, 160)}`,
+            metadata: { httpStatus: 400 }
+          });
           return res.status(400).json({
             error: urlErr?.message || 'Link da vaga inválido ou não permitido.'
           });
         }
 
         if (!rawText) {
-          const controller = new AbortController();
-          const fetchTimer = setTimeout(() => controller.abort(), 9000);
+          let upstreamResp: Response | null = null;
           try {
-            const resp = await fetch(safeUrl.toString(), {
-              signal: controller.signal,
-              headers: {
-                'User-Agent': 'Mozilla/5.0 (compatible; CareerMatchBot/1.0)',
-                Accept: 'text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.8'
+            for (let hop = 0; hop < 3; hop += 1) {
+              const controller = new AbortController();
+              const fetchTimer = setTimeout(() => controller.abort(), 9000);
+              try {
+                const resp = await fetch(currentUrl.toString(), {
+                  redirect: 'manual',
+                  signal: controller.signal,
+                  headers: {
+                    'User-Agent': 'Mozilla/5.0 (compatible; CareerMatchBot/1.0)',
+                    Accept: 'text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.8'
+                  }
+                });
+                if (resp.status >= 300 && resp.status < 400) {
+                  const loc = resp.headers.get('location');
+                  if (!loc) break;
+                  currentUrl = await assertSafeExternalUrl(new URL(loc, currentUrl).toString());
+                  continue;
+                }
+                upstreamResp = resp;
+                break;
+              } finally {
+                clearTimeout(fetchTimer);
               }
-            });
-            if (!resp.ok) {
-              return res.json({
-                needsManualPaste: true,
-                reason: `O portal (${safeUrl.hostname}) bloqueou a leitura automática (HTTP ${resp.status}). Cole o texto da vaga abaixo para analisar e adaptar o CV.`
+            }
+
+            if (!upstreamResp) {
+              return res.status(400).json({
+                error: 'Redirecionamento externo não permitido ou limite de saltos excedido.'
               });
             }
-            const html = (await resp.text()).slice(0, 260_000);
+            if (!upstreamResp.ok) {
+              return res.json({
+                needsManualPaste: true,
+                reason: `O portal (${currentUrl.hostname}) bloqueou a leitura automática (HTTP ${upstreamResp.status}). Cole o texto da vaga abaixo para analisar e adaptar o CV.`
+              });
+            }
+            const html = (await readBoundedResponseText(upstreamResp, 1_048_576)).slice(0, 260_000);
             const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
             if (titleMatch?.[1]) {
               fetchedTitleHint = titleMatch[1].replace(/\s+/g, ' ').trim().slice(0, 140);
@@ -1972,17 +2141,35 @@ Responda APENAS JSON válido: { "competencies": [{ "category": "Nome da Categori
             if (cleaned.length < 140 || /authwall|sign in to view|entrar no linkedin/i.test(cleaned.slice(0, 800))) {
               return res.json({
                 needsManualPaste: true,
-                reason: `Este link exige início de sessão no portal (${safeUrl.hostname}). Copie e cole a descrição da vaga abaixo para continuarmos.`
+                reason: `Este link exige início de sessão no portal (${currentUrl.hostname}). Copie e cole a descrição da vaga abaixo para continuarmos.`
               });
             }
             rawText = cleaned.slice(0, 11000);
-          } catch {
+          } catch (fetchErr: any) {
+            const msg = String(fetchErr?.message || '');
+            if (
+              msg.includes('inválida') ||
+              msg.includes('bloqueado') ||
+              msg.includes('permitido') ||
+              msg.includes('resolver')
+            ) {
+              appendServerAuditLog(req, {
+                action: 'unauthorized_access_attempt',
+                category: 'security',
+                severity: 'critical',
+                status: 'blocked',
+                targetResource: '/api/jobs/analyze-url',
+                details: `Redirecionamento SSRF bloqueado na análise de vaga: ${msg.slice(0, 160)}`,
+                metadata: { httpStatus: 403 }
+              });
+              return res.status(403).json({
+                error: 'Redirecionamento externo bloqueado por segurança.'
+              });
+            }
             return res.json({
               needsManualPaste: true,
               reason: 'Não foi possível aceder ao link da vaga automaticamente. Cole o texto da vaga abaixo para analisarmos em segundos.'
             });
-          } finally {
-            clearTimeout(fetchTimer);
           }
         }
       }
@@ -2028,7 +2215,7 @@ CONTEÚDO DA VAGA:
 ${rawText.slice(0, 10000)}
 
 CURRÍCULO DO CANDIDATO:
-${JSON.stringify(cvData)}
+${JSON.stringify(promptSafeCvData)}
 
 TAREFA:
 1. Extraia jobTitle, company e location da vaga.
@@ -2125,9 +2312,9 @@ Responda APENAS JSON válido com esta estrutura:
         });
       }
 
-      const cleanJobDesc = typeof jobDescription === 'string' ? jobDescription.trim() : '';
+      const cleanJobDesc = typeof jobDescription === 'string' ? jobDescription.trim().slice(0, 12000) : '';
       const isStandardMode = generationMode === 'standard' || !cleanJobDesc;
-      const trimmedRawInfo = typeof rawCandidateInfo === 'string' ? rawCandidateInfo.trim() : '';
+      const trimmedRawInfo = typeof rawCandidateInfo === 'string' ? rawCandidateInfo.trim().slice(0, 35000) : '';
 
       let enrichedLinkedInContext = '';
       if (candidateLinkedIn && /linkedin\.com\/in\//i.test(String(candidateLinkedIn)) && trimmedRawInfo.length < 300) {
@@ -2347,6 +2534,10 @@ Responda ESTRITAMENTE em formato JSON com esta estrutura exata:
   app.post('/api/cover-letter', aiRateLimitMiddleware, async (req, res) => {
     try {
       const { cvData, jobDescription, recipientName, organizationName, language, adminPromptConfig } = req.body;
+      const promptSafeCvData = stripBinaryFromCvData(cvData);
+      if (isOversizedJsonPayload(promptSafeCvData, 90_000)) {
+        return res.status(413).json({ error: 'Os dados do currículo excedem o limite permitido.' });
+      }
 
       if (isAiGloballyPaused()) {
         return res.status(503).json({
@@ -2548,6 +2739,9 @@ Respond STRICTLY in valid JSON:
 
       if (!cvData) {
         return res.status(400).json({ error: 'Dados do currículo não fornecidos.' });
+      }
+      if (isOversizedJsonPayload(stripBinaryFromCvData(cvData), 90_000)) {
+        return res.status(413).json({ error: 'Os dados do currículo excedem o tamanho máximo permitido para tradução.' });
       }
 
       const langMap: Record<string, string> = {
@@ -4887,11 +5081,10 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       const pixRefCode =
         sanitizeTelemetryText(body.pixRefCode || '', 40) || `${refPrefix}${Date.now().toString().slice(-6)}`;
 
-      const matchedAccount =
-        (sessionUser && String(sessionUser.email || '').toLowerCase() === rawEmail ? sessionUser : undefined) ||
-        findBackendUserByEmail(rawEmail) ||
-        sessionUser;
       const emailBucketId = `pending_${crypto.createHash('sha256').update(rawEmail).digest('hex').slice(0, 16)}`;
+      const matchedAccount = sessionUser
+        ? sessionUser
+        : undefined;
       const ownerUid = matchedAccount?.id || emailBucketId;
 
       const orderId = `ord-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
@@ -6461,6 +6654,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     authProviders: Array<'password' | 'google'>;
     firebaseUid?: string;
     lastTokenIat?: number;
+    revokedBefore?: number;
     planUpdatedAt?: number;
     createdAt: string;
     updatedAt: string;
@@ -6768,16 +6962,20 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       return process.env.AUTH_SECRET;
     }
     if (isVercelEnv) {
-      const envSeed =
-        process.env.SESSION_SECRET ||
-        process.env.STRIPE_SECRET_KEY ||
-        process.env.GEMINI_API_KEY ||
-        process.env.VERCEL_PROJECT_PRODUCTION_URL ||
-        FIREBASE_PROJECT_ID;
-      return crypto
-        .createHmac('sha256', String(envSeed || FIREBASE_PROJECT_ID))
-        .update(`cv-studio-vercel-auth-v1:${FIREBASE_PROJECT_ID}`)
-        .digest('hex');
+      const privateEnvSecret =
+        (process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 16 ? process.env.SESSION_SECRET : '') ||
+        (process.env.STRIPE_SECRET_KEY && process.env.STRIPE_SECRET_KEY.length >= 16 ? process.env.STRIPE_SECRET_KEY : '') ||
+        (process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.length >= 16 ? process.env.GEMINI_API_KEY : '');
+      if (privateEnvSecret) {
+        return crypto
+          .createHmac('sha256', privateEnvSecret)
+          .update(`cv-studio-vercel-auth-v2:${FIREBASE_PROJECT_ID}`)
+          .digest('hex');
+      }
+      if (!runtimeFallbackSecret) {
+        runtimeFallbackSecret = crypto.randomBytes(48).toString('hex');
+      }
+      return runtimeFallbackSecret;
     }
     try {
       if (!fs.existsSync(AUTH_DATA_DIR)) {
@@ -7128,6 +7326,15 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
       const payload = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
       if (!payload?.uid || !payload?.exp || Date.now() > payload.exp) return null;
+      const existingUser =
+        authStore.users[payload.uid] ||
+        (payload.email ? findBackendUserByEmail(payload.email) : undefined);
+      if (existingUser) {
+        if (existingUser.status === 'suspended') return null;
+        if (typeof existingUser.revokedBefore === 'number' && (payload.iat || 0) < existingUser.revokedBefore) {
+          return null;
+        }
+      }
       return payload;
     } catch {
       return null;
@@ -7142,7 +7349,12 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       if (idx > 0) {
         const key = pair.slice(0, idx).trim();
         const val = pair.slice(idx + 1).trim();
-        result[key] = decodeURIComponent(val);
+        if (!key) return;
+        try {
+          result[key] = decodeURIComponent(val);
+        } catch {
+          result[key] = val;
+        }
       }
     });
     return result;
@@ -7167,9 +7379,10 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       httpOnly: true,
       sameSite: isSecure ? 'none' : 'lax',
       secure: isSecure,
+      ...(isSecure ? { partitioned: true } : {}),
       maxAge: maxAgeMs,
       path: '/'
-    });
+    } as express.CookieOptions);
   }
 
   function getCombinedUserResumes(record: BackendUserRecord): any[] {
@@ -7272,6 +7485,9 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       if (source.stripeSubscriptionId) rec.stripeSubscriptionId = source.stripeSubscriptionId;
       if (source.planUpdatedAt) rec.planUpdatedAt = source.planUpdatedAt;
       if (source.lastTokenIat) rec.lastTokenIat = source.lastTokenIat;
+      if (typeof source.revokedBefore === 'number') {
+        rec.revokedBefore = Math.max(rec.revokedBefore || 0, source.revokedBefore);
+      }
       if (source.updatedAt) rec.updatedAt = source.updatedAt;
       if (source.firebaseUid) rec.firebaseUid = source.firebaseUid;
     }
@@ -7418,6 +7634,42 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     }
     cur.count += 1;
     return cur.count <= maxRequests;
+  }
+
+  // Per-account brute-force lockout protection on password login (mitigates distributed credential stuffing)
+  const loginFailuresByEmail = new Map<string, { count: number; windowStart: number; lockedUntil: number }>();
+  function isEmailLoginLocked(email: string): { locked: boolean; retryAfterSec: number } {
+    const now = Date.now();
+    const entry = loginFailuresByEmail.get(email);
+    if (!entry) return { locked: false, retryAfterSec: 0 };
+    if (entry.lockedUntil > now) {
+      return { locked: true, retryAfterSec: Math.max(1, Math.ceil((entry.lockedUntil - now) / 1000)) };
+    }
+    if (now - entry.windowStart > 10 * 60_000) {
+      loginFailuresByEmail.delete(email);
+    }
+    return { locked: false, retryAfterSec: 0 };
+  }
+  function recordFailedEmailLogin(email: string) {
+    const now = Date.now();
+    if (loginFailuresByEmail.size > 5000) {
+      for (const [k, v] of loginFailuresByEmail.entries()) {
+        if (now > v.lockedUntil && now - v.windowStart > 10 * 60_000) loginFailuresByEmail.delete(k);
+      }
+      if (loginFailuresByEmail.size > 5000) loginFailuresByEmail.clear();
+    }
+    const cur = loginFailuresByEmail.get(email);
+    if (!cur || now - cur.windowStart > 10 * 60_000) {
+      loginFailuresByEmail.set(email, { count: 1, windowStart: now, lockedUntil: 0 });
+      return;
+    }
+    cur.count += 1;
+    if (cur.count >= 8) {
+      cur.lockedUntil = now + 5 * 60_000;
+    }
+  }
+  function clearFailedEmailLogin(email: string) {
+    loginFailuresByEmail.delete(email);
   }
 
   // -------------------------------------------------------------
@@ -7972,8 +8224,28 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         });
       }
 
+      const emailLock = isEmailLoginLocked(cleanEmail);
+      if (emailLock.locked) {
+        appendServerAuditLog(req, {
+          actorEmail: cleanEmail,
+          actorRole: 'anonymous',
+          action: 'unauthorized_access_attempt',
+          category: 'security',
+          severity: 'warning',
+          status: 'blocked',
+          targetResource: '/api/auth/login',
+          details: `Bloqueio temporário anti-força bruta acionado para ${cleanEmail}.`,
+          metadata: { httpStatus: 429, retryAfterSec: emailLock.retryAfterSec }
+        });
+        return res.status(429).json({
+          code: 'auth/too-many-requests',
+          error: 'Demasiadas tentativas falhadas para esta conta. Aguarde alguns minutos antes de tentar novamente.'
+        });
+      }
+
       const userRecord = findBackendUserByEmail(cleanEmail);
       if (!userRecord || !userRecord.passwordHash || !userRecord.passwordSalt) {
+        recordFailedEmailLogin(cleanEmail);
         appendServerAuditLog(req, {
           actorEmail: cleanEmail,
           actorRole: 'anonymous',
@@ -7993,6 +8265,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
 
       const isValid = verifyPasswordHash(cleanPassword, userRecord.passwordHash, userRecord.passwordSalt);
       if (!isValid) {
+        recordFailedEmailLogin(cleanEmail);
         appendServerAuditLog(req, {
           actorUserId: userRecord.id,
           actorEmail: userRecord.email,
@@ -8010,6 +8283,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           error: 'Credenciais inválidas. Verifique o seu e-mail e palavra-passe.'
         });
       }
+      clearFailedEmailLogin(cleanEmail);
 
       if (userRecord.status === 'suspended') {
         appendServerAuditLog(req, {
@@ -8610,8 +8884,18 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     }
   });
 
-  app.post('/api/auth/logout', (_req, res) => {
-    res.clearCookie('ce_session', { path: '/' });
+  app.post('/api/auth/logout', (req, res) => {
+    const isSecure =
+      req.secure ||
+      req.headers['x-forwarded-proto'] === 'https' ||
+      process.env.NODE_ENV === 'production';
+    res.clearCookie('ce_session', {
+      path: '/',
+      httpOnly: true,
+      sameSite: isSecure ? 'none' : 'lax',
+      secure: isSecure,
+      ...(isSecure ? { partitioned: true } : {})
+    } as express.CookieOptions);
     return res.json({ success: true });
   });
 
@@ -8624,8 +8908,10 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       }
 
       const userRecord = resolveAuthenticatedUserRecord(payload);
-      if (!userRecord) {
-        return res.status(404).json({ error: 'Utilizador não encontrado.' });
+      if (!userRecord || userRecord.status === 'suspended') {
+        return res.status(userRecord?.status === 'suspended' ? 403 : 404).json({
+          error: userRecord?.status === 'suspended' ? 'Esta conta foi suspensa.' : 'Utilizador não encontrado.'
+        });
       }
 
       const { name, targetRole, phone, company } = req.body || {};
@@ -9194,8 +9480,10 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       }
 
       const userRecord = authStore.users[payload.uid] || findBackendUserByEmail(payload.email);
-      if (!userRecord) {
-        return res.status(404).json({ error: 'Conta não encontrada.' });
+      if (!userRecord || userRecord.status === 'suspended') {
+        return res.status(userRecord?.status === 'suspended' ? 403 : 404).json({
+          error: userRecord?.status === 'suspended' ? 'Esta conta encontra-se suspensa.' : 'Conta não encontrada.'
+        });
       }
 
       const { currentPassword, newPassword } = req.body || {};
@@ -9222,12 +9510,16 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       }
 
       const { hash, salt } = hashPassword(String(newPassword));
+      const nowMs = Date.now();
       userRecord.passwordHash = hash;
       userRecord.passwordSalt = salt;
       if (!userRecord.authProviders.includes('password')) {
         userRecord.authProviders.push('password');
       }
-      userRecord.updatedAt = new Date().toISOString();
+      userRecord.revokedBefore = nowMs;
+      userRecord.lastTokenIat = nowMs;
+      userRecord.updatedAt = new Date(nowMs).toISOString();
+      syncDuplicateBackendUsers(userRecord);
       persistAuthStore();
       appendServerAuditLog(req, {
         actorUserId: userRecord.id,
@@ -9238,10 +9530,25 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         severity: 'warning',
         status: 'success',
         targetResource: `users/${userRecord.id}`,
-        details: 'Palavra-passe da conta alterada com autenticação confirmada.'
+        details: 'Palavra-passe da conta alterada com autenticação confirmada e tokens anteriores revogados.'
       });
 
-      return res.json({ success: true, message: 'Palavra-passe atualizada com sucesso.' });
+      const refreshedToken = signSessionToken({
+        uid: userRecord.id,
+        email: userRecord.email,
+        role: userRecord.role,
+        name: userRecord.name,
+        plan: userRecord.plan,
+        creditsRemaining: userRecord.creditsRemaining,
+        subscriptionExpiresAt: userRecord.subscriptionExpiresAt,
+        stripeStatus: userRecord.stripeStatus,
+        planUpdatedAt: userRecord.planUpdatedAt,
+        iat: nowMs,
+        exp: nowMs + 30 * 24 * 60 * 60 * 1000
+      });
+      setSessionCookie(req, res, refreshedToken, true);
+
+      return res.json({ success: true, token: refreshedToken, message: 'Palavra-passe atualizada com sucesso.' });
     } catch (err: any) {
       console.error('Erro em /api/auth/change-password:', err);
       return res.status(500).json({ error: 'Falha ao atualizar palavra-passe.' });
@@ -9274,6 +9581,9 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
 
   app.post('/api/auth/reset-password', (req, res) => {
     try {
+      if (!checkAuthRateLimit(req, 12, 60_000)) {
+        return res.status(429).json({ error: 'Demasiadas tentativas de redefinição. Aguarde um minuto.' });
+      }
       const cleanEmail = String(req.body?.email || '').trim().toLowerCase();
       const code = String(req.body?.code || '').trim();
       const newPassword = String(req.body?.newPassword || '');
@@ -9303,25 +9613,32 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       }
 
       const userRecord = findBackendUserByEmail(cleanEmail);
-      if (!userRecord) {
-        return res.status(404).json({ error: 'Conta não encontrada.' });
+      if (!userRecord || userRecord.status === 'suspended') {
+        return res.status(userRecord?.status === 'suspended' ? 403 : 404).json({
+          error: userRecord?.status === 'suspended' ? 'Esta conta encontra-se suspensa.' : 'Conta não encontrada.'
+        });
       }
 
       const { hash, salt } = hashPassword(newPassword);
+      const nowMs = Date.now();
       userRecord.passwordHash = hash;
       userRecord.passwordSalt = salt;
       if (!userRecord.authProviders.includes('password')) {
         userRecord.authProviders.push('password');
       }
-      userRecord.updatedAt = new Date().toISOString();
+      userRecord.revokedBefore = nowMs;
+      userRecord.lastTokenIat = nowMs;
+      userRecord.updatedAt = new Date(nowMs).toISOString();
       delete authStore.resetTokens[cleanEmail];
+      syncDuplicateBackendUsers(userRecord);
       persistAuthStore();
 
       const token = signSessionToken({
         uid: userRecord.id,
         email: userRecord.email,
         role: userRecord.role,
-        exp: Date.now() + 30 * 24 * 60 * 60 * 1000
+        iat: nowMs,
+        exp: nowMs + 30 * 24 * 60 * 60 * 1000
       });
       setSessionCookie(req, res, token, true);
 
@@ -9597,6 +9914,9 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         return res.status(401).json({ error: 'Sessão não autenticada.' });
       }
       const userRec = resolveAuthenticatedUserRecord(payload);
+      if (userRec?.status === 'suspended') {
+        return res.status(403).json({ error: 'Esta conta encontra-se suspensa.' });
+      }
       const list = getCombinedUserOrders(userRec || payload.uid);
       return res.json({ orders: list });
     } catch (err: any) {
@@ -9616,13 +9936,18 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         return res.status(401).json({ error: 'Sessão não autenticada.' });
       }
       const userRec = resolveAuthenticatedUserRecord(payload);
+      if (userRec?.status === 'suspended') {
+        return res.status(403).json({ error: 'Esta conta encontra-se suspensa.' });
+      }
       const ownerUid = userRec?.id || payload.uid;
       const isAdmin =
         userRec?.role === 'admin' || ADMIN_EMAILS_BACKEND.has(String(payload.email || '').toLowerCase());
 
       const bodyOrder = req.body || {};
-      if (!bodyOrder.id || !bodyOrder.orderNumber) {
-        return res.status(400).json({ error: 'Dados do pedido inválidos.' });
+      const cleanOrderId = String(bodyOrder.id || '').trim();
+      const cleanOrderNumber = String(bodyOrder.orderNumber || '').trim();
+      if (!cleanOrderId || !/^[a-zA-Z0-9_-]{3,128}$/.test(cleanOrderId) || !cleanOrderNumber || cleanOrderNumber.length > 60) {
+        return res.status(400).json({ error: 'Dados ou identificador do pedido inválidos.' });
       }
 
       const plan: 'pro' | 'executive' = bodyOrder.plan === 'executive' ? 'executive' : 'pro';
@@ -9932,6 +10257,9 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         return res.status(400).json({ error: 'Identificador de pedido inválido.' });
       }
       const callerRec = resolveAuthenticatedUserRecord(payload);
+      if (callerRec?.status === 'suspended') {
+        return res.status(403).json({ error: 'Esta conta encontra-se suspensa.' });
+      }
       const combinedOrders = getCombinedUserOrders(callerRec || payload.uid);
       let order = combinedOrders.find((o) => o?.id === orderId) || null;
       if (!order && callerRec?.email) {
@@ -9973,6 +10301,9 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         return res.status(400).json({ error: 'Identificador inválido.' });
       }
       const callerRec = resolveAuthenticatedUserRecord(payload);
+      if (callerRec?.status === 'suspended') {
+        return res.status(403).json({ error: 'Esta conta encontra-se suspensa.' });
+      }
       const isAdmin =
         callerRec?.role === 'admin' || ADMIN_EMAILS_BACKEND.has(String(payload.email || '').toLowerCase());
       const ownsOrder = getCombinedUserOrders(callerRec || payload.uid).some((o) => o?.id === orderId);
@@ -10145,12 +10476,17 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       if (!log.errorMessage) {
         return res.status(400).json({ error: 'errorMessage obrigatório.' });
       }
+      const rawLogId =
+        typeof log.id === 'string' && /^[a-zA-Z0-9_-]{3,80}$/.test(log.id.trim())
+          ? log.id.trim()
+          : `err-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
+      const parsedTs = typeof log.timestamp === 'string' ? Date.parse(log.timestamp) : NaN;
       const entry = {
-        id: String(log.id || `err-${Date.now()}`).slice(0, 128),
-        timestamp: typeof log.timestamp === 'string' ? log.timestamp.slice(0, 50) : new Date().toISOString(),
+        id: rawLogId,
+        timestamp: Number.isFinite(parsedTs) ? new Date(parsedTs).toISOString() : new Date().toISOString(),
         userEmail: sanitizeTelemetryText(log.userEmail || '', 180),
         operationType: sanitizeTelemetryText(log.operationType || 'unknown', 80),
-        errorMessage: sanitizeTelemetryText(log.errorMessage, 1000),
+        errorMessage: scrubMonitorText(sanitizeTelemetryText(log.errorMessage, 1000), 1000),
         modelUsed: sanitizeTelemetryText(log.modelUsed || 'n/a', 80),
         resolved: false
       };
@@ -10644,6 +10980,9 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         }
         rec.planUpdatedAt = nowMs;
         rec.lastTokenIat = nowMs;
+        if (rec.status === 'suspended' || prevRole !== rec.role) {
+          rec.revokedBefore = nowMs;
+        }
         rec.updatedAt = nowIso;
       }
 
@@ -10678,14 +11017,17 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     const record = authStore.users[userId];
     if (record) {
       const targetEmail = record.email;
+      const nowMs = Date.now();
       record.name = 'Utilizador Anonimizado (RGPD)';
       record.email = `anon-${userId.slice(0, 8)}@eliminado.rgpd`;
       record.phone = '';
       record.status = 'suspended';
       record.plan = 'free';
       record.creditsRemaining = 0;
-      record.notes = `Conta anonimizada conforme Art. 17 RGPD em ${new Date().toISOString()}`;
-      record.updatedAt = new Date().toISOString();
+      record.revokedBefore = nowMs;
+      record.notes = `Conta anonimizada conforme Art. 17 RGPD em ${new Date(nowMs).toISOString()}`;
+      record.updatedAt = new Date(nowMs).toISOString();
+      syncDuplicateBackendUsers(record);
       persistAuthStore();
       appendServerAuditLog(req, {
         actorUserId: adminPayload.uid,
