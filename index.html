@@ -11,7 +11,10 @@
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
     <meta name="theme-color" content="#f8fafc" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b8862d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'%3E%3C/path%3E%3Cpolyline points='14 2 14 8 20 8'%3E%3C/polyline%3E%3Cline x1='16' y1='13' x2='8' y2='13'%3E%3C/line%3E%3Cline x1='16' y1='17' x2='8' y2='17'%3E%3C/line%3E%3Cline x1='10' y1='9' x2='8' y2='9'%3E%3C/line%3E%3C/svg%3E" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
 
     <!-- OpenGraph / Facebook / LinkedIn / WhatsApp Social Share Meta Tags -->
     <meta property="og:type" content="website" />
@@ -64,9 +67,9 @@
           "url": "https://www.resumespec.com/",
           "logo": {
             "@type": "ImageObject",
-            "url": "https://www.resumespec.com/og-preview.jpg",
-            "width": 1376,
-            "height": 768
+            "url": "https://www.resumespec.com/icon-512.png",
+            "width": 512,
+            "height": 512
           }
         },
         {
@@ -155,6 +158,28 @@
     </script>
   </head>
   <body>
+    <noscript>
+      <main style="max-width:760px;margin:40px auto;padding:24px;font-family:system-ui,sans-serif;color:#0f172a">
+        <h1>ResumeSpec — Tailored Resumes, ATS Score &amp; Live Job Match</h1>
+        <p>You don’t lack experience—you lack the resume built for that job. Build ATS-ready A4 executive resumes, scan job descriptions with ATS Radar, match live jobs, and export clean Word (.docx) &amp; PDF.</p>
+        <nav aria-label="Primary sections">
+          <ul>
+            <li><a href="/">Home — ResumeSpec</a></li>
+            <li><a href="/modelos-cv">ATS &amp; Executive A4 Resume Templates</a></li>
+            <li><a href="/exemplos-cv">Executive Resume Examples by Sector</a></li>
+            <li><a href="/modelos-carta">Executive Cover Letter Templates</a></li>
+            <li><a href="/exemplos-carta">Professional Cover Letter Examples</a></li>
+            <li><a href="/editor">Live A4 Resume Editor &amp; Word Export</a></li>
+            <li><a href="/importar-curriculo">Import LinkedIn or PDF to Resume</a></li>
+            <li><a href="/radar-ats">ATS Radar &amp; Job Match Checker</a></li>
+            <li><a href="/vagas">Matched Jobs for Your Resume</a></li>
+            <li><a href="/otimizador-ia">Google XYZ AI Resume Optimizer</a></li>
+            <li><a href="/carta-apresentacao">AI Executive Cover Letter Builder</a></li>
+            <li><a href="/simulador-entrevista">AI STAR Interview Simulator</a></li>
+          </ul>
+        </nav>
+      </main>
+    </noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

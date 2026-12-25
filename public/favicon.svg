@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="rs-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#1e293b" />
+    </linearGradient>
+    <linearGradient id="rs-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e4be6d" />
+      <stop offset="100%" stop-color="#b8862d" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#rs-bg)" />
+  <rect x="28" y="28" width="456" height="456" rx="88" fill="none" stroke="url(#rs-gold)" stroke-width="8" stroke-opacity="0.45" />
+  <path d="M156 124h136l68 68v196c0 17.7-14.3 32-32 32H156c-17.7 0-32-14.3-32-32V156c0-17.7 14.3-32 32-32z" fill="none" stroke="url(#rs-gold)" stroke-width="22" stroke-linejoin="round" />
+  <path d="M292 124v68h68" fill="none" stroke="url(#rs-gold)" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="242" y="328" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="146" letter-spacing="-4" fill="#f8fafc">RS</text>
+  <line x1="168" y1="364" x2="316" y2="364" stroke="url(#rs-gold)" stroke-width="14" stroke-linecap="round" />
+</svg>

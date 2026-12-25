@@ -16236,6 +16236,15 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           }),
           `    <xhtml:link rel="alternate" hreflang="x-default" href="${loc}" />`
         ].join('\n');
+        const imageBlock =
+          route.path === '/'
+            ? [
+                '    <image:image>',
+                `      <image:loc>${origin}/og-preview.jpg</image:loc>`,
+                '      <image:title>ResumeSpec Executive Gold A4 Resume Template &amp; ATS Match Preview</image:title>',
+                '    </image:image>'
+              ].join('\n')
+            : '';
 
         return [
           '  <url>',
@@ -16244,14 +16253,18 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           `    <changefreq>${route.changefreq}</changefreq>`,
           `    <priority>${route.priority}</priority>`,
           alternates,
+          imageBlock,
           '  </url>'
-        ].join('\n');
+        ]
+          .filter(Boolean)
+          .join('\n');
       })
       .join('\n');
 
     const xml = [
       '<?xml version="1.0" encoding="UTF-8"?>',
-      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">',
+      '<?xml-stylesheet type="text/xsl" href="/sitemap.xsl"?>',
+      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">',
       urlEntries,
       '</urlset>'
     ].join('\n');
@@ -16309,7 +16322,7 @@ export async function startServer() {
     viteServer = createdVite;
     app.use(createdVite.middlewares);
   } else {
-    app.use(express.static(path.resolve(SERVER_ROOT_DIR, 'dist')));
+    app.use(express.static(path.resolve(SERVER_ROOT_DIR, 'dist'), { extensions: ['html'] }));
     app.get('*', (_req, res) => {
       res.sendFile(path.resolve(SERVER_ROOT_DIR, 'dist', 'index.html'));
     });
