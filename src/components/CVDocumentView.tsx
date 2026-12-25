@@ -25,7 +25,8 @@ import {
   Mail,
   Phone,
   MapPin,
-  Linkedin
+  Linkedin,
+  X
 } from 'lucide-react';
 import { TemplateSelectorDropdown } from './TemplateSelectorDropdown';
 import { TemplateAdvisorModal } from './TemplateAdvisorModal';
@@ -122,36 +123,73 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
   const [isMultiLangModalOpen, setIsMultiLangModalOpen] = useState<boolean>(false);
   const [customizationMenuOpen, setCustomizationMenuOpen] = useState<boolean>(false);
   const [colorMenuOpen, setColorMenuOpen] = useState<boolean>(false);
-  const [customizationPos, setCustomizationPos] = useState<{ top: number; left: number; width: number }>({
+  const [customizationPos, setCustomizationPos] = useState<{ top: number; left: number; width: number; maxHeight: number; isMobile: boolean }>({
     top: 64,
     left: 12,
-    width: 304
+    width: 304,
+    maxHeight: 420,
+    isMobile: false
+  });
+  const [colorPos, setColorPos] = useState<{ top: number; left: number; width: number; maxHeight: number; isMobile: boolean }>({
+    top: 64,
+    left: 12,
+    width: 320,
+    maxHeight: 420,
+    isMobile: false
+  });
+  const [langPos, setLangPos] = useState<{ top: number; left: number; width: number; maxHeight: number; isMobile: boolean }>({
+    top: 64,
+    left: 12,
+    width: 236,
+    maxHeight: 360,
+    isMobile: false
   });
   const [langMenuOpen, setLangMenuOpen] = useState<boolean>(false);
   const customizationBtnRef = useRef<HTMLButtonElement>(null);
   const customizationMenuRef = useRef<HTMLDivElement>(null);
+  const colorBtnRef = useRef<HTMLButtonElement>(null);
   const colorMenuRef = useRef<HTMLDivElement>(null);
+  const colorPopoverRef = useRef<HTMLDivElement>(null);
+  const langBtnRef = useRef<HTMLButtonElement>(null);
   const langMenuRef = useRef<HTMLDivElement>(null);
+  const langPopoverRef = useRef<HTMLDivElement>(null);
   const [, setAdminConfigVersion] = useState<number>(0);
   const [platformSettings, setPlatformSettings] = useState(() => getStoredPlatformSettingsSync());
 
-  const updateCustomizationPos = useCallback(() => {
-    if (!customizationBtnRef.current) return;
-    const rect = customizationBtnRef.current.getBoundingClientRect();
+  const computeFixedPos = useCallback((btn: HTMLElement | null, targetWidth: number, align: 'left' | 'right') => {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
+    const isMobile = vw < 640;
     const margin = 12;
-    const width = Math.min(312, vw - margin * 2);
-    const left = Math.max(margin, Math.min(rect.left, vw - width - margin));
-    const top = Math.max(margin, Math.min(rect.bottom + 6, vh - 220));
-    setCustomizationPos({ top, left, width });
+    const width = Math.min(targetWidth, vw - margin * 2);
+    if (!btn) {
+      return { top: 64, left: margin, width, maxHeight: Math.max(180, vh - 96), isMobile };
+    }
+    const rect = btn.getBoundingClientRect();
+    const preferredLeft = align === 'right' ? rect.right - width : rect.left;
+    const left = Math.max(margin, Math.min(preferredLeft, vw - width - margin));
+    const top = Math.max(margin, Math.min(rect.bottom + 6, vh - 180));
+    const maxHeight = Math.max(180, vh - top - margin);
+    return { top, left, width, maxHeight, isMobile };
   }, []);
+
+  const updateCustomizationPos = useCallback(() => {
+    setCustomizationPos(computeFixedPos(customizationBtnRef.current, 312, 'left'));
+  }, [computeFixedPos]);
+
+  const updateColorPos = useCallback(() => {
+    setColorPos(computeFixedPos(colorBtnRef.current, 320, 'left'));
+  }, [computeFixedPos]);
+
+  const updateLangPos = useCallback(() => {
+    setLangPos(computeFixedPos(langBtnRef.current, 236, 'right'));
+  }, [computeFixedPos]);
 
   useEffect(() => {
     if (!customizationMenuOpen && !langMenuOpen && !colorMenuOpen) return;
-    if (customizationMenuOpen) {
-      updateCustomizationPos();
-    }
+    if (customizationMenuOpen) updateCustomizationPos();
+    if (colorMenuOpen) updateColorPos();
+    if (langMenuOpen) updateLangPos();
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setCustomizationMenuOpen(false);
@@ -161,10 +199,20 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
     };
     const handleOutside = (e: MouseEvent | TouchEvent) => {
       const target = e.target as Node;
-      if (langMenuOpen && langMenuRef.current && !langMenuRef.current.contains(target)) {
+      if (
+        langMenuOpen &&
+        langMenuRef.current &&
+        !langMenuRef.current.contains(target) &&
+        !(langPopoverRef.current && langPopoverRef.current.contains(target))
+      ) {
         setLangMenuOpen(false);
       }
-      if (colorMenuOpen && colorMenuRef.current && !colorMenuRef.current.contains(target)) {
+      if (
+        colorMenuOpen &&
+        colorMenuRef.current &&
+        !colorMenuRef.current.contains(target) &&
+        !(colorPopoverRef.current && colorPopoverRef.current.contains(target))
+      ) {
         setColorMenuOpen(false);
       }
       if (
@@ -179,6 +227,8 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
     };
     const handleReposition = () => {
       if (customizationMenuOpen) updateCustomizationPos();
+      if (colorMenuOpen) updateColorPos();
+      if (langMenuOpen) updateLangPos();
     };
     window.addEventListener('resize', handleReposition);
     window.addEventListener('scroll', handleReposition, true);
@@ -192,7 +242,7 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
       document.removeEventListener('mousedown', handleOutside);
       document.removeEventListener('touchstart', handleOutside);
     };
-  }, [customizationMenuOpen, langMenuOpen, colorMenuOpen, updateCustomizationPos]);
+  }, [customizationMenuOpen, langMenuOpen, colorMenuOpen, updateCustomizationPos, updateColorPos, updateLangPos]);
 
   useEffect(() => {
     const syncHandler = () => {
@@ -708,7 +758,7 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
       {/* Top Controls Toolbar for the Document Preview */}
       <div className="no-print shrink-0 bg-white border-b border-slate-200 px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2">
         {/* Left Side: Template Selector & Grouped Settings Popover */}
-        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
           <TemplateSelectorDropdown
             currentStyle={cv.templateStyle}
             onSelectStyle={setStyle}
@@ -718,8 +768,12 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
           {/* Direct Colors Popover (Cores: Accent, Header & Bars) */}
           <div ref={colorMenuRef} className="relative">
             <button
+              ref={colorBtnRef}
               type="button"
-              onClick={() => setColorMenuOpen((prev) => !prev)}
+              onClick={() => {
+                if (!colorMenuOpen) updateColorPos();
+                setColorMenuOpen((prev) => !prev);
+              }}
               aria-expanded={colorMenuOpen}
               className={`min-h-[38px] flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap touch-manipulation ${
                 colorMenuOpen
@@ -751,17 +805,52 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
             </button>
 
             {colorMenuOpen && (
-              <div className="fixed sm:absolute left-3 right-3 sm:left-0 sm:right-auto mt-1.5 sm:w-80 max-h-[75dvh] overflow-y-auto bg-white rounded-xl shadow-2xl border border-slate-200 p-3.5 z-60 space-y-3">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                  <span className="text-xs font-bold text-slate-900">Cores do Currículo</span>
-                  <button
-                    type="button"
-                    onClick={resetColors}
-                    className="text-[11px] font-semibold text-blue-600 hover:text-blue-700 hover:underline"
-                  >
-                    Repor Cores
-                  </button>
-                </div>
+              <>
+                <div
+                  className="fixed inset-0 z-50 bg-slate-950/30 sm:bg-transparent backdrop-blur-[1px] sm:backdrop-blur-0"
+                  onClick={() => setColorMenuOpen(false)}
+                  aria-hidden="true"
+                />
+                <div
+                  ref={colorPopoverRef}
+                  style={
+                    colorPos.isMobile
+                      ? undefined
+                      : {
+                          top: colorPos.top,
+                          left: colorPos.left,
+                          width: colorPos.width,
+                          maxHeight: colorPos.maxHeight
+                        }
+                  }
+                  className={
+                    colorPos.isMobile
+                      ? 'fixed inset-x-3 bottom-[max(4.75rem,calc(env(safe-area-inset-bottom)+4.5rem))] max-h-[70dvh] overflow-y-auto bg-white rounded-2xl shadow-2xl border border-slate-200 p-3.5 z-60 space-y-3 animate-in fade-in slide-in-from-bottom-2 duration-150'
+                      : 'fixed overflow-y-auto bg-white rounded-xl shadow-2xl border border-slate-200 p-3.5 z-60 space-y-3 animate-in fade-in slide-in-from-top-1 duration-150'
+                  }
+                >
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-2 gap-2">
+                    <span className="text-xs font-bold text-slate-900">Cores do Currículo</span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={resetColors}
+                        className="text-[11px] font-semibold text-blue-600 hover:text-blue-700 hover:underline"
+                      >
+                        Repor Cores
+                      </button>
+                      {colorPos.isMobile && (
+                        <button
+                          type="button"
+                          onClick={() => setColorMenuOpen(false)}
+                          aria-label="Close"
+                          className="min-w-[32px] min-h-[32px] flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 touch-manipulation"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
 
                 {/* Primary / Title Accent */}
                 <div className="space-y-1.5">
@@ -886,7 +975,8 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                     })}
                   </div>
                 </div>
-              </div>
+                </div>
+              </>
             )}
           </div>
 
@@ -911,13 +1001,27 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
             {customizationMenuOpen && (
               <>
                 <div
-                  className="fixed inset-0 z-50 bg-slate-950/15 sm:bg-transparent"
+                  className="fixed inset-0 z-50 bg-slate-950/30 sm:bg-transparent backdrop-blur-[1px] sm:backdrop-blur-0"
                   onClick={() => setCustomizationMenuOpen(false)}
+                  aria-hidden="true"
                 />
                 <div
                   ref={customizationMenuRef}
-                  style={{ top: customizationPos.top, left: customizationPos.left, width: customizationPos.width }}
-                  className="fixed z-60 max-h-[75dvh] overflow-y-auto bg-white rounded-xl shadow-2xl border border-slate-200 p-3 animate-in fade-in slide-in-from-top-1 space-y-3"
+                  style={
+                    customizationPos.isMobile
+                      ? undefined
+                      : {
+                          top: customizationPos.top,
+                          left: customizationPos.left,
+                          width: customizationPos.width,
+                          maxHeight: customizationPos.maxHeight
+                        }
+                  }
+                  className={
+                    customizationPos.isMobile
+                      ? 'fixed inset-x-3 bottom-[max(4.75rem,calc(env(safe-area-inset-bottom)+4.5rem))] max-h-[72dvh] overflow-y-auto bg-white rounded-2xl shadow-2xl border border-slate-200 p-3.5 z-60 animate-in fade-in slide-in-from-bottom-2 duration-150 space-y-3'
+                      : 'fixed overflow-y-auto bg-white rounded-xl shadow-2xl border border-slate-200 p-3 z-60 animate-in fade-in slide-in-from-top-1 duration-150 space-y-3'
+                  }
                 >
                   {/* Layout: Density & Zoom */}
                   <div className="pb-2.5 border-b border-slate-100 space-y-2">
@@ -1218,9 +1322,13 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
           {/* Document Language & Multi-language Pack Dropdown */}
           <div ref={langMenuRef} className="relative shrink-0">
             <button
+              ref={langBtnRef}
               type="button"
               disabled={isTranslatingContent}
-              onClick={() => setLangMenuOpen((v) => !v)}
+              onClick={() => {
+                if (!langMenuOpen) updateLangPos();
+                setLangMenuOpen((v) => !v);
+              }}
               className={`min-h-[38px] flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap disabled:opacity-60 touch-manipulation ${
                 langMenuOpen
                   ? 'bg-blue-600 text-white border-blue-600'
@@ -1243,10 +1351,45 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
             </button>
 
             {langMenuOpen && (
-              <div className="absolute right-0 mt-1.5 w-56 max-w-[calc(100vw-1.5rem)] max-h-[70dvh] overflow-y-auto bg-white rounded-xl shadow-xl border border-slate-200 p-1.5 z-60 animate-in fade-in slide-in-from-top-1 space-y-0.5">
-                <div className="px-2 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                  {studioText.docToolbar.cvContentLangTooltip}
-                </div>
+              <>
+                <div
+                  className="fixed inset-0 z-50 bg-slate-950/30 sm:bg-transparent backdrop-blur-[1px] sm:backdrop-blur-0"
+                  onClick={() => setLangMenuOpen(false)}
+                  aria-hidden="true"
+                />
+                <div
+                  ref={langPopoverRef}
+                  style={
+                    langPos.isMobile
+                      ? undefined
+                      : {
+                          top: langPos.top,
+                          left: langPos.left,
+                          width: langPos.width,
+                          maxHeight: langPos.maxHeight
+                        }
+                  }
+                  className={
+                    langPos.isMobile
+                      ? 'fixed inset-x-3 bottom-[max(4.75rem,calc(env(safe-area-inset-bottom)+4.5rem))] max-h-[70dvh] overflow-y-auto bg-white rounded-2xl shadow-2xl border border-slate-200 p-2 z-60 animate-in fade-in slide-in-from-bottom-2 duration-150 space-y-1'
+                      : 'fixed overflow-y-auto bg-white rounded-xl shadow-2xl border border-slate-200 p-1.5 z-60 animate-in fade-in slide-in-from-top-1 duration-150 space-y-0.5'
+                  }
+                >
+                  <div className="px-2 py-1 flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                      {studioText.docToolbar.cvContentLangTooltip}
+                    </span>
+                    {langPos.isMobile && (
+                      <button
+                        type="button"
+                        onClick={() => setLangMenuOpen(false)}
+                        aria-label="Close"
+                        className="min-w-[32px] min-h-[32px] flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 touch-manipulation"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
                 {(
                   [
                     { code: 'pt', label: 'Português (PT)' },
@@ -1313,7 +1456,8 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                     <span className="truncate">{studioText.docToolbar.otherLangs}</span>
                   </button>
                 </div>
-              </div>
+                </div>
+              </>
             )}
           </div>
         </div>

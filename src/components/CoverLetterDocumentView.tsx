@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { CVData } from '../types/cv';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -11,7 +11,8 @@ import {
   Mail,
   Loader2,
   Globe,
-  ChevronDown
+  ChevronDown,
+  X
 } from 'lucide-react';
 import { COVER_CHROME_LABELS } from '../utils/cvDocumentLabels';
 import { getStoredPlatformSettingsSync } from '../services/adminModulesService';
@@ -50,7 +51,34 @@ export const CoverLetterDocumentView: React.FC<CoverLetterDocumentViewProps> = (
   const [copied, setCopied] = useState<boolean>(false);
   const [langMenuOpen, setLangMenuOpen] = useState<boolean>(false);
   const langMenuRef = useRef<HTMLDivElement>(null);
+  const langBtnRef = useRef<HTMLButtonElement>(null);
+  const langPopoverRef = useRef<HTMLDivElement>(null);
+  const [langPos, setLangPos] = useState<{ top: number; left: number; width: number; maxHeight: number; isMobile: boolean }>({
+    top: 64,
+    left: 12,
+    width: 224,
+    maxHeight: 360,
+    isMobile: false
+  });
   const [platformSettings, setPlatformSettings] = useState(() => getStoredPlatformSettingsSync());
+
+  const updateLangPos = useCallback(() => {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const isMobile = vw < 640;
+    const margin = 12;
+    const width = Math.min(224, vw - margin * 2);
+    if (!langBtnRef.current) {
+      setLangPos({ top: 64, left: margin, width, maxHeight: Math.max(180, vh - 96), isMobile });
+      return;
+    }
+    const rect = langBtnRef.current.getBoundingClientRect();
+    const preferredLeft = rect.right - width;
+    const left = Math.max(margin, Math.min(preferredLeft, vw - width - margin));
+    const top = Math.max(margin, Math.min(rect.bottom + 6, vh - 180));
+    const maxHeight = Math.max(180, vh - top - margin);
+    setLangPos({ top, left, width, maxHeight, isMobile });
+  }, []);
 
   useEffect(() => {
     const syncHandler = () => setPlatformSettings(getStoredPlatformSettingsSync());
@@ -60,23 +88,34 @@ export const CoverLetterDocumentView: React.FC<CoverLetterDocumentViewProps> = (
 
   useEffect(() => {
     if (!langMenuOpen) return;
+    updateLangPos();
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setLangMenuOpen(false);
     };
     const handleOutside = (e: MouseEvent | TouchEvent) => {
-      if (langMenuRef.current && !langMenuRef.current.contains(e.target as Node)) {
-        setLangMenuOpen(false);
+      const target = e.target as Node;
+      if (
+        langMenuRef.current?.contains(target) ||
+        langPopoverRef.current?.contains(target)
+      ) {
+        return;
       }
+      setLangMenuOpen(false);
     };
+    const handleReposition = () => updateLangPos();
+    window.addEventListener('resize', handleReposition);
+    window.addEventListener('scroll', handleReposition, true);
     document.addEventListener('keydown', handleEsc);
     document.addEventListener('mousedown', handleOutside);
     document.addEventListener('touchstart', handleOutside);
     return () => {
+      window.removeEventListener('resize', handleReposition);
+      window.removeEventListener('scroll', handleReposition, true);
       document.removeEventListener('keydown', handleEsc);
       document.removeEventListener('mousedown', handleOutside);
       document.removeEventListener('touchstart', handleOutside);
     };
-  }, [langMenuOpen]);
+  }, [langMenuOpen, updateLangPos]);
 
   const exportRequiresPaidPlan = platformSettings.requirePaidPlanForExport !== false;
   const canExportClean = exportRequiresPaidPlan ? isAuthenticated && hasActivePlan : true;
@@ -135,9 +174,13 @@ export const CoverLetterDocumentView: React.FC<CoverLetterDocumentViewProps> = (
           {/* Compact Language Dropdown (PT / EN / ES / FR / DE) */}
           <div ref={langMenuRef} className="relative shrink-0">
             <button
+              ref={langBtnRef}
               type="button"
               disabled={isTranslatingContent}
-              onClick={() => setLangMenuOpen((v) => !v)}
+              onClick={() => {
+                if (!langMenuOpen) updateLangPos();
+                setLangMenuOpen((v) => !v);
+              }}
               className={`min-h-[38px] flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap disabled:opacity-60 touch-manipulation ${
                 langMenuOpen
                   ? 'bg-slate-900 text-white border-slate-900'
@@ -156,55 +199,91 @@ export const CoverLetterDocumentView: React.FC<CoverLetterDocumentViewProps> = (
             </button>
 
             {langMenuOpen && (
-              <div className="absolute right-0 mt-1.5 w-52 max-w-[calc(100vw-1.5rem)] max-h-[70dvh] overflow-y-auto bg-white rounded-xl shadow-xl border border-slate-200 p-1.5 z-60 animate-in fade-in slide-in-from-top-1 space-y-0.5">
-                <div className="px-2 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                  {studioText.docToolbar.coverContentLangTooltip}
+              <>
+                <div
+                  className="fixed inset-0 z-50 bg-slate-950/30 sm:bg-transparent backdrop-blur-[1px] sm:backdrop-blur-0"
+                  onClick={() => setLangMenuOpen(false)}
+                  aria-hidden="true"
+                />
+                <div
+                  ref={langPopoverRef}
+                  style={
+                    langPos.isMobile
+                      ? undefined
+                      : {
+                          top: langPos.top,
+                          left: langPos.left,
+                          width: langPos.width,
+                          maxHeight: langPos.maxHeight
+                        }
+                  }
+                  className={
+                    langPos.isMobile
+                      ? 'fixed inset-x-3 bottom-[max(4.75rem,calc(env(safe-area-inset-bottom)+4.5rem))] max-h-[70dvh] overflow-y-auto bg-white rounded-2xl shadow-2xl border border-slate-200 p-2 z-60 animate-in fade-in slide-in-from-bottom-2 duration-150 space-y-1'
+                      : 'fixed overflow-y-auto bg-white rounded-xl shadow-2xl border border-slate-200 p-1.5 z-60 animate-in fade-in slide-in-from-top-1 duration-150 space-y-0.5'
+                  }
+                >
+                  <div className="px-2 py-1 flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                      {studioText.docToolbar.coverContentLangTooltip}
+                    </span>
+                    {langPos.isMobile && (
+                      <button
+                        type="button"
+                        onClick={() => setLangMenuOpen(false)}
+                        aria-label="Close"
+                        className="min-w-[32px] min-h-[32px] flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 touch-manipulation"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                  {(
+                    [
+                      { code: 'pt', label: 'Português (PT)' },
+                      { code: 'en', label: 'English (EN)' },
+                      { code: 'es', label: 'Español (ES)' },
+                      { code: 'fr', label: 'Français (FR)' },
+                      { code: 'de', label: 'Deutsch (DE)' }
+                    ] as const
+                  ).map((item) => {
+                    const isActive = effectiveContentLang === item.code;
+                    const isTargetLoading = isTranslatingContent && translatingTargetLang === item.code;
+                    return (
+                      <button
+                        key={item.code}
+                        type="button"
+                        disabled={isTranslatingContent}
+                        onClick={() => {
+                          setLangMenuOpen(false);
+                          if (!isAuthenticated) {
+                            onOpenAuthModal?.('Inicie sessão ou crie uma conta para traduzir a sua carta de apresentação.');
+                            return;
+                          }
+                          if (!hasActivePlan) {
+                            onOpenPricingModal?.(
+                              'A tradução completa da carta de apresentação para outros idiomas é exclusiva para assinantes Pro ($8/mês) ou Executivo VIP ($12/mês).'
+                            );
+                            return;
+                          }
+                          onSelectLanguage?.(item.code);
+                        }}
+                        className={`w-full min-h-[44px] sm:min-h-[36px] flex items-center justify-between px-2.5 py-2 rounded-lg text-xs transition-colors touch-manipulation ${
+                          isActive
+                            ? 'bg-slate-900 text-white font-semibold'
+                            : 'text-slate-700 hover:bg-slate-100'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2">
+                          {isTargetLoading && <Loader2 className="w-3 h-3 animate-spin shrink-0" />}
+                          <span>{item.label}</span>
+                        </span>
+                        {isActive && <Check className="w-3.5 h-3.5 shrink-0" />}
+                      </button>
+                    );
+                  })}
                 </div>
-                {(
-                  [
-                    { code: 'pt', label: 'Português (PT)' },
-                    { code: 'en', label: 'English (EN)' },
-                    { code: 'es', label: 'Español (ES)' },
-                    { code: 'fr', label: 'Français (FR)' },
-                    { code: 'de', label: 'Deutsch (DE)' }
-                  ] as const
-                ).map((item) => {
-                  const isActive = effectiveContentLang === item.code;
-                  const isTargetLoading = isTranslatingContent && translatingTargetLang === item.code;
-                  return (
-                    <button
-                      key={item.code}
-                      type="button"
-                      disabled={isTranslatingContent}
-                      onClick={() => {
-                        setLangMenuOpen(false);
-                        if (!isAuthenticated) {
-                          onOpenAuthModal?.('Inicie sessão ou crie uma conta para traduzir a sua carta de apresentação.');
-                          return;
-                        }
-                        if (!hasActivePlan) {
-                          onOpenPricingModal?.(
-                            'A tradução completa da carta de apresentação para outros idiomas é exclusiva para assinantes Pro ($8/mês) ou Executivo VIP ($12/mês).'
-                          );
-                          return;
-                        }
-                        onSelectLanguage?.(item.code);
-                      }}
-                      className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs transition-colors ${
-                        isActive
-                          ? 'bg-slate-900 text-white font-semibold'
-                          : 'text-slate-700 hover:bg-slate-100'
-                      }`}
-                    >
-                      <span className="flex items-center gap-2">
-                        {isTargetLoading && <Loader2 className="w-3 h-3 animate-spin shrink-0" />}
-                        <span>{item.label}</span>
-                      </span>
-                      {isActive && <Check className="w-3.5 h-3.5 shrink-0" />}
-                    </button>
-                  );
-                })}
-              </div>
+              </>
             )}
           </div>
 

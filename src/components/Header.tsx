@@ -110,10 +110,11 @@ export const Header: React.FC<HeaderProps> = ({
   const h = siteText.header;
 
   const [openMenu, setOpenMenu] = useState<OpenHeaderMenu>(null);
-  const [menuPos, setMenuPos] = useState<{ top: number; left: number; width: number }>({
+  const [menuPos, setMenuPos] = useState<{ top: number; left: number; width: number; maxHeight: number }>({
     top: 56,
     left: 12,
-    width: 280
+    width: 280,
+    maxHeight: 420
   });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [moreToolsOpen, setMoreToolsOpen] = useState(false);
@@ -263,7 +264,8 @@ export const Header: React.FC<HeaderProps> = ({
     const preferredLeft = menu === 'more' ? rect.left : rect.right - width;
     const left = Math.max(margin, Math.min(preferredLeft, vw - width - margin));
     const top = Math.max(margin, Math.min(rect.bottom + 8, vh - 180));
-    setMenuPos({ top, left, width });
+    const maxHeight = Math.max(160, vh - top - margin);
+    setMenuPos({ top, left, width, maxHeight });
   }, []);
 
   useEffect(() => {
@@ -456,7 +458,7 @@ export const Header: React.FC<HeaderProps> = ({
                 onOpenPricingModal();
               }
             }}
-            className="md:hidden min-h-[36px] px-2 py-1 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-4 decoration-slate-300 dark:decoration-slate-600 transition-colors whitespace-nowrap shrink-0 touch-manipulation"
+            className="hidden min-[420px]:inline-flex md:hidden items-center min-h-[36px] px-2 py-1 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-4 decoration-slate-300 dark:decoration-slate-600 transition-colors whitespace-nowrap shrink-0 touch-manipulation"
           >
             {h.navPricing}
           </button>
@@ -504,7 +506,7 @@ export const Header: React.FC<HeaderProps> = ({
             aria-expanded={openMenu === 'notif'}
             title={h.notificationsTitle}
             aria-label={h.notificationsTitle}
-            className={`relative min-w-[36px] min-h-[36px] flex items-center justify-center p-1.5 rounded-lg border transition-colors shrink-0 touch-manipulation focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
+            className={`hidden min-[400px]:flex relative min-w-[36px] min-h-[36px] items-center justify-center p-1.5 rounded-lg border transition-colors shrink-0 touch-manipulation focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
               openMenu === 'notif'
                 ? 'bg-blue-600 text-white border-blue-600'
                 : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 border-slate-200 dark:border-slate-700'
@@ -615,8 +617,8 @@ export const Header: React.FC<HeaderProps> = ({
           />
           <div
             ref={popoverRef}
-            style={{ top: menuPos.top, left: menuPos.left, width: menuPos.width }}
-            className="fixed z-60 bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden animate-in fade-in slide-in-from-top-1 duration-150"
+            style={{ top: menuPos.top, left: menuPos.left, width: menuPos.width, maxHeight: menuPos.maxHeight }}
+            className="fixed z-60 bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-700 overflow-y-auto animate-in fade-in slide-in-from-top-1 duration-150"
           >
             {openMenu === 'lang' && (
               <div className="p-2 space-y-1">
@@ -1169,6 +1171,33 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <Mail className="w-3.5 h-3.5 text-amber-600 shrink-0" />
               <span className="truncate">{h.toolCover}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleSelectNav('ai')}
+              className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200 flex items-center gap-2 touch-manipulation"
+            >
+              <Wand2 className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+              <span className="truncate">{studioNav.tabs.ai.label}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleSelectNav('ats')}
+              className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200 flex items-center gap-2 touch-manipulation"
+            >
+              <Target className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              <span className="truncate">{studioNav.tabs.ats.label}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleSelectNav('interview')}
+              className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200 flex items-center gap-2 touch-manipulation"
+            >
+              <MessageSquare className="w-3.5 h-3.5 text-violet-600 shrink-0" />
+              <span className="truncate">{studioNav.tabs.interview.label}</span>
             </button>
 
             <button

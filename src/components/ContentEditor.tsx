@@ -1439,7 +1439,13 @@ export const ContentEditor: React.FC<ContentEditorProps> = ({
               </button>
 
               {openMenuId === 'top-options' && (
-                <div className="absolute right-0 mt-1.5 w-64 max-w-[calc(100vw-1.5rem)] max-h-[70dvh] overflow-y-auto bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-50 animate-in fade-in slide-in-from-top-1 duration-150">
+                <>
+                  <div
+                    className="fixed inset-0 z-50 bg-slate-950/30 sm:hidden backdrop-blur-[1px]"
+                    onClick={() => setOpenMenuId(null)}
+                    aria-hidden="true"
+                  />
+                  <div className="fixed inset-x-3 bottom-[max(4.75rem,calc(env(safe-area-inset-bottom)+4.5rem))] max-h-[70dvh] sm:inset-x-auto sm:bottom-auto sm:absolute sm:right-0 sm:mt-1.5 sm:w-64 sm:max-w-[calc(100vw-1.5rem)] overflow-y-auto bg-white rounded-2xl sm:rounded-xl shadow-2xl sm:shadow-xl border border-slate-200 py-1.5 z-60 sm:z-50 animate-in fade-in slide-in-from-bottom-2 sm:slide-in-from-top-1 duration-150">
                   <button
                     type="button"
                     disabled={undoStack.length === 0}
@@ -1513,7 +1519,8 @@ export const ContentEditor: React.FC<ContentEditorProps> = ({
                       <span>{ui.stage4.coverCtaTitle}</span>
                     </button>
                   )}
-                </div>
+                  </div>
+                </>
               )}
             </div>
           </div>
@@ -1882,7 +1889,13 @@ export const ContentEditor: React.FC<ContentEditorProps> = ({
                     </button>
 
                     {openMenuId === 'summary-assist' && (
-                      <div className="absolute right-0 mt-1.5 w-52 max-w-[calc(100vw-2rem)] bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-50 animate-in fade-in slide-in-from-top-1 duration-150">
+                      <>
+                        <div
+                          className="fixed inset-0 z-50 bg-slate-950/30 sm:hidden backdrop-blur-[1px]"
+                          onClick={() => setOpenMenuId(null)}
+                          aria-hidden="true"
+                        />
+                        <div className="fixed inset-x-3 bottom-[max(4.75rem,calc(env(safe-area-inset-bottom)+4.5rem))] max-h-[60dvh] sm:inset-x-auto sm:bottom-auto sm:absolute sm:right-0 sm:mt-1.5 sm:w-52 sm:max-w-[calc(100vw-2rem)] overflow-y-auto bg-white rounded-2xl sm:rounded-xl shadow-2xl sm:shadow-xl border border-slate-200 py-1.5 z-60 sm:z-50 animate-in fade-in slide-in-from-bottom-2 sm:slide-in-from-top-1 duration-150">
                         <button
                           type="button"
                           onClick={() => {
@@ -1907,7 +1920,8 @@ export const ContentEditor: React.FC<ContentEditorProps> = ({
                             <span>{ui.stage1.examplesBtn} ({snippets.length})</span>
                           </button>
                         )}
-                      </div>
+                        </div>
+                      </>
                     )}
                   </div>
                 </div>

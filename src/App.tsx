@@ -99,26 +99,70 @@ export default function App() {
   const [studioMode, setStudioMode] = useState<StudioCreationMode>(() => loadStudioModePrefs().mode);
   const [studioToolsMenuOpen, setStudioToolsMenuOpen] = useState<boolean>(false);
   const studioToolsMenuRef = useRef<HTMLDivElement>(null);
+  const studioToolsBtnRef = useRef<HTMLButtonElement>(null);
+  const studioToolsPopoverRef = useRef<HTMLDivElement>(null);
+  const [studioToolsPos, setStudioToolsPos] = useState<{
+    top: number;
+    left: number;
+    width: number;
+    maxHeight: number;
+    isMobile: boolean;
+  }>({
+    top: 112,
+    left: 12,
+    width: 296,
+    maxHeight: 380,
+    isMobile: false
+  });
+
+  const updateStudioToolsPos = useCallback(() => {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const isMobile = vw < 640;
+    const margin = 12;
+    const width = Math.min(304, vw - margin * 2);
+    if (!studioToolsBtnRef.current) {
+      setStudioToolsPos((prev) => ({ ...prev, width, isMobile }));
+      return;
+    }
+    const rect = studioToolsBtnRef.current.getBoundingClientRect();
+    const preferredLeft = rect.right - width;
+    const left = Math.max(margin, Math.min(preferredLeft, vw - width - margin));
+    const top = Math.max(margin, Math.min(rect.bottom + 6, vh - 180));
+    const maxHeight = Math.max(180, vh - top - margin);
+    setStudioToolsPos({ top, left, width, maxHeight, isMobile });
+  }, []);
 
   useEffect(() => {
     if (!studioToolsMenuOpen) return;
+    updateStudioToolsPos();
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setStudioToolsMenuOpen(false);
     };
     const handleOutside = (e: MouseEvent | TouchEvent) => {
-      if (studioToolsMenuRef.current && !studioToolsMenuRef.current.contains(e.target as Node)) {
-        setStudioToolsMenuOpen(false);
+      const target = e.target as Node;
+      if (
+        studioToolsMenuRef.current?.contains(target) ||
+        studioToolsPopoverRef.current?.contains(target)
+      ) {
+        return;
       }
+      setStudioToolsMenuOpen(false);
     };
+    const handleReposition = () => updateStudioToolsPos();
+    window.addEventListener('resize', handleReposition);
+    window.addEventListener('scroll', handleReposition, true);
     document.addEventListener('keydown', handleKey);
     document.addEventListener('mousedown', handleOutside);
     document.addEventListener('touchstart', handleOutside);
     return () => {
+      window.removeEventListener('resize', handleReposition);
+      window.removeEventListener('scroll', handleReposition, true);
       document.removeEventListener('keydown', handleKey);
       document.removeEventListener('mousedown', handleOutside);
       document.removeEventListener('touchstart', handleOutside);
     };
-  }, [studioToolsMenuOpen]);
+  }, [studioToolsMenuOpen, updateStudioToolsPos]);
 
   const handleSelectStudioMode = useCallback((nextMode: StudioCreationMode) => {
     setStudioMode(nextMode);
@@ -1465,10 +1509,15 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
                     return (
                       <>
                         <button
+                          ref={studioToolsBtnRef}
                           type="button"
-                          onClick={() => setStudioToolsMenuOpen((prev) => !prev)}
+                          onClick={() => {
+                            if (!studioToolsMenuOpen) updateStudioToolsPos();
+                            setStudioToolsMenuOpen((prev) => !prev);
+                          }}
                           aria-expanded={studioToolsMenuOpen}
-                          className={`min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-medium border flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+                          aria-haspopup="menu"
+                          className={`min-h-[38px] sm:min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-medium border flex items-center gap-1.5 transition-colors whitespace-nowrap touch-manipulation ${
                             isExtraToolActive || studioToolsMenuOpen
                               ? 'bg-slate-900 text-white border-slate-900'
                               : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
@@ -1484,37 +1533,78 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
                         </button>
 
                         {studioToolsMenuOpen && (
-                          <div className="absolute right-0 mt-1.5 w-72 max-w-[calc(100vw-1.5rem)] max-h-[70dvh] overflow-y-auto bg-white dark:bg-slate-900 rounded-xl shadow-xl border border-slate-200 dark:border-slate-700 py-1.5 z-50 animate-in fade-in slide-in-from-top-1 duration-150">
-                            {menuItems.map((item) => {
-                              const isCurrent = activeTab === item.id;
-                              return (
-                                <button
-                                  key={item.id}
-                                  type="button"
-                                  onClick={() => {
-                                    setActiveTab(item.id);
-                                    setStudioToolsMenuOpen(false);
-                                  }}
-                                  className={`w-full text-left px-3 py-2.5 flex items-start gap-2.5 transition-colors ${
-                                    isCurrent
-                                      ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-900 dark:text-blue-100'
-                                      : 'hover:bg-slate-50 dark:hover:bg-slate-800/70 text-slate-800 dark:text-slate-200'
-                                  }`}
-                                >
-                                  <span className="mt-0.5">{item.icon}</span>
-                                  <div className="min-w-0 flex-1">
-                                    <div className="flex items-center justify-between gap-2">
-                                      <span className="text-xs font-semibold truncate">{item.label}</span>
-                                      {isCurrent && <Check className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />}
+                          <>
+                            <div
+                              className="fixed inset-0 z-50 bg-slate-950/30 sm:bg-transparent backdrop-blur-[1px] sm:backdrop-blur-0"
+                              onClick={() => setStudioToolsMenuOpen(false)}
+                              aria-hidden="true"
+                            />
+                            <div
+                              ref={studioToolsPopoverRef}
+                              role="menu"
+                              style={
+                                studioToolsPos.isMobile
+                                  ? undefined
+                                  : {
+                                      top: studioToolsPos.top,
+                                      left: studioToolsPos.left,
+                                      width: studioToolsPos.width,
+                                      maxHeight: studioToolsPos.maxHeight
+                                    }
+                              }
+                              className={
+                                studioToolsPos.isMobile
+                                  ? 'fixed inset-x-3 bottom-[max(4.75rem,calc(env(safe-area-inset-bottom)+4.5rem))] max-h-[70dvh] overflow-y-auto bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 py-1.5 z-60 animate-in fade-in slide-in-from-bottom-2 duration-150'
+                                  : 'fixed overflow-y-auto bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-700 py-1.5 z-60 animate-in fade-in slide-in-from-top-1 duration-150'
+                              }
+                            >
+                              {studioToolsPos.isMobile && (
+                                <div className="px-3.5 py-2 mb-1 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                                  <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                                    {studioNav.toolsGroupLabel}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => setStudioToolsMenuOpen(false)}
+                                    aria-label="Close"
+                                    className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 touch-manipulation"
+                                  >
+                                    <X className="w-4 h-4" />
+                                  </button>
+                                </div>
+                              )}
+                              {menuItems.map((item) => {
+                                const isCurrent = activeTab === item.id;
+                                return (
+                                  <button
+                                    key={item.id}
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                      setActiveTab(item.id);
+                                      setStudioToolsMenuOpen(false);
+                                    }}
+                                    className={`w-full min-h-[48px] sm:min-h-[44px] text-left px-3.5 sm:px-3 py-2.5 flex items-start gap-2.5 transition-colors touch-manipulation ${
+                                      isCurrent
+                                        ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-900 dark:text-blue-100'
+                                        : 'hover:bg-slate-50 dark:hover:bg-slate-800/70 text-slate-800 dark:text-slate-200'
+                                    }`}
+                                  >
+                                    <span className="mt-0.5">{item.icon}</span>
+                                    <div className="min-w-0 flex-1">
+                                      <div className="flex items-center justify-between gap-2">
+                                        <span className="text-xs font-semibold truncate">{item.label}</span>
+                                        {isCurrent && <Check className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />}
+                                      </div>
+                                      <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 sm:line-clamp-1 mt-0.5">
+                                        {item.desc}
+                                      </p>
                                     </div>
-                                    <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
-                                      {item.desc}
-                                    </p>
-                                  </div>
-                                </button>
-                              );
-                            })}
-                          </div>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </>
                         )}
                       </>
                     );
@@ -1911,30 +2001,37 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
               </button>
 
               {mobileExportOpen && (
-                <div className="absolute right-0 bottom-14 w-52 bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-700 py-1.5 z-50">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileExportOpen(false);
-                      void handleExportPdf();
-                    }}
-                    className="w-full text-left px-3.5 py-2.5 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2"
-                  >
-                    <Printer className="w-4 h-4 text-blue-600 shrink-0" />
-                    <span>PDF (.pdf)</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileExportOpen(false);
-                      void handleExportWord();
-                    }}
-                    className="w-full text-left px-3.5 py-2.5 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 border-t border-slate-100 dark:border-slate-800"
-                  >
-                    <FileText className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>Word (.docx)</span>
-                  </button>
-                </div>
+                <>
+                  <div
+                    className="fixed inset-0 z-40 bg-slate-950/20"
+                    onClick={() => setMobileExportOpen(false)}
+                    aria-hidden="true"
+                  />
+                  <div className="absolute right-0 bottom-14 w-52 max-w-[calc(100vw-1.5rem)] bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-700 py-1.5 z-50">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileExportOpen(false);
+                        void handleExportPdf();
+                      }}
+                      className="w-full min-h-[44px] text-left px-3.5 py-2.5 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 touch-manipulation"
+                    >
+                      <Printer className="w-4 h-4 text-blue-600 shrink-0" />
+                      <span>PDF (.pdf)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileExportOpen(false);
+                        void handleExportWord();
+                      }}
+                      className="w-full min-h-[44px] text-left px-3.5 py-2.5 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 border-t border-slate-100 dark:border-slate-800 touch-manipulation"
+                    >
+                      <FileText className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span>Word (.docx)</span>
+                    </button>
+                  </div>
+                </>
               )}
             </div>
           </nav>
