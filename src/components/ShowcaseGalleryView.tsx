@@ -226,7 +226,7 @@ const SHOWCASE_EXTRA_COPY: Record<
     readBtn: 'Leggi',
     aboutFormat: 'Informazioni sul formato',
     keyHighlights: 'Punti di forza',
-    freeModalDetail: 'Per personalizzare questo modello, tradurre in 5 lingue ed esportare il tuo CV o PDF senza filigrana, attiva Pro o Executive VIP.',
+    freeModalDetail: 'Per personalizzare questo modello, tradurre in 5 lingue ed esportare il tuo curriculum o PDF senza filigrana, attiva Pro o Executive VIP.',
     useNowEditor: 'Usa nell’Editor',
     createAndUse: 'Crea Account e Usa Modello',
     activateAndUse: 'Attiva Piano e Usa Modello',

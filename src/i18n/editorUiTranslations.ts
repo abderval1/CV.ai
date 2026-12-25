@@ -539,7 +539,7 @@ export const TEMPLATE_CATALOG_I18N: Partial<
       shortName: 'Academic & PhD',
       badge: '🎓 Academic & Science',
       photoRuleLabel: 'No Photo / Scientific Rigor',
-      tagline: 'Formal curriculum vitae highlighting publications (DOI, Scopus), grants, and university teaching.',
+      tagline: 'Formal academic resume highlighting publications (DOI, Scopus), grants, and university teaching.',
       whenToUse: 'Master’s/PhD fellowships, faculty positions, research labs, and Horizon Europe / NIH / CNPq grants.',
       whereToUse: 'Universities, R&D centers (CERN, Max Planck, CNRS), polytechnics, and medical research institutes.',
       whyPhotoOrNot: 'Academic selection committees evaluate strictly by publication impact, peer review, and teaching record.',
@@ -651,7 +651,7 @@ export const TEMPLATE_CATALOG_I18N: Partial<
       shortName: 'Executive Gold',
       badge: '✦ Premium · Gold',
       photoRuleLabel: 'Circular Photo + Tools & KPIs',
-      tagline: 'Prestige burnished-gold editorial CV with About Me, profession tool icon grid, KPI project medallions, and dark quote footer.',
+      tagline: 'Prestige burnished-gold editorial Resume with About Me, profession tool icon grid, KPI project medallions, and dark quote footer.',
       whenToUse: 'Marketing, Consulting, Executive Management, Sales, Architecture, Finance, Healthcare, and Creative Portfolios.',
       whereToUse: 'Europe, LATAM, agencies, executive boards, and direct applications.',
       whyPhotoOrNot: 'Combines an editorial headshot with visual tool icons and high-impact quantitative KPI callouts.',
@@ -801,8 +801,8 @@ export const TEMPLATE_CATALOG_I18N: Partial<
       bestForIndustries: ['Banking', 'Accounting & Tax', 'External/Internal Audit', 'FP&A', 'Treasury']
     },
     academic_cv: {
-      name: 'Academic CV',
-      shortName: 'Academic CV',
+      name: 'Academic Resume',
+      shortName: 'Academic Resume',
       badge: '🎓 Academic',
       photoRuleLabel: 'No Photo (University Standard)',
       tagline: 'For universities and higher education — prioritizes degrees, teaching, and scholarly merit.',
@@ -815,8 +815,8 @@ export const TEMPLATE_CATALOG_I18N: Partial<
       bestForIndustries: ['Higher Education', 'Teaching', 'Fellowships', 'Academic Research', 'Administration']
     },
     research_cv: {
-      name: 'Research CV',
-      shortName: 'Research CV',
+      name: 'Research Resume',
+      shortName: 'Research Resume',
       badge: '🔬 Research',
       photoRuleLabel: 'No Photo (Publications Focus)',
       tagline: 'Oriented toward scientific publications, lab studies, grants, and peer-reviewed research.',
@@ -843,21 +843,21 @@ export const TEMPLATE_CATALOG_I18N: Partial<
       bestForIndustries: ['Graduate Programs', 'Internships', 'Junior Consulting', 'Junior Tech', 'Engineering']
     },
     student_cv: {
-      name: 'Student CV',
-      shortName: 'Student CV',
+      name: 'Student Resume',
+      shortName: 'Student Resume',
       badge: '📚 Student',
-      photoRuleLabel: 'Optional Photo / First CV',
+      photoRuleLabel: 'Optional Photo / First Resume',
       tagline: 'For students with limited experience — elevates education, languages, and core skills.',
       whenToUse: 'Summer internships, part-time jobs, exchange programs, and scholarships.',
       whereToUse: 'Universities, retail, services, internship portals, and student programs.',
-      whyPhotoOrNot: 'Places Education and Skills above Experience so your CV reads strongly at any stage.',
+      whyPhotoOrNot: 'Places Education and Skills above Experience so your resume reads strongly at any stage.',
       proTip: 'Include coursework projects, volunteering, tutoring, and digital tools learned.',
       atsRatingText: '94% ATS Score - Built for early-stage candidates',
       regions: ['Global', 'Europe', 'LATAM', 'Africa'],
       bestForIndustries: ['Internships', 'Part-Time', 'Student Research', 'Scholarships', 'Entry-Level']
     },
     career_change_cv: {
-      name: 'Career Change CV',
+      name: 'Career Change Resume',
       shortName: 'Career Change',
       badge: '🔄 Career Pivot',
       photoRuleLabel: 'Optional Photo / Transferable Skills',
@@ -885,7 +885,7 @@ export const TEMPLATE_CATALOG_I18N: Partial<
       bestForIndustries: ['Public Administration', 'Municipalities', 'Ministries', 'Public Enterprises', 'Policy']
     },
     ngo_humanitarian: {
-      name: 'NGO/Humanitarian CV',
+      name: 'NGO/Humanitarian Resume',
       shortName: 'NGO / Humanitarian',
       badge: '🌍 NGO & Social',
       photoRuleLabel: 'Optional Photo / Field & Donors',
@@ -899,8 +899,8 @@ export const TEMPLATE_CATALOG_I18N: Partial<
       bestForIndustries: ['International NGOs', 'Humanitarian Aid', 'Development', 'ESG', 'Social Impact']
     },
     un_agency_cv: {
-      name: 'UN Agency CV',
-      shortName: 'UN Agency CV',
+      name: 'UN Agency Resume',
+      shortName: 'UN Agency Resume',
       badge: '🇺🇳 UN & Agencies',
       photoRuleLabel: 'No Photo (UN / Inspira Standard)',
       tagline: 'Structured for the United Nations and partner agencies (UNDP, UNICEF, WHO, UNHCR, World Bank).',
@@ -983,7 +983,7 @@ export const TEMPLATE_CATALOG_I18N: Partial<
       bestForIndustries: ['UI/UX & Graphic Design', 'Architecture', 'Video & Media', 'Advertising', 'Creative']
     },
     freelancer_consultant: {
-      name: 'Freelancer/Consultant CV',
+      name: 'Freelancer/Consultant Resume',
       shortName: 'Freelancer / Consultant',
       badge: '🚀 Freelancer',
       photoRuleLabel: 'Optional Photo / Clients & Projects',
@@ -1021,7 +1021,7 @@ export const TEMPLATE_CATALOG_I18N: Partial<
       whenToUse: 'Empresas actuales, startups, marketing, producto, gestión y servicios.',
       whereToUse: 'Europa, España, Latinoamérica y empresas internacionales flexibles.',
       whyPhotoOrNot: 'Activa la foto para Europa/LATAM u ocúltala para EE. UU. y Reino Unido en 1 clic.',
-      proTip: 'Excelente opción principal cuando buscas un CV actual, claro y muy profesional.',
+      proTip: 'Excelente opción principal cuando buscas un currículum actual, claro y muy profesional.',
       atsRatingText: '95% ATS Score - Diseño moderno y legible',
       regions: ['España & LATAM', 'Unión Europea', 'Global', 'Remoto'],
       bestForIndustries: ['Corporativo', 'Marketing & Producto', 'RRHH', 'Consultoría', 'Tecnología']
@@ -1063,7 +1063,7 @@ export const TEMPLATE_CATALOG_I18N: Partial<
       whenToUse: 'Empleo en el extranjero, equipos remotos multiculturales y grandes corporaciones.',
       whereToUse: 'Unión Europea, Reino Unido, América, Oriente Medio y Asia.',
       whyPhotoOrNot: 'Preparado para movilidad internacional, idiomas y normas locales de fotografía.',
-      proTip: 'Usa la herramienta de traducción para adaptar tu CV al idioma del país destino.',
+      proTip: 'Usa la herramienta de traducción para adaptar tu currículum al idioma del país destino.',
       atsRatingText: '97% ATS Score - Formato reconocido internacionalmente',
       regions: ['Global Remoto', 'Europa & UK', 'Américas', 'Internacional'],
       bestForIndustries: ['Multinacionales', 'Remoto Global', 'Comercio Exterior', 'TI', 'Consultoría']
@@ -1105,7 +1105,7 @@ export const TEMPLATE_CATALOG_I18N: Partial<
       whenToUse: 'Empresas modernas en Europa, agencias, hostelería, salud, diseño y servicios corporativos.',
       whereToUse: 'Europa Occidental, España, Portugal, Francia, Italia y Suiza.',
       whyPhotoOrNot: 'Separa contactos y perfil en la barra izquierda para dar aire al historial profesional.',
-      proTip: 'Excelente si buscas un CV europeo moderno con cronología visual clara.',
+      proTip: 'Excelente si buscas un currículum europeo moderno con cronología visual clara.',
       atsRatingText: '89% ATS Score - Diseño europeo moderno en 2 columnas',
       regions: ['Unión Europea', 'España & Portugal', 'Francia & Italia', 'Suiza'],
       bestForIndustries: ['Servicios Corporativos', 'Diseño y Comunicación', 'Tecnología', 'Hostelería', 'Consultoría']
@@ -1119,7 +1119,7 @@ export const TEMPLATE_CATALOG_I18N: Partial<
       whenToUse: 'Prácticas en Europa, becas académicas, universidades y envíos directos por correo.',
       whereToUse: 'Unión Europea, Erasmus+, universidades europeas y empresas internacionales.',
       whyPhotoOrNot: 'Destaca tu puesto objetivo al principio y organiza idiomas en dos columnas para ahorrar espacio.',
-      proTip: 'Genial para mantener el CV compacto cuando tienes varias experiencias e idiomas.',
+      proTip: 'Genial para mantener el currículum compacto cuando tienes varias experiencias e idiomas.',
       atsRatingText: '91% ATS Score - Estructura europea limpia con marco azul',
       regions: ['Unión Europea', 'Erasmus+ y Becas', 'España & Portugal', 'Italia y Alemania'],
       bestForIndustries: ['Educación y Becas', 'Comunicación y Medios', 'Ingeniería', 'Salud', 'Empresas Europeas']
@@ -1923,7 +1923,7 @@ export const TEMPLATE_CATALOG_I18N: Partial<
       whenToUse: 'Stage in Europa, borse di studio, università e invii diretti ai recruiter.',
       whereToUse: 'Unione Europea, Erasmus+, università europee e aziende internazionali.',
       whyPhotoOrNot: 'Mette in evidenza la posizione desiderata in cima e affianca le lingue per risparmiare spazio.',
-      proTip: 'Perfetto per mantenere il CV compatto in 1–2 pagine anche con molte esperienze.',
+      proTip: 'Perfetto per mantenere il curriculum compatto in 1–2 pagine anche con molte esperienze.',
       atsRatingText: '91% ATS Score - Struttura europea pulita con cornice blu',
       regions: ['Unione Europea', 'Erasmus+ & Borse', 'Italia & Spagna', 'Germania'],
       bestForIndustries: ['Istruzione & Borse', 'Media & Com', 'Ingegneria', 'Sanità', 'Aziende UE']
@@ -2887,7 +2887,7 @@ export const EDITOR_UI_TRANSLATIONS: Record<SiteLanguageCode, EditorUiDictionary
       authPrompt: 'Inicia sesión o crea una cuenta para usar esta plantilla en el editor.',
       pricingPrompt:
         'Las plantillas ejecutivas internacionales (Harvard, ATS Estricto, Tech Modern) son exclusivas para suscriptores Pro ($8/mes) y Ejecutivo VIP ($12/mes).',
-      modalTitle: 'Guía Estratégica y Catálogo de Plantillas de CV',
+      modalTitle: 'Guía Estratégica y Catálogo de Plantillas de Currículum',
       badge: 'Internacional & ATS 2026',
       subtitle: 'Descubre cuándo, dónde y por qué usar cada formato: con foto, sin foto y reglas por país.',
       goldRuleTitle: 'Regla de Oro de la Foto:',
@@ -2898,7 +2898,7 @@ export const EDITOR_UI_TRANSLATIONS: Record<SiteLanguageCode, EditorUiDictionary
       lawTitle: 'Legislación Laboral Internacional y Sesgos de Selección',
       noPhotoTitle: 'EE.UU., Reino Unido, Canadá y Australia (Sin Foto)',
       noPhotoDesc:
-        'Las normas de la EEOC en EE.UU. y la ley británica exigen neutralidad antidiscriminatoria. Los sistemas ATS y RR.HH. descartan CVs con fotografía para evitar sesgos inconscientes.',
+        'Las normas de la EEOC en EE.UU. y la ley británica exigen neutralidad antidiscriminatoria. Los sistemas ATS y RR.HH. descartan Currículums con fotografía para evitar sesgos inconscientes.',
       withPhotoTitle: 'Europa Continental, Brasil y LATAM (Con Foto)',
       withPhotoDesc:
         'En Alemania, Francia, España, Portugal y Suiza, el estándar Europass valora una fotografía profesional de estudio como signo de transparencia y presentación.',
@@ -2912,7 +2912,7 @@ export const EDITOR_UI_TRANSLATIONS: Record<SiteLanguageCode, EditorUiDictionary
       photoRuleLabel: 'Regla de Fotografía',
       currentModelBtn: 'Plantilla Actual',
       applyModelBtn: 'Aplicar Plantilla',
-      activateModelBtn: 'Activar Esta Plantilla en Mi CV',
+      activateModelBtn: 'Activar Esta Plantilla en Mi Currículum',
       deepWhenTitle: 'Cuándo y Para Quién Usar:',
       deepWhereTitle: 'Dónde Usar y Aceptación Regional:',
       deepPhotoTitle: 'Justificación de la Foto (o Ausencia):',
@@ -2923,7 +2923,7 @@ export const EDITOR_UI_TRANSLATIONS: Record<SiteLanguageCode, EditorUiDictionary
       closeBtn: 'Cerrar'
     },
     dropdown: {
-      triggerTitle: 'Seleccionar plantilla de CV con o sin foto',
+      triggerTitle: 'Seleccionar plantilla de currículum con o sin foto',
       withPhotoTag: 'Con Foto',
       noPhotoTag: 'Sin Foto (ATS)',
       whereToUseBtn: '¿Dónde Usar?',
@@ -2949,8 +2949,8 @@ export const EDITOR_UI_TRANSLATIONS: Record<SiteLanguageCode, EditorUiDictionary
       loadedLabel: 'Foto Cargada',
       emptyLabel: 'Sin Foto Configurada',
       removeBtn: 'Eliminar',
-      visibleLabel: 'Visible en el CV',
-      hiddenLabel: 'Oculta en el CV',
+      visibleLabel: 'Visible en el currículum',
+      hiddenLabel: 'Oculta en el currículum',
       uploadHint: 'Sube tu foto o elige un avatar ejecutivo para previsualizar.',
       uploadBtn: 'Subir Foto desde Ordenador / Móvil',
       formatsHint: 'Recomendado: JPG, PNG o WEBP (máx. 3MB). Fondo neutro e iluminación suave.',
@@ -3216,7 +3216,7 @@ export const EDITOR_UI_TRANSLATIONS: Record<SiteLanguageCode, EditorUiDictionary
         refContactPh: 'Email o Teléfono',
         deleteRef: 'Eliminar referencia',
         coverCtaTitle: 'Carta de Presentación a Juego',
-        coverCtaSubtitle: 'Genera y descarga la carta con el mismo diseño de tu CV.',
+        coverCtaSubtitle: 'Genera y descarga la carta con el mismo diseño de tu currículum.',
         coverCtaBtn: 'Abrir Carta',
         accentColors: {
           '#0f172a': 'Grafito Ejecutivo',
@@ -3997,7 +3997,7 @@ export const EDITOR_UI_TRANSLATIONS: Record<SiteLanguageCode, EditorUiDictionary
       authPrompt: 'Accedi o crea un account per utilizzare questo modello nell’editor.',
       pricingPrompt:
         'I modelli executive internazionali (Harvard, ATS Stretto, Tech Modern) sono riservati agli abbonati Pro ($8/mese) ed Executive VIP ($12/mese).',
-      modalTitle: 'Guida Strategica & Catalogo Modelli CV',
+      modalTitle: 'Guida Strategica & Catalogo Modelli Curriculum',
       badge: 'Internazionale & ATS 2026',
       subtitle: 'Scopri quando, dove e perché scegliere ogni formato: con foto, senza foto e norme locali.',
       goldRuleTitle: 'Regola d’Oro della Foto:',
@@ -4008,7 +4008,7 @@ export const EDITOR_UI_TRANSLATIONS: Record<SiteLanguageCode, EditorUiDictionary
       lawTitle: 'Normative del Lavoro & Screening Anti-Bias',
       noPhotoTitle: 'USA, Regno Unito, Canada & Australia (Senza Foto)',
       noPhotoDesc:
-        'Le norme EEOC statunitensi e britanniche scoraggiano le foto per prevenire discriminazioni. I parser ATS scartano i CV con immagini per evitare errori di lettura.',
+        'Le norme EEOC statunitensi e britanniche scoraggiano le foto per prevenire discriminazioni. I parser ATS scartano i curriculum con immagini per evitare errori di lettura.',
       withPhotoTitle: 'Europa Continentale & Italia (Con Foto)',
       withPhotoDesc:
         'In Italia, Germania, Francia, Spagna e Svizzera, lo standard Europass valorizza una foto professionale in studio come segno di trasparenza e cura.',
@@ -4022,7 +4022,7 @@ export const EDITOR_UI_TRANSLATIONS: Record<SiteLanguageCode, EditorUiDictionary
       photoRuleLabel: 'Regola Fotografia',
       currentModelBtn: 'Modello Attuale',
       applyModelBtn: 'Applica Modello',
-      activateModelBtn: 'Attiva Questo Modello sul Mio CV',
+      activateModelBtn: 'Attiva Questo Modello sul Mio curriculum',
       deepWhenTitle: 'Quando e Per Chi Usarlo:',
       deepWhereTitle: 'Dove Usarlo & Accettazione:',
       deepPhotoTitle: 'Motivazione sulla Foto:',
@@ -4033,12 +4033,12 @@ export const EDITOR_UI_TRANSLATIONS: Record<SiteLanguageCode, EditorUiDictionary
       closeBtn: 'Chiudi'
     },
     dropdown: {
-      triggerTitle: 'Seleziona modello CV con o senza foto',
+      triggerTitle: 'Seleziona modello Curriculum con o senza foto',
       withPhotoTag: 'Con Foto',
       noPhotoTag: 'Senza Foto (ATS)',
       whereToUseBtn: 'Dove Usarlo?',
       whereToUseTitle: 'Apri la guida su quando e dove usare ogni modello',
-      menuTitle: 'Modelli Ufficiali di CV',
+      menuTitle: 'Modelli Ufficiali di curriculum',
       menuSubtitle: 'Scegli il formato ideale per il paese e il settore dell’offerta',
       fullGuideBtn: 'Guida Completa',
       photoGroupTitle: 'Modelli Con Foto (Europa Continentale & Design)',
@@ -4059,8 +4059,8 @@ export const EDITOR_UI_TRANSLATIONS: Record<SiteLanguageCode, EditorUiDictionary
       loadedLabel: 'Foto Caricata',
       emptyLabel: 'Nessuna Foto',
       removeBtn: 'Rimuovi',
-      visibleLabel: 'Visibile sul CV',
-      hiddenLabel: 'Nascosta sul CV',
+      visibleLabel: 'Visibile sul curriculum',
+      hiddenLabel: 'Nascosta sul curriculum',
       uploadHint: 'Carica la tua foto o prova un avatar executive di esempio.',
       uploadBtn: 'Carica Foto da Computer / Telefono',
       formatsHint: 'Formati consigliati: JPG, PNG o WEBP (max 3MB). Sfondo neutro.',
@@ -4326,7 +4326,7 @@ export const EDITOR_UI_TRANSLATIONS: Record<SiteLanguageCode, EditorUiDictionary
         refContactPh: 'Email o Telefono',
         deleteRef: 'Rimuovi referenza',
         coverCtaTitle: 'Lettera di Presentazione Coordinata',
-        coverCtaSubtitle: 'Genera e scarica la lettera con lo stesso stile visivo del CV.',
+        coverCtaSubtitle: 'Genera e scarica la lettera con lo stesso stile visivo del curriculum.',
         coverCtaBtn: 'Apri Lettera',
         accentColors: {
           '#0f172a': 'Grafite Executive',

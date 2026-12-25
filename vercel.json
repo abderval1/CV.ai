@@ -15,7 +15,7 @@
       ]
     },
     {
-      "source": "/og-preview.jpg",
+      "source": "/(og-preview.jpg|og-gold-cv.jpg)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=86400" }
       ]
@@ -25,12 +25,68 @@
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=3600" }
       ]
+    },
+    {
+      "source": "/__seo/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
+      ]
     }
   ],
   "rewrites": [
     {
       "source": "/api/(.*)",
       "destination": "/api/index"
+    },
+    {
+      "source": "/",
+      "has": [{ "type": "query", "key": "lang", "value": "pt" }],
+      "destination": "/__seo/pt/index.html"
+    },
+    {
+      "source": "/",
+      "has": [{ "type": "query", "key": "lang", "value": "es" }],
+      "destination": "/__seo/es/index.html"
+    },
+    {
+      "source": "/",
+      "has": [{ "type": "query", "key": "lang", "value": "fr" }],
+      "destination": "/__seo/fr/index.html"
+    },
+    {
+      "source": "/",
+      "has": [{ "type": "query", "key": "lang", "value": "de" }],
+      "destination": "/__seo/de/index.html"
+    },
+    {
+      "source": "/",
+      "has": [{ "type": "query", "key": "lang", "value": "it" }],
+      "destination": "/__seo/it/index.html"
+    },
+    {
+      "source": "/:route(modelos-cv|exemplos-cv|modelos-carta|exemplos-carta|editor|importar-curriculo|radar-ats|vagas|otimizador-ia|carta-apresentacao|simulador-entrevista)",
+      "has": [{ "type": "query", "key": "lang", "value": "pt" }],
+      "destination": "/__seo/pt/:route.html"
+    },
+    {
+      "source": "/:route(modelos-cv|exemplos-cv|modelos-carta|exemplos-carta|editor|importar-curriculo|radar-ats|vagas|otimizador-ia|carta-apresentacao|simulador-entrevista)",
+      "has": [{ "type": "query", "key": "lang", "value": "es" }],
+      "destination": "/__seo/es/:route.html"
+    },
+    {
+      "source": "/:route(modelos-cv|exemplos-cv|modelos-carta|exemplos-carta|editor|importar-curriculo|radar-ats|vagas|otimizador-ia|carta-apresentacao|simulador-entrevista)",
+      "has": [{ "type": "query", "key": "lang", "value": "fr" }],
+      "destination": "/__seo/fr/:route.html"
+    },
+    {
+      "source": "/:route(modelos-cv|exemplos-cv|modelos-carta|exemplos-carta|editor|importar-curriculo|radar-ats|vagas|otimizador-ia|carta-apresentacao|simulador-entrevista)",
+      "has": [{ "type": "query", "key": "lang", "value": "de" }],
+      "destination": "/__seo/de/:route.html"
+    },
+    {
+      "source": "/:route(modelos-cv|exemplos-cv|modelos-carta|exemplos-carta|editor|importar-curriculo|radar-ats|vagas|otimizador-ia|carta-apresentacao|simulador-entrevista)",
+      "has": [{ "type": "query", "key": "lang", "value": "it" }],
+      "destination": "/__seo/it/:route.html"
     },
     {
       "source": "/(.*)",

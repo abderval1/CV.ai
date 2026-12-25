@@ -1530,7 +1530,15 @@ export async function fetchAllCoupons(): Promise<SaaSCoupon[]> {
     const { ok, data } = await apiRequest<{ coupons?: SaaSCoupon[] }>('/api/coupons/public', { method: 'GET' });
     if (ok && Array.isArray(data?.coupons)) {
       data.coupons.forEach((c) => {
-        if (c?.id) couponsMap.set(c.id, c);
+        if (c?.id) {
+          couponsMap.set(c.id, {
+            ...c,
+            code: String(c.code || '').trim().toUpperCase(),
+            discountPercent: Number.isFinite(Number(c.discountPercent)) ? Math.min(100, Math.max(0, Number(c.discountPercent))) : 0,
+            maxUses: Number.isFinite(Number(c.maxUses)) && Number(c.maxUses) >= 0 ? Math.floor(Number(c.maxUses)) : 100,
+            usedCount: Number.isFinite(Number(c.usedCount)) && Number(c.usedCount) >= 0 ? Math.floor(Number(c.usedCount)) : 0
+          });
+        }
       });
     }
   } catch {
@@ -1543,12 +1551,15 @@ export async function fetchAllCoupons(): Promise<SaaSCoupon[]> {
       const snapshot = await getDocs(couponsCol);
       snapshot.docs.forEach((d) => {
         const data = d.data();
+        const existing = couponsMap.get(d.id);
+        const remoteUsed = Number.isFinite(Number(data.usedCount)) && Number(data.usedCount) >= 0 ? Math.floor(Number(data.usedCount)) : 0;
+        const rawMax = Number(data.maxUses);
         const item: SaaSCoupon = {
           id: d.id,
-          code: data.code || '',
-          discountPercent: Number(data.discountPercent) || 0,
-          maxUses: Number(data.maxUses) || 100,
-          usedCount: Number(data.usedCount) || 0,
+          code: String(data.code || '').trim().toUpperCase(),
+          discountPercent: Number.isFinite(Number(data.discountPercent)) ? Math.min(100, Math.max(0, Number(data.discountPercent))) : 0,
+          maxUses: Number.isFinite(rawMax) && rawMax >= 0 ? Math.floor(rawMax) : 100,
+          usedCount: Math.max(existing?.usedCount ?? 0, remoteUsed),
           expiresAt: data.expiresAt || '',
           active: Boolean(data.active),
           createdAt: data.createdAt || new Date().toISOString()
@@ -1569,25 +1580,105 @@ export async function fetchAllCoupons(): Promise<SaaSCoupon[]> {
   );
 }
 
+export interface CouponValidationResult {
+  valid: boolean;
+  reason?: 'applied' | 'invalid' | 'expired' | 'limit_reached';
+  error?: string;
+  coupon?: SaaSCoupon;
+}
+
+export async function validateCouponCode(rawCode: string): Promise<CouponValidationResult> {
+  const codeClean = String(rawCode || '').trim().toUpperCase();
+  if (!codeClean) {
+    return { valid: false, reason: 'invalid', error: 'Informe um código de cupom.' };
+  }
+
+  try {
+    const { ok, data } = await apiRequest<{
+      valid?: boolean;
+      reason?: 'applied' | 'invalid' | 'expired' | 'limit_reached';
+      error?: string;
+      coupon?: SaaSCoupon;
+    }>('/api/coupons/validate', {
+      method: 'POST',
+      body: JSON.stringify({ code: codeClean })
+    });
+    if (ok && data) {
+      if (data.valid && data.coupon) {
+        return {
+          valid: true,
+          reason: 'applied',
+          coupon: {
+            ...data.coupon,
+            code: String(data.coupon.code || codeClean).trim().toUpperCase(),
+            discountPercent: Math.min(100, Math.max(0, Number(data.coupon.discountPercent) || 0)),
+            maxUses: Number.isFinite(Number(data.coupon.maxUses)) && Number(data.coupon.maxUses) >= 0 ? Math.floor(Number(data.coupon.maxUses)) : 100,
+            usedCount: Number.isFinite(Number(data.coupon.usedCount)) && Number(data.coupon.usedCount) >= 0 ? Math.floor(Number(data.coupon.usedCount)) : 0
+          }
+        };
+      }
+      if (data.reason && data.reason !== 'invalid') {
+        return { valid: false, reason: data.reason, error: data.error };
+      }
+    }
+  } catch {
+    // fallback to client coupon check below
+  }
+
+  const coupons = await fetchAllCoupons();
+  const matches = coupons.filter((c) => c.code.toUpperCase() === codeClean);
+  const activeMatches = matches.filter((c) => c.active);
+  if (activeMatches.length === 0) {
+    return { valid: false, reason: 'invalid' };
+  }
+  const now = Date.now();
+  const validMatch = activeMatches.find((c) => {
+    const expMs = c.expiresAt ? Date.parse(c.expiresAt) : NaN;
+    const isExpired = Number.isFinite(expMs) && expMs < now;
+    const isLimit = c.maxUses > 0 && c.usedCount >= c.maxUses;
+    return !isExpired && !isLimit && c.discountPercent > 0;
+  });
+  if (validMatch) {
+    return { valid: true, reason: 'applied', coupon: validMatch };
+  }
+  const first = activeMatches[0];
+  const expMs = first.expiresAt ? Date.parse(first.expiresAt) : NaN;
+  if (Number.isFinite(expMs) && expMs < now) {
+    return { valid: false, reason: 'expired' };
+  }
+  if (first.maxUses > 0 && first.usedCount >= first.maxUses) {
+    return { valid: false, reason: 'limit_reached' };
+  }
+  return { valid: false, reason: 'invalid' };
+}
+
 export async function createCoupon(coupon: Partial<SaaSCoupon>): Promise<SaaSCoupon> {
   const couponId = coupon.id || `cup-${Date.now()}`;
-  const code = (coupon.code || 'PROMO').toUpperCase().trim();
+  const code = (coupon.code || 'PROMO').toUpperCase().trim().slice(0, 40);
+  const rawPct = Number(coupon.discountPercent);
+  const discountPercent = Number.isFinite(rawPct) ? Math.min(100, Math.max(1, Math.round(rawPct))) : 20;
+  const rawMax = Number(coupon.maxUses);
+  const maxUses = Number.isFinite(rawMax) && rawMax >= 0 ? Math.floor(rawMax) : 100;
 
   const newCoupon: SaaSCoupon = {
     id: couponId,
     code,
-    discountPercent: Number(coupon.discountPercent) || 20,
-    maxUses: Number(coupon.maxUses) || 100,
+    discountPercent,
+    maxUses,
     usedCount: 0,
     expiresAt: coupon.expiresAt || new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString(),
     active: coupon.active ?? true,
     createdAt: new Date().toISOString()
   };
 
-  const { ok, data } = await apiRequest<{ error?: string }>('/api/admin/coupons', {
+  const { ok, status, data } = await apiRequest<{ error?: string }>('/api/admin/coupons', {
     method: 'POST',
     body: JSON.stringify(newCoupon)
   });
+
+  if (!ok && status === 409) {
+    throw new Error(data?.error || `Já existe um cupom ativo com o código ${code}.`);
+  }
 
   if (auth.currentUser) {
     try {

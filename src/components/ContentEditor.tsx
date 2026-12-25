@@ -189,18 +189,18 @@ const COMPLETION_EVAL_COPY: Record<
     jobsBtn: 'Passende Stellen Suchen'
   },
   it: {
-    sectionTitle: 'Valutazione del tuo CV',
+    sectionTitle: 'Valutazione del tuo curriculum',
     scoreLabel: 'Punteggio',
-    strongTitle: 'CV efficace — pronto per candidarti',
+    strongTitle: 'Curriculum efficace — pronto per candidarti',
     strongDesc: 'Recapiti, esperienze e struttura sono ben bilanciati per recruiter e sistemi ATS.',
     mediumTitle: 'Buona base — migliorabile con poco',
-    mediumDesc: 'Completa i punti qui sotto per alzare il tuo punteggio prima di inviare il CV.',
+    mediumDesc: 'Completa i punti qui sotto per alzare il tuo punteggio prima di inviare il curriculum.',
     weakTitle: 'Incompleto — mancano dati essenziali',
-    weakDesc: 'Aggiungi gli elementi mancanti qui sotto per rendere il CV più competitivo.',
+    weakDesc: 'Aggiungi gli elementi mancanti qui sotto per rendere il curriculum più competitivo.',
     allClearText: 'Tutti i criteri essenziali sono completi.',
     improveHint: 'Cosa migliorare subito:',
     nextStepTitle: 'Prossimo passo consigliato',
-    jobsHint: 'Ora che il CV è pronto, cerca offerte di lavoro in linea con il tuo profilo.',
+    jobsHint: 'Ora che il curriculum è pronto, cerca offerte di lavoro in linea con il tuo profilo.',
     jobsBtn: 'Cerca Offerte Compatibili'
   }
 };
@@ -309,10 +309,10 @@ const EDITOR_V2_COPY: Record<
     recommendedForYou: 'Recommended for you',
     reasonLabel: 'Reason:',
     useRecommendedBtn: 'Use this template',
-    activeOnCv: 'Active on your CV',
+    activeOnCv: 'Active on your resume',
     changeGoalBtn: 'Change goal',
     finishApplyBtn: 'Apply to jobs',
-    exportCvLabel: 'Export CV'
+    exportCvLabel: 'Export Resume'
   },
   es: {
     steps: {
@@ -346,10 +346,10 @@ const EDITOR_V2_COPY: Record<
     recommendedForYou: 'Recomendado para ti',
     reasonLabel: 'Motivo:',
     useRecommendedBtn: 'Usar esta plantilla',
-    activeOnCv: 'Activa en tu CV',
+    activeOnCv: 'Activa en tu currículum',
     changeGoalBtn: 'Cambiar objetivo',
     finishApplyBtn: 'Aplicar a vacantes',
-    exportCvLabel: 'Exportar CV'
+    exportCvLabel: 'Exportar Currículum'
   },
   fr: {
     steps: {
@@ -423,7 +423,7 @@ const EDITOR_V2_COPY: Record<
     activeOnCv: 'Aktiv im Lebenslauf',
     changeGoalBtn: 'Ziel ändern',
     finishApplyBtn: 'Auf Stellen bewerben',
-    exportCvLabel: 'CV exportieren'
+    exportCvLabel: 'Lebenslauf exportieren'
   },
   it: {
     steps: {
@@ -457,10 +457,10 @@ const EDITOR_V2_COPY: Record<
     recommendedForYou: 'Consigliato per te',
     reasonLabel: 'Motivo:',
     useRecommendedBtn: 'Usa questo modello',
-    activeOnCv: 'Attivo nel tuo CV',
+    activeOnCv: 'Attivo nel tuo curriculum',
     changeGoalBtn: 'Cambia obiettivo',
     finishApplyBtn: 'Candidati alle offerte',
-    exportCvLabel: 'Esporta CV'
+    exportCvLabel: 'Esporta Curriculum'
   }
 };
 
@@ -4114,7 +4114,19 @@ export const ContentEditor: React.FC<ContentEditorProps> = ({
                   className="min-h-[42px] px-3.5 py-2 text-xs font-semibold rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 touch-manipulation shadow-xs"
                 >
                   <Eye className="w-4 h-4 text-blue-600" />
-                  <span>{siteLanguage === 'en' ? 'View Resume' : 'Ver CV'}</span>
+                  <span>
+                    {siteLanguage === 'en'
+                      ? 'View Resume'
+                      : siteLanguage === 'es'
+                      ? 'Ver Currículum'
+                      : siteLanguage === 'de'
+                      ? 'Lebenslauf ansehen'
+                      : siteLanguage === 'it'
+                      ? 'Vedi Curriculum'
+                      : siteLanguage === 'fr'
+                      ? 'Voir le CV'
+                      : 'Ver CV'}
+                  </span>
                 </button>
               )}
               {onExportCv && (

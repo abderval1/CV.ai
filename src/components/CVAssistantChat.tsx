@@ -266,14 +266,14 @@ const COPY: Record<
     }
   },
   en: {
-    launcherLabel: 'CV Assistant',
+    launcherLabel: 'Resume Assistant',
     launcherSub: 'Optional AI chat',
-    pullFromEdgeLabel: 'Pull out CV Assistant',
+    pullFromEdgeLabel: 'Pull out Resume Assistant',
     pushToEdgeLabel: 'Tuck to edge',
-    title: 'Career & CV Assistant',
-    subtitle: 'Optional · Discuss your target role & update CV',
+    title: 'Career & Resume Assistant',
+    subtitle: 'Optional · Discuss your target role & update resume',
     autoApplyLabel: 'Auto-apply',
-    autoApplyHintOn: 'Changes apply directly to your live CV',
+    autoApplyHintOn: 'Changes apply directly to your live resume',
     autoApplyHintOff: 'Review mode: click to apply changes',
     clearChat: 'New chat',
     closeLabel: 'Minimize chat',
@@ -283,9 +283,9 @@ const COPY: Record<
     placeholder: 'E.g. I am applying for Product Manager — what should I improve?',
     sendLabel: 'Send',
     thinkingLabel: 'Reviewing your resume...',
-    appliedTitle: 'Applied to your CV',
-    pendingTitle: 'Suggested CV update',
-    applyBtn: 'Apply to CV',
+    appliedTitle: 'Applied to your resume',
+    pendingTitle: 'Suggested Resume update',
+    applyBtn: 'Apply to Resume',
     undoBtn: 'Undo',
     undoneBadge: 'Reverted',
     nextSectionPrefix: 'Suggested next section:',
@@ -296,7 +296,7 @@ const COPY: Record<
     starterPrompts: [
       {
         label: 'Explain target job',
-        prompt: 'I want to apply for a role and tailor my CV. The position is: '
+        prompt: 'I want to apply for a role and tailor my resume. The position is: '
       },
       {
         label: 'What to improve next?',
@@ -324,14 +324,14 @@ const COPY: Record<
     }
   },
   es: {
-    launcherLabel: 'Asistente CV',
+    launcherLabel: 'Asistente Currículum',
     launcherSub: 'Chat opcional · IA',
-    pullFromEdgeLabel: 'Sacar Asistente CV',
+    pullFromEdgeLabel: 'Sacar Asistente Currículum',
     pushToEdgeLabel: 'Recoger al borde',
-    title: 'Asistente de Carrera y CV',
-    subtitle: 'Opcional · Habla sobre la vacante y optimiza tu CV',
+    title: 'Asistente de Carrera y Currículum',
+    subtitle: 'Opcional · Habla sobre la vacante y optimiza tu currículum',
     autoApplyLabel: 'Auto-aplicar',
-    autoApplyHintOn: 'Cambios aplicados automáticamente al CV',
+    autoApplyHintOn: 'Cambios aplicados automáticamente al currículum',
     autoApplyHintOff: 'Modo revisión: haz clic para aplicar',
     clearChat: 'Nueva conversación',
     closeLabel: 'Minimizar chat',
@@ -343,7 +343,7 @@ const COPY: Record<
     thinkingLabel: 'Analizando tu currículum...',
     appliedTitle: 'Actualizado en el currículum',
     pendingTitle: 'Sugerencia lista para aplicar',
-    applyBtn: 'Aplicar al CV',
+    applyBtn: 'Aplicar al currículum',
     undoBtn: 'Deshacer',
     undoneBadge: 'Cambio deshecho',
     nextSectionPrefix: 'Siguiente sección sugerida:',
@@ -358,7 +358,7 @@ const COPY: Record<
       },
       {
         label: '¿Qué mejorar ahora?',
-        prompt: 'Analiza mi CV actual y dime qué falta completar o qué sección optimizar primero.'
+        prompt: 'Analiza mi currículum actual y dime qué falta completar o qué sección optimizar primero.'
       },
       {
         label: 'Mejorar resumen',
@@ -440,12 +440,12 @@ const COPY: Record<
     }
   },
   de: {
-    launcherLabel: 'CV-Assistent',
+    launcherLabel: 'Lebenslauf-Assistent',
     launcherSub: 'Optionaler KI-Chat',
-    pullFromEdgeLabel: 'CV-Assistent vorziehen',
+    pullFromEdgeLabel: 'Lebenslauf-Assistent vorziehen',
     pushToEdgeLabel: 'An den Rand schieben',
-    title: 'Karriere- & CV-Assistent',
-    subtitle: 'Optional · Zielstelle besprechen & CV anpassen',
+    title: 'Karriere- & Lebenslauf-Assistent',
+    subtitle: 'Optional · Zielstelle besprechen & Lebenslauf anpassen',
     autoApplyLabel: 'Auto-Anwenden',
     autoApplyHintOn: 'Änderungen werden direkt übernommen',
     autoApplyHintOff: 'Prüfmodus: zum Übernehmen klicken',
@@ -498,14 +498,14 @@ const COPY: Record<
     }
   },
   it: {
-    launcherLabel: 'Assistente CV',
+    launcherLabel: 'Assistente Curriculum',
     launcherSub: 'Chat opzionale · IA',
-    pullFromEdgeLabel: 'Estrai Assistente CV',
+    pullFromEdgeLabel: 'Estrai Assistente Curriculum',
     pushToEdgeLabel: 'Spingi sul bordo',
-    title: 'Assistente Carriera & CV',
-    subtitle: 'Opzionale · Parla dell’offerta e aggiorna il CV',
+    title: 'Assistente Carriera & Curriculum',
+    subtitle: 'Opzionale · Parla dell’offerta e aggiorna il curriculum',
     autoApplyLabel: 'Auto-applica',
-    autoApplyHintOn: 'Modifiche applicate subito al CV',
+    autoApplyHintOn: 'Modifiche applicate subito al curriculum',
     autoApplyHintOff: 'Modalità revisione: clicca per applicare',
     clearChat: 'Nuova chat',
     closeLabel: 'Riduci',
@@ -514,10 +514,10 @@ const COPY: Record<
       'Spiega la posizione, incolla l’annuncio o chiedi cosa compilare o migliorare nel tuo curriculum.',
     placeholder: 'Es.: Mi candido come Project Manager, cosa dovrei migliorare?',
     sendLabel: 'Invia',
-    thinkingLabel: 'Analisi del CV in corso...',
-    appliedTitle: 'Aggiornato nel CV',
+    thinkingLabel: 'Analisi del curriculum in corso...',
+    appliedTitle: 'Aggiornato nel curriculum',
     pendingTitle: 'Suggerimento pronto',
-    applyBtn: 'Applica al CV',
+    applyBtn: 'Applica al curriculum',
     undoBtn: 'Annulla',
     undoneBadge: 'Annullato',
     nextSectionPrefix: 'Prossima sezione consigliata:',
@@ -532,7 +532,7 @@ const COPY: Record<
       },
       {
         label: 'Cosa migliorare?',
-        prompt: 'Analizza il mio CV attuale e dimmi cosa manca o quale sezione ottimizzare per prima.'
+        prompt: 'Analizza il mio curriculum attuale e dimmi cosa manca o quale sezione ottimizzare per prima.'
       },
       {
         label: 'Migliora il profilo',

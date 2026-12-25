@@ -968,13 +968,13 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
     header: {
       navHome: 'Home',
       navModelsExamples: 'Templates & Examples',
-      navEditor: 'CV Editor',
+      navEditor: 'Resume Editor',
       navTools: 'Tools',
       navPricing: 'Prices',
       showcaseCvHeader: 'Resumes (Free Preview)',
-      showcaseModelsCv: 'CV Templates',
+      showcaseModelsCv: 'Resume Templates',
       showcaseModelsCvDesc: '40+ A4 ATS, Harvard, Finance, Product & Europass layouts',
-      showcaseExamplesCv: 'CV Examples',
+      showcaseExamplesCv: 'Resume Examples',
       showcaseExamplesCvDesc: 'Complete resumes by profession and industry',
       showcaseCoverHeader: 'Cover Letters',
       showcaseModelsCover: 'Cover Letter Templates',
@@ -992,13 +992,13 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       toolAts: 'ATS Radar & Keywords',
       toolAtsDesc: 'Benchmark your profile against job requirements',
       toolJobs: 'Matching Jobs (Radar)',
-      toolJobsDesc: 'Live openings matched to your CV with direct links',
+      toolJobsDesc: 'Live openings matched to your resume with direct links',
       toolAi: 'Impact Optimizer (XYZ)',
       toolAiDesc: 'Rewrite achievements around quantifiable metrics',
       toolInterview: 'Interview Simulator',
       toolInterviewDesc: 'Technical questions and STAR scoring',
       siteLangLabel: 'Website Language',
-      siteLangHint: 'Site interface only (keeps your CV language unchanged)',
+      siteLangHint: 'Site interface only (keeps your resume language unchanged)',
       currencyLabel: 'Pricing Currency',
       notificationsTitle: 'System Notifications',
       markAllRead: 'Mark all read',
@@ -1025,7 +1025,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       mobileWorkspace: 'Workspace',
       mobileShowcaseTitle: 'Templates & Examples (Free Preview)',
       mobileToolsTitle: 'Tools & Analysis',
-      mobileMyResumes: 'My CVs',
+      mobileMyResumes: 'My Resumes',
       mobileMyAccount: 'My Account',
       mobileSignInRegister: 'Sign In / Register'
     },
@@ -1048,13 +1048,13 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       metrics: [
         { value: '98.7%', label: 'Clean parsing across ATS readers' },
         { value: '40+ Layouts', label: 'ATS, Modern, Harvard, Tech & EU' },
-        { value: 'Live Match', label: 'Jobs filtered directly from your CV' },
+        { value: 'Live Match', label: 'Jobs filtered directly from your resume' },
         { value: '5 Languages', label: 'EN · PT · ES · FR · DE in 1 click' }
       ],
       deliverables: [
-        { code: 'A4 CV', text: '40+ ATS & Executive layouts at real A4 scale' },
-        { code: 'JOB MATCH', text: 'Filter live openings by CV profile, mode & region' },
-        { code: '1-CLICK FIT', text: 'Tailor CV keywords & apply directly to each role' },
+        { code: 'A4 Resume', text: '40+ ATS & Executive layouts at real A4 scale' },
+        { code: 'JOB MATCH', text: 'Filter live openings by Resume profile, mode & region' },
+        { code: '1-CLICK FIT', text: 'Tailor Resume keywords & apply directly to each role' },
         { code: '5x LANG', text: 'Full document translation keeping layout intact' },
         { code: 'WORD 1:1', text: 'Editable Word (.docx) & clean PDF export' }
       ],
@@ -1065,13 +1065,13 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       archSteps: [
         {
           num: '01',
-          title: 'Build or Import ATS CV',
+          title: 'Build or Import ATS Resume',
           desc: 'Pick from 40+ single-column international formats (Workday, Greenhouse, Taleo) or extract data from PDF & LinkedIn.'
         },
         {
           num: '02',
           title: 'Profile-to-Job Matching',
-          desc: 'Our radar scans your headline, seniority, and skills to surface compatible live openings ranked by CV fit.'
+          desc: 'Our radar scans your headline, seniority, and skills to surface compatible live openings ranked by Resume fit.'
         },
         {
           num: '03',
@@ -1088,8 +1088,8 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
         kicker: 'Profile-Based Job Discovery & Smart Filtering',
         title: 'Your resume finds and filters compatible jobs automatically',
         subtitle:
-          'Switch CV profiles and test live filters by work mode and region to see how skills from your resume unlock ranked openings ready for 1-click tailoring and application.',
-        profileLabel: 'Active CV Profile:',
+          'Switch Resume profiles and test live filters by work mode and region to see how skills from your resume unlock ranked openings ready for 1-click tailoring and application.',
+        profileLabel: 'Active Resume Profile:',
         profiles: [
           {
             id: 'coo',
@@ -1113,8 +1113,8 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
         workplaceFilters: { all: 'All Work Modes', remote: 'Remote', hybrid: 'Hybrid' },
         regionFilters: { all: 'All Regions', us_global: 'US & Global', europe: 'Europe' },
         matchSuffix: 'match',
-        keywordsMatchedLabel: 'CV skills matched:',
-        tailorCta: 'Tailor CV for Role',
+        keywordsMatchedLabel: 'Resume skills matched:',
+        tailorCta: 'Tailor Resume for Role',
         browseJobsCta: 'Open Live Job Radar & Apply',
         emptyState: 'No matching roles for that filter combination — try selecting All.',
         jobs: [
@@ -1219,12 +1219,12 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       simNoNumbers: 'No numbers',
       simRequiredKeywords: 'Required keywords for',
       simOptimizedLabel: 'Optimized Bullet (Google XYZ Formula):',
-      simTestLabel: 'Test your own CV bullet or edit the sample below:',
+      simTestLabel: 'Test your own Resume bullet or edit the sample below:',
       simResetExample: 'Reset sample',
       simPlaceholder: 'Paste a paragraph or achievement from your current resume to measure ATS score...',
       simApplyXyz: 'Apply Google XYZ Formula (Simulate 98%)',
       simApplyToCv: 'Apply to My Resume',
-      simFixInStudio: 'Fix My CV in Studio',
+      simFixInStudio: 'Fix My Resume in Studio',
       proofContrastKicker: 'Direct Comparison',
       proofContrastTitle: 'From passive duties to interview-winning proof',
       proofBeforeBadge: 'Before · 38% ATS Screening',
@@ -1239,7 +1239,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
         {
           role: 'M. Oliveira · Operations Director (Logistics · Lisbon / Madrid)',
           detail:
-            'Replaced a 4-page CV with Harvard ATS format in English and Spanish; reached 4 final panels in 19 days.'
+            'Replaced a 4-page Resume with Harvard ATS format in English and Spanish; reached 4 final panels in 19 days.'
         },
         {
           role: 'R. Tavares · Senior Cloud Architect (Fintech · São Paulo / US Remote)',
@@ -1249,7 +1249,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
         {
           role: 'C. Ferreira · Finance Manager (Manufacturing · Porto / Zurich)',
           detail:
-            'Generated a bilingual PT/DE Europass CV and executive letter exported directly to Word (.docx).'
+            'Generated a bilingual PT/DE Europass Resume and executive letter exported directly to Word (.docx).'
         }
       ],
       templatesKicker: 'International Standards',
@@ -1276,8 +1276,8 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       freeTierPriceUnit: '/ forever',
       freeTierDesc: 'Live A4 template preview and initial resume health audit before subscribing.',
       freeTierFeatures: [
-        'Full CV & Cover Letter template gallery',
-        'Live CV Health Diagnostic breakdown',
+        'Full Resume & Cover Letter template gallery',
+        'Live Resume Health Diagnostic breakdown',
         'Country & seniority template advisor'
       ],
       freeTierCta: 'Explore Templates Free',
@@ -1286,7 +1286,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       proFeatures: [
         'Unlimited resumes, versions & cloud storage',
         '1:1 Word (.docx) & clean A4 PDF export',
-        'Full CV & Cover Letter translation across 5 languages',
+        'Full Resume & Cover Letter translation across 5 languages',
         'ATS Radar & Google XYZ Impact Optimizer'
       ],
       proCtaPrefix: 'Subscribe to',
@@ -1311,7 +1311,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       roiAgencyPrice: '$150 – $400 / delivery',
       roiAgencyPoints: [
         '• 5 to 10 business days turnaround per version',
-        '• Extra fees for tailoring your CV to new openings',
+        '• Extra fees for tailoring your resume to new openings',
         '• Translation into English or a second language billed separately (+$80)',
         '• No live ATS match score or interview simulator'
       ],
@@ -1337,7 +1337,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
         { feature: 'Live A4 preview across all templates', free: true, pro: true, exec: true },
         { feature: 'Structured LinkedIn, PDF & Word import', free: false, pro: true, exec: true },
         { feature: 'Native Word (.docx) & clean A4 PDF export', free: false, pro: true, exec: true },
-        { feature: 'Full CV + Cover Letter translation (PT, EN, ES, FR, DE)', free: false, pro: true, exec: true },
+        { feature: 'Full Resume + Cover Letter translation (PT, EN, ES, FR, DE)', free: false, pro: true, exec: true },
         { feature: 'Semantic ATS Radar & Google XYZ Optimizer', free: false, pro: true, exec: true },
         { feature: 'Harvard Executive, C-Level & UN Diplomatic layouts', free: false, pro: false, exec: true },
         { feature: 'Voice/Text STAR Interview Simulator', free: false, pro: false, exec: true }
@@ -1346,7 +1346,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       faqRightNote: 'Secure payments via Card & Pix',
       faqs: [
         {
-          q: 'How do I create a resume or CV online with ResumeSpec?',
+          q: 'How do I create a resume online with ResumeSpec?',
           a: 'Pick from 40+ A4 templates (Harvard, Modern, or Europass) or import an existing PDF or LinkedIn profile, check your match score with ATS Radar, and export editable Word (.docx) or PDF in minutes.'
         },
         {
@@ -1401,14 +1401,14 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
     showcase: {
       modes: {
         'models-cv': {
-          tabLabel: 'CV Templates',
-          kicker: 'Visual CV Template Gallery',
+          tabLabel: 'Resume Templates',
+          kicker: 'Visual Resume Template Gallery',
           title: 'Professional Resume Templates',
           subtitle:
             'Preview every layout at full scale before creating an account. Pick an ATS-strict or European layout and start editing.'
         },
         'examples-cv': {
-          tabLabel: 'CV Examples',
+          tabLabel: 'Resume Examples',
           kicker: 'Real Examples by Profession',
           title: 'Completed Resume Examples',
           subtitle:
@@ -1419,7 +1419,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
           kicker: 'Visual Cover Letter Gallery',
           title: 'Cover Letter Templates',
           subtitle:
-            'A4 cover letter designs paired cleanly with your CV layout. Preview all designs for free before subscribing.'
+            'A4 cover letter designs paired cleanly with your resume layout. Preview all designs for free before subscribing.'
         },
         'examples-cover': {
           tabLabel: 'Letter Examples',
@@ -1555,13 +1555,13 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
     header: {
       navHome: 'Inicio',
       navModelsExamples: 'Plantillas & Ejemplos',
-      navEditor: 'Editor de CV',
+      navEditor: 'Editor de Currículum',
       navTools: 'Herramientas',
       navPricing: 'Precios',
       showcaseCvHeader: 'Currículums (Vista Libre)',
-      showcaseModelsCv: 'Plantillas de CV',
+      showcaseModelsCv: 'Plantillas de Currículum',
       showcaseModelsCvDesc: '40+ diseños A4 ATS, Harvard, Finanzas, Producto y Europass',
-      showcaseExamplesCv: 'Ejemplos de CV',
+      showcaseExamplesCv: 'Ejemplos de Currículum',
       showcaseExamplesCvDesc: 'Currículums completos por profesión y sector',
       showcaseCoverHeader: 'Cartas de Presentación',
       showcaseModelsCover: 'Plantillas de Carta',
@@ -1579,13 +1579,13 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       toolAts: 'Radar ATS & Palabras Clave',
       toolAtsDesc: 'Compara tu perfil con los requisitos del puesto',
       toolJobs: 'Vacantes Compatibles',
-      toolJobsDesc: 'Ofertas en vivo alineadas a tu CV con enlace directo',
+      toolJobsDesc: 'Ofertas en vivo alineadas a tu currículum con enlace directo',
       toolAi: 'Optimizador de Impacto (XYZ)',
       toolAiDesc: 'Reescribe logros enfocados en métricas reales',
       toolInterview: 'Simulador de Entrevista',
       toolInterviewDesc: 'Preguntas técnicas y evaluación método STAR',
       siteLangLabel: 'Idioma del Sitio',
-      siteLangHint: 'Interfaz web (no altera el idioma de tu CV)',
+      siteLangHint: 'Interfaz web (no altera el idioma de tu currículum)',
       currencyLabel: 'Moneda de Precios',
       notificationsTitle: 'Notificaciones del Sistema',
       markAllRead: 'Marcar leídas',
@@ -1604,14 +1604,14 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       signOut: 'Cerrar Sesión',
       signIn: 'Entrar',
       downloadCoverShort: 'Carta',
-      downloadWordShort: 'Bajar CV',
+      downloadWordShort: 'Bajar Currículum',
       downloadCover: 'Descargar Carta',
       downloadWord: 'Descargar Currículum',
       exporting: 'Generando...',
       mobileWorkspace: 'Área de Trabajo',
       mobileShowcaseTitle: 'Plantillas & Ejemplos (Vista Libre)',
       mobileToolsTitle: 'Herramientas & Análisis',
-      mobileMyResumes: 'Mis CVs',
+      mobileMyResumes: 'Mis Currículums',
       mobileMyAccount: 'Mi Cuenta',
       mobileSignInRegister: 'Entrar / Registro'
     },
@@ -1638,20 +1638,20 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
         { value: '5 Idiomas', label: 'EN · PT · ES · FR · DE en 1 clic' }
       ],
       deliverables: [
-        { code: 'CV A4', text: '40+ diseños ATS y Ejecutivos en formato real' },
+        { code: 'Currículum A4', text: '40+ diseños ATS y Ejecutivos en formato real' },
         { code: 'MATCH', text: 'Ofertas filtradas por perfil, país y remoto/híbrido' },
-        { code: 'ADAPTAR', text: 'Ajusta el CV a la oferta elegida en 1 clic' },
+        { code: 'ADAPTAR', text: 'Ajusta el currículum a la oferta elegida en 1 clic' },
         { code: '5x IDIOMA', text: 'Traducción integral sin perder el diseño' },
         { code: 'WORD 1:1', text: 'Descarga editable (.docx) y PDF sin marca' }
       ],
       archKicker: 'Ciclo Completo de Candidatura',
       archTitle: 'Del currículum a la postulación dirigida en cuatro pasos',
       archDesc:
-        'Unimos creación de CV compatible con ATS, radar de vacantes por perfil, filtros inteligentes y adaptación inmediata a cada oferta.',
+        'Unimos creación de currículum compatible con ATS, radar de vacantes por perfil, filtros inteligentes y adaptación inmediata a cada oferta.',
       archSteps: [
         {
           num: '01',
-          title: 'Crea o Importa tu CV ATS',
+          title: 'Crea o Importa tu currículum ATS',
           desc: 'Elige entre más de 40 diseños internacionales de una columna (Workday, Greenhouse, Taleo) o importa PDF/LinkedIn.'
         },
         {
@@ -1672,10 +1672,10 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       ],
       jobMatch: {
         kicker: 'Búsqueda y Filtro Inteligente de Ofertas',
-        title: 'Tu CV encuentra y filtra las vacantes adecuadas a tu perfil',
+        title: 'Tu Currículum encuentra y filtra las vacantes adecuadas a tu perfil',
         subtitle:
-          'Cambia de perfil y prueba los filtros por modalidad y región para ver cómo extraemos competencias del CV, calculamos afinidad y preparamos tu postulación.',
-        profileLabel: 'Perfil activo del CV:',
+          'Cambia de perfil y prueba los filtros por modalidad y región para ver cómo extraemos competencias del currículum, calculamos afinidad y preparamos tu postulación.',
+        profileLabel: 'Perfil activo del currículum:',
         profiles: [
           {
             id: 'coo',
@@ -1699,8 +1699,8 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
         workplaceFilters: { all: 'Todas las Modalidades', remote: 'Remoto', hybrid: 'Híbrido' },
         regionFilters: { all: 'Todas las Regiones', us_global: 'EE. UU. & Global', europe: 'Europa' },
         matchSuffix: 'compatible',
-        keywordsMatchedLabel: 'Competencias del CV detectadas:',
-        tailorCta: 'Adaptar CV a esta Oferta',
+        keywordsMatchedLabel: 'Competencias del currículum detectadas:',
+        tailorCta: 'Adaptar Currículum a esta Oferta',
         browseJobsCta: 'Abrir Radar de Ofertas & Aplicar',
         emptyState: 'Sin ofertas para esta combinación — prueba seleccionar Todas.',
         jobs: [
@@ -1786,7 +1786,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       },
       atsHubKicker: 'Auditoría & Diagnóstico ATS',
       atsHubTitle: 'Auditoría y Simulador en Tiempo Real',
-      tabHealth: 'Diagnóstico del CV',
+      tabHealth: 'Diagnóstico del currículum',
       tabSimulator: 'Simular Vacante ATS',
       simSelectRole: 'Selecciona un puesto de referencia:',
       simRoles: {
@@ -1807,10 +1807,10 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       simOptimizedLabel: 'Texto Optimizado (Fórmula Google XYZ):',
       simTestLabel: 'Prueba aquí tu propia descripción o edita el ejemplo:',
       simResetExample: 'Restablecer ejemplo',
-      simPlaceholder: 'Pega aquí un párrafo o logro de tu CV actual para medir su puntuación ATS...',
+      simPlaceholder: 'Pega aquí un párrafo o logro de tu currículum actual para medir su puntuación ATS...',
       simApplyXyz: 'Aplicar Fórmula Google XYZ (Simular 98%)',
       simApplyToCv: 'Aplicar en Mi Currículum',
-      simFixInStudio: 'Corregir Mi CV en el Estudio',
+      simFixInStudio: 'Corregir Mi Currículum en el Estudio',
       proofContrastKicker: 'Comparación Directa',
       proofContrastTitle: 'De descripción pasiva a argumento de entrevista',
       proofBeforeBadge: 'Antes · Filtrado 38% ATS',
@@ -1825,7 +1825,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
         {
           role: 'M. Oliveira · Director de Operaciones (Logística · Lisboa / Madrid)',
           detail:
-            'Sustituyó un CV de 4 páginas por Harvard ATS en inglés y español; avanzó a 4 paneles finales en 19 días.'
+            'Sustituyó un currículum de 4 páginas por Harvard ATS en inglés y español; avanzó a 4 paneles finales en 19 días.'
         },
         {
           role: 'R. Tavares · Arquitecto Cloud Sénior (Fintech · São Paulo / Remoto EE. UU.)',
@@ -1835,7 +1835,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
         {
           role: 'C. Ferreira · Gestora Financiera (Industria · Oporto / Zúrich)',
           detail:
-            'Emitió CV Europass y carta ejecutiva bilingüe con exportación directa en .docx sin perder formato.'
+            'Emitió currículum Europass y carta ejecutiva bilingüe con exportación directa en .docx sin perder formato.'
         }
       ],
       templatesKicker: 'Estándares Internacionales',
@@ -1862,8 +1862,8 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       freeTierPriceUnit: '/ siempre',
       freeTierDesc: 'Vista previa A4 de plantillas y diagnóstico inicial antes de suscribirte.',
       freeTierFeatures: [
-        'Galería completa de plantillas de CV y Carta',
-        'Lectura del Diagnóstico de Salud del CV',
+        'Galería completa de plantillas de currículum y Carta',
+        'Lectura del Diagnóstico de Salud del currículum',
         'Asesor de diseño por país y sector'
       ],
       freeTierCta: 'Explorar Plantillas Gratis',
@@ -1872,7 +1872,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       proFeatures: [
         'Currículums, versiones y guardado ilimitado en la nube',
         'Exportación 1:1 en Word (.docx) y PDF A4 sin marca de agua',
-        'Traducción integral del CV y Carta a 5 idiomas',
+        'Traducción integral del currículum y Carta a 5 idiomas',
         'Radar ATS & Optimizador de Impacto (XYZ)'
       ],
       proCtaPrefix: 'Suscribirse a',
@@ -1897,7 +1897,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       roiAgencyPrice: '$150 – $400 / entrega',
       roiAgencyPoints: [
         '• Plazo medio de 5 a 10 días hábiles por versión',
-        '• Cargo adicional para adaptar el CV a nuevas ofertas',
+        '• Cargo adicional para adaptar el currículum a nuevas ofertas',
         '• Traducción a inglés u otro idioma cobrada aparte (+$80)',
         '• Sin puntuación ATS en vivo ni simulador de entrevista'
       ],
@@ -1923,7 +1923,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
         { feature: 'Vista previa A4 en vivo de todas las plantillas', free: true, pro: true, exec: true },
         { feature: 'Importación estructurada de LinkedIn, PDF y Word', free: false, pro: true, exec: true },
         { feature: 'Exportación nativa Word (.docx) y PDF A4 limpio', free: false, pro: true, exec: true },
-        { feature: 'Traducción integral CV + Carta (PT, EN, ES, FR, DE)', free: false, pro: true, exec: true },
+        { feature: 'Traducción integral currículum + Carta (PT, EN, ES, FR, DE)', free: false, pro: true, exec: true },
         { feature: 'Radar ATS Semántico & Optimizador Google XYZ', free: false, pro: true, exec: true },
         { feature: 'Plantillas Harvard Ejecutivo, C-Level y ONU', free: false, pro: false, exec: true },
         { feature: 'Simulador de Entrevista por voz/texto con notas STAR', free: false, pro: false, exec: true }
@@ -1932,7 +1932,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       faqRightNote: 'Pagos seguros vía Tarjeta y Pix',
       faqs: [
         {
-          q: '¿Cómo crear un currículum o hacer un CV online en ResumeSpec?',
+          q: '¿Cómo crear un currículum online en ResumeSpec?',
           a: 'Elige entre más de 40 plantillas A4 (Harvard, Moderno o Europass) o importa tu PDF o perfil de LinkedIn, valida las palabras clave con Radar ATS y descarga en Word (.docx) o PDF.'
         },
         {
@@ -1949,7 +1949,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
         },
         {
           q: '¿La traducción del documento traduce también el texto que yo escribí?',
-          a: 'Sí. Dentro del estudio puedes cambiar el idioma del CV y la carta entre 5 idiomas manteniendo términos técnicos.'
+          a: 'Sí. Dentro del estudio puedes cambiar el idioma del currículum y la carta entre 5 idiomas manteniendo términos técnicos.'
         },
         {
           q: '¿Puedo cancelar o cambiar de plan cuando quiera?',
@@ -1981,19 +1981,19 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       optimizedSuffix: 'optimizadas',
       adjustSuffix: 'a mejorar',
       missingSuffix: 'ausentes',
-      openInEditor: 'Abrir en el Editor de CV',
+      openInEditor: 'Abrir en el Editor de Currículum',
       fixInEditor: 'Corregir Secciones en el Editor'
     },
     showcase: {
       modes: {
         'models-cv': {
-          tabLabel: 'Plantillas de CV',
+          tabLabel: 'Plantillas de Currículum',
           kicker: 'Galería Visual de Plantillas',
           title: 'Plantillas de Currículum Profesionales',
           subtitle: 'Visualiza todos los diseños a escala real antes de registrarte.'
         },
         'examples-cv': {
-          tabLabel: 'Ejemplos de CV',
+          tabLabel: 'Ejemplos de Currículum',
           kicker: 'Ejemplos Reales por Profesión',
           title: 'Ejemplos de Currículum Completos',
           subtitle: 'Inspírate en currículums reales estructurados con métricas de impacto.'
@@ -2029,7 +2029,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       registerTitle: 'Crear Cuenta de Suscriptor',
       forgotTitle: 'Recuperar Contraseña',
       loginSubtitle: 'Accede a tus currículums, simulaciones y análisis ATS.',
-      registerSubtitle: 'Regístrate para guardar tus CVs en la nube y desbloquear funciones.',
+      registerSubtitle: 'Regístrate para guardar tus currículums en la nube y desbloquear funciones.',
       forgotSubtitle: 'Recupera el acceso a tu cuenta de forma rápida y segura.',
       tabLogin: 'Iniciar Sesión',
       tabRegister: 'Crear Cuenta',
@@ -2112,7 +2112,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       createAccountBtn: 'Crear Cuenta',
       activateProBtn: 'Activar Plan Pro',
       mobileEditorTab: 'Editor y Panel',
-      mobileViewA4Cv: 'Ver CV',
+      mobileViewA4Cv: 'Ver Currículum',
       mobileViewA4Cover: 'Ver Carta',
       studioTabCv: 'Currículum',
       studioTabCover: 'Carta',
@@ -2123,7 +2123,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       bottomHome: 'Inicio',
       bottomEditor: 'Editor',
       bottomCover: 'Carta',
-      bottomViewA4: 'Ver CV'
+      bottomViewA4: 'Ver Currículum'
     }
   },
   fr: {
@@ -2201,11 +2201,11 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       heroKicker: '',
       heroTitle: 'Vous ne manquez pas d’expérience. Il vous manque simplement le bon CV pour le bon poste.',
       heroSubtitle:
-        'Collez le lien de l’offre (ou choisissez parmi les offres déjà intégrées) et recevez un curriculum réécrit avec les mots attendus par le recruteur — avec votre score de compatibilité avant d’envoyer.',
-      ctaBuild: 'Adapter mon Curriculum en 1 Clic',
+        'Collez le lien de l’offre (ou choisissez parmi les offres déjà intégrées) et recevez un CV réécrit avec les mots attendus par le recruteur — avec votre score de compatibilité avant d’envoyer.',
+      ctaBuild: 'Adapter mon CV en 1 Clic',
       ctaExploreModels: 'Explorer 40+ Modèles',
-      ctaMatchJobs: 'Filtrer les Offres par Curriculum',
-      linkCvModels: 'Modèles de Curriculum',
+      ctaMatchJobs: 'Filtrer les Offres par CV',
+      linkCvModels: 'Modèles de CV',
       linkRealExamples: 'Exemples Réels',
       linkCoverModels: 'Modèles de Lettre',
       linkPlansStarting: 'Tarifs dès',
@@ -2514,7 +2514,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       faqRightNote: 'Paiements sécurisés par Carte & Pix',
       faqs: [
         {
-          q: 'Comment créer un CV ou faire un curriculum vitæ en ligne sur ResumeSpec ?',
+          q: 'Comment créer un CV en ligne sur ResumeSpec ?',
           a: 'Choisissez parmi plus de 40 modèles A4 (Harvard, Moderne ou Europass) ou importez votre PDF/LinkedIn existant, vérifiez votre score avec Radar ATS et exportez en Word (.docx) ou PDF.'
         },
         {
@@ -2723,9 +2723,9 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       navTools: 'Tools',
       navPricing: 'Preise',
       showcaseCvHeader: 'Lebensläufe (Freie Vorschau)',
-      showcaseModelsCv: 'CV-Vorlagen',
+      showcaseModelsCv: 'Lebenslauf-Vorlagen',
       showcaseModelsCvDesc: '40+ A4-Layouts: ATS, Harvard, Finance, Product & Europass',
-      showcaseExamplesCv: 'CV-Beispiele',
+      showcaseExamplesCv: 'Lebenslauf-Beispiele',
       showcaseExamplesCvDesc: 'Vollständige Lebensläufe nach Beruf & Branche',
       showcaseCoverHeader: 'Anschreiben',
       showcaseModelsCover: 'Anschreiben-Vorlagen',
@@ -2743,13 +2743,13 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       toolAts: 'ATS-Radar & Keywords',
       toolAtsDesc: 'Profil mit Stellenanforderungen abgleichen',
       toolJobs: 'Passende Jobs (Radar)',
-      toolJobsDesc: 'Live-Stellenangebote passend zu Ihrem CV',
+      toolJobsDesc: 'Live-Stellenangebote passend zu Ihrem Lebenslauf',
       toolAi: 'Impact-Optimierer (XYZ)',
       toolAiDesc: 'Erfolge mit messbaren Kennzahlen formulieren',
       toolInterview: 'Interview-Simulator',
       toolInterviewDesc: 'Fachfragen und STAR-Bewertung',
       siteLangLabel: 'Website-Sprache',
-      siteLangHint: 'Nur Oberfläche (lässt Ihren CV unverändert)',
+      siteLangHint: 'Nur Oberfläche (lässt Ihren Lebenslauf unverändert)',
       currencyLabel: 'Währung',
       notificationsTitle: 'Systembenachrichtigungen',
       markAllRead: 'Alle gelesen',
@@ -2768,14 +2768,14 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       signOut: 'Abmelden',
       signIn: 'Anmelden',
       downloadCoverShort: 'Brief',
-      downloadWordShort: 'CV laden',
+      downloadWordShort: 'Lebenslauf laden',
       downloadCover: 'Anschreiben laden',
       downloadWord: 'Lebenslauf laden',
       exporting: 'Wird erstellt...',
       mobileWorkspace: 'Arbeitsbereich',
       mobileShowcaseTitle: 'Vorlagen & Beispiele (Gratis)',
       mobileToolsTitle: 'Tools & Analyse',
-      mobileMyResumes: 'Meine CVs',
+      mobileMyResumes: 'Meine Lebensläufe',
       mobileMyAccount: 'Mein Konto',
       mobileSignInRegister: 'Anmelden / Registrieren'
     },
@@ -2798,13 +2798,13 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       metrics: [
         { value: '98.7%', label: 'Sauberes Parsing in ATS-Systemen' },
         { value: '40+ Vorlagen', label: 'ATS, Modern, Harvard, Tech & EU' },
-        { value: 'Live-Match', label: 'Jobs direkt aus Ihrem CV gefiltert' },
+        { value: 'Live-Match', label: 'Jobs direkt aus Ihrem Lebenslauf gefiltert' },
         { value: '5 Sprachen', label: 'EN · PT · ES · FR · DE per Klick' }
       ],
       deliverables: [
-        { code: 'A4 CV', text: '40+ ATS- & Executive-Layouts im A4-Maßstab' },
+        { code: 'A4-Lebenslauf', text: '40+ ATS- & Executive-Layouts im A4-Maßstab' },
         { code: 'JOB MATCH', text: 'Stellen gefiltert nach Profil, Region & Remote' },
-        { code: '1-KLICK-FIT', text: 'Keywords im CV direkt auf die Stelle abstimmen' },
+        { code: '1-KLICK-FIT', text: 'Keywords im Lebenslauf direkt auf die Stelle abstimmen' },
         { code: '5x SPRACHE', text: 'Komplettübersetzung ohne Layoutverlust' },
         { code: 'WORD 1:1', text: 'Editierbare .docx- & saubere PDF-Datei' }
       ],
@@ -2815,12 +2815,12 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       archSteps: [
         {
           num: '01',
-          title: 'ATS-CV erstellen oder importieren',
+          title: 'ATS-Lebenslauf erstellen oder importieren',
           desc: 'Wählen Sie aus über 40 einspaltigen Formaten (Workday, Greenhouse, Taleo) oder importieren Sie PDF/LinkedIn.'
         },
         {
           num: '02',
-          title: 'Job-Matching nach CV-Profil',
+          title: 'Job-Matching nach Lebenslauf-Profil',
           desc: 'Unser Radar gleicht Titel, Seniorität und Skills automatisch mit aktuellen Stellenangeboten ab.'
         },
         {
@@ -2838,8 +2838,8 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
         kicker: 'Profilbasierte Jobsuche & Smarte Filter',
         title: 'Ihr Lebenslauf findet und filtert passende Stellen automatisch',
         subtitle:
-          'Wechseln Sie das CV-Profil und testen Sie Filter nach Arbeitsmodell und Region, um den Echtzeit-Abgleich Ihrer Skills zu sehen.',
-        profileLabel: 'Aktives CV-Profil:',
+          'Wechseln Sie das Lebenslauf-Profil und testen Sie Filter nach Arbeitsmodell und Region, um den Echtzeit-Abgleich Ihrer Skills zu sehen.',
+        profileLabel: 'Aktives Lebenslauf-Profil:',
         profiles: [
           {
             id: 'coo',
@@ -2863,8 +2863,8 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
         workplaceFilters: { all: 'Alle Arbeitsmodelle', remote: 'Remote', hybrid: 'Hybrid' },
         regionFilters: { all: 'Alle Regionen', us_global: 'USA & Global', europe: 'Europa' },
         matchSuffix: 'Match',
-        keywordsMatchedLabel: 'Erkannte CV-Kompetenzen:',
-        tailorCta: 'CV auf Stelle abstimmen',
+        keywordsMatchedLabel: 'Erkannte Lebenslauf-Kompetenzen:',
+        tailorCta: 'Lebenslauf auf Stelle abstimmen',
         browseJobsCta: 'Job-Radar öffnen & bewerben',
         emptyState: 'Keine Treffer für diese Filterkombination — wählen Sie Alle.',
         jobs: [
@@ -2950,7 +2950,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       },
       atsHubKicker: 'ATS-Audit & Diagnose',
       atsHubTitle: 'Echtzeit-ATS-Audit & Simulator',
-      tabHealth: 'CV-Diagnose',
+      tabHealth: 'Lebenslauf-Diagnose',
       tabSimulator: 'ATS-Stelle simulieren',
       simSelectRole: 'Referenzposition wählen:',
       simRoles: {
@@ -2973,8 +2973,8 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       simResetExample: 'Beispiel zurücksetzen',
       simPlaceholder: 'Fügen Sie einen Absatz aus Ihrem Lebenslauf ein, um den ATS-Wert zu prüfen...',
       simApplyXyz: 'Google-XYZ-Formel anwenden (98% simulieren)',
-      simApplyToCv: 'In Meinen CV übernehmen',
-      simFixInStudio: 'CV im Studio optimieren',
+      simApplyToCv: 'In Meinen Lebenslauf übernehmen',
+      simFixInStudio: 'Lebenslauf im Studio optimieren',
       proofContrastKicker: 'Direkter Vergleich',
       proofContrastTitle: 'Von passiven Aufgaben zum überzeugenden Interview-Argument',
       proofBeforeBadge: 'Vorher · 38% ATS-Score',
@@ -2989,7 +2989,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
         {
           role: 'M. Oliveira · Operations Director (Logistik · Lissabon / Madrid)',
           detail:
-            'Ersetzte einen 4-seitigen CV durch das Harvard-ATS-Format auf Englisch & Spanisch; 4 Finalrunden in 19 Tagen.'
+            'Ersetzte einen 4-seitigen Lebenslauf durch das Harvard-ATS-Format auf Englisch & Spanisch; 4 Finalrunden in 19 Tagen.'
         },
         {
           role: 'R. Tavares · Senior Cloud Architect (Fintech · São Paulo / US Remote)',
@@ -2999,7 +2999,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
         {
           role: 'C. Ferreira · Finance Manager (Industrie · Porto / Zürich)',
           detail:
-            'Erstellte zweisprachigen Europass-CV und Executive-Anschreiben direkt als Word (.docx).'
+            'Erstellte zweisprachigen Europass-Lebenslauf und Executive-Anschreiben direkt als Word (.docx).'
         }
       ],
       templatesKicker: 'Internationale Standards',
@@ -3026,7 +3026,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       freeTierPriceUnit: '/ dauerhaft',
       freeTierDesc: 'A4-Vorschau aller Vorlagen und erste ATS-Diagnose vor dem Abo.',
       freeTierFeatures: [
-        'Komplette Galerie für CV- & Anschreiben-Vorlagen',
+        'Komplette Galerie für Lebenslauf- & Anschreiben-Vorlagen',
         'Live-Auswertung der Lebenslauf-Qualität',
         'Vorlagen-Berater nach Land und Branche'
       ],
@@ -3036,7 +3036,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       proFeatures: [
         'Unbegrenzte Lebensläufe, Versionen & Cloud-Speicher',
         '1:1 Export als Word (.docx) & sauberes A4-PDF',
-        'Vollständige Übersetzung von CV & Brief in 5 Sprachen',
+        'Vollständige Übersetzung von Lebenslauf & Brief in 5 Sprachen',
         'ATS-Radar & Impact-Optimierer (XYZ)'
       ],
       proCtaPrefix: 'Abonnieren:',
@@ -3087,7 +3087,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
         { feature: 'Live-A4-Vorschau aller Vorlagen', free: true, pro: true, exec: true },
         { feature: 'Strukturierter LinkedIn-, PDF- & Word-Import', free: false, pro: true, exec: true },
         { feature: 'Nativer Word (.docx) & A4-PDF-Export ohne Wasserzeichen', free: false, pro: true, exec: true },
-        { feature: 'Komplettübersetzung CV + Brief (PT, EN, ES, FR, DE)', free: false, pro: true, exec: true },
+        { feature: 'Komplettübersetzung Lebenslauf + Brief (PT, EN, ES, FR, DE)', free: false, pro: true, exec: true },
         { feature: 'Semantischer ATS-Radar & Google-XYZ-Optimierer', free: false, pro: true, exec: true },
         { feature: 'Harvard Executive, C-Level & UN-Vorlagen', free: false, pro: false, exec: true },
         { feature: 'Sprach-/Text-Interview-Simulator (STAR)', free: false, pro: false, exec: true }
@@ -3151,13 +3151,13 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
     showcase: {
       modes: {
         'models-cv': {
-          tabLabel: 'CV-Vorlagen',
+          tabLabel: 'Lebenslauf-Vorlagen',
           kicker: 'Visuelle Vorlagen-Galerie',
           title: 'Professionelle Lebenslauf-Vorlagen',
           subtitle: 'Prüfen Sie alle A4-Layouts kostenlos vor der Registrierung.'
         },
         'examples-cv': {
-          tabLabel: 'CV-Beispiele',
+          tabLabel: 'Lebenslauf-Beispiele',
           kicker: 'Praxisbeispiele nach Beruf',
           title: 'Ausgefüllte Lebenslauf-Beispiele',
           subtitle: 'Lassen Sie sich von messbaren Erfolgsbeispielen inspirieren.'
@@ -3276,7 +3276,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       createAccountBtn: 'Konto erstellen',
       activateProBtn: 'Pro aktivieren',
       mobileEditorTab: 'Editor & Tools',
-      mobileViewA4Cv: 'CV ansehen',
+      mobileViewA4Cv: 'Lebenslauf ansehen',
       mobileViewA4Cover: 'Brief ansehen',
       studioTabCv: 'Lebenslauf',
       studioTabCover: 'Anschreiben',
@@ -3287,7 +3287,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       bottomHome: 'Start',
       bottomEditor: 'Editor',
       bottomCover: 'Brief',
-      bottomViewA4: 'CV ansehen'
+      bottomViewA4: 'Lebenslauf ansehen'
     }
   },
   it: {
@@ -3301,13 +3301,13 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
     header: {
       navHome: 'Home',
       navModelsExamples: 'Modelli & Esempi',
-      navEditor: 'Editor CV',
+      navEditor: 'Editor Curriculum',
       navTools: 'Strumenti',
       navPricing: 'Prezzi',
       showcaseCvHeader: 'Curriculum (Anteprima Gratuita)',
-      showcaseModelsCv: 'Modelli di CV',
+      showcaseModelsCv: 'Modelli di Curriculum',
       showcaseModelsCvDesc: '40+ layout A4 ATS, Harvard, Finanza, Prodotto ed Europass',
-      showcaseExamplesCv: 'Esempi di CV',
+      showcaseExamplesCv: 'Esempi di Curriculum',
       showcaseExamplesCvDesc: 'Curriculum completi per ruolo e settore',
       showcaseCoverHeader: 'Lettere di Presentazione',
       showcaseModelsCover: 'Modelli di Lettera',
@@ -3325,13 +3325,13 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       toolAts: 'Radar ATS & Parole Chiave',
       toolAtsDesc: 'Confronta il tuo profilo con i requisiti dell’offerta',
       toolJobs: 'Offerte Compatibili',
-      toolJobsDesc: 'Posizioni dal vivo allineate al tuo CV',
+      toolJobsDesc: 'Posizioni dal vivo allineate al tuo curriculum',
       toolAi: 'Ottimizzatore Impatto (XYZ)',
       toolAiDesc: 'Riscrivi i risultati con metriche misurabili',
       toolInterview: 'Simulatore di Colloquio',
       toolInterviewDesc: 'Domande tecniche e valutazione metodo STAR',
       siteLangLabel: 'Lingua del Sito',
-      siteLangHint: 'Solo interfaccia web (non modifica il tuo CV)',
+      siteLangHint: 'Solo interfaccia web (non modifica il tuo curriculum)',
       currencyLabel: 'Valuta',
       notificationsTitle: 'Notifiche di Sistema',
       markAllRead: 'Segna lette',
@@ -3341,7 +3341,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       notifSystem: 'Sistema',
       notifEmailSent: 'Email Inviata',
       notifEmailQueued: 'Email Registrata',
-      myResumes: 'I Miei CV',
+      myResumes: 'I Miei Curriculum',
       myProfile: 'Profilo & Accesso',
       subscriptionInvoices: 'Abbonamento & Fatture',
       notifPreferences: 'Preferenze & Notifiche',
@@ -3350,14 +3350,14 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       signOut: 'Esci',
       signIn: 'Accedi',
       downloadCoverShort: 'Lettera',
-      downloadWordShort: 'Scarica CV',
+      downloadWordShort: 'Scarica Curriculum',
       downloadCover: 'Scarica Lettera',
-      downloadWord: 'Scarica CV',
+      downloadWord: 'Scarica Curriculum',
       exporting: 'Esportazione...',
       mobileWorkspace: 'Area di Lavoro',
       mobileShowcaseTitle: 'Modelli & Esempi (Gratis)',
       mobileToolsTitle: 'Strumenti & Analisi',
-      mobileMyResumes: 'I Miei CV',
+      mobileMyResumes: 'I Miei Curriculum',
       mobileMyAccount: 'Il Mio Account',
       mobileSignInRegister: 'Accedi / Registrati'
     },
@@ -3380,11 +3380,11 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       metrics: [
         { value: '98.7%', label: 'Lettura pulita dai parser ATS' },
         { value: '40+ Modelli', label: 'ATS, Moderno, Harvard, Tech & UE' },
-        { value: 'Match Dal Vivo', label: 'Offerte filtrate dal tuo profilo CV' },
+        { value: 'Match Dal Vivo', label: 'Offerte filtrate dal tuo profilo curriculum' },
         { value: '5 Lingue', label: 'EN · PT · ES · FR · DE in 1 clic' }
       ],
       deliverables: [
-        { code: 'CV A4', text: '40+ layout ATS ed Executive in scala A4 reale' },
+        { code: 'Curriculum A4', text: '40+ layout ATS ed Executive in scala A4 reale' },
         { code: 'MATCH', text: 'Offerte filtrate per profilo, paese e remoto/ibrido' },
         { code: 'ADATTA', text: 'Allinea parole chiave al ruolo scelto in 1 clic' },
         { code: '5x LINGUE', text: 'Traduzione integrale mantenendo il layout' },
@@ -3393,11 +3393,11 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       archKicker: 'Flusso Completo di Candidatura',
       archTitle: 'Dal curriculum alla candidatura mirata in quattro passaggi',
       archDesc:
-        'Uniamo creazione di CV per filtri ATS, radar offerte basato sul tuo profilo, filtri intelligenti e adattamento automatico per ogni annuncio.',
+        'Uniamo creazione di curriculum per filtri ATS, radar offerte basato sul tuo profilo, filtri intelligenti e adattamento automatico per ogni annuncio.',
       archSteps: [
         {
           num: '01',
-          title: 'Crea o Importa il CV ATS',
+          title: 'Crea o Importa il curriculum ATS',
           desc: 'Scegli tra oltre 40 formati internazionali a colonna singola (Workday, Greenhouse, Taleo) o importa PDF/LinkedIn.'
         },
         {
@@ -3418,10 +3418,10 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       ],
       jobMatch: {
         kicker: 'Ricerca & Filtri Intelligenti per Offerte',
-        title: 'Il tuo CV trova e filtra le posizioni adatte al tuo profilo',
+        title: 'Il tuo curriculum trova e filtra le posizioni adatte al tuo profilo',
         subtitle:
-          'Cambia profilo CV e prova i filtri per modalità e regione per vedere le competenze riconosciute e la compatibilità in tempo reale.',
-        profileLabel: 'Profilo CV attivo:',
+          'Cambia profilo curriculum e prova i filtri per modalità e regione per vedere le competenze riconosciute e la compatibilità in tempo reale.',
+        profileLabel: 'Profilo curriculum attivo:',
         profiles: [
           {
             id: 'coo',
@@ -3445,8 +3445,8 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
         workplaceFilters: { all: 'Tutte le Modalità', remote: 'Remoto', hybrid: 'Ibrido' },
         regionFilters: { all: 'Tutte le Regioni', us_global: 'USA & Global', europe: 'Europa' },
         matchSuffix: 'compatibile',
-        keywordsMatchedLabel: 'Competenze dal CV riconosciute:',
-        tailorCta: 'Adatta CV all’Offerta',
+        keywordsMatchedLabel: 'Competenze dal curriculum riconosciute:',
+        tailorCta: 'Adatta Curriculum all’Offerta',
         browseJobsCta: 'Apri Radar Offerte & Candidati',
         emptyState: 'Nessuna offerta per questi filtri — prova a selezionare Tutte.',
         jobs: [
@@ -3532,7 +3532,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       },
       atsHubKicker: 'Audit & Diagnostica ATS',
       atsHubTitle: 'Audit e Simulatore in Tempo Reale',
-      tabHealth: 'Diagnostica CV',
+      tabHealth: 'Diagnostica Curriculum',
       tabSimulator: 'Simula Offerta ATS',
       simSelectRole: 'Seleziona un ruolo di riferimento:',
       simRoles: {
@@ -3553,10 +3553,10 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       simOptimizedLabel: 'Testo Ottimizzato (Formula Google XYZ):',
       simTestLabel: 'Prova qui la tua descrizione o modifica l’esempio:',
       simResetExample: 'Ripristina esempio',
-      simPlaceholder: 'Incolla un paragrafo del tuo CV attuale per misurare il punteggio ATS...',
+      simPlaceholder: 'Incolla un paragrafo del tuo curriculum attuale per misurare il punteggio ATS...',
       simApplyXyz: 'Applica Formula Google XYZ (Simula 98%)',
-      simApplyToCv: 'Applica al Mio CV',
-      simFixInStudio: 'Correggi il Mio CV in Studio',
+      simApplyToCv: 'Applica al Mio curriculum',
+      simFixInStudio: 'Correggi il Mio curriculum in Studio',
       proofContrastKicker: 'Confronto Diretto',
       proofContrastTitle: 'Da mansione generica a prova per il colloquio',
       proofBeforeBadge: 'Prima · Punteggio 38% ATS',
@@ -3571,7 +3571,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
         {
           role: 'M. Oliveira · Direttore Operativo (Logistica · Lisbona / Madrid)',
           detail:
-            'Ha sostituito un CV di 4 pagine con Harvard ATS in inglese e spagnolo; 4 colloqui finali in 19 giorni.'
+            'Ha sostituito un curriculum di 4 pagine con Harvard ATS in inglese e spagnolo; 4 colloqui finali in 19 giorni.'
         },
         {
           role: 'R. Tavares · Cloud Architect Senior (Fintech · San Paolo / Remoto USA)',
@@ -3581,7 +3581,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
         {
           role: 'C. Ferreira · Finance Manager (Industria · Porto / Zurigo)',
           detail:
-            'Ha generato CV Europass e lettera bilingue direttamente in Word (.docx) senza alterare il layout.'
+            'Ha generato Curriculum Europass e lettera bilingue direttamente in Word (.docx) senza alterare il layout.'
         }
       ],
       templatesKicker: 'Standard Internazionali',
@@ -3608,17 +3608,17 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       freeTierPriceUnit: '/ sempre',
       freeTierDesc: 'Anteprima A4 dei modelli e diagnostica iniziale prima di abbonarsi.',
       freeTierFeatures: [
-        'Galleria completa modelli CV & Lettera',
-        'Analisi in diretta della salute del CV',
+        'Galleria completa modelli Curriculum & Lettera',
+        'Analisi in diretta della salute del curriculum',
         'Consulente per paese e settore'
       ],
       freeTierCta: 'Esplora Gratis',
       proDefaultName: 'Professionale Pro',
       proPopularBadge: 'Più Scelto',
       proFeatures: [
-        'CV, varianti e salvataggio illimitato nel cloud',
+        'Curriculum, varianti e salvataggio illimitato nel cloud',
         'Esportazione 1:1 Word (.docx) e PDF A4 senza filigrana',
-        'Traduzione integrale CV e Lettera in 5 lingue',
+        'Traduzione integrale Curriculum e Lettera in 5 lingue',
         'Radar ATS & Ottimizzatore Impatto (XYZ)'
       ],
       proCtaPrefix: 'Attiva',
@@ -3643,7 +3643,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       roiAgencyPrice: '$150 – $400 / consegna',
       roiAgencyPoints: [
         '• Tempo medio di 5–10 giorni lavorativi per versione',
-        '• Costo extra per adattare il CV a nuovi annunci',
+        '• Costo extra per adattare il curriculum a nuovi annunci',
         '• Traduzione in inglese o altra lingua fatturata a parte (+$80)',
         '• Nessun punteggio ATS in diretta né simulatore colloqui'
       ],
@@ -3669,7 +3669,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
         { feature: 'Anteprima A4 dal vivo di tutti i modelli', free: true, pro: true, exec: true },
         { feature: 'Importazione strutturata LinkedIn, PDF e Word', free: false, pro: true, exec: true },
         { feature: 'Esportazione nativa Word (.docx) e PDF A4 pulito', free: false, pro: true, exec: true },
-        { feature: 'Traduzione completa CV + Lettera (PT, EN, ES, FR, DE)', free: false, pro: true, exec: true },
+        { feature: 'Traduzione completa Curriculum + Lettera (PT, EN, ES, FR, DE)', free: false, pro: true, exec: true },
         { feature: 'Radar ATS Semantico & Ottimizzatore Google XYZ', free: false, pro: true, exec: true },
         { feature: 'Modelli Harvard Executive, C-Level & ONU', free: false, pro: false, exec: true },
         { feature: 'Simulatore di colloquio voce/testo metodo STAR', free: false, pro: false, exec: true }
@@ -3678,7 +3678,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       faqRightNote: 'Pagamenti sicuri tramite Carta & Pix',
       faqs: [
         {
-          q: 'Come creare un curriculum vitae o CV online su ResumeSpec?',
+          q: 'Come creare un curriculum online su ResumeSpec?',
           a: 'Scegli tra oltre 40 modelli A4 (Harvard, Moderno o Europass) o importa il tuo PDF/LinkedIn esistente, controlla il punteggio con Radar ATS ed esporta in Word (.docx) o PDF.'
         },
         {
@@ -3706,13 +3706,13 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       closingTitle: 'Invia la tua prossima candidatura in formato A4 con oltre il 95% di punteggio ATS',
       closingSubtitle:
         'Importa il tuo PDF o LinkedIn attuale, ottimizza i risultati e scarica il pacchetto completo in Word (.docx) e PDF.',
-      closingCtaBuild: 'Crea il Mio CV',
+      closingCtaBuild: 'Crea il Mio curriculum',
       closingCtaExamples: 'Vedi Esempi Reali',
       footerRights: 'Tutti i diritti riservati.'
     },
     health: {
       subtitle: 'Verifica istantanea dei 6 criteri richiesti da Workday, Taleo, Greenhouse e Lever.',
-      myResumeBtn: 'Il Mio CV',
+      myResumeBtn: 'Il Mio Curriculum',
       benchmarkBtn: 'Riferimento 98%',
       globalAtsIndex: 'Indice ATS Globale',
       gradePrefix: 'Livello',
@@ -3727,28 +3727,28 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       optimizedSuffix: 'ottimizzate',
       adjustSuffix: 'da rifinire',
       missingSuffix: 'mancanti',
-      openInEditor: 'Apri nell’Editor CV',
+      openInEditor: 'Apri nell’Editor Curriculum',
       fixInEditor: 'Correggi Sezioni nell’Editor'
     },
     showcase: {
       modes: {
         'models-cv': {
-          tabLabel: 'Modelli di CV',
-          kicker: 'Galleria Modelli CV',
+          tabLabel: 'Modelli di Curriculum',
+          kicker: 'Galleria Modelli Curriculum',
           title: 'Modelli di Curriculum Professionali',
           subtitle: 'Visualizza ogni layout in scala reale prima di registrarti.'
         },
         'examples-cv': {
-          tabLabel: 'Esempi di CV',
+          tabLabel: 'Esempi di Curriculum',
           kicker: 'Esempi Reali per Professione',
           title: 'Esempi di Curriculum Completi',
-          subtitle: 'Prendi spunto da CV reali strutturati con metriche di impatto.'
+          subtitle: 'Prendi spunto da curriculum reali strutturati con metriche di impatto.'
         },
         'models-cover': {
           tabLabel: 'Modelli di Lettera',
           kicker: 'Galleria Lettere di Presentazione',
           title: 'Modelli di Lettera di Presentazione',
-          subtitle: 'Lettere in formato A4 coordinate con il tuo CV.'
+          subtitle: 'Lettere in formato A4 coordinate con il tuo curriculum.'
         },
         'examples-cover': {
           tabLabel: 'Esempi di Lettera',
@@ -3774,8 +3774,8 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       loginTitle: 'Accedi alla Piattaforma',
       registerTitle: 'Crea Account',
       forgotTitle: 'Recupera Password',
-      loginSubtitle: 'Accedi ai tuoi CV salvati, simulazioni e report ATS.',
-      registerSubtitle: 'Registrati per sincronizzare i CV nel cloud.',
+      loginSubtitle: 'Accedi ai tuoi curriculum salvati, simulazioni e report ATS.',
+      registerSubtitle: 'Registrati per sincronizzare i curriculum nel cloud.',
       forgotSubtitle: 'Recupera l’accesso al tuo account in sicurezza.',
       tabLogin: 'Accedi',
       tabRegister: 'Crea Account',
@@ -3806,7 +3806,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       processing: 'Elaborazione...',
       backToLogin: 'Torna al Login',
       registerReassurance: 'Sincronizzazione cloud · Modelli Harvard, ATS & Europass · Senza vincoli.',
-      loginReassurance: 'Sessione crittografata con backup automatico dei tuoi CV.'
+      loginReassurance: 'Sessione crittografata con backup automatico dei tuoi curriculum.'
     },
     gate: {
       yourPlan: 'Il Tuo Piano',
@@ -3852,13 +3852,13 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
     },
     app: {
       previewGuestNotice:
-        'Modalità Anteprima: Visualizzazione A4. Modifica, importazione e download CV / PDF puliti richiedono un piano Pro o Executive VIP.',
+        'Modalità Anteprima: Visualizzazione A4. Modifica, importazione e download Curriculum / PDF puliti richiedono un piano Pro o Executive VIP.',
       previewFreeNotice:
         'Piano Gratuito: Anteprima A4. Modifica ed esportazioni senza filigrana richiedono un abbonamento attivo.',
       createAccountBtn: 'Crea Account',
       activateProBtn: 'Attiva Piano Pro',
       mobileEditorTab: 'Editor & Strumenti',
-      mobileViewA4Cv: 'Vedi CV',
+      mobileViewA4Cv: 'Vedi Curriculum',
       mobileViewA4Cover: 'Vedi Lettera',
       studioTabCv: 'Curriculum',
       studioTabCover: 'Lettera',
@@ -3869,7 +3869,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       bottomHome: 'Home',
       bottomEditor: 'Editor',
       bottomCover: 'Lettera',
-      bottomViewA4: 'Vedi CV'
+      bottomViewA4: 'Vedi Curriculum'
     }
   }
 };

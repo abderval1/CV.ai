@@ -75,7 +75,7 @@ export const ONBOARDING_GOALS: OnboardingGoalPreset[] = [
   {
     id: 'un_ngos',
     templateStyle: 'un_agency_cv',
-    templateName: 'UN Agency CV',
+    templateName: 'UN Agency Resume',
     accentColor: '#0369a1',
     showPhoto: false,
     suggestedLanguage: 'en',
@@ -216,7 +216,7 @@ export const ONBOARDING_GOALS: OnboardingGoalPreset[] = [
   {
     id: 'europe',
     templateStyle: 'european_europass',
-    templateName: 'Europass CV',
+    templateName: 'Europass',
     accentColor: '#1d4ed8',
     showPhoto: true,
     suggestedLanguage: 'keep',

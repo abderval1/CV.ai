@@ -553,7 +553,7 @@ export const STUDIO_TRANSLATIONS: Record<SiteLanguageCode, StudioTexts> = {
       localOnly: 'Local Storage',
       subtitleAuth: 'Your resumes are securely synced in the cloud under your account.',
       subtitleVisitor: 'Sign in or register to permanently sync your resume versions in the cloud.',
-      placeholder: 'Name this version (e.g. Executive COO 2026, Tech Lead CV)...',
+      placeholder: 'Name this version (e.g. Executive COO 2026, Tech Lead Resume)...',
       saveBtn: 'Save Version',
       savingBtn: 'Saving...',
       savedBtn: 'Saved to Cloud!',
@@ -589,11 +589,11 @@ export const STUDIO_TRANSLATIONS: Record<SiteLanguageCode, StudioTexts> = {
   es: {
     gates: {
       raw: {
-        title: 'Creación e Importación Estructurada de CV',
+        title: 'Creación e Importación Estructurada de Currículum',
         subtitleAuth:
           'La creación de nuevos currículums y la importación inteligente (LinkedIn, PDF y Word) son exclusivas de los planes Pro o Ejecutivo VIP.',
         subtitleVisitor:
-          'La creación de CVs y extracción desde LinkedIn o documentos requiere una cuenta activa. Regístrate y activa tu plan.',
+          'La creación de currículums y extracción desde LinkedIn o documentos requiere una cuenta activa. Regístrate y activa tu plan.',
         benefits: [
           'Importación inteligente desde LinkedIn, PDF y Word (.docx)',
           'Estructuración según estándares internacionales de selección',
@@ -602,7 +602,7 @@ export const STUDIO_TRANSLATIONS: Record<SiteLanguageCode, StudioTexts> = {
         ]
       },
       editor: {
-        title: 'Editor Estratégico de CV & Constructor ATS',
+        title: 'Editor Estratégico de Currículum & Constructor ATS',
         subtitleAuth:
           'La edición guiada por secciones y sincronización en la nube son exclusivas de Pro y Ejecutivo VIP. Activa tu plan para editar.',
         subtitleVisitor:
@@ -622,7 +622,7 @@ export const STUDIO_TRANSLATIONS: Record<SiteLanguageCode, StudioTexts> = {
           'Cálculo de puntuación ATS y densidad de palabras clave',
           'Mapeo de competencias críticas de la oferta',
           'Sugerencias de términos ejecutivos ausentes',
-          'Sincronización con todos tus CVs guardados'
+          'Sincronización con todos tus currículums guardados'
         ]
       },
       atsPro: {
@@ -697,8 +697,8 @@ export const STUDIO_TRANSLATIONS: Record<SiteLanguageCode, StudioTexts> = {
       }
     },
     docToolbar: {
-      cvContentLangTooltip: 'Traducir el contenido completo del CV y carta de presentación',
-      coverContentLangTooltip: 'Traducir contenido de la carta y CV',
+      cvContentLangTooltip: 'Traducir el contenido completo del currículum y carta de presentación',
+      coverContentLangTooltip: 'Traducir contenido de la carta y currículum',
       copy: 'Copiar',
       copied: '¡Copiado!',
       zoomOut: 'Alejar',
@@ -781,7 +781,7 @@ export const STUDIO_TRANSLATIONS: Record<SiteLanguageCode, StudioTexts> = {
       localOnly: 'Almacenamiento Local',
       subtitleAuth: 'Tus currículums se sincronizan de forma segura en la nube.',
       subtitleVisitor: 'Inicia sesión para guardar múltiples versiones en la nube.',
-      placeholder: 'Nombra esta versión (ej: CV Director Operaciones 2026)...',
+      placeholder: 'Nombra esta versión (ej: Currículum Director Operaciones 2026)...',
       saveBtn: 'Guardar Versión',
       savingBtn: 'Guardando...',
       savedBtn: '¡Guardado!',
@@ -790,7 +790,7 @@ export const STUDIO_TRANSLATIONS: Record<SiteLanguageCode, StudioTexts> = {
       loadDefaultBtn: 'Cargar Ejemplo Base'
     },
     advisor: {
-      title: 'Guía Estratégica de Plantillas de CV',
+      title: 'Guía Estratégica de Plantillas de Currículum',
       badge: 'Internacional & ATS',
       subtitle: 'Descubre cuándo usar cada formato según el país y las reglas de fotografía.',
       goldRulePrefix: 'Regla de Oro de la Foto:',
@@ -1264,9 +1264,9 @@ export const STUDIO_TRANSLATIONS: Record<SiteLanguageCode, StudioTexts> = {
   it: {
     gates: {
       raw: {
-        title: 'Creazione & Importazione Strutturata CV',
+        title: 'Creazione & Importazione Strutturata Curriculum',
         subtitleAuth:
-          'La creazione di nuovi CV e l’importazione da LinkedIn, PDF e Word sono riservate agli abbonati Pro ed Executive VIP.',
+          'La creazione di nuovi curriculum e l’importazione da LinkedIn, PDF e Word sono riservate agli abbonati Pro ed Executive VIP.',
         subtitleVisitor:
           'Crea un account e attiva un piano per importare dati da LinkedIn, PDF o Word.',
         benefits: [
@@ -1277,11 +1277,11 @@ export const STUDIO_TRANSLATIONS: Record<SiteLanguageCode, StudioTexts> = {
         ]
       },
       editor: {
-        title: 'Editor Strategico CV & Costruttore ATS',
+        title: 'Editor Strategico Curriculum & Costruttore ATS',
         subtitleAuth:
           'La modifica guidata di tutte le sezioni e il cloud sync richiedono un abbonamento Pro o Executive VIP.',
         subtitleVisitor:
-          'Registrati e attiva Pro o Executive VIP per modificare il CV, applicare la formula Google XYZ ed esportare senza filigrana.',
+          'Registrati e attiva Pro o Executive VIP per modificare il curriculum, applicare la formula Google XYZ ed esportare senza filigrana.',
         benefits: [
           'Modifica guidata passo passo di ogni sezione',
           'Verbi d’azione calibrati per i filtri ATS',
@@ -1297,12 +1297,12 @@ export const STUDIO_TRANSLATIONS: Record<SiteLanguageCode, StudioTexts> = {
           'Calcolo punteggio ATS e densità parole chiave',
           'Analisi delle competenze richieste dall’annuncio',
           'Suggerimenti di termini executive mancanti',
-          'Sincronizzato con i tuoi CV salvati'
+          'Sincronizzato con i tuoi curriculum salvati'
         ]
       },
       atsPro: {
         title: 'Radar ATS Avanzato & Analisi Semantica',
-        subtitle: 'Confronta il tuo CV direttamente con l’offerta di lavoro grazie all’IA.',
+        subtitle: 'Confronta il tuo curriculum direttamente con l’offerta di lavoro grazie all’IA.',
         benefits: [
           'Percentuale di affinità e parole chiave critiche',
           'Individuazione automatica dei requisiti',
@@ -1341,7 +1341,7 @@ export const STUDIO_TRANSLATIONS: Record<SiteLanguageCode, StudioTexts> = {
         title: 'Simulatore Colloquio STAR IA & Voce',
         subtitle: 'La sala di simulazione interattiva è riservata agli abbonati Executive VIP.',
         benefits: [
-          'Domande generate su misura dal tuo CV e annuncio',
+          'Domande generate su misura dal tuo curriculum e annuncio',
           'Riconoscimento vocale in tempo reale',
           'Punteggio STAR 0–100 con risposta ideale',
           'Allenamento illimitato'
@@ -1352,7 +1352,7 @@ export const STUDIO_TRANSLATIONS: Record<SiteLanguageCode, StudioTexts> = {
         subtitle: 'Crea lettere persuasive su misura per l’azienda e il ruolo desiderato.',
         benefits: [
           'Struttura formale per comitati di selezione',
-          'Collegata ai risultati chiave del tuo CV',
+          'Collegata ai risultati chiave del tuo curriculum',
           'Esportazione diretta in Word (.docx)'
         ]
       },
@@ -1367,8 +1367,8 @@ export const STUDIO_TRANSLATIONS: Record<SiteLanguageCode, StudioTexts> = {
       }
     },
     docToolbar: {
-      cvContentLangTooltip: 'Traduci tutto il contenuto del CV e della lettera',
-      coverContentLangTooltip: 'Traduci il contenuto della lettera e del CV',
+      cvContentLangTooltip: 'Traduci tutto il contenuto del curriculum e della lettera',
+      coverContentLangTooltip: 'Traduci il contenuto della lettera e del curriculum',
       copy: 'Copia',
       copied: 'Copiato!',
       zoomOut: 'Riduci Zoom',
@@ -1383,7 +1383,7 @@ export const STUDIO_TRANSLATIONS: Record<SiteLanguageCode, StudioTexts> = {
       jsonBackup: 'Backup JSON',
       otherLangs: 'Altre Lingue',
       advisor: 'Modelli',
-      wordBtn: 'Scarica CV',
+      wordBtn: 'Scarica Curriculum',
       coverBtn: 'Scarica Lettera',
       settingsBtn: 'Opzioni',
       pdfBtn: 'PDF',
@@ -1446,21 +1446,21 @@ export const STUDIO_TRANSLATIONS: Record<SiteLanguageCode, StudioTexts> = {
       }
     },
     myResumes: {
-      title: 'I Miei CV Salvati',
+      title: 'I Miei Curriculum Salvati',
       cloudActive: 'Cloud Attivo',
       localOnly: 'Archivio Locale',
-      subtitleAuth: 'I tuoi CV sono salvati in sicurezza nel cloud sul tuo account.',
-      subtitleVisitor: 'Accedi o registrati per salvare i tuoi CV nel cloud.',
-      placeholder: 'Dai un nome alla versione (es: CV Operations Director 2026)...',
+      subtitleAuth: 'I tuoi curriculum sono salvati in sicurezza nel cloud sul tuo account.',
+      subtitleVisitor: 'Accedi o registrati per salvare i tuoi curriculum nel cloud.',
+      placeholder: 'Dai un nome alla versione (es: Curriculum Operations Director 2026)...',
       saveBtn: 'Salva Versione',
       savingBtn: 'Salvataggio...',
       savedBtn: 'Salvato!',
-      savedCountLabel: 'CV Salvati',
+      savedCountLabel: 'Curriculum Salvati',
       newBlankBtn: '+ Inizia da Zero',
       loadDefaultBtn: 'Carica Esempio Base'
     },
     advisor: {
-      title: 'Guida Strategica ai Modelli di CV',
+      title: 'Guida Strategica ai Modelli di Curriculum',
       badge: 'Internazionale & ATS',
       subtitle: 'Scopri quando usare ogni formato in base a paese, settore e foto.',
       goldRulePrefix: 'Regola d’Oro della Foto:',

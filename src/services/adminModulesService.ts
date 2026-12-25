@@ -1363,7 +1363,7 @@ export const DEFAULT_PLATFORM_SETTINGS: PlatformSettingsConfig = {
   pixBeneficiaryName: 'CURRICULO ESTRATEGICO',
   pixCity: 'SAO PAULO',
   pixStaticQrImage: '',
-  pixActivationHours: 'Ativação em até 30 minutos durante o horário comercial (Seg–Sex 08h–20h, Sáb 09h–14h)',
+  pixActivationHours: 'Ativação em até 30 minutos no horário comercial (Segunda a Sexta, 08h–20h). Suporte fechado aos fins de semana.',
   pixSupportWhatsApp: '',
   ibanNumber: '0040.0000.5481.7076.1016.6',
   ibanBeneficiaryName: 'Agostinho do Rosario',
@@ -1376,6 +1376,10 @@ export const DEFAULT_PLATFORM_SETTINGS: PlatformSettingsConfig = {
 
 function mergePlatformSettings(raw: Partial<PlatformSettingsConfig> | null | undefined): PlatformSettingsConfig {
   const cleanPixKey = raw?.pixKey !== undefined ? String(raw.pixKey).trim() : '';
+  const rawHours = raw?.pixActivationHours !== undefined ? String(raw.pixActivationHours).trim() : '';
+  const normalizedHours = rawHours
+    ? rawHours.replace(', Sáb 09h–14h', '').replace('(Seg–Sex 08h–20h)', '(Segunda a Sexta, 08h–20h)')
+    : '';
   return {
     ...DEFAULT_PLATFORM_SETTINGS,
     ...(raw || {}),
@@ -1388,10 +1392,7 @@ function mergePlatformSettings(raw: Partial<PlatformSettingsConfig> | null | und
     pixCity: raw?.pixCity || DEFAULT_PLATFORM_SETTINGS.pixCity,
     pixStaticQrImage:
       raw?.pixStaticQrImage !== undefined ? raw.pixStaticQrImage : DEFAULT_PLATFORM_SETTINGS.pixStaticQrImage,
-    pixActivationHours:
-      raw?.pixActivationHours !== undefined && String(raw.pixActivationHours).trim()
-        ? raw.pixActivationHours
-        : DEFAULT_PLATFORM_SETTINGS.pixActivationHours,
+    pixActivationHours: normalizedHours || DEFAULT_PLATFORM_SETTINGS.pixActivationHours,
     pixSupportWhatsApp:
       raw?.pixSupportWhatsApp !== undefined ? raw.pixSupportWhatsApp : DEFAULT_PLATFORM_SETTINGS.pixSupportWhatsApp,
     ibanNumber:

@@ -32,7 +32,7 @@ export const SEO_ROUTE_CONFIGS: SeoRouteConfig[] = [
   { tab: 'profile', path: '/conta', priority: '0.2', changefreq: 'monthly', indexable: false }
 ];
 
-const OG_LOCALE_MAP: Record<SiteLanguageCode, string> = {
+export const OG_LOCALE_MAP: Record<SiteLanguageCode, string> = {
   pt: 'pt_PT',
   en: 'en_US',
   es: 'es_ES',
@@ -41,9 +41,9 @@ const OG_LOCALE_MAP: Record<SiteLanguageCode, string> = {
   it: 'it_IT'
 };
 
-const ALL_SITE_LANGS: SiteLanguageCode[] = ['pt', 'en', 'es', 'fr', 'de', 'it'];
+export const ALL_SITE_LANGS: SiteLanguageCode[] = ['pt', 'en', 'es', 'fr', 'de', 'it'];
 
-const SEO_LOCALIZED_DATA: Record<
+export const SEO_LOCALIZED_DATA: Record<
   SiteLanguageCode,
   {
     brand: string;
@@ -180,19 +180,19 @@ const SEO_LOCALIZED_DATA: Record<
     ],
     routes: {
       home: {
-        title: 'ResumeSpec — Create Resume Online, CV Builder & ATS Match',
+        title: 'ResumeSpec — Create Resume Online, Resume Builder & ATS Match',
         description:
-          'Create a resume or CV tailored to any job in 1 click. Check your ATS match score, pick 40+ Word (.docx) & PDF templates, and match live jobs.',
+          'Create a resume tailored to any job in 1 click. Check your ATS match score, pick 40+ Word (.docx) & PDF templates, and match live jobs.',
         keywords:
-          'create resume, create cv, resume builder, online resume maker, ats resume checker, tailored resume, executive cv template, harvard resume template, europass docx',
+          'create resume, resume builder, online resume maker, ats resume checker, tailored resume, executive resume template, harvard resume template, europass docx',
         breadcrumb: 'Home'
       },
       'models-cv': {
-        title: 'ATS Resume Templates & Harvard CV Builder — ResumeSpec',
+        title: 'ATS Resume Templates & Harvard Resume Builder — ResumeSpec',
         description:
           'Browse 40+ ATS-verified executive A4 resume templates built for Workday, Greenhouse, and Taleo. Harvard, Modern, and Europass layouts in Word & PDF.',
         keywords:
-          'resume templates, ats resume templates, harvard cv template, europass resume template, executive resume layout, create cv template',
+          'resume templates, ats resume templates, harvard resume template, europass resume template, executive resume layout, create resume template',
         breadcrumb: 'Resume Templates'
       },
       'examples-cv': {
@@ -200,7 +200,7 @@ const SEO_LOCALIZED_DATA: Record<
         description:
           'Inspect real-world executive resume examples across Tech, C-Suite, Finance, Healthcare, and Academia formatted with quantifiable Google XYZ metrics.',
         keywords:
-          'executive resume examples, c-level cv sample, tech director resume example, finance cv sample',
+          'executive resume examples, c-level resume sample, tech director resume example, finance resume sample',
         breadcrumb: 'Resume Examples'
       },
       'models-cover': {
@@ -220,11 +220,11 @@ const SEO_LOCALIZED_DATA: Record<
         breadcrumb: 'Cover Letter Examples'
       },
       editor: {
-        title: 'Create Resume & Live A4 CV Builder Online — ResumeSpec',
+        title: 'Create Resume & Live A4 Resume Builder Online — ResumeSpec',
         description:
           'Create and edit your A4 resume with live page preview, typography spacing controls, 5-language AI translation, and instant Word (.docx) and PDF export.',
         keywords:
-          'create resume online, online resume editor, live a4 cv builder, export resume to word docx',
+          'create resume online, online resume editor, live a4 resume builder, export resume to word docx',
         breadcrumb: 'Resume Editor'
       },
       raw: {
@@ -232,7 +232,7 @@ const SEO_LOCALIZED_DATA: Record<
         description:
           'Convert LinkedIn profiles, legacy PDFs, or raw career notes into a structured, ATS-compliant executive resume in seconds.',
         keywords:
-          'linkedin to resume converter, pdf to editable cv, ai resume parser',
+          'linkedin to resume converter, pdf to editable resume, ai resume parser',
         breadcrumb: 'Import Resume'
       },
       ats: {
@@ -270,7 +270,7 @@ const SEO_LOCALIZED_DATA: Record<
       interview: {
         title: 'AI STAR Interview Simulator — ResumeSpec',
         description:
-          'Practice behavioral and leadership interview questions tailored to your CV with structured STAR method feedback.',
+          'Practice behavioral and leadership interview questions tailored to your resume with structured STAR method feedback.',
         keywords:
           'ai interview simulator, star method practice, executive interview prep',
         breadcrumb: 'Interview Simulator'
@@ -288,7 +288,7 @@ const SEO_LOCALIZED_DATA: Record<
     brand: 'ResumeSpec',
     appCategory: 'BusinessApplication',
     featureList: [
-      'Plantillas de CV A4 Ejecutivas, Harvard y Europass compatibles con ATS',
+      'Plantillas de Currículum A4 Ejecutivas, Harvard y Europass compatibles con ATS',
       'Radar ATS en tiempo real frente a Workday, Greenhouse y Taleo',
       'Optimización IA con fórmula Google XYZ y traducción en 5 idiomas',
       'Exportación nativa editable a Word (.docx) y PDF de alta resolución',
@@ -296,28 +296,28 @@ const SEO_LOCALIZED_DATA: Record<
     ],
     routes: {
       home: {
-        title: 'ResumeSpec — Crear Currículum y CV Online con ATS',
+        title: 'ResumeSpec — Crear Currículum Online con ATS',
         description:
-          'Crea tu currículum o CV adaptado a cada oferta en 1 clic. Verifica tu puntuación ATS, elige entre 40+ plantillas y descarga en Word (.docx) y PDF.',
+          'Crea tu currículum adaptado a cada oferta en 1 clic. Verifica tu puntuación ATS, elige entre 40+ plantillas y descarga en Word (.docx) y PDF.',
         keywords:
-          'crear curriculum, hacer cv online, creador de curriculum, curriculum ats, plantilla harvard cv, europass word docx, radar ats',
+          'crear curriculum, hacer curriculum online, creador de curriculum, curriculum ats, plantilla harvard curriculum, europass word docx, radar ats',
         breadcrumb: 'Inicio'
       },
       'models-cv': {
         title: 'Plantillas de Currículum ATS & Harvard — ResumeSpec',
         description:
-          'Explora plantillas de CV A4 aprobadas en filtros ATS Workday y Taleo. Formatos Harvard, Moderno y Europass listos para Word (.docx) y PDF.',
+          'Explora plantillas de currículum A4 aprobadas en filtros ATS Workday y Taleo. Formatos Harvard, Moderno y Europass listos para Word (.docx) y PDF.',
         keywords:
-          'plantillas curriculum ats, modelo harvard cv, plantilla europass word, curriculum ejecutivo a4',
-        breadcrumb: 'Plantillas de CV'
+          'plantillas curriculum ats, modelo harvard curriculum, plantilla europass word, curriculum ejecutivo a4',
+        breadcrumb: 'Plantillas de Currículum'
       },
       'examples-cv': {
         title: 'Ejemplos de Currículum Ejecutivo — ResumeSpec',
         description:
           'Consulta ejemplos reales de currículums para Tecnología, Dirección, Finanzas y Salud estructurados con métricas cuantificables Google XYZ.',
         keywords:
-          'ejemplos curriculum vitae, ejemplo cv director, ejemplo cv tecnologia, curriculum con metricas',
-        breadcrumb: 'Ejemplos de CV'
+          'ejemplos curriculum vitae, ejemplo curriculum director, ejemplo curriculum tecnologia, curriculum con metricas',
+        breadcrumb: 'Ejemplos de Currículum'
       },
       'models-cover': {
         title: 'Plantillas de Carta de Presentación — ResumeSpec',
@@ -336,19 +336,19 @@ const SEO_LOCALIZED_DATA: Record<
         breadcrumb: 'Ejemplos de Carta'
       },
       editor: {
-        title: 'Editor de CV A4 en Tiempo Real — ResumeSpec',
+        title: 'Editor de Currículum A4 en Tiempo Real — ResumeSpec',
         description:
           'Edita tu currículum A4 con vista previa instantánea, control de espaciado, traducción en 5 idiomas y descarga nativa en Word (.docx) y PDF.',
         keywords:
-          'editor curriculum online, hacer cv a4, exportar curriculum word docx',
-        breadcrumb: 'Editor de CV'
+          'editor curriculum online, hacer curriculum a4, exportar curriculum word docx',
+        breadcrumb: 'Editor de Currículum'
       },
       raw: {
-        title: 'Importar LinkedIn o PDF a CV — ResumeSpec',
+        title: 'Importar LinkedIn o PDF a Currículum — ResumeSpec',
         description:
           'Convierte tu perfil de LinkedIn, PDF antiguo o texto libre en un currículum ejecutivo estructurado y compatible con ATS.',
         keywords:
-          'importar linkedin a curriculum, convertir pdf en cv editable, generador cv ia',
+          'importar linkedin a curriculum, convertir pdf en curriculum editable, generador curriculum ia',
         breadcrumb: 'Importar Datos'
       },
       ats: {
@@ -356,11 +356,11 @@ const SEO_LOCALIZED_DATA: Record<
         description:
           'Analiza tu currículum frente a cualquier oferta laboral, detecta palabras clave faltantes y supera filtros ATS como Workday y Taleo.',
         keywords:
-          'radar ats, comprobar curriculum ats, compatibilidad puesto cv',
+          'radar ats, comprobar curriculum ats, compatibilidad puesto curriculum',
         breadcrumb: 'Radar ATS'
       },
       jobs: {
-        title: 'Ofertas Compatibles con tu CV — ResumeSpec',
+        title: 'Ofertas Compatibles con tu currículum — ResumeSpec',
         description:
           'Encuentra vacantes remotas e internacionales alineadas con las competencias de tu currículum y postula con mayor precisión.',
         keywords:
@@ -368,11 +368,11 @@ const SEO_LOCALIZED_DATA: Record<
         breadcrumb: 'Vacantes'
       },
       ai: {
-        title: 'Optimizador IA Google XYZ para CV — ResumeSpec',
+        title: 'Optimizador IA Google XYZ para Currículum — ResumeSpec',
         description:
           'Reescribe responsabilidades en logros medibles usando verbos de acción ejecutivos y la fórmula Google XYZ con inteligencia artificial.',
         keywords:
-          'optimizador curriculum ia, formula google xyz cv, mejorar logros curriculum',
+          'optimizador curriculum ia, formula google xyz curriculum, mejorar logros curriculum',
         breadcrumb: 'Optimizador IA'
       },
       cover: {
@@ -532,7 +532,7 @@ const SEO_LOCALIZED_DATA: Record<
         description:
           'Erstellen Sie Ihren Lebenslauf passend zu jeder Stelle mit 1 Klick. Prüfen Sie Ihren ATS-Score und exportieren Sie als Word (.docx) und PDF.',
         keywords:
-          'lebenslauf erstellen, cv generator online, ats lebenslauf check, harvard lebenslauf, europass word docx',
+          'lebenslauf erstellen, lebenslauf generator online, ats lebenslauf check, harvard lebenslauf, europass word docx',
         breadcrumb: 'Startseite'
       },
       'models-cv': {
@@ -572,7 +572,7 @@ const SEO_LOCALIZED_DATA: Record<
         description:
           'Bearbeiten Sie Ihren A4-Lebenslauf mit Live-Vorschau, Abstandsregelung, 5-Sprachen-Übersetzung und direktem Word- (.docx) und PDF-Export.',
         keywords:
-          'lebenslauf editor online, a4 cv erstellen, lebenslauf als word docx exportieren',
+          'lebenslauf editor online, a4 lebenslauf erstellen, lebenslauf als word docx exportieren',
         breadcrumb: 'Lebenslauf-Editor'
       },
       raw: {
@@ -636,7 +636,7 @@ const SEO_LOCALIZED_DATA: Record<
     brand: 'ResumeSpec',
     appCategory: 'BusinessApplication',
     featureList: [
-      'Modelli di CV A4 Executive, Harvard ed Europass compatibili con ATS',
+      'Modelli di Curriculum A4 Executive, Harvard ed Europass compatibili con ATS',
       'Radar ATS in tempo reale per Workday, Greenhouse e Taleo',
       'Ottimizzazione IA Google XYZ e traduzione completa in 5 lingue',
       'Esportazione nativa modificabile in Word (.docx) e PDF alta risoluzione',
@@ -646,26 +646,26 @@ const SEO_LOCALIZED_DATA: Record<
       home: {
         title: 'ResumeSpec — Crea Curriculum Vitae Online & ATS',
         description:
-          'Crea un curriculum vitae o CV su misura per ogni annuncio in 1 clic. Verifica il punteggio ATS ed esporta in Word (.docx) e PDF.',
+          'Crea un curriculum vitae su misura per ogni annuncio in 1 clic. Verifica il punteggio ATS ed esporta in Word (.docx) e PDF.',
         keywords:
-          'crea curriculum, creare cv online, generatore curriculum ats, modello cv harvard, europass word docx',
+          'crea curriculum, creare curriculum online, generatore curriculum ats, modello curriculum harvard, europass word docx',
         breadcrumb: 'Home'
       },
       'models-cv': {
-        title: 'Modelli CV ATS & Harvard A4 — ResumeSpec',
+        title: 'Modelli Curriculum ATS & Harvard A4 — ResumeSpec',
         description:
-          'Esplora modelli di CV A4 ottimizzati per Workday, Greenhouse e Taleo. Layout Harvard, Moderno ed Europass pronti in Word e PDF.',
+          'Esplora modelli di curriculum A4 ottimizzati per Workday, Greenhouse e Taleo. Layout Harvard, Moderno ed Europass pronti in Word e PDF.',
         keywords:
-          'modelli cv ats, modello cv harvard, modello europass word, curriculum executive a4',
-        breadcrumb: 'Modelli CV'
+          'modelli curriculum ats, modello curriculum harvard, modello europass word, curriculum executive a4',
+        breadcrumb: 'Modelli Curriculum'
       },
       'examples-cv': {
-        title: 'Esempi di CV Executive per Settore — ResumeSpec',
+        title: 'Esempi di Curriculum Executive per Settore — ResumeSpec',
         description:
-          'Scopri esempi reali di CV per Tech, Direzione, Finanza e Sanità strutturati con metriche quantificabili Google XYZ.',
+          'Scopri esempi reali di curriculum per Tech, Direzione, Finanza e Sanità strutturati con metriche quantificabili Google XYZ.',
         keywords:
-          'esempi curriculum vitae, esempio cv dirigente, esempio cv it, curriculum con metriche',
-        breadcrumb: 'Esempi CV'
+          'esempi curriculum vitae, esempio curriculum dirigente, esempio curriculum it, curriculum con metriche',
+        breadcrumb: 'Esempi Curriculum'
       },
       'models-cover': {
         title: 'Modelli Lettera di Presentazione A4 — ResumeSpec',
@@ -684,43 +684,43 @@ const SEO_LOCALIZED_DATA: Record<
         breadcrumb: 'Esempi Lettera'
       },
       editor: {
-        title: 'Editor CV A4 in Tempo Reale — ResumeSpec',
+        title: 'Editor Curriculum A4 in Tempo Reale — ResumeSpec',
         description:
-          'Modifica il tuo CV A4 con anteprima dal vivo, controllo spaziature, traduzione in 5 lingue ed export immediato in Word (.docx) e PDF.',
+          'Modifica il tuo curriculum A4 con anteprima dal vivo, controllo spaziature, traduzione in 5 lingue ed export immediato in Word (.docx) e PDF.',
         keywords:
-          'editor cv online, creare curriculum a4, esportare cv word docx',
-        breadcrumb: 'Editor CV'
+          'editor curriculum online, creare curriculum a4, esportare curriculum word docx',
+        breadcrumb: 'Editor Curriculum'
       },
       raw: {
-        title: 'Importa LinkedIn o PDF in CV — ResumeSpec',
+        title: 'Importa LinkedIn o PDF in Curriculum — ResumeSpec',
         description:
           'Trasforma il profilo LinkedIn, vecchi PDF o testo libero in un curriculum executive strutturato e compatibile con i sistemi ATS.',
         keywords:
-          'importare linkedin in cv, convertire pdf in curriculum modificabile, generatore cv ia',
+          'importare linkedin in curriculum, convertire pdf in curriculum modificabile, generatore curriculum ia',
         breadcrumb: 'Importa Dati'
       },
       ats: {
         title: 'Radar ATS & Compatibilità Offerta — ResumeSpec',
         description:
-          'Analizza il tuo CV rispetto all’annuncio di lavoro, individua le parole chiave mancanti e migliora il punteggio ATS su Workday e Taleo.',
+          'Analizza il tuo curriculum rispetto all’annuncio di lavoro, individua le parole chiave mancanti e migliora il punteggio ATS su Workday e Taleo.',
         keywords:
-          'radar ats, verifica cv ats, compatibilita lavoro cv, analizzatore ats',
+          'radar ats, verifica curriculum ats, compatibilita lavoro curriculum, analizzatore ats',
         breadcrumb: 'Radar ATS'
       },
       jobs: {
-        title: 'Offerte Compatibili con il tuo CV — ResumeSpec',
+        title: 'Offerte Compatibili con il tuo curriculum — ResumeSpec',
         description:
-          'Scopri posizioni remote e internazionali in linea con le competenze del tuo CV e adatta la candidatura in un clic.',
+          'Scopri posizioni remote e internazionali in linea con le competenze del tuo curriculum e adatta la candidatura in un clic.',
         keywords:
-          'offerte lavoro compatibili cv, lavoro remoto internazionale, matching lavoro ia',
+          'offerte lavoro compatibili curriculum, lavoro remoto internazionale, matching lavoro ia',
         breadcrumb: 'Offerte di Lavoro'
       },
       ai: {
-        title: 'Ottimizzatore IA Google XYZ per CV — ResumeSpec',
+        title: 'Ottimizzatore IA Google XYZ per Curriculum — ResumeSpec',
         description:
           'Trasforma le mansioni in risultati misurabili usando verbi d’azione executive e la formula Google XYZ con intelligenza artificiale.',
         keywords:
-          'ottimizzatore cv ia, formula google xyz curriculum, migliorare risultati cv',
+          'ottimizzatore curriculum ia, formula google xyz curriculum, migliorare risultati curriculum',
         breadcrumb: 'Ottimizzatore IA'
       },
       cover: {
@@ -734,7 +734,7 @@ const SEO_LOCALIZED_DATA: Record<
       interview: {
         title: 'Simulatore Colloquio STAR con IA — ResumeSpec',
         description:
-          'Esercitati su domande comportamentali ed executive basate sul tuo CV con feedback strutturato secondo il metodo STAR.',
+          'Esercitati su domande comportamentali ed executive basate sul tuo curriculum con feedback strutturato secondo il metodo STAR.',
         keywords:
           'simulatore colloquio ia, metodo star colloquio, preparazione colloquio executive',
         breadcrumb: 'Simulatore Colloquio'
@@ -742,7 +742,7 @@ const SEO_LOCALIZED_DATA: Record<
       profile: {
         title: 'Il Mio Account & Preferenze — ResumeSpec',
         description:
-          'Gestisci i tuoi CV salvati, l’abbonamento e le preferenze di notifica nel tuo account ResumeSpec.',
+          'Gestisci i tuoi curriculum salvati, l’abbonamento e le preferenze di notifica nel tuo account ResumeSpec.',
         keywords: 'mio account, curriculum salvati',
         breadcrumb: 'Il Mio Account'
       }
@@ -758,7 +758,7 @@ export function getPathnameForTab(tab: AppTab): string {
   return getRouteConfigForTab(tab).path;
 }
 
-const SEO_PATH_ALIASES: Record<string, AppTab> = {
+export const SEO_PATH_ALIASES: Record<string, AppTab> = {
   '/create-resume': 'editor',
   '/resume-builder': 'editor',
   '/create-cv': 'editor',
@@ -826,8 +826,11 @@ export function applyPageSeo({ tab, language, faqs, brandName }: ApplyPageSeoPar
   const resolvedOrigin =
     origin && origin.startsWith('http') ? origin : 'https://www.resumespec.com';
   const canonicalPath = routeConfig.path;
-  const canonicalUrl = `${resolvedOrigin}${canonicalPath}`;
-  const ogImageUrl = `${resolvedOrigin}/og-preview.jpg`;
+  const canonicalUrl =
+    language === 'en'
+      ? `${resolvedOrigin}${canonicalPath}`
+      : `${resolvedOrigin}${canonicalPath}?lang=${language}`;
+  const ogImageUrl = `${resolvedOrigin}/og-gold-cv.jpg`;
   const robotsDirective = routeConfig.indexable
     ? 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'
     : 'noindex, nofollow';
@@ -850,8 +853,8 @@ export function applyPageSeo({ tab, language, faqs, brandName }: ApplyPageSeoPar
   upsertMetaTag('property', 'og:image', ogImageUrl);
   upsertMetaTag('property', 'og:image:secure_url', ogImageUrl);
   upsertMetaTag('property', 'og:image:type', 'image/jpeg');
-  upsertMetaTag('property', 'og:image:width', '1376');
-  upsertMetaTag('property', 'og:image:height', '768');
+  upsertMetaTag('property', 'og:image:width', '1200');
+  upsertMetaTag('property', 'og:image:height', '630');
   upsertMetaTag('property', 'og:image:alt', routeMeta.title);
 
   // Twitter / X
@@ -880,8 +883,8 @@ export function applyPageSeo({ tab, language, faqs, brandName }: ApplyPageSeoPar
       logo: {
         '@type': 'ImageObject',
         url: ogImageUrl,
-        width: 1376,
-        height: 768
+        width: 1200,
+        height: 630
       }
     },
     {
@@ -971,4 +974,108 @@ export function applyPageSeo({ tab, language, faqs, brandName }: ApplyPageSeoPar
     '@context': 'https://schema.org',
     '@graph': graph
   });
+}
+
+function escapeHtmlAttrValue(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+export interface RenderRouteSeoHtmlOptions {
+  rawHtml: string;
+  pathname: string;
+  language?: string | null;
+  origin?: string;
+  canonicalPathOverride?: string;
+}
+
+export function renderRouteSeoHtml({
+  rawHtml,
+  pathname,
+  language,
+  origin = 'https://www.resumespec.com',
+  canonicalPathOverride
+}: RenderRouteSeoHtmlOptions): string {
+  const rawLang = String(language || '').toLowerCase();
+  const lang: SiteLanguageCode = ALL_SITE_LANGS.includes(rawLang as SiteLanguageCode)
+    ? (rawLang as SiteLanguageCode)
+    : 'en';
+  const normalizedPath = pathname === '/' ? '/' : pathname.replace(/\/+$/, '').toLowerCase();
+  const tab = getTabFromPathname(normalizedPath);
+  const routeConfig = getRouteConfigForTab(tab);
+  const langData = SEO_LOCALIZED_DATA[lang] || SEO_LOCALIZED_DATA.en;
+  const routeMeta = langData.routes[tab] || langData.routes.home;
+
+  const resolvedOrigin =
+    origin && origin.startsWith('http') ? origin.replace(/\/+$/, '') : 'https://www.resumespec.com';
+  const targetPath = canonicalPathOverride || routeConfig.path;
+  const canonicalUrl =
+    lang === 'en' ? `${resolvedOrigin}${targetPath}` : `${resolvedOrigin}${targetPath}?lang=${lang}`;
+  const ogLocale = OG_LOCALE_MAP[lang] || 'en_US';
+  const robotsDirective = routeConfig.indexable
+    ? 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'
+    : 'noindex, nofollow';
+
+  const escapedTitle = escapeHtmlAttrValue(routeMeta.title);
+  const escapedDesc = escapeHtmlAttrValue(routeMeta.description);
+  const escapedKeywords = escapeHtmlAttrValue(routeMeta.keywords);
+  const escapedUrl = escapeHtmlAttrValue(canonicalUrl);
+  const escapedRobots = escapeHtmlAttrValue(robotsDirective);
+
+  const hreflangLines = [
+    ...ALL_SITE_LANGS.map((code) => {
+      const href =
+        code === 'en' ? `${resolvedOrigin}${targetPath}` : `${resolvedOrigin}${targetPath}?lang=${code}`;
+      return `    <link rel="alternate" hreflang="${code}" href="${escapeHtmlAttrValue(href)}" />`;
+    }),
+    `    <link rel="alternate" hreflang="x-default" href="${escapeHtmlAttrValue(`${resolvedOrigin}${targetPath}`)}" />`
+  ].join('\n');
+
+  let html = rawHtml
+    .replace(/<html lang="[^"]*">/i, `<html lang="${lang}">`)
+    .replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapedTitle}</title>`)
+    .replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i, `<meta name="description" content="${escapedDesc}" />`)
+    .replace(/<meta\s+name="keywords"\s+content="[^"]*"\s*\/?>/i, `<meta name="keywords" content="${escapedKeywords}" />`)
+    .replace(/<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/i, `<meta name="robots" content="${escapedRobots}" />`)
+    .replace(/<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:title" content="${escapedTitle}" />`)
+    .replace(/<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:description" content="${escapedDesc}" />`)
+    .replace(/<meta\s+property="og:locale"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:locale" content="${ogLocale}" />`)
+    .replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:url" content="${escapedUrl}" />`)
+    .replace(/<meta\s+property="og:image:alt"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:image:alt" content="${escapedTitle}" />`)
+    .replace(/<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:title" content="${escapedTitle}" />`)
+    .replace(/<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:description" content="${escapedDesc}" />`)
+    .replace(/<meta\s+name="twitter:image:alt"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:image:alt" content="${escapedTitle}" />`)
+    .replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${escapedUrl}" />`);
+
+  html = html.replace(
+    /(\s*<link\s+rel="alternate"\s+hreflang="[^"]*"\s+href="[^"]*"\s*\/?>\s*)+/i,
+    `\n${hreflangLines}\n`
+  );
+
+  html = html.replace(
+    /(<script\s+id="seo-jsonld-graph"\s+type="application\/ld\+json">)([\s\S]*?)(<\/script>)/i,
+    (match, openTag: string, jsonText: string, closeTag: string) => {
+      try {
+        const parsed = JSON.parse(jsonText);
+        if (Array.isArray(parsed?.['@graph'])) {
+          for (const node of parsed['@graph']) {
+            if (node && node['@type'] === 'WebApplication') {
+              node.name = routeMeta.title;
+              node.description = routeMeta.description;
+              node.url = canonicalUrl;
+              node.inLanguage = lang;
+            }
+          }
+        }
+        return `${openTag}\n${JSON.stringify(parsed, null, 2)}\n    ${closeTag}`;
+      } catch {
+        return match;
+      }
+    }
+  );
+
+  return html;
 }

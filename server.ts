@@ -19,6 +19,7 @@ import {
   getCountrySpecificPortals,
   normalizeLocationToken
 } from './src/data/worldLocations.ts';
+import { renderRouteSeoHtml } from './src/utils/seoManager.ts';
 
 dotenv.config();
 
@@ -343,6 +344,7 @@ export function createApiApp() {
   const checkUploadRateLimit = createRateLimiter(15, 60_000);
   const checkProxyRateLimit = createRateLimiter(45, 60_000);
   const checkPaymentRateLimit = createRateLimiter(25, 60_000);
+  const checkVerifySessionRateLimit = createRateLimiter(60, 60_000);
   const checkTelemetryRateLimit = createRateLimiter(25, 60_000);
   const checkJobsRateLimit = createRateLimiter(30, 60_000);
 
@@ -4771,6 +4773,135 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     return created.id;
   }
 
+  function normalizeCouponRecord(raw: any): any | null {
+    if (!raw || typeof raw !== 'object') return null;
+    const id = String(raw.id || '').trim().slice(0, 128);
+    const code = String(raw.code || '').trim().toUpperCase().slice(0, 40);
+    if (!id || !code) return null;
+    const rawPct = Number(raw.discountPercent);
+    const discountPercent = Number.isFinite(rawPct) ? Math.min(100, Math.max(0, rawPct)) : 0;
+    const rawMax = Number(raw.maxUses);
+    const maxUses = Number.isFinite(rawMax) && rawMax >= 0 ? Math.floor(rawMax) : 100;
+    const rawUsed = Number(raw.usedCount);
+    const usedCount = Number.isFinite(rawUsed) && rawUsed >= 0 ? Math.floor(rawUsed) : 0;
+    const expiresAtRaw = typeof raw.expiresAt === 'string' ? raw.expiresAt.trim().slice(0, 50) : '';
+    const expiresAt = expiresAtRaw && Number.isFinite(Date.parse(expiresAtRaw)) ? expiresAtRaw : '';
+    const redeemedOrderIds = Array.isArray(raw.redeemedOrderIds)
+      ? raw.redeemedOrderIds.map((v: any) => String(v)).filter(Boolean).slice(-500)
+      : [];
+    return {
+      id,
+      code,
+      discountPercent,
+      maxUses,
+      usedCount,
+      expiresAt,
+      active: Boolean(raw.active),
+      createdAt: typeof raw.createdAt === 'string' && raw.createdAt ? raw.createdAt.slice(0, 50) : new Date().toISOString(),
+      ...(typeof raw.updatedAt === 'string' && raw.updatedAt ? { updatedAt: raw.updatedAt.slice(0, 50) } : {}),
+      ...(redeemedOrderIds.length > 0 ? { redeemedOrderIds } : {})
+    };
+  }
+
+  function sanitizePublicCoupon(raw: any) {
+    const norm = normalizeCouponRecord(raw);
+    if (!norm) return null;
+    return {
+      id: norm.id,
+      code: norm.code,
+      discountPercent: norm.discountPercent,
+      maxUses: norm.maxUses,
+      usedCount: norm.usedCount,
+      expiresAt: norm.expiresAt,
+      active: norm.active,
+      createdAt: norm.createdAt
+    };
+  }
+
+  function evaluateCouponCandidate(couponCode?: string): {
+    status: 'none' | 'applied' | 'invalid' | 'expired' | 'limit_reached';
+    coupon: any | null;
+    discountPercent: number;
+    error?: string;
+  } {
+    const codeClean = String(couponCode || '').trim().toUpperCase();
+    if (!codeClean) {
+      return { status: 'none', coupon: null, discountPercent: 0 };
+    }
+    const matches = (authStore.coupons || []).filter(
+      (c) => String(c?.code || '').trim().toUpperCase() === codeClean
+    );
+    if (matches.length === 0) {
+      return {
+        status: 'invalid',
+        coupon: null,
+        discountPercent: 0,
+        error: 'Cupom inválido ou não encontrado. Verifique o código digitado.'
+      };
+    }
+
+    const now = Date.now();
+    const checkCoupon = (c: any) => {
+      const isActive = Boolean(c?.active);
+      const expMs = c?.expiresAt ? Date.parse(String(c.expiresAt)) : NaN;
+      const isExpired = Number.isFinite(expMs) && expMs < now;
+      const maxUses = Number(c?.maxUses) || 0;
+      const usedCount = Number(c?.usedCount) || 0;
+      const isLimitReached = maxUses > 0 && usedCount >= maxUses;
+      const pct = Math.min(100, Math.max(0, Number(c?.discountPercent) || 0));
+      return { isActive, isExpired, isLimitReached, pct };
+    };
+
+    const activeMatches = matches.filter((c) => c?.active);
+    if (activeMatches.length === 0) {
+      return {
+        status: 'invalid',
+        coupon: null,
+        discountPercent: 0,
+        error: 'Este cupom está pausado ou desativado.'
+      };
+    }
+
+    // Prefer an active, valid, non-expired, non-exhausted coupon if duplicate codes exist
+    const validMatch = activeMatches.find((c) => {
+      const st = checkCoupon(c);
+      return !st.isExpired && !st.isLimitReached && st.pct > 0;
+    });
+    if (validMatch) {
+      const st = checkCoupon(validMatch);
+      return {
+        status: 'applied',
+        coupon: validMatch,
+        discountPercent: st.pct
+      };
+    }
+
+    const first = activeMatches[0];
+    const firstState = checkCoupon(first);
+    if (firstState.isExpired) {
+      return {
+        status: 'expired',
+        coupon: null,
+        discountPercent: 0,
+        error: 'Este cupom já expirou.'
+      };
+    }
+    if (firstState.isLimitReached) {
+      return {
+        status: 'limit_reached',
+        coupon: null,
+        discountPercent: 0,
+        error: 'Este cupom atingiu o limite máximo de utilizações.'
+      };
+    }
+    return {
+      status: 'invalid',
+      coupon: null,
+      discountPercent: 0,
+      error: 'Cupom inválido ou sem desconto configurado.'
+    };
+  }
+
   function resolveServerPlanPricing(
     rawPlan?: string,
     rawCycle?: string,
@@ -4809,22 +4940,9 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           : Math.round(monthlyUSD * 12 * 0.75 * 100) / 100;
     }
 
-    let validDiscountPct = 0;
-    let appliedCoupon: any = null;
-    if (couponCode && String(couponCode).trim()) {
-      const codeClean = String(couponCode).trim().toUpperCase();
-      const foundCoupon = (authStore.coupons || []).find(
-        (c) => String(c?.code || '').trim().toUpperCase() === codeClean && c?.active
-      );
-      if (foundCoupon) {
-        const notExpired = !foundCoupon.expiresAt || new Date(foundCoupon.expiresAt).getTime() >= Date.now();
-        const withinLimit = !(Number(foundCoupon.maxUses) > 0 && Number(foundCoupon.usedCount) >= Number(foundCoupon.maxUses));
-        if (notExpired && withinLimit) {
-          validDiscountPct = Math.min(100, Math.max(0, Number(foundCoupon.discountPercent) || 0));
-          appliedCoupon = foundCoupon;
-        }
-      }
-    }
+    const couponEval = evaluateCouponCandidate(couponCode);
+    const validDiscountPct = couponEval.status === 'applied' ? couponEval.discountPercent : 0;
+    const appliedCoupon = couponEval.status === 'applied' ? couponEval.coupon : null;
 
     const finalPriceUSD = Math.max(0, Math.round(baseUSD * (1 - validDiscountPct / 100) * 100) / 100);
     return {
@@ -4835,6 +4953,8 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       baseUSD,
       discountRate: validDiscountPct,
       appliedCoupon,
+      couponStatus: couponEval.status,
+      couponError: couponEval.error,
       finalPriceUSD,
       planLabel: plan === 'executive' ? 'Executivo VIP' : 'Profissional Pro'
     };
@@ -5030,9 +5150,11 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         pixActivationHours:
           typeof gov.pixActivationHours === 'string' && gov.pixActivationHours.trim()
             ? gov.pixActivationHours
+                .replace(', Sáb 09h–14h', '')
+                .replace('(Seg–Sex 08h–20h)', '(Segunda a Sexta, 08h–20h)')
             : typeof process.env.PIX_ACTIVATION_HOURS === 'string' && process.env.PIX_ACTIVATION_HOURS.trim()
             ? process.env.PIX_ACTIVATION_HOURS.trim()
-            : 'Ativação em até 30 minutos durante o horário comercial (Seg–Sex 08h–20h, Sáb 09h–14h)',
+            : 'Ativação em até 30 minutos no horário comercial (Segunda a Sexta, 08h–20h). Suporte fechado aos fins de semana.',
         pixSupportWhatsApp: typeof gov.pixSupportWhatsApp === 'string' ? gov.pixSupportWhatsApp.trim() : ''
       },
       ibanConfig: {
@@ -5532,7 +5654,24 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       const plan: 'pro' | 'executive' = body.plan === 'executive' ? 'executive' : 'pro';
       const billingCycle = normalizeServerCycle(body.billingCycle);
       const couponCode = typeof body.couponCode === 'string' ? body.couponCode.trim() : undefined;
+      if (couponCode) {
+        const fbToken = extractFirebaseIdTokenFromRequest(req);
+        if (fbToken) {
+          await syncCouponsFromFirestore(fbToken, false);
+        }
+        if (evaluateCouponCandidate(couponCode).status === 'invalid' && fbToken) {
+          await syncCouponsFromFirestore(fbToken, true);
+        }
+      }
       const pricing = resolveServerPlanPricing(plan, billingCycle, couponCode);
+      if (couponCode && pricing.couponStatus !== 'applied') {
+        return res.status(400).json({ error: pricing.couponError || 'Cupom inválido ou indisponível.' });
+      }
+      if (pricing.finalPriceUSD === 0 && pricing.appliedCoupon) {
+        return res.status(400).json({
+          error: 'Cupons de 100% ativam o plano na hora sem precisar enviar comprovativo. Clique no botão de ativação imediata.'
+        });
+      }
       const isPix = paymentMethod === 'pix';
       const currency = isPix ? 'BRL' : String(body.currency || 'USD').toUpperCase() === 'BRL' ? 'BRL' : 'USD';
       const computedAmount =
@@ -5598,7 +5737,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         `E-mail: ${rawEmail}`,
         `Plano: ${cycleText}`,
         txId ? `Hora/TxID: ${txId}` : '',
-        pricing.appliedCoupon ? `Cupom: ${pricing.appliedCoupon}` : '',
+        pricing.appliedCoupon ? `Cupom: ${pricing.appliedCoupon.code} (-${pricing.discountRate}%)` : '',
         receiptUrl ? 'Comprovativo anexado' : 'Comprovativo a enviar no Suporte'
       ]
         .filter(Boolean)
@@ -5620,6 +5759,12 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         status: 'pending' as const,
         stripePaymentIntentId: pixRefCode,
         receiptUrl,
+        ...(pricing.appliedCoupon
+          ? {
+              couponCode: pricing.appliedCoupon.code,
+              discountPercent: pricing.discountRate
+            }
+          : {}),
         createdAt: now.toISOString(),
         notes
       };
@@ -5746,7 +5891,21 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         currency: rawCurrency = 'USD'
       } = req.body || {};
 
-      const pricing = resolveServerPlanPricing(rawPlan, rawCycle, couponCode);
+      const cleanCouponCode = typeof couponCode === 'string' ? couponCode.trim() : '';
+      const callerFbToken = extractFirebaseIdTokenFromRequest(req);
+      if (cleanCouponCode) {
+        if (callerFbToken) {
+          await syncCouponsFromFirestore(callerFbToken, false);
+        }
+        if (evaluateCouponCandidate(cleanCouponCode).status === 'invalid' && callerFbToken) {
+          await syncCouponsFromFirestore(callerFbToken, true);
+        }
+      }
+
+      const pricing = resolveServerPlanPricing(rawPlan, rawCycle, cleanCouponCode);
+      if (cleanCouponCode && pricing.couponStatus !== 'applied') {
+        return res.status(400).json({ error: pricing.couponError || 'Cupom inválido ou indisponível.' });
+      }
       const cleanEmail = String(sessionUser?.email || payload.email || '').trim().toLowerCase();
       const verifiedUserId = sessionUser?.id || payload.uid;
       if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
@@ -5783,6 +5942,8 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           paymentMethod: 'card',
           status: 'paid',
           stripeSubscriptionId: promoSubId,
+          couponCode: pricing.appliedCoupon.code,
+          discountPercent: 100,
           createdAt: now.toISOString(),
           notes: `Assinatura ${pricing.spec.label.toLowerCase()} (${pricing.spec.months} ${
             pricing.spec.months === 1 ? 'mês' : 'meses'
@@ -5798,8 +5959,29 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           subscriptionId: promoSubId,
           stackRemaining: true
         });
+        await redeemCouponOnceOnServer(pricing.appliedCoupon.code, promoOrder.id, payload.role === 'admin' ? callerFbToken : undefined);
         upsertUserOrder(verifiedUserId, promoOrder);
         persistAuthStore();
+
+        let refreshedToken: string | undefined;
+        if (sessionUser) {
+          const issuedAt = Date.now();
+          sessionUser.lastTokenIat = issuedAt;
+          refreshedToken = signSessionToken({
+            uid: sessionUser.id,
+            email: sessionUser.email,
+            role: sessionUser.role,
+            name: sessionUser.name,
+            plan: sessionUser.plan,
+            creditsRemaining: sessionUser.creditsRemaining,
+            subscriptionExpiresAt: sessionUser.subscriptionExpiresAt,
+            stripeStatus: sessionUser.stripeStatus,
+            planUpdatedAt: sessionUser.planUpdatedAt,
+            iat: issuedAt,
+            exp: issuedAt + 30 * 24 * 60 * 60 * 1000
+          });
+          setSessionCookie(req, res, refreshedToken, true);
+        }
 
         return res.json({
           success: true,
@@ -5813,11 +5995,17 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           currency: targetCurrency.toUpperCase(),
           nextBillingDate: activation.subscriptionExpiresAt,
           order: promoOrder,
+          ...(refreshedToken ? { token: refreshedToken } : {}),
           user: sessionUser ? sanitizeUser(sessionUser) : undefined
         });
       }
 
       if (!stripeClient) {
+        if (pricing.appliedCoupon) {
+          return res.status(503).json({
+            error: `O checkout automático por cartão está indisponível neste momento. Para garantir o seu desconto (${pricing.appliedCoupon.code} -${pricing.discountRate}%), finalize via Pix ou Multicaixa Express / IBAN.`
+          });
+        }
         const configuredLinks = getConfiguredStripePaymentLinks();
         const fallbackUrl = configuredLinks[`${pricing.plan}_${pricing.billingCycle}`];
         if (fallbackUrl) {
@@ -6214,7 +6402,21 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       const verifiedUserEmail = String(sessionUser?.email || payload.email || '').trim().toLowerCase();
       const verifiedUserName = String(userName || sessionUser?.name || 'Cliente').slice(0, 120);
 
-      const pricing = resolveServerPlanPricing(rawPlan, rawCycle, couponCode);
+      const cleanCouponCode = typeof couponCode === 'string' ? couponCode.trim() : '';
+      const callerFbToken = extractFirebaseIdTokenFromRequest(req);
+      if (cleanCouponCode) {
+        if (callerFbToken) {
+          await syncCouponsFromFirestore(callerFbToken, false);
+        }
+        if (evaluateCouponCandidate(cleanCouponCode).status === 'invalid' && callerFbToken) {
+          await syncCouponsFromFirestore(callerFbToken, true);
+        }
+      }
+
+      const pricing = resolveServerPlanPricing(rawPlan, rawCycle, cleanCouponCode);
+      if (cleanCouponCode && pricing.couponStatus !== 'applied') {
+        return res.status(400).json({ error: pricing.couponError || 'Cupom inválido ou indisponível.' });
+      }
       const targetCurrency = String(rawCurrency || 'USD').toUpperCase() === 'BRL' ? 'brl' : 'usd';
       const chargeAmount =
         targetCurrency === 'brl'
@@ -6251,6 +6453,11 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       }
 
       if (!stripeClient) {
+        if (pricing.appliedCoupon) {
+          return res.status(503).json({
+            error: `O checkout automático por cartão está indisponível neste momento. Para garantir o seu desconto (${pricing.appliedCoupon.code} -${pricing.discountRate}%), finalize via Pix ou Multicaixa Express / IBAN.`
+          });
+        }
         const configuredLinks = getConfiguredStripePaymentLinks();
         const fallbackUrl = configuredLinks[`${pricing.plan}_${pricing.billingCycle}`];
         if (fallbackUrl) {
@@ -6399,8 +6606,9 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
   // 6. Strict Checkout Session Verification (Idempotent activation + order persistence)
   app.post('/api/stripe/verify-session', async (req, res) => {
     try {
-      if (!checkPaymentRateLimit(req)) {
-        return res.status(429).json({ verified: false, error: 'Demasiadas tentativas. Aguarde um minuto.' });
+      if (!checkVerifySessionRateLimit(req)) {
+        res.setHeader('Retry-After', '15');
+        return res.status(429).json({ verified: false, error: 'Muitas verificações seguidas. Aguarde alguns segundos e tente novamente.' });
       }
       const authCtx = await resolvePaymentUserFromRequest(req);
       if (authCtx.errorStatus) {
@@ -6460,6 +6668,8 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
             paymentMethod: 'card',
             status: 'paid',
             stripeSubscriptionId: promo.subscriptionId,
+            couponCode: promo.couponCode,
+            discountPercent: 100,
             createdAt: now.toISOString(),
             notes: `Assinatura ${promoSpec.label.toLowerCase()} (${promoSpec.months} ${
               promoSpec.months === 1 ? 'mês' : 'meses'
@@ -6476,6 +6686,14 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           subscriptionId: promo.subscriptionId,
           stackRemaining: true
         });
+        if (promo.couponCode) {
+          const callerFbToken = extractFirebaseIdTokenFromRequest(req);
+          await redeemCouponOnceOnServer(
+            promo.couponCode,
+            order.id,
+            payload.role === 'admin' ? callerFbToken : undefined
+          );
+        }
         upsertUserOrder(uidKey, order);
         persistAuthStore();
 
@@ -6618,8 +6836,22 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         stackRemaining: !sub
       });
 
+      const appliedStripeCoupon = String(
+        session.metadata?.couponCode || (sub as any)?.metadata?.couponCode || ''
+      ).trim().toUpperCase();
+      if (appliedStripeCoupon && order && !order.couponCode) {
+        order.couponCode = appliedStripeCoupon;
+      }
       if (!order.notes?.includes('Vigência até:')) {
         order.notes = `${order.notes} Vigência até: ${activation.subscriptionExpiresAt.slice(0, 10)}.`;
+      }
+      if (appliedStripeCoupon && order) {
+        const callerFbToken = extractFirebaseIdTokenFromRequest(req);
+        await redeemCouponOnceOnServer(
+          appliedStripeCoupon,
+          order.id,
+          payload.role === 'admin' ? callerFbToken : undefined
+        );
       }
       upsertUserOrder(uidKey, order);
       persistAuthStore();
@@ -7443,6 +7675,15 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
               subscriptionId,
               stackRemaining: !expandedSub
             });
+            const whCouponCode = String(
+              obj?.metadata?.couponCode || (expandedSub as any)?.metadata?.couponCode || ''
+            ).trim().toUpperCase();
+            if (whCouponCode && order && !order.couponCode) {
+              order.couponCode = whCouponCode;
+            }
+            if (whCouponCode && order) {
+              await redeemCouponOnceOnServer(whCouponCode, order.id);
+            }
             upsertUserOrder(userRec.id, order);
             persistAuthStore();
           }
@@ -9014,6 +9255,157 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     return publicConfigSyncPromise;
   }
   publicConfigHydrateFn = syncPublicConfigFromFirestore;
+
+  function extractFirebaseIdTokenFromRequest(req: express.Request): string {
+    const fbHeader = String(req.headers['x-firebase-id-token'] || '').trim();
+    if (fbHeader && fbHeader.split('.').length === 3) return fbHeader;
+    const token = extractTokenFromRequest(req);
+    if (token && token.split('.').length === 3) return token;
+    return '';
+  }
+
+  let lastCouponsSyncAt = 0;
+  let couponsSyncPromise: Promise<void> | null = null;
+  async function syncCouponsFromFirestore(firebaseIdToken?: string, force = false): Promise<void> {
+    if (!firebaseIdToken || firebaseIdToken.split('.').length !== 3) return;
+    const now = Date.now();
+    if (!force && now - lastCouponsSyncAt < 15_000) return;
+    if (couponsSyncPromise) return couponsSyncPromise;
+
+    couponsSyncPromise = (async () => {
+      try {
+        const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_PROJECT_ID)}/databases/${encodeURIComponent(FIREBASE_DATABASE_ID)}/documents:runQuery`;
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 3500);
+        const resp = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${firebaseIdToken}`
+          },
+          body: JSON.stringify({
+            structuredQuery: {
+              from: [{ collectionId: 'coupons' }],
+              limit: 200
+            }
+          }),
+          signal: controller.signal
+        }).finally(() => clearTimeout(timer));
+
+        if (!resp.ok) {
+          lastCouponsSyncAt = Date.now();
+          return;
+        }
+        const json = (await resp.json().catch(() => null)) as Array<{ document?: { name?: string; fields?: Record<string, any> } }> | null;
+        if (!Array.isArray(json)) {
+          lastCouponsSyncAt = Date.now();
+          return;
+        }
+
+        const localById = new Map<string, any>();
+        for (const existing of authStore.coupons || []) {
+          if (existing?.id) localById.set(String(existing.id), existing);
+        }
+
+        const remoteIds = new Set<string>();
+        const merged: any[] = [];
+        for (const row of json) {
+          const docName = row?.document?.name || '';
+          const docIdFromPath = docName ? docName.split('/').pop() || '' : '';
+          const decoded = decodeFirestoreDocFields(row?.document?.fields);
+          if (!decoded) continue;
+          const norm = normalizeCouponRecord({ ...decoded, id: decoded.id || docIdFromPath });
+          if (!norm) continue;
+          remoteIds.add(norm.id);
+          const local = localById.get(norm.id);
+          if (local) {
+            const localUpdatedMs = local.updatedAt ? Date.parse(String(local.updatedAt)) : 0;
+            const remoteUpdatedMs = norm.updatedAt ? Date.parse(String(norm.updatedAt)) : 0;
+            const mergedRedeemed = Array.from(
+              new Set([
+                ...(Array.isArray(local.redeemedOrderIds) ? local.redeemedOrderIds : []),
+                ...(Array.isArray(norm.redeemedOrderIds) ? norm.redeemedOrderIds : [])
+              ])
+            ).slice(-500);
+            const usedCount = Math.max(Number(local.usedCount) || 0, Number(norm.usedCount) || 0);
+            const active =
+              Number.isFinite(localUpdatedMs) && Number.isFinite(remoteUpdatedMs) && localUpdatedMs > remoteUpdatedMs
+                ? Boolean(local.active)
+                : Boolean(norm.active);
+            merged.push({
+              ...norm,
+              active,
+              usedCount,
+              ...(mergedRedeemed.length > 0 ? { redeemedOrderIds: mergedRedeemed } : {})
+            });
+          } else {
+            merged.push(norm);
+          }
+        }
+
+        // Preserve brand-new local coupons created within the last 15s (before Firestore write settles)
+        for (const local of authStore.coupons || []) {
+          if (!local?.id || remoteIds.has(String(local.id))) continue;
+          const createdMs = local.createdAt ? Date.parse(String(local.createdAt)) : 0;
+          if (Number.isFinite(createdMs) && Date.now() - createdMs < 15_000) {
+            merged.push(local);
+          }
+        }
+
+        const prevSig = JSON.stringify(authStore.coupons || []);
+        const nextSig = JSON.stringify(merged);
+        if (prevSig !== nextSig) {
+          authStore.coupons = merged;
+          persistAuthStore();
+        }
+        lastCouponsSyncAt = Date.now();
+      } catch {
+        lastCouponsSyncAt = Date.now();
+      } finally {
+        couponsSyncPromise = null;
+      }
+    })();
+
+    return couponsSyncPromise;
+  }
+
+  async function redeemCouponOnceOnServer(
+    couponCode: string,
+    orderId: string,
+    adminFirebaseIdToken?: string
+  ): Promise<{ ok: boolean; coupon?: any }> {
+    const codeClean = String(couponCode || '').trim().toUpperCase();
+    const cleanOrderId = String(orderId || '').trim();
+    if (!codeClean || !cleanOrderId) return { ok: false };
+    const list = authStore.coupons || [];
+    const idx = list.findIndex((c) => String(c?.code || '').trim().toUpperCase() === codeClean && c?.active);
+    const fallbackIdx =
+      idx >= 0 ? idx : list.findIndex((c) => String(c?.code || '').trim().toUpperCase() === codeClean);
+    if (fallbackIdx < 0) return { ok: false };
+
+    const target = list[fallbackIdx];
+    const redeemed: string[] = Array.isArray(target.redeemedOrderIds) ? target.redeemedOrderIds : [];
+    if (redeemed.includes(cleanOrderId)) {
+      return { ok: true, coupon: target };
+    }
+
+    const nextUsed = (Number(target.usedCount) || 0) + 1;
+    const nowIso = new Date().toISOString();
+    target.usedCount = nextUsed;
+    target.updatedAt = nowIso;
+    target.redeemedOrderIds = [...redeemed, cleanOrderId].slice(-500);
+    persistAuthStore();
+
+    if (adminFirebaseIdToken && target.id && /^[a-zA-Z0-9_\-]{1,128}$/.test(String(target.id))) {
+      await patchFirestoreDoc(
+        `coupons/${encodeURIComponent(String(target.id))}`,
+        { usedCount: nextUsed, updatedAt: nowIso },
+        adminFirebaseIdToken
+      ).catch(() => null);
+    }
+
+    return { ok: true, coupon: target };
+  }
 
   let runtimeFallbackSecret: string | null = null;
   function ensureAuthSecret(): string {
@@ -12521,15 +12913,60 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
   });
 
   // Public active coupons validation & usage tracking (only exposes active non-expired vouchers)
-  app.get('/api/coupons/public', (_req, res) => {
+  app.get('/api/coupons/public', async (req, res) => {
+    const fbToken = extractFirebaseIdTokenFromRequest(req);
+    if (fbToken) {
+      await syncCouponsFromFirestore(fbToken, false);
+    }
     const now = Date.now();
-    const activeCoupons = (authStore.coupons || []).filter((c) => {
-      if (!c?.active) return false;
-      if (c.expiresAt && new Date(c.expiresAt).getTime() < now) return false;
-      if (Number(c.maxUses) > 0 && Number(c.usedCount) >= Number(c.maxUses)) return false;
-      return true;
-    });
+    const activeCoupons = (authStore.coupons || [])
+      .filter((c) => {
+        if (!c?.active) return false;
+        const expMs = c.expiresAt ? Date.parse(String(c.expiresAt)) : NaN;
+        if (Number.isFinite(expMs) && expMs < now) return false;
+        if (Number(c.maxUses) > 0 && Number(c.usedCount) >= Number(c.maxUses)) return false;
+        if (Number(c.discountPercent) <= 0) return false;
+        return true;
+      })
+      .map((c) => sanitizePublicCoupon(c))
+      .filter(Boolean);
     return res.json({ coupons: activeCoupons });
+  });
+
+  // Authoritative read-only coupon validation (NEVER increments usedCount on preview/apply)
+  app.post('/api/coupons/validate', async (req, res) => {
+    try {
+      if (!checkPaymentRateLimit(req)) {
+        return res.status(429).json({ valid: false, error: 'Demasiadas tentativas. Aguarde um minuto.' });
+      }
+      const codeClean = String(req.body?.code || '').trim().toUpperCase();
+      if (!codeClean) {
+        return res.status(400).json({ valid: false, reason: 'invalid', error: 'Informe um código de cupom.' });
+      }
+      const fbToken = extractFirebaseIdTokenFromRequest(req);
+      if (fbToken) {
+        await syncCouponsFromFirestore(fbToken, false);
+      }
+      let evaluation = evaluateCouponCandidate(codeClean);
+      if (evaluation.status === 'invalid' && fbToken) {
+        await syncCouponsFromFirestore(fbToken, true);
+        evaluation = evaluateCouponCandidate(codeClean);
+      }
+      if (evaluation.status === 'applied' && evaluation.coupon) {
+        return res.json({
+          valid: true,
+          reason: 'applied',
+          coupon: sanitizePublicCoupon(evaluation.coupon)
+        });
+      }
+      return res.json({
+        valid: false,
+        reason: evaluation.status,
+        error: evaluation.error || 'Cupom inválido ou indisponível.'
+      });
+    } catch {
+      return res.status(500).json({ valid: false, error: 'Erro ao validar o cupom.' });
+    }
   });
 
   app.post('/api/coupons/:id/use', (req, res) => {
@@ -12545,17 +12982,22 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       const couponId = String(req.params.id || '');
       const list = authStore.coupons || [];
       const idx = list.findIndex((c) => c.id === couponId && c.active);
-      if (idx >= 0) {
-        const curUsed = Number(list[idx].usedCount) || 0;
-        const maxUses = Number(list[idx].maxUses) || 0;
-        if (maxUses > 0 && curUsed >= maxUses) {
-          return res.status(409).json({ error: 'Este cupom já atingiu o limite máximo de utilizações.' });
-        }
-        list[idx].usedCount = curUsed + 1;
-        list[idx].updatedAt = new Date().toISOString();
-        persistAuthStore();
+      if (idx < 0) {
+        return res.status(404).json({ error: 'Cupom não encontrado ou inativo.' });
       }
-      return res.json({ success: true });
+      const expMs = list[idx].expiresAt ? Date.parse(String(list[idx].expiresAt)) : NaN;
+      if (Number.isFinite(expMs) && expMs < Date.now()) {
+        return res.status(409).json({ error: 'Este cupom já expirou.' });
+      }
+      const curUsed = Number(list[idx].usedCount) || 0;
+      const maxUses = Number(list[idx].maxUses) || 0;
+      if (maxUses > 0 && curUsed >= maxUses) {
+        return res.status(409).json({ error: 'Este cupom já atingiu o limite máximo de utilizações.' });
+      }
+      list[idx].usedCount = curUsed + 1;
+      list[idx].updatedAt = new Date().toISOString();
+      persistAuthStore();
+      return res.json({ success: true, coupon: sanitizePublicCoupon(list[idx]) });
     } catch {
       return res.status(500).json({ error: 'Erro ao atualizar uso do cupom.' });
     }
@@ -13223,17 +13665,19 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     return res.status(201).json({ success: true, order });
   });
 
-  app.patch('/api/admin/orders/:id', (req, res) => {
+  app.patch('/api/admin/orders/:id', async (req, res) => {
     const adminPayload = requireAdminSession(req, res);
     if (!adminPayload) return;
     const orderId = String(req.params.id || '');
     const { status, notes } = req.body || {};
     let updated = false;
+    let previousStatus = '';
     let matchedOrder: any = null;
     Object.values(authStore.ordersByUser || {}).forEach((arr) => {
       if (Array.isArray(arr)) {
         arr.forEach((o) => {
           if (o.id === orderId) {
+            if (!previousStatus) previousStatus = String(o.status || '');
             if (status) o.status = status;
             if (notes) o.notes = notes;
             o.updatedAt = new Date().toISOString();
@@ -13260,6 +13704,10 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         order: matchedOrder,
         stackRemaining: true
       });
+      if (previousStatus !== 'paid' && matchedOrder.couponCode) {
+        const adminFbToken = extractFirebaseIdTokenFromRequest(req);
+        await redeemCouponOnceOnServer(String(matchedOrder.couponCode), matchedOrder.id, adminFbToken);
+      }
     }
 
     if (updated) {
@@ -13283,24 +13731,51 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
   // Admin Coupons Management
   app.post('/api/admin/coupons', (req, res) => {
     if (!requireAdminSession(req, res)) return;
-    const coupon = req.body || {};
-    if (!coupon.id || !coupon.code) {
-      return res.status(400).json({ error: 'Cupom inválido.' });
+    const normalized = normalizeCouponRecord(req.body || {});
+    if (!normalized) {
+      return res.status(400).json({ error: 'Cupom inválido. Informe código e identificador.' });
     }
-    authStore.coupons = [coupon, ...(authStore.coupons || []).filter((c) => c.id !== coupon.id)];
+    if (normalized.discountPercent < 1 || normalized.discountPercent > 100) {
+      return res.status(400).json({ error: 'O desconto do cupom deve estar entre 1% e 100%.' });
+    }
+    const dupActive = (authStore.coupons || []).find(
+      (c) =>
+        c.id !== normalized.id &&
+        String(c.code || '').trim().toUpperCase() === normalized.code &&
+        Boolean(c.active)
+    );
+    if (dupActive && normalized.active) {
+      return res.status(409).json({
+        error: `Já existe um cupom ativo com o código ${normalized.code}. Pause ou elimine o anterior primeiro.`
+      });
+    }
+    authStore.coupons = [normalized, ...(authStore.coupons || []).filter((c) => c.id !== normalized.id)];
+    lastCouponsSyncAt = Date.now();
     persistAuthStore();
-    return res.status(201).json({ success: true, coupon });
+    return res.status(201).json({ success: true, coupon: sanitizePublicCoupon(normalized) });
   });
 
   app.patch('/api/admin/coupons/:id', (req, res) => {
     if (!requireAdminSession(req, res)) return;
     const couponId = String(req.params.id || '');
-    const { active } = req.body || {};
+    const { active, discountPercent, maxUses, expiresAt } = req.body || {};
     const idx = (authStore.coupons || []).findIndex((c) => c.id === couponId);
     if (idx >= 0 && authStore.coupons) {
       if (typeof active === 'boolean') authStore.coupons[idx].active = active;
+      if (typeof discountPercent === 'number' && Number.isFinite(discountPercent)) {
+        authStore.coupons[idx].discountPercent = Math.min(100, Math.max(1, discountPercent));
+      }
+      if (typeof maxUses === 'number' && Number.isFinite(maxUses) && maxUses >= 0) {
+        authStore.coupons[idx].maxUses = Math.floor(maxUses);
+      }
+      if (typeof expiresAt === 'string') {
+        authStore.coupons[idx].expiresAt =
+          expiresAt.trim() && Number.isFinite(Date.parse(expiresAt.trim())) ? expiresAt.trim().slice(0, 50) : '';
+      }
       authStore.coupons[idx].updatedAt = new Date().toISOString();
+      lastCouponsSyncAt = Date.now();
       persistAuthStore();
+      return res.json({ success: true, coupon: sanitizePublicCoupon(authStore.coupons[idx]) });
     }
     return res.json({ success: true });
   });
@@ -13309,6 +13784,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     if (!requireAdminSession(req, res)) return;
     const couponId = String(req.params.id || '');
     authStore.coupons = (authStore.coupons || []).filter((c) => c.id !== couponId);
+    lastCouponsSyncAt = Date.now();
     persistAuthStore();
     return res.json({ success: true });
   });
@@ -16625,270 +17101,13 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
   return app;
 }
 
-const SERVER_SEO_META: Record<
-  'en' | 'pt' | 'es' | 'fr' | 'de' | 'it',
-  {
-    ogLocale: string;
-    home: { title: string; description: string; keywords: string };
-    editor: { title: string; description: string; keywords: string };
-    models: { title: string; description: string; keywords: string };
-    ats: { title: string; description: string; keywords: string };
-    jobs: { title: string; description: string; keywords: string };
-  }
-> = {
-  en: {
-    ogLocale: 'en_US',
-    home: {
-      title: 'ResumeSpec — Create Resume Online, CV Builder & ATS Match',
-      description:
-        'Create a resume or CV tailored to any job in 1 click. Check your ATS match score, pick 40+ Word (.docx) & PDF templates, and match live jobs.',
-      keywords:
-        'create resume, create cv, resume builder, online resume maker, ats resume checker, tailored resume, executive cv template, harvard cv docx, europass cv'
-    },
-    editor: {
-      title: 'Create Resume & Live A4 CV Builder Online — ResumeSpec',
-      description:
-        'Create and edit your A4 resume with live preview, 5-language AI translation, ATS keyword alignment, and instant Word (.docx) & PDF export.',
-      keywords:
-        'create resume online, resume builder, online cv maker, export resume word docx, ats resume editor'
-    },
-    models: {
-      title: 'ATS Resume Templates & Harvard CV Builder — ResumeSpec',
-      description:
-        'Browse 40+ ATS-verified executive A4 resume templates built for Workday, Greenhouse, and Taleo. Harvard, Modern, and Europass layouts in Word & PDF.',
-      keywords:
-        'resume templates, ats resume templates, harvard cv template, europass resume template, create cv template'
-    },
-    ats: {
-      title: 'ATS Radar & Job Match Checker — ResumeSpec',
-      description:
-        'Scan your resume against any job description, uncover missing keywords, and boost your ATS match score for Workday, Greenhouse, and Taleo.',
-      keywords: 'ats resume checker, job match score, ats keyword analyzer, workday ats test'
-    },
-    jobs: {
-      title: 'Matched Jobs for Your Resume — ResumeSpec',
-      description:
-        'Discover local, remote, and global job openings matched to your resume skills and tailor your application in one click.',
-      keywords: 'matched jobs, resume job matching, remote jobs, local jobs, executive job search'
-    }
-  },
-  pt: {
-    ogLocale: 'pt_PT',
-    home: {
-      title: 'ResumeSpec — Criar CV Online, Fazer Currículo & Vagas',
-      description:
-        'Crie o seu CV e currículo profissional em minutos. Teste a compatibilidade ATS, adapte à vaga em 1 clique e exporte em Word (.docx) e PDF.',
-      keywords:
-        'criar cv, criar curriculo, fazer curriculo online, criador de curriculo, modelo de curriculo, curriculo ats, modelo harvard cv, europass word docx, radar ats'
-    },
-    editor: {
-      title: 'Criar CV & Editor de Currículo A4 Online — ResumeSpec',
-      description:
-        'Crie e edite o seu CV em folha A4 em tempo real com ajuste de densidade, tradução em 5 idiomas e download direto em Word (.docx) e PDF.',
-      keywords: 'criar cv online, fazer curriculo a4, editor de curriculo online, exportar curriculo word docx'
-    },
-    models: {
-      title: 'Modelos de CV & Currículo ATS Harvard A4 — ResumeSpec',
-      description:
-        'Explore 40+ modelos de CV e currículo A4 aprovados em filtros ATS Workday, Greenhouse e Taleo. Formatos Harvard, Moderno e Europass em Word e PDF.',
-      keywords: 'modelos de cv, modelos de curriculo, modelo harvard cv, modelo europass word, template curriculo ats'
-    },
-    ats: {
-      title: 'Radar ATS & Compatibilidade de Vaga — ResumeSpec',
-      description:
-        'Analise o seu currículo contra a descrição da vaga, descubra palavras-chave em falta e aumente a aprovação em filtros ATS como Workday e Taleo.',
-      keywords: 'radar ats, testar curriculo ats, compatibilidade vaga curriculo, analisador ats online'
-    },
-    jobs: {
-      title: 'Vagas Compatíveis com o seu CV — ResumeSpec',
-      description:
-        'Encontre vagas locais, remotas e internacionais alinhadas com as competências do seu currículo e adapte a candidatura com um clique.',
-      keywords: 'vagas compativeis curriculo, vagas emprego angola portugal brasil, vagas remotas'
-    }
-  },
-  es: {
-    ogLocale: 'es_ES',
-    home: {
-      title: 'ResumeSpec — Crear Currículum y CV Online con ATS',
-      description:
-        'Crea tu currículum o CV adaptado a cada oferta en 1 clic. Verifica tu puntuación ATS, elige entre 40+ plantillas y descarga en Word (.docx) y PDF.',
-      keywords:
-        'crear curriculum, hacer cv online, creador de curriculum, curriculum ats, plantilla harvard cv, europass word docx'
-    },
-    editor: {
-      title: 'Crear CV & Editor de Currículum A4 Online — ResumeSpec',
-      description:
-        'Edita tu currículum A4 con vista previa instantánea, traducción en 5 idiomas y descarga nativa en Word (.docx) y PDF.',
-      keywords: 'crear cv online, editor curriculum online, hacer cv a4, exportar curriculum word docx'
-    },
-    models: {
-      title: 'Plantillas de Currículum ATS & Harvard — ResumeSpec',
-      description:
-        'Explora plantillas de CV A4 aprobadas en filtros ATS Workday y Taleo. Formatos Harvard, Moderno y Europass para Word y PDF.',
-      keywords: 'plantillas curriculum ats, modelo harvard cv, plantilla europass word'
-    },
-    ats: {
-      title: 'Radar ATS & Compatibilidad de Puesto — ResumeSpec',
-      description:
-        'Analiza tu currículum frente a cualquier oferta laboral, detecta palabras clave faltantes y supera filtros ATS.',
-      keywords: 'radar ats, comprobar curriculum ats, compatibilidad puesto cv'
-    },
-    jobs: {
-      title: 'Ofertas Compatibles con tu CV — ResumeSpec',
-      description:
-        'Encuentra vacantes locales, remotas e internacionales alineadas con las competencias de tu currículum.',
-      keywords: 'ofertas compatibles curriculum, empleo remoto internacional'
-    }
-  },
-  fr: {
-    ogLocale: 'fr_FR',
-    home: {
-      title: 'ResumeSpec — Créer un CV en Ligne & Score ATS',
-      description:
-        'Créez un CV adapté à chaque offre en 1 clic. Vérifiez votre score ATS, choisissez parmi 40+ modèles A4 et exportez en Word (.docx) et PDF.',
-      keywords: 'creer un cv, faire un cv en ligne, generateur cv ats, modele cv harvard, europass word docx'
-    },
-    editor: {
-      title: 'Créer un CV & Éditeur A4 en Ligne — ResumeSpec',
-      description:
-        'Éditez votre CV A4 avec aperçu en direct, traduction en 5 langues et export direct Word (.docx) et PDF.',
-      keywords: 'editeur cv en ligne, creer cv a4, exporter cv word docx'
-    },
-    models: {
-      title: 'Modèles de CV ATS & Harvard A4 — ResumeSpec',
-      description:
-        'Parcourez nos modèles de CV A4 validés pour Workday, Greenhouse et Taleo exportables en Word et PDF.',
-      keywords: 'modeles de cv ats, modele cv harvard, modele cv europass word'
-    },
-    ats: {
-      title: 'Radar ATS & Adéquation au Poste — ResumeSpec',
-      description:
-        'Analysez votre CV face à une offre d’emploi, identifiez les mots-clés manquants et optimisez votre score ATS.',
-      keywords: 'radar ats, tester cv ats, score compatibilite emploi'
-    },
-    jobs: {
-      title: 'Offres d’Emploi Compatibles CV — ResumeSpec',
-      description:
-        'Trouvez des postes en télétravail et internationaux alignés avec les compétences de votre CV.',
-      keywords: 'offres emploi compatibles cv, emploi remote international'
-    }
-  },
-  de: {
-    ogLocale: 'de_DE',
-    home: {
-      title: 'ResumeSpec — Lebenslauf Erstellen & ATS-Check',
-      description:
-        'Erstellen Sie Ihren Lebenslauf passend zu jeder Stelle mit 1 Klick. Prüfen Sie Ihren ATS-Score und exportieren Sie als Word (.docx) und PDF.',
-      keywords: 'lebenslauf erstellen, cv generator online, ats lebenslauf check, harvard lebenslauf, europass word docx'
-    },
-    editor: {
-      title: 'Lebenslauf Erstellen & Live A4-Editor — ResumeSpec',
-      description:
-        'Bearbeiten Sie Ihren A4-Lebenslauf mit Live-Vorschau, 5-Sprachen-Übersetzung und Word- (.docx) / PDF-Export.',
-      keywords: 'lebenslauf editor online, a4 cv erstellen, lebenslauf word docx exportieren'
-    },
-    models: {
-      title: 'ATS & Harvard A4-Lebenslauf-Vorlagen — ResumeSpec',
-      description:
-        'Entdecken Sie ATS-geprüfte A4-Lebenslauf-Vorlagen für Workday, Greenhouse und Taleo für Word & PDF.',
-      keywords: 'ats lebenslauf vorlagen, harvard lebenslauf vorlage, europass vorlage word'
-    },
-    ats: {
-      title: 'ATS-Radar & Stellenabgleich — ResumeSpec',
-      description:
-        'Prüfen Sie Ihren Lebenslauf gegen Stellenanzeigen, finden Sie fehlende Keywords und steigern Sie Ihren ATS-Score.',
-      keywords: 'ats lebenslauf check, stellenabgleich lebenslauf, ats keyword analyse'
-    },
-    jobs: {
-      title: 'Passende Stellen für Ihren Lebenslauf — ResumeSpec',
-      description:
-        'Finden Sie internationale Remote- und Führungspositionen passend zu Ihren Kompetenzen im Lebenslauf.',
-      keywords: 'passende jobs lebenslauf, remote stellen international'
-    }
-  },
-  it: {
-    ogLocale: 'it_IT',
-    home: {
-      title: 'ResumeSpec — Crea Curriculum Vitae Online & ATS',
-      description:
-        'Crea un curriculum vitae o CV su misura per ogni annuncio in 1 clic. Verifica il punteggio ATS ed esporta in Word (.docx) e PDF.',
-      keywords: 'crea curriculum, creare cv online, generatore curriculum ats, modello cv harvard, europass word docx'
-    },
-    editor: {
-      title: 'Crea Curriculum & Editor CV A4 Online — ResumeSpec',
-      description:
-        'Modifica il tuo CV A4 con anteprima dal vivo, traduzione in 5 lingue ed export immediato in Word (.docx) e PDF.',
-      keywords: 'editor cv online, creare curriculum a4, esportare cv word docx'
-    },
-    models: {
-      title: 'Modelli CV ATS & Harvard A4 — ResumeSpec',
-      description:
-        'Esplora modelli di CV A4 ottimizzati per Workday, Greenhouse e Taleo pronti in Word e PDF.',
-      keywords: 'modelli cv ats, modello cv harvard, modello europass word'
-    },
-    ats: {
-      title: 'Radar ATS & Compatibilità Offerta — ResumeSpec',
-      description:
-        'Analizza il tuo CV rispetto all’annuncio di lavoro, individua le parole chiave mancanti e migliora il punteggio ATS.',
-      keywords: 'radar ats, verifica cv ats, compatibilita lavoro cv'
-    },
-    jobs: {
-      title: 'Offerte Compatibili con il tuo CV — ResumeSpec',
-      description:
-        'Scopri posizioni remote e internazionali in linea con le competenze del tuo CV e adatta la candidatura.',
-      keywords: 'offerte lavoro compatibili cv, lavoro remoto internazionale'
-    }
-  }
-};
-
-function escapeHtmlAttr(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/"/g, '&quot;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-}
-
 function injectRouteSeoHtml(rawHtml: string, req: express.Request, origin: string): string {
-  const rawLang = String(req.query?.lang || '').toLowerCase();
-  const lang = (['pt', 'en', 'es', 'fr', 'de', 'it'].includes(rawLang)
-    ? rawLang
-    : 'en') as keyof typeof SERVER_SEO_META;
-  const metaPack = SERVER_SEO_META[lang];
-  const reqPath = (req.path === '/' ? '/' : req.path.replace(/\/+$/, '').toLowerCase());
-
-  let sectionKey: 'home' | 'editor' | 'models' | 'ats' | 'jobs' = 'home';
-  if (
-    ['/editor', '/create-resume', '/resume-builder', '/create-cv', '/criar-cv', '/criar-curriculo', '/fazer-curriculo', '/crear-curriculum', '/creer-cv', '/lebenslauf-erstellen', '/crea-curriculum'].includes(reqPath)
-  ) {
-    sectionKey = 'editor';
-  } else if (['/modelos-cv', '/exemplos-cv', '/resume-templates', '/cv-templates'].includes(reqPath)) {
-    sectionKey = 'models';
-  } else if (['/radar-ats', '/ats-checker'].includes(reqPath)) {
-    sectionKey = 'ats';
-  } else if (reqPath === '/vagas') {
-    sectionKey = 'jobs';
-  }
-
-  const routeMeta = metaPack[sectionKey];
-  const canonicalUrl = `${origin}${reqPath}`;
-  const escapedTitle = escapeHtmlAttr(routeMeta.title);
-  const escapedDesc = escapeHtmlAttr(routeMeta.description);
-  const escapedKeywords = escapeHtmlAttr(routeMeta.keywords);
-  const escapedUrl = escapeHtmlAttr(canonicalUrl);
-
-  return rawHtml
-    .replace(/<html lang="[^"]*">/i, `<html lang="${lang}">`)
-    .replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapedTitle}</title>`)
-    .replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i, `<meta name="description" content="${escapedDesc}" />`)
-    .replace(/<meta\s+name="keywords"\s+content="[^"]*"\s*\/?>/i, `<meta name="keywords" content="${escapedKeywords}" />`)
-    .replace(/<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:title" content="${escapedTitle}" />`)
-    .replace(/<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:description" content="${escapedDesc}" />`)
-    .replace(/<meta\s+property="og:locale"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:locale" content="${metaPack.ogLocale}" />`)
-    .replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:url" content="${escapedUrl}" />`)
-    .replace(/<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:title" content="${escapedTitle}" />`)
-    .replace(/<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:description" content="${escapedDesc}" />`)
-    .replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${escapedUrl}" />`);
+  return renderRouteSeoHtml({
+    rawHtml,
+    pathname: req.path || '/',
+    language: typeof req.query?.lang === 'string' ? req.query.lang : null,
+    origin
+  });
 }
 
 export async function startServer() {

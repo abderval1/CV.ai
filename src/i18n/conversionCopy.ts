@@ -32,7 +32,7 @@ export const CONVERSION_COPY: Record<SiteLanguageCode, ConversionCopy> = {
     instantAccessTitle: 'Liberação imediata',
     instantAccessDesc: 'Downloads sem marca e links oficiais de vagas desbloqueados na hora.',
     directSupportTitle: 'Suporte humano direto',
-    directSupportDesc: 'Fale com nossa equipe pelo chat interno sempre que precisar.',
+    directSupportDesc: 'Fale com nossa equipe pelo chat interno, de segunda a sexta.',
     checkoutCurrencyNote: (curr, amt) =>
       `Valor estimado na sua moeda local. No cartão/checkout, cobrança processada em ${curr} (${amt}).`,
     recommendedProTag: 'Melhor custo-benefício',
@@ -51,7 +51,7 @@ export const CONVERSION_COPY: Record<SiteLanguageCode, ConversionCopy> = {
     instantAccessTitle: 'Instant unlock',
     instantAccessDesc: 'Watermark-free downloads and direct job links open right after payment.',
     directSupportTitle: 'Direct human support',
-    directSupportDesc: 'Message our team straight from in-app chat whenever you need help.',
+    directSupportDesc: 'Message our team straight from in-app chat, Monday to Friday.',
     checkoutCurrencyNote: (curr, amt) =>
       `Shown in your local currency for reference. Checkout settles in ${curr} (${amt}).`,
     recommendedProTag: 'Best value',
@@ -70,7 +70,7 @@ export const CONVERSION_COPY: Record<SiteLanguageCode, ConversionCopy> = {
     instantAccessTitle: 'Acceso inmediato',
     instantAccessDesc: 'Descargas sin marca y enlaces oficiales desbloqueados al instante.',
     directSupportTitle: 'Soporte humano directo',
-    directSupportDesc: 'Habla con nuestro equipo en el chat interno cuando lo necesites.',
+    directSupportDesc: 'Habla con nuestro equipo en el chat interno, de lunes a viernes.',
     checkoutCurrencyNote: (curr, amt) =>
       `Importe orientativo en tu moneda local. El cobro se procesa en ${curr} (${amt}).`,
     recommendedProTag: 'Mejor relación calidad-precio',
@@ -89,7 +89,7 @@ export const CONVERSION_COPY: Record<SiteLanguageCode, ConversionCopy> = {
     instantAccessTitle: 'Déblocage immédiat',
     instantAccessDesc: 'Téléchargements sans filigrane et liens officiels accessibles dès le paiement.',
     directSupportTitle: 'Support humain direct',
-    directSupportDesc: 'Écrivez à notre équipe dans le chat intégré à tout moment.',
+    directSupportDesc: 'Écrivez à notre équipe dans le chat intégré, du lundi au vendredi.',
     checkoutCurrencyNote: (curr, amt) =>
       `Affiché dans votre devise locale à titre indicatif. Paiement traité en ${curr} (${amt}).`,
     recommendedProTag: 'Meilleur rapport valeur/prix',
@@ -108,7 +108,7 @@ export const CONVERSION_COPY: Record<SiteLanguageCode, ConversionCopy> = {
     instantAccessTitle: 'Sofortige Freischaltung',
     instantAccessDesc: 'Exporte ohne Wasserzeichen und direkte Stellenlinks sofort verfügbar.',
     directSupportTitle: 'Direkter Support',
-    directSupportDesc: 'Erreichen Sie unser Team jederzeit über den integrierten Chat.',
+    directSupportDesc: 'Erreichen Sie unser Team von Montag bis Freitag über den integrierten Chat.',
     checkoutCurrencyNote: (curr, amt) =>
       `Anzeige in Ihrer Landeswährung zur Orientierung. Abrechnung erfolgt in ${curr} (${amt}).`,
     recommendedProTag: 'Bestes Preis-Leistungs-Verhältnis',
@@ -127,7 +127,7 @@ export const CONVERSION_COPY: Record<SiteLanguageCode, ConversionCopy> = {
     instantAccessTitle: 'Sblocco immediato',
     instantAccessDesc: 'Download senza filigrana e link ufficiali disponibili subito.',
     directSupportTitle: 'Supporto umano diretto',
-    directSupportDesc: 'Scrivi al nostro team nella chat interna quando ne hai bisogno.',
+    directSupportDesc: 'Scrivi al nostro team nella chat interna, dal lunedì al venerdì.',
     checkoutCurrencyNote: (curr, amt) =>
       `Importo stimato nella tua valuta locale. L’addebito avviene in ${curr} (${amt}).`,
     recommendedProTag: 'Miglior valore',

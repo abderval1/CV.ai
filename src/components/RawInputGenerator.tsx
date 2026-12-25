@@ -109,7 +109,7 @@ const LINKEDIN_DEEP_COPY: Record<
   },
   en: {
     subtitle:
-      'Paste your profile URL (or attach your LinkedIn PDF) to pull 100% of your roles, achievements, skills, education, certifications, projects, and languages into a polished CV.',
+      'Paste your profile URL (or attach your LinkedIn PDF) to pull 100% of your roles, achievements, skills, education, certifications, projects, and languages into a polished resume.',
     extractAllBtn: 'Pull Full LinkedIn Profile',
     uploadPdfBtn: 'LinkedIn PDF',
     uploadPdfTitle: 'On LinkedIn click "More → Save to PDF" and upload it here to extract 100% of private sections',
@@ -122,10 +122,10 @@ const LINKEDIN_DEEP_COPY: Record<
     highlightsLabel: 'Bullet Points',
     certsLabel: 'Certs & Projects',
     langsLabel: 'Languages',
-    chooseStyleLabel: 'Choose your polished CV design:',
+    chooseStyleLabel: 'Choose your polished resume design:',
     accentColorLabel: 'Accent color:',
     showPhotoLabel: 'Include photo',
-    applyAndViewBtn: 'Apply Full Profile & Open Beautiful CV',
+    applyAndViewBtn: 'Apply Full Profile & Open Beautiful Resume',
     sourcesLabel: 'Verified public sources:',
     helperPdfTip: 'Pro Tip: If your profile has private sections, open LinkedIn → "More" → "Save to PDF" and click "LinkedIn PDF" above to pull literally everything.',
     styleOptions: [
@@ -141,7 +141,7 @@ const LINKEDIN_DEEP_COPY: Record<
   },
   es: {
     subtitle:
-      'Pega la URL de tu perfil (o adjunta el PDF de LinkedIn) para importar el 100% de cargos, logros, competencias, formación, certificaciones, proyectos e idiomas en un CV profesional.',
+      'Pega la URL de tu perfil (o adjunta el PDF de LinkedIn) para importar el 100% de cargos, logros, competencias, formación, certificaciones, proyectos e idiomas en un currículum profesional.',
     extractAllBtn: 'Extraer Todo de LinkedIn',
     uploadPdfBtn: 'PDF de LinkedIn',
     uploadPdfTitle: 'En LinkedIn haz clic en "Más → Guardar en PDF" y súbelo aquí para importar el 100%',
@@ -154,10 +154,10 @@ const LINKEDIN_DEEP_COPY: Record<
     highlightsLabel: 'Logros',
     certsLabel: 'Certificados y Proyectos',
     langsLabel: 'Idiomas',
-    chooseStyleLabel: 'Elige el diseño elegante de tu CV:',
+    chooseStyleLabel: 'Elige el diseño elegante de tu currículum:',
     accentColorLabel: 'Color de acento:',
     showPhotoLabel: 'Incluir foto',
-    applyAndViewBtn: 'Aplicar Todo y Ver CV Elegante',
+    applyAndViewBtn: 'Aplicar Todo y Ver Currículum Elegante',
     sourcesLabel: 'Fuentes públicas verificadas:',
     helperPdfTip: 'Consejo Pro: Si tu perfil es privado, abre LinkedIn → "Más" → "Guardar en PDF" y súbelo con el botón "PDF de LinkedIn".',
     styleOptions: [
@@ -218,10 +218,10 @@ const LINKEDIN_DEEP_COPY: Record<
     highlightsLabel: 'Erfolge',
     certsLabel: 'Zertifikate & Projekte',
     langsLabel: 'Sprachen',
-    chooseStyleLabel: 'Wählen Sie Ihr CV-Design:',
+    chooseStyleLabel: 'Wählen Sie Ihr Lebenslauf-Design:',
     accentColorLabel: 'Akzentfarbe:',
     showPhotoLabel: 'Foto einfügen',
-    applyAndViewBtn: 'Alles Übernehmen & Schönes CV Öffnen',
+    applyAndViewBtn: 'Alles Übernehmen & Schönes Lebenslauf Öffnen',
     sourcesLabel: 'Verifizierte öffentliche Quellen:',
     helperPdfTip: 'Pro-Tipp: Bei privaten Profilen auf LinkedIn „Mehr → Als PDF speichern“ klicken und oben als „LinkedIn-PDF“ hochladen.',
     styleOptions: [
@@ -237,7 +237,7 @@ const LINKEDIN_DEEP_COPY: Record<
   },
   it: {
     subtitle:
-      'Incolla l’URL del tuo profilo (o allega il PDF di LinkedIn) per importare il 100% di ruoli, risultati, competenze, formazione, certificazioni, progetti e lingue in un CV curato.',
+      'Incolla l’URL del tuo profilo (o allega il PDF di LinkedIn) per importare il 100% di ruoli, risultati, competenze, formazione, certificazioni, progetti e lingue in un curriculum curato.',
     extractAllBtn: 'Importa Tutto da LinkedIn',
     uploadPdfBtn: 'PDF LinkedIn',
     uploadPdfTitle: 'Su LinkedIn clicca "Altro → Salva come PDF" e caricalo qui per importare tutto al 100%',
@@ -250,10 +250,10 @@ const LINKEDIN_DEEP_COPY: Record<
     highlightsLabel: 'Risultati',
     certsLabel: 'Certificati & Progetti',
     langsLabel: 'Lingue',
-    chooseStyleLabel: 'Scegli il layout elegante del tuo CV:',
+    chooseStyleLabel: 'Scegli il layout elegante del tuo curriculum:',
     accentColorLabel: 'Colore accento:',
     showPhotoLabel: 'Includi foto',
-    applyAndViewBtn: 'Applica Tutto e Apri CV Curato',
+    applyAndViewBtn: 'Applica Tutto e Apri Curriculum Curato',
     sourcesLabel: 'Fonti pubbliche verificate:',
     helperPdfTip: 'Consiglio Pro: Se il profilo è privato, apri LinkedIn → "Altro" → "Salva come PDF" e usa il pulsante "PDF LinkedIn" qui sopra.',
     styleOptions: [
@@ -308,7 +308,7 @@ const IMPORT_INTRO_COPY: Record<
   },
   en: {
     headerTitle: 'Already have a resume? Import it in seconds',
-    headerSubtitle: 'Upload an old CV (PDF or Word .docx), pull your LinkedIn profile, or paste your text below — we’ll prefill the editor for you.',
+    headerSubtitle: 'Upload an old resume (PDF or Word .docx), pull your LinkedIn profile, or paste your text below — we’ll prefill the editor for you.',
     preferManualLabel: 'Prefer starting fresh?',
     openEditorLink: 'Open blank editor',
     optionsBtn: 'Options',
@@ -321,7 +321,7 @@ const IMPORT_INTRO_COPY: Record<
   },
   es: {
     headerTitle: '¿Ya tienes un currículum? Impórtalo en segundos',
-    headerSubtitle: 'Sube un CV anterior (PDF o Word .docx), importa tu LinkedIn o pega el texto abajo — rellenaremos el editor automáticamente.',
+    headerSubtitle: 'Sube un currículum anterior (PDF o Word .docx), importa tu LinkedIn o pega el texto abajo — rellenaremos el editor automáticamente.',
     preferManualLabel: '¿Prefieres empezar de cero?',
     openEditorLink: 'Abrir editor manual',
     optionsBtn: 'Opciones',
@@ -330,7 +330,7 @@ const IMPORT_INTRO_COPY: Record<
     dropzoneHint: 'Toca aquí para elegir un archivo PDF, Word (.docx) o TXT de tu dispositivo.',
     dropzoneFormats: 'PDF · DOCX · TXT',
     step2Badge: '2. O importar de LinkedIn',
-    step3Badge: '3. O pegar texto del CV'
+    step3Badge: '3. O pegar texto del currículum'
   },
   fr: {
     headerTitle: 'Vous avez déjà un CV ? Importez-le ici',
@@ -360,7 +360,7 @@ const IMPORT_INTRO_COPY: Record<
   },
   it: {
     headerTitle: 'Hai già un curriculum? Importalo subito',
-    headerSubtitle: 'Carica un vecchio CV (PDF o Word .docx), importa da LinkedIn o incolla il testo qui sotto — compileremo l’editor in automatico.',
+    headerSubtitle: 'Carica un vecchio curriculum (PDF o Word .docx), importa da LinkedIn o incolla il testo qui sotto — compileremo l’editor in automatico.',
     preferManualLabel: 'Preferisci iniziare da zero?',
     openEditorLink: 'Apri editor vuoto',
     optionsBtn: 'Opzioni',

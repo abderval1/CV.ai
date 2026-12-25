@@ -271,7 +271,7 @@ export const TRANSLATIONS: Record<LanguageCode, Record<string, string>> = {
   es: {
     // Navigation & Header
     'nav.home': 'Inicio',
-    'nav.editor': 'Editor de CV',
+    'nav.editor': 'Editor de Currículum',
     'nav.tools': 'Herramientas de IA & Vacante',
     'nav.templates': 'Plantillas',
     'nav.pricing': 'Planes',
@@ -293,7 +293,7 @@ export const TRANSLATIONS: Record<LanguageCode, Record<string, string>> = {
     'tool.coverLetter': 'Carta de Presentación Ejecutiva',
     'tool.coverLetterDesc': 'Carta de motivación personalizada para el puesto',
     'tool.importData': 'Importar Datos / LinkedIn',
-    'tool.importDataDesc': 'Rellene su CV pegando texto o enlace de LinkedIn',
+    'tool.importDataDesc': 'Rellene su currículum pegando texto o enlace de LinkedIn',
 
     // Editor Sections
     'editor.title': 'Editor de Contenido Ejecutivo',
@@ -317,7 +317,7 @@ export const TRANSLATIONS: Record<LanguageCode, Record<string, string>> = {
     'editor.linkedin': 'Perfil de LinkedIn',
     'editor.website': 'Sitio Web / Portafolio',
     'editor.photo': 'Foto Profesional',
-    'editor.showPhoto': 'Mostrar foto en el CV',
+    'editor.showPhoto': 'Mostrar foto en el currículum',
     'editor.addExperience': 'Agregar Experiencia',
     'editor.addEducation': 'Agregar Formación',
     'editor.addCompetency': 'Agregar Competencia',
@@ -342,16 +342,16 @@ export const TRANSLATIONS: Record<LanguageCode, Record<string, string>> = {
     'doc.pdfReqAuth': 'PDF (Requiere Registro)',
     'doc.wordDocx': 'Word (.docx)',
     'doc.downloadMultilang': 'Descargar en Otros Idiomas',
-    'doc.downloadMultilangDesc': 'Exporte su CV traducido profesionalmente a Inglés, Francés o Alemán.',
+    'doc.downloadMultilangDesc': 'Exporte su currículum traducido profesionalmente a Inglés, Francés o Alemán.',
     'doc.officialDocNotice': 'Las Descargas Oficiales Requieren Suscripción',
     'doc.officialDocSub': 'Active un plan para descargar PDFs en alta resolución y Word sin marca de agua.',
 
     // Multi-Language CV Download Modal
-    'cvLang.modalTitle': 'Descargar CV en Otros Idiomas',
+    'cvLang.modalTitle': 'Descargar Currículum en Otros Idiomas',
     'cvLang.modalSubtitle': 'Traducción ejecutiva completa manteniendo formato, métricas Google XYZ y ATS.',
     'cvLang.selectLang': 'Seleccione el idioma de destino:',
     'cvLang.currentDoc': 'Idioma Actual del Documento',
-    'cvLang.translateAction': 'Traducir CV con IA',
+    'cvLang.translateAction': 'Traducir Currículum con IA',
     'cvLang.translating': 'Traduciendo con IA Ejecutiva...',
     'cvLang.downloadPdf': 'Descargar / Imprimir PDF',
     'cvLang.downloadDocx': 'Descargar Word (.docx)',

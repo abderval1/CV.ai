@@ -140,7 +140,7 @@ export const STUDIO_NAV_TRANSLATIONS: Record<SiteLanguageCode, StudioNavDictiona
     tabs: {
       raw: {
         label: 'Import Resume',
-        shortLabel: 'Import CV',
+        shortLabel: 'Import Resume',
         tooltip: 'Already have a resume? Upload PDF/Word, connect LinkedIn, or paste text to auto-fill the editor.',
         guideText: 'Already have a resume? Upload your PDF/Word file or LinkedIn profile to prefill everything in seconds.'
       },
@@ -153,13 +153,13 @@ export const STUDIO_NAV_TRANSLATIONS: Record<SiteLanguageCode, StudioNavDictiona
       cover: {
         label: '3. Letter',
         shortLabel: '3. Letter',
-        tooltip: 'Generate and customize a tailored cover letter based on your CV and target role.',
+        tooltip: 'Generate and customize a tailored cover letter based on your resume and target role.',
         guideText: 'Step 3: Create a personalized cover letter ready to export as PDF or Word.'
       },
       ai: {
         label: 'AI Tailor',
         shortLabel: 'AI Tailor',
-        tooltip: 'Tailor your CV text and keywords to match a specific job posting.',
+        tooltip: 'Tailor your resume text and keywords to match a specific job posting.',
         guideText: 'Paste the job description to adapt your summary, achievements, and skills with AI.'
       },
       ats: {
@@ -171,14 +171,14 @@ export const STUDIO_NAV_TRANSLATIONS: Record<SiteLanguageCode, StudioNavDictiona
       jobs: {
         label: 'Jobs',
         shortLabel: 'Jobs',
-        tooltip: 'Explore matching roles and align your CV directly with job requirements.',
-        guideText: 'Browse matching roles and apply their requirements straight into your CV.'
+        tooltip: 'Explore matching roles and align your resume directly with job requirements.',
+        guideText: 'Browse matching roles and apply their requirements straight into your resume.'
       },
       interview: {
         label: 'Interview',
         shortLabel: 'Interview',
-        tooltip: 'Practice likely interview questions tailored to your CV and target job.',
-        guideText: 'Practice personalized interview questions based on your CV and target role.'
+        tooltip: 'Practice likely interview questions tailored to your resume and target job.',
+        guideText: 'Practice personalized interview questions based on your resume and target role.'
       }
     },
     editorGuides: {
@@ -194,7 +194,7 @@ export const STUDIO_NAV_TRANSLATIONS: Record<SiteLanguageCode, StudioNavDictiona
       },
       readinessTooltip: 'Estimated resume readiness score for ATS screening',
       checklistTooltip: 'Open the checklist of remaining items to complete your resume',
-      photoToggleTooltip: 'Show or hide your photo on the exported CV (US/ATS formats usually omit photos)',
+      photoToggleTooltip: 'Show or hide your photo on the exported resume (US/ATS formats usually omit photos)',
       photoManageTooltip: 'Upload a photo or manage your profile picture settings',
       examplesTooltip: 'Insert a ready-to-edit summary template for your profession',
       aiOptimizeTooltip: 'Open AI Tailor to adapt your summary to a specific job offer',
@@ -209,7 +209,7 @@ export const STUDIO_NAV_TRANSLATIONS: Record<SiteLanguageCode, StudioNavDictiona
         relaxed: 'Relaxed spacing: extra breathing room between sections'
       },
       addOptionalRefBtn: 'Add professional reference (optional)',
-      optionalRefTooltip: 'Optional: modern CVs usually omit references unless explicitly requested',
+      optionalRefTooltip: 'Optional: modern resumes usually omit references unless explicitly requested',
       step4Instruction: 'All visual changes update live on the A4 preview beside you.',
       sectionOrderInstruction: 'Use arrows to reorder sections or the eye icon to show/hide a section.'
     }
@@ -219,46 +219,46 @@ export const STUDIO_NAV_TRANSLATIONS: Record<SiteLanguageCode, StudioNavDictiona
     toolsGroupLabel: 'Mejorar y postular',
     tabs: {
       raw: {
-        label: 'Importar CV',
-        shortLabel: 'Importar CV',
-        tooltip: '¿Ya tienes un CV? Sube un PDF/Word, conecta LinkedIn o pega el texto para rellenar todo al instante.',
+        label: 'Importar Currículum',
+        shortLabel: 'Importar Currículum',
+        tooltip: '¿Ya tienes un currículum? Sube un PDF/Word, conecta LinkedIn o pega el texto para rellenar todo al instante.',
         guideText: '¿Ya tienes currículum? Sube tu archivo PDF/Word o LinkedIn para rellenar el editor en segundos.'
       },
       editor: {
-        label: 'Crear / Editar CV',
-        shortLabel: 'Editar CV',
+        label: 'Crear / Editar Currículum',
+        shortLabel: 'Editar Currículum',
         tooltip: 'Completa paso a paso tus datos, experiencia, formación y diseño con vista previa en vivo.',
         guideText: 'Completa cada paso de forma sencilla y mira tu currículum listo al instante.'
       },
       cover: {
         label: '3. Carta',
         shortLabel: '3. Carta',
-        tooltip: 'Genera y edita una carta de presentación adaptada a tu CV y al puesto.',
+        tooltip: 'Genera y edita una carta de presentación adaptada a tu currículum y al puesto.',
         guideText: 'Paso 3: Crea una carta de presentación personalizada lista para descargar en PDF o Word.'
       },
       ai: {
         label: 'Optimizar IA',
         shortLabel: 'IA',
-        tooltip: 'Adapta el contenido y las palabras clave del CV a una oferta de empleo específica.',
+        tooltip: 'Adapta el contenido y las palabras clave del currículum a una oferta de empleo específica.',
         guideText: 'Pega la descripción del puesto para adaptar automáticamente tu resumen y logros con IA.'
       },
       ats: {
         label: 'ATS Radar',
         shortLabel: 'ATS',
-        tooltip: 'Analiza si tu CV supera los filtros automáticos de selección (ATS).',
-        guideText: 'Evalúa la compatibilidad de tu CV con los sistemas ATS y descubre qué palabras clave faltan.'
+        tooltip: 'Analiza si tu currículum supera los filtros automáticos de selección (ATS).',
+        guideText: 'Evalúa la compatibilidad de tu currículum con los sistemas ATS y descubre qué palabras clave faltan.'
       },
       jobs: {
         label: 'Empleos',
         shortLabel: 'Empleos',
-        tooltip: 'Explora vacantes compatibles y adapta tu CV a la oferta seleccionada.',
-        guideText: 'Encuentra ofertas acordes a tu perfil y aplica sus requisitos directamente en tu CV.'
+        tooltip: 'Explora vacantes compatibles y adapta tu currículum a la oferta seleccionada.',
+        guideText: 'Encuentra ofertas acordes a tu perfil y aplica sus requisitos directamente en tu currículum.'
       },
       interview: {
         label: 'Entrevista',
         shortLabel: 'Entrevista',
-        tooltip: 'Practica preguntas frecuentes de entrevista adaptadas a tu CV y al puesto.',
-        guideText: 'Entrena preguntas reales de entrevista personalizadas para tu CV y oferta.'
+        tooltip: 'Practica preguntas frecuentes de entrevista adaptadas a tu currículum y al puesto.',
+        guideText: 'Entrena preguntas reales de entrevista personalizadas para tu currículum y oferta.'
       }
     },
     editorGuides: {
@@ -272,7 +272,7 @@ export const STUDIO_NAV_TRANSLATIONS: Record<SiteLanguageCode, StudioNavDictiona
         credentials: 'Paso 3: Formación, certificaciones, competencias e idiomas',
         structure: 'Paso 4: Diseño visual, color, tipografía, espaciado y orden'
       },
-      readinessTooltip: 'Puntuación estimada de preparación del CV para filtros ATS',
+      readinessTooltip: 'Puntuación estimada de preparación del currículum para filtros ATS',
       checklistTooltip: 'Abrir lista de comprobación para completar tu currículum al 100%',
       photoToggleTooltip: 'Mostrar u ocultar la foto en el documento exportado',
       photoManageTooltip: 'Subir o gestionar la fotografía del currículum',
@@ -459,45 +459,45 @@ export const STUDIO_NAV_TRANSLATIONS: Record<SiteLanguageCode, StudioNavDictiona
     toolsGroupLabel: 'Ottimizza e candidati',
     tabs: {
       raw: {
-        label: 'Importa CV',
-        shortLabel: 'Importa CV',
-        tooltip: 'Hai già un CV? Carica un PDF/Word, collega LinkedIn o incolla il testo per compilare tutto subito.',
+        label: 'Importa Curriculum',
+        shortLabel: 'Importa Curriculum',
+        tooltip: 'Hai già un curriculum? Carica un PDF/Word, collega LinkedIn o incolla il testo per compilare tutto subito.',
         guideText: 'Hai già un curriculum? Carica il tuo PDF/Word o profilo LinkedIn per compilare l’editor in pochi secondi.'
       },
       editor: {
-        label: 'Crea / Modifica CV',
-        shortLabel: 'Modifica CV',
-        tooltip: 'Compila il tuo CV passo dopo passo (Dati, Esperienze, Istruzione e Stile) con anteprima dal vivo.',
+        label: 'Crea / Modifica Curriculum',
+        shortLabel: 'Modifica Curriculum',
+        tooltip: 'Compila il tuo curriculum passo dopo passo (Dati, Esperienze, Istruzione e Stile) con anteprima dal vivo.',
         guideText: 'Compila ogni passaggio in modo semplice e guarda il curriculum aggiornarsi accanto a te.'
       },
       cover: {
         label: '3. Lettera',
         shortLabel: '3. Lettera',
-        tooltip: 'Genera e personalizza una lettera di presentazione adatta al tuo CV e all’offerta.',
+        tooltip: 'Genera e personalizza una lettera di presentazione adatta al tuo curriculum e all’offerta.',
         guideText: 'Passo 3: Crea una lettera di presentazione pronta da esportare in PDF o Word.'
       },
       ai: {
         label: 'Ottimizza IA',
         shortLabel: 'IA',
-        tooltip: 'Adatta il CV e le parole chiave a una specifica offerta di lavoro.',
+        tooltip: 'Adatta il curriculum e le parole chiave a una specifica offerta di lavoro.',
         guideText: 'Incolla la descrizione dell’offerta per adattare automaticamente profilo e risultati con l’IA.'
       },
       ats: {
         label: 'Radar ATS',
         shortLabel: 'ATS',
-        tooltip: 'Verifica quanto il CV supera i filtri automatici di selezione (ATS).',
-        guideText: 'Controlla la compatibilità ATS del CV e individua eventuali parole chiave mancanti.'
+        tooltip: 'Verifica quanto il curriculum supera i filtri automatici di selezione (ATS).',
+        guideText: 'Controlla la compatibilità ATS del curriculum e individua eventuali parole chiave mancanti.'
       },
       jobs: {
         label: 'Offerte',
         shortLabel: 'Offerte',
-        tooltip: 'Scopri offerte in linea con il tuo profilo e allinea il CV alla posizione.',
-        guideText: 'Esplora offerte compatibili e applica i requisiti direttamente nel tuo CV.'
+        tooltip: 'Scopri offerte in linea con il tuo profilo e allinea il curriculum alla posizione.',
+        guideText: 'Esplora offerte compatibili e applica i requisiti direttamente nel tuo curriculum.'
       },
       interview: {
         label: 'Colloquio',
         shortLabel: 'Colloquio',
-        tooltip: 'Esercitati con domande di colloquio basate sul tuo CV e sul ruolo.',
+        tooltip: 'Esercitati con domande di colloquio basate sul tuo curriculum e sul ruolo.',
         guideText: 'Prepara risposte mirate alle domande di colloquio per il tuo profilo.'
       }
     },
@@ -512,8 +512,8 @@ export const STUDIO_NAV_TRANSLATIONS: Record<SiteLanguageCode, StudioNavDictiona
         credentials: 'Passo 3: Formazione, certificazioni, competenze e lingue',
         structure: 'Passo 4: Modello visivo, colore, carattere, spaziatura e ordine'
       },
-      readinessTooltip: 'Punteggio stimato di prontezza del CV per i sistemi ATS',
-      checklistTooltip: 'Apri la checklist di ciò che manca per completare il CV',
+      readinessTooltip: 'Punteggio stimato di prontezza del curriculum per i sistemi ATS',
+      checklistTooltip: 'Apri la checklist di ciò che manca per completare il curriculum',
       photoToggleTooltip: 'Mostra o nascondi la foto nel documento finale',
       photoManageTooltip: 'Carica una nuova foto o gestisci l’immagine del profilo',
       examplesTooltip: 'Inserisci un esempio di riepilogo pronto da modificare',

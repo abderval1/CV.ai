@@ -123,7 +123,7 @@ const STUDIO_GUIDE_COPY: Record<SiteLanguageCode, StudioGuideCopy> = {
     switchToSoloBtn: 'Do It Myself',
     switchToGuidedBtn: 'Turn On Lightbulb Guide',
     nextStepBtn: 'Next Step',
-    exportFinishBtn: 'Export Final CV',
+    exportFinishBtn: 'Export Final Resume',
     stepPrefix: 'Step',
     whereToClickLabel: 'Where to click now:',
     steps: [
@@ -152,15 +152,15 @@ const STUDIO_GUIDE_COPY: Record<SiteLanguageCode, StudioGuideCopy> = {
         num: 4,
         tab: 'jobs',
         label: 'Apply Jobs',
-        clickHint: 'Filter openings matched to your CV and click "Apply Now" on any role.',
+        clickHint: 'Filter openings matched to your resume and click "Apply Now" on any role.',
         nextLabel: 'Go to Step 5: Letter & Export'
       },
       {
         num: 5,
         tab: 'cover',
         label: 'Finish',
-        clickHint: 'Generate your Cover Letter or click Export CV at the top (PDF or Word).',
-        nextLabel: 'Export Final CV'
+        clickHint: 'Generate your Cover Letter or click Export Resume at the top (PDF or Word).',
+        nextLabel: 'Export Final Resume'
       }
     ],
     atsHint: 'Check your ATS score (0–100%), fix missing keywords, then jump to Matched Jobs.',
@@ -177,7 +177,7 @@ const STUDIO_GUIDE_COPY: Record<SiteLanguageCode, StudioGuideCopy> = {
     switchToSoloBtn: 'Hacerlo Solo',
     switchToGuidedBtn: 'Activar Guía',
     nextStepBtn: 'Siguiente Paso',
-    exportFinishBtn: 'Exportar CV Final',
+    exportFinishBtn: 'Exportar Currículum Final',
     stepPrefix: 'Paso',
     whereToClickLabel: 'Dónde hacer clic ahora:',
     steps: [
@@ -199,7 +199,7 @@ const STUDIO_GUIDE_COPY: Record<SiteLanguageCode, StudioGuideCopy> = {
         num: 3,
         tab: 'ai',
         label: 'Optimizar IA',
-        clickHint: 'Pega una oferta (opcional) y pulsa Adaptar CV para subir la puntuación ATS.',
+        clickHint: 'Pega una oferta (opcional) y pulsa Adaptar Currículum para subir la puntuación ATS.',
         nextLabel: 'Ir al Paso 4: Empleos'
       },
       {
@@ -213,8 +213,8 @@ const STUDIO_GUIDE_COPY: Record<SiteLanguageCode, StudioGuideCopy> = {
         num: 5,
         tab: 'cover',
         label: 'Finalizar',
-        clickHint: 'Genera tu Carta de Presentación o haz clic en Exportar CV arriba (PDF o Word).',
-        nextLabel: 'Exportar CV Final'
+        clickHint: 'Genera tu Carta de Presentación o haz clic en Exportar Currículum arriba (PDF o Word).',
+        nextLabel: 'Exportar Currículum Final'
       }
     ],
     atsHint: 'Revisa tu puntuación ATS (0–100%), añade palabras clave y pasa a Empleos.',
@@ -285,7 +285,7 @@ const STUDIO_GUIDE_COPY: Record<SiteLanguageCode, StudioGuideCopy> = {
     switchToSoloBtn: 'Selbst Erstellen',
     switchToGuidedBtn: 'Glühbirnen-Guide Aktivieren',
     nextStepBtn: 'Nächster Schritt',
-    exportFinishBtn: 'Finalen CV Exportieren',
+    exportFinishBtn: 'Finalen Lebenslauf Exportieren',
     stepPrefix: 'Schritt',
     whereToClickLabel: 'Jetzt klicken:',
     steps: [
@@ -321,15 +321,15 @@ const STUDIO_GUIDE_COPY: Record<SiteLanguageCode, StudioGuideCopy> = {
         num: 5,
         tab: 'cover',
         label: 'Abschließen',
-        clickHint: 'Anschreiben generieren oder oben auf CV exportieren klicken (PDF oder Word).',
-        nextLabel: 'Finalen CV Exportieren'
+        clickHint: 'Anschreiben generieren oder oben auf Lebenslauf exportieren klicken (PDF oder Word).',
+        nextLabel: 'Finalen Lebenslauf Exportieren'
       }
     ],
     atsHint: 'Prüfen Sie Ihren ATS-Score und wechseln Sie anschließend zu den passenden Jobs.',
     interviewHint: 'Üben Sie Interviewfragen und exportieren Sie Ihre Unterlagen.'
   },
   it: {
-    chooseQuestion: 'Come preferisci creare il tuo CV oggi?',
+    chooseQuestion: 'Come preferisci creare il tuo curriculum oggi?',
     guidedChoiceTitle: 'Passo Dopo Passo Guidato',
     guidedChoiceDesc: 'Lampadine numerate (1–5) mostrano dove cliccare in ogni fase.',
     soloChoiceTitle: 'Fai da Te',
@@ -339,7 +339,7 @@ const STUDIO_GUIDE_COPY: Record<SiteLanguageCode, StudioGuideCopy> = {
     switchToSoloBtn: 'Fai da Te',
     switchToGuidedBtn: 'Attiva Guida Lampadina',
     nextStepBtn: 'Passo Successivo',
-    exportFinishBtn: 'Esporta CV Finale',
+    exportFinishBtn: 'Esporta Curriculum Finale',
     stepPrefix: 'Passo',
     whereToClickLabel: 'Dove cliccare ora:',
     steps: [
@@ -361,7 +361,7 @@ const STUDIO_GUIDE_COPY: Record<SiteLanguageCode, StudioGuideCopy> = {
         num: 3,
         tab: 'ai',
         label: 'Ottimizza IA',
-        clickHint: 'Incolla un annuncio (opzionale) e adatta il CV per aumentare il punteggio ATS.',
+        clickHint: 'Incolla un annuncio (opzionale) e adatta il curriculum per aumentare il punteggio ATS.',
         nextLabel: 'Vai al Passo 4: Offerte'
       },
       {
@@ -375,8 +375,8 @@ const STUDIO_GUIDE_COPY: Record<SiteLanguageCode, StudioGuideCopy> = {
         num: 5,
         tab: 'cover',
         label: 'Completa',
-        clickHint: 'Genera la Lettera di Presentazione o clicca su Esporta CV in alto (PDF o Word).',
-        nextLabel: 'Esporta CV Finale'
+        clickHint: 'Genera la Lettera di Presentazione o clicca su Esporta Curriculum in alto (PDF o Word).',
+        nextLabel: 'Esporta Curriculum Finale'
       }
     ],
     atsHint: 'Controlla il punteggio ATS e poi passa alle offerte di lavoro compatibili.',

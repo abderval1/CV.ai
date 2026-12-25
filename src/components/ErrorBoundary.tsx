@@ -31,7 +31,7 @@ const ERROR_BOUNDARY_TEXT: Record<
     resetBtn: 'Reset Draft'
   },
   es: {
-    title: 'Recuperación del Estudio de CV',
+    title: 'Recuperación del Estudio de Currículum',
     subtitle:
       'Ocurrió un error puntual de renderizado. Tus datos guardados en la nube y en el navegador siguen seguros.',
     reloadBtn: 'Recargar Estudio',

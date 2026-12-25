@@ -654,7 +654,16 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({
                       : '0 / 0'}
                   </span>
                   <span className="text-[11px] text-slate-500 mt-1 block">
-                    {hasActivePlan ? ui.fullAccessLabel : ui.starterPlanLabel} · {Math.max(user.totalCvGenerated || 0, savedResumes.length)} CVs
+                    {hasActivePlan ? ui.fullAccessLabel : ui.starterPlanLabel} · {Math.max(user.totalCvGenerated || 0, savedResumes.length)}{' '}
+                    {siteLanguage === 'en'
+                      ? 'Resumes'
+                      : siteLanguage === 'es'
+                      ? 'Currículums'
+                      : siteLanguage === 'de'
+                      ? 'Lebensläufe'
+                      : siteLanguage === 'it'
+                      ? 'Curriculum'
+                      : 'CVs'}
                   </span>
                 </div>
 

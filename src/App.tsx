@@ -1899,14 +1899,14 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
                     : siteLanguage === 'pt'
                     ? 'Exportar CV'
                     : siteLanguage === 'es'
-                    ? 'Exportar CV'
+                    ? 'Exportar Currículum'
                     : siteLanguage === 'fr'
                     ? 'Exporter CV'
                     : siteLanguage === 'de'
-                    ? 'CV Export'
+                    ? 'Lebenslauf Export'
                     : siteLanguage === 'it'
-                    ? 'Esporta CV'
-                    : 'Export CV'}
+                    ? 'Esporta Curriculum'
+                    : 'Export Resume'}
                 </span>
               </button>
 

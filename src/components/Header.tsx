@@ -135,10 +135,10 @@ export const Header: React.FC<HeaderProps> = ({
     switch (siteLanguage) {
       case 'en':
         return {
-          createCv: 'Create CV',
+          createCv: 'Create Resume',
           models: 'Templates',
           more: 'More',
-          exportCv: activeTab === 'cover' ? 'Export Letter' : 'Export CV',
+          exportCv: activeTab === 'cover' ? 'Export Letter' : 'Export Resume',
           downloadPdf: 'PDF (.pdf)',
           downloadWord: 'Word (.docx)',
           applyJobs: 'Apply to Jobs',
@@ -150,10 +150,10 @@ export const Header: React.FC<HeaderProps> = ({
         };
       case 'es':
         return {
-          createCv: 'Crear CV',
+          createCv: 'Crear Currículum',
           models: 'Plantillas',
           more: 'Más',
-          exportCv: activeTab === 'cover' ? 'Exportar Carta' : 'Exportar CV',
+          exportCv: activeTab === 'cover' ? 'Exportar Carta' : 'Exportar Currículum',
           downloadPdf: 'PDF (.pdf)',
           downloadWord: 'Word (.docx)',
           applyJobs: 'Aplicar a Vacantes',
@@ -180,10 +180,10 @@ export const Header: React.FC<HeaderProps> = ({
         };
       case 'de':
         return {
-          createCv: 'CV erstellen',
+          createCv: 'Lebenslauf erstellen',
           models: 'Vorlagen',
           more: 'Mehr',
-          exportCv: activeTab === 'cover' ? 'Schreiben exportieren' : 'CV exportieren',
+          exportCv: activeTab === 'cover' ? 'Schreiben exportieren' : 'Lebenslauf exportieren',
           downloadPdf: 'PDF (.pdf)',
           downloadWord: 'Word (.docx)',
           applyJobs: 'Auf Jobs bewerben',
@@ -195,10 +195,10 @@ export const Header: React.FC<HeaderProps> = ({
         };
       case 'it':
         return {
-          createCv: 'Crea CV',
+          createCv: 'Crea Curriculum',
           models: 'Modelli',
           more: 'Altro',
-          exportCv: activeTab === 'cover' ? 'Esporta Lettera' : 'Esporta CV',
+          exportCv: activeTab === 'cover' ? 'Esporta Lettera' : 'Esporta Curriculum',
           downloadPdf: 'PDF (.pdf)',
           downloadWord: 'Word (.docx)',
           applyJobs: 'Candidati alle Offerte',

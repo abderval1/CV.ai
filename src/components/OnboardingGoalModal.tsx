@@ -41,7 +41,7 @@ const MODAL_COPY: Record<
   en: {
     kicker: '1-tap setup',
     title: 'Choose your goal',
-    subtitle: 'We automatically pick the best template, language, and CV structure so you start on the right foot.',
+    subtitle: 'We automatically pick the best template, language, and resume structure so you start on the right foot.',
     modelBadgePrefix: 'Template:',
     skipBtn: 'Skip for now'
   },

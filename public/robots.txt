@@ -3,5 +3,6 @@ Allow: /
 Disallow: /api/
 Disallow: /conta
 Disallow: /admin
+Disallow: /__seo/
 
 Sitemap: https://www.resumespec.com/sitemap.xml

@@ -2654,9 +2654,9 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
       setShowNewCouponModal(false);
       setNewCouponForm({ code: '', discountPercent: 20, maxUses: 100, expiresDays: 60 });
       showNotification(`Cupom ${created.code} ativado!`);
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
-      showNotification('Erro ao criar cupom.');
+      showNotification(e?.message || 'Erro ao criar cupom.');
     }
   };
 
@@ -6289,22 +6289,26 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                                   </div>
                                   <div className="space-y-1">
                                     <div className="flex justify-between text-[11px] text-slate-600 font-mono tabular-nums">
-                                      <span>Usos: {cp.usedCount} / {cp.maxUses}</span>
+                                      <span>Usos: {cp.usedCount} / {cp.maxUses > 0 ? cp.maxUses : '∞'}</span>
                                       <span>Exp: {cp.expiresAt ? new Date(cp.expiresAt).toLocaleDateString('pt-PT') : 'Sem limite'}</span>
                                     </div>
                                     <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
-                                      <div className="h-full bg-slate-900 rounded-full" style={{ width: `${pct}%` }} />
+                                      <div className="h-full bg-slate-900 rounded-full" style={{ width: `${cp.maxUses > 0 ? pct : 100}%` }} />
                                     </div>
                                   </div>
                                   <div className="flex items-center justify-between pt-2 border-t border-slate-200">
                                     <button
                                       type="button"
                                       onClick={async () => {
-                                        await toggleCouponActive(cp.id, cp.active);
-                                        setCouponsList((prev) =>
-                                          prev.map((item) => (item.id === cp.id ? { ...item, active: !cp.active } : item))
-                                        );
-                                        showNotification(`Cupom ${cp.code} ${!cp.active ? 'ATIVADO' : 'PAUSADO'}.`);
+                                        try {
+                                          await toggleCouponActive(cp.id, cp.active);
+                                          setCouponsList((prev) =>
+                                            prev.map((item) => (item.id === cp.id ? { ...item, active: !cp.active } : item))
+                                          );
+                                          showNotification(`Cupom ${cp.code} ${!cp.active ? 'ATIVADO' : 'PAUSADO'}.`);
+                                        } catch (err: any) {
+                                          showNotification(err?.message || 'Erro ao atualizar cupom.');
+                                        }
                                       }}
                                       className={`px-2.5 py-1 rounded text-[11px] font-bold ${
                                         cp.active ? 'bg-slate-200 text-slate-700' : 'bg-emerald-600 text-white'
@@ -6315,9 +6319,13 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                                     <button
                                       type="button"
                                       onClick={async () => {
-                                        await deleteCoupon(cp.id);
-                                        setCouponsList((prev) => prev.filter((item) => item.id !== cp.id));
-                                        showNotification(`Cupom ${cp.code} eliminado.`);
+                                        try {
+                                          await deleteCoupon(cp.id);
+                                          setCouponsList((prev) => prev.filter((item) => item.id !== cp.id));
+                                          showNotification(`Cupom ${cp.code} eliminado.`);
+                                        } catch (err: any) {
+                                          showNotification(err?.message || 'Erro ao eliminar cupom.');
+                                        }
                                       }}
                                       className="p-1 text-slate-400 hover:text-rose-600 rounded"
                                     >

@@ -58,6 +58,7 @@ const CHAT_COPY: Record<
     hint: string;
     retryBtn: string;
     refreshLabel: string;
+    scheduleNotice: string;
   }
 > = {
   pt: {
@@ -76,7 +77,8 @@ const CHAT_COPY: Record<
     youBadge: 'Você',
     hint: 'Enter envia · Shift+Enter quebra linha',
     retryBtn: 'Tentar novamente',
-    refreshLabel: 'Atualizar mensagens'
+    refreshLabel: 'Atualizar mensagens',
+    scheduleNotice: 'Atendimento de segunda a sexta. Mensagens enviadas no fim de semana serão respondidas na segunda-feira.'
   },
   en: {
     title: 'Direct Support & Moderation',
@@ -94,7 +96,8 @@ const CHAT_COPY: Record<
     youBadge: 'You',
     hint: 'Enter to send · Shift+Enter for new line',
     retryBtn: 'Retry',
-    refreshLabel: 'Refresh messages'
+    refreshLabel: 'Refresh messages',
+    scheduleNotice: 'Support is available Monday to Friday only. Weekend messages are answered on Monday.'
   },
   es: {
     title: 'Soporte Directo y Moderación',
@@ -112,7 +115,8 @@ const CHAT_COPY: Record<
     youBadge: 'Tú',
     hint: 'Enter envía · Shift+Enter nueva línea',
     retryBtn: 'Reintentar',
-    refreshLabel: 'Actualizar mensajes'
+    refreshLabel: 'Actualizar mensajes',
+    scheduleNotice: 'Atención solo de lunes a viernes. Los mensajes del fin de semana se responden el lunes.'
   },
   fr: {
     title: 'Support Direct & Modération',
@@ -130,7 +134,8 @@ const CHAT_COPY: Record<
     youBadge: 'Vous',
     hint: 'Entrée envoie · Maj+Entrée nouvelle ligne',
     retryBtn: 'Réessayer',
-    refreshLabel: 'Actualiser les messages'
+    refreshLabel: 'Actualiser les messages',
+    scheduleNotice: 'Support disponible uniquement du lundi au vendredi. Les messages du week-end sont traités le lundi.'
   },
   de: {
     title: 'Direktsupport & Moderation',
@@ -148,7 +153,8 @@ const CHAT_COPY: Record<
     youBadge: 'Sie',
     hint: 'Enter sendet · Shift+Enter neue Zeile',
     retryBtn: 'Erneut versuchen',
-    refreshLabel: 'Nachrichten aktualisieren'
+    refreshLabel: 'Nachrichten aktualisieren',
+    scheduleNotice: 'Support nur von Montag bis Freitag. Nachrichten vom Wochenende werden am Montag beantwortet.'
   },
   it: {
     title: 'Supporto Diretto & Moderazione',
@@ -166,7 +172,8 @@ const CHAT_COPY: Record<
     youBadge: 'Tu',
     hint: 'Invio per spedire · Shift+Invio a capo',
     retryBtn: 'Riprova',
-    refreshLabel: 'Aggiorna messaggi'
+    refreshLabel: 'Aggiorna messaggi',
+    scheduleNotice: 'Supporto attivo solo dal lunedì al venerdì. I messaggi del weekend ricevono risposta lunedì.'
   }
 };
 
@@ -562,6 +569,12 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
               <X className="w-4 h-4" />
             </button>
           </div>
+        </div>
+
+        {/* Support hours notice (Monday–Friday only) */}
+        <div className="px-4 py-2 bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200/70 dark:border-amber-900/60 flex items-center gap-2 text-[11px] text-amber-900 dark:text-amber-200 shrink-0">
+          <Clock className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+          <span className="leading-snug">{copy.scheduleNotice}</span>
         </div>
 
         {/* Thread status strip */}

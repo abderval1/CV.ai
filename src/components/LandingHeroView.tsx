@@ -1287,7 +1287,7 @@ const trustCopy = useMemo(() => {
       return {
         heading: 'Profilo pubblico verificato su Trustpilot · resumespec.com',
         subtitle:
-          'Trasparenza pubblica: crea il tuo CV, esporta in alta qualità e lascia la tua recensione verificata su Trustpilot.',
+          'Trasparenza pubblica: crea il tuo curriculum, esporta in alta qualità e lascia la tua recensione verificata su Trustpilot.',
         reviewBtn: 'Valuta su Trustpilot',
         profileLink: 'Vedi profilo Trustpilot',
         guarantees: [
