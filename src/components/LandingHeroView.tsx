@@ -11,6 +11,7 @@ import {
   FileText,
   Lock,
   Search,
+  ShieldCheck,
   Sparkles,
   Upload,
   UserPlus
@@ -1187,10 +1188,147 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
               title: 'Candidatura completa num só fluxo',
               desc: 'Currículo editável, carta de apresentação e treino no simulador de entrevista aumentam a conversão até à oferta.'
             }
-          ]
-        };
-    }
-  }, [siteLanguage, totalJobsPool]);
+      ]
+    };
+  }
+}, [siteLanguage, totalJobsPool]);
+
+const trustCopy = useMemo(() => {
+  switch (siteLanguage) {
+    case 'en':
+      return {
+        heading: 'Verified public profile on Trustpilot · resumespec.com',
+        subtitle:
+          'Transparent customer reviews: build your resume, export cleanly, and share your verified rating on Trustpilot.',
+        reviewBtn: 'Review on Trustpilot',
+        profileLink: 'View Trustpilot profile',
+        guarantees: [
+          {
+            title: 'ATS Parser Compatibility',
+            desc: 'Tested for Workday, Greenhouse, Lever, Taleo & Gupy.'
+          },
+          {
+            title: 'Editable Word (.docx) & PDF',
+            desc: 'Clean OpenXML & A4 layout with zero watermarks.'
+          },
+          {
+            title: 'Encrypted Account & Billing',
+            desc: 'Protected by Stripe & Firebase Auth. Cancel anytime.'
+          }
+        ]
+      };
+    case 'es':
+      return {
+        heading: 'Perfil público verificado en Trustpilot · resumespec.com',
+        subtitle:
+          'Transparencia pública: crea tu currículum, descarga tu archivo y deja tu opinión verificada en Trustpilot.',
+        reviewBtn: 'Valorar en Trustpilot',
+        profileLink: 'Ver perfil en Trustpilot',
+        guarantees: [
+          {
+            title: 'Lectura ATS Comprobada',
+            desc: 'Compatible con Workday, Greenhouse, Lever y Taleo.'
+          },
+          {
+            title: 'Word (.docx) y PDF Editables',
+            desc: 'Formato OpenXML y A4 real sin marcas de agua.'
+          },
+          {
+            title: 'Cuenta y Pago Cifrados',
+            desc: 'Seguridad con Stripe y Firebase Auth. Cancela cuando quieras.'
+          }
+        ]
+      };
+    case 'fr':
+      return {
+        heading: 'Profil public vérifié sur Trustpilot · resumespec.com',
+        subtitle:
+          'Transparence publique : créez votre CV, exportez-le proprement et partagez votre avis vérifié sur Trustpilot.',
+        reviewBtn: 'Évaluer sur Trustpilot',
+        profileLink: 'Voir le profil Trustpilot',
+        guarantees: [
+          {
+            title: 'Compatibilité ATS Vérifiée',
+            desc: 'Structure testée pour Workday, Greenhouse, Lever et Taleo.'
+          },
+          {
+            title: 'Word (.docx) et PDF Éditables',
+            desc: 'Export OpenXML et A4 fidèle sans filigrane.'
+          },
+          {
+            title: 'Compte et Paiement Chiffrés',
+            desc: 'Sécurisé par Stripe et Firebase Auth. Résiliable à tout moment.'
+          }
+        ]
+      };
+    case 'de':
+      return {
+        heading: 'Öffentliches Profil auf Trustpilot · resumespec.com',
+        subtitle:
+          'Öffentliche Transparenz: Erstellen Sie Ihren Lebenslauf, exportieren Sie sauber und bewerten Sie uns auf Trustpilot.',
+        reviewBtn: 'Auf Trustpilot bewerten',
+        profileLink: 'Trustpilot-Profil ansehen',
+        guarantees: [
+          {
+            title: 'Geprüfte ATS-Kompatibilität',
+            desc: 'Optimiert für Workday, Greenhouse, Lever und Taleo.'
+          },
+          {
+            title: 'Bearbeitbares Word (.docx) & PDF',
+            desc: 'Echtes OpenXML- und A4-Layout ohne Wasserzeichen.'
+          },
+          {
+            title: 'Verschlüsselte Zahlung & Daten',
+            desc: 'Geschützt über Stripe & Firebase Auth. Jederzeit kündbar.'
+          }
+        ]
+      };
+    case 'it':
+      return {
+        heading: 'Profilo pubblico verificato su Trustpilot · resumespec.com',
+        subtitle:
+          'Trasparenza pubblica: crea il tuo CV, esporta in alta qualità e lascia la tua recensione verificata su Trustpilot.',
+        reviewBtn: 'Valuta su Trustpilot',
+        profileLink: 'Vedi profilo Trustpilot',
+        guarantees: [
+          {
+            title: 'Compatibilità ATS Verificata',
+            desc: 'Testato per Workday, Greenhouse, Lever e Taleo.'
+          },
+          {
+            title: 'Word (.docx) e PDF Modificabili',
+            desc: 'Layout OpenXML e A4 reale senza filigrane.'
+          },
+          {
+            title: 'Account e Pagamento Cifrati',
+            desc: 'Protetti da Stripe e Firebase Auth. Disdici quando vuoi.'
+          }
+        ]
+      };
+    default:
+      return {
+        heading: 'Perfil público verificado no Trustpilot · resumespec.com',
+        subtitle:
+          'Transparência real: crie o seu CV, descarregue em Word ou PDF e partilhe a sua avaliação verificada no Trustpilot.',
+        reviewBtn: 'Avaliar no Trustpilot',
+        profileLink: 'Ver página no Trustpilot',
+        guarantees: [
+          {
+            title: 'Compatibilidade ATS Comprovada',
+            desc: 'Estruturado para Workday, Greenhouse, Lever, Taleo e Gupy.'
+          },
+          {
+            title: 'Word (.docx) e PDF Editáveis',
+            desc: 'Formato A4 fiel em OpenXML sem marca de água.'
+          },
+          {
+            title: 'Conta e Pagamento Encriptados',
+            desc: 'Proteção via Stripe e Firebase Auth. Cancele quando quiser.'
+          }
+        ]
+      };
+  }
+}, [siteLanguage]);
 
   const heroMarketingPreviewCV = useMemo<CVData>(
     () => buildHeroMarketingShowcaseCV(heroPreviewLang),
@@ -1672,6 +1810,64 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
                   strokeLinejoin="round"
                 />
               </svg>
+            </div>
+          </div>
+
+          {/* Authentic Trustpilot Verification & Platform Guarantees Strip */}
+          <div className="pt-6 border-t border-slate-200/80 dark:border-slate-800/80 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+            <div className="lg:col-span-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-50/80 dark:bg-[#111724] border border-slate-200 dark:border-slate-800 rounded-xl p-4">
+              <div className="space-y-1.5 min-w-0">
+                <div className="flex items-center gap-2.5">
+                  <span className="inline-flex items-center gap-1.5 text-sm font-extrabold tracking-tight text-slate-950 dark:text-white">
+                    <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" role="img" aria-label="Trustpilot">
+                      <polygon
+                        points="12,1.8 14.9,8.7 22.3,9.2 16.6,14.1 18.4,21.4 12,17.4 5.6,21.4 7.4,14.1 1.7,9.2 9.1,8.7"
+                        fill="#00B67A"
+                      />
+                    </svg>
+                    <span>Trustpilot</span>
+                  </span>
+                  <span className="text-xs text-slate-400" aria-hidden="true">·</span>
+                  <a
+                    href="https://www.trustpilot.com/review/resumespec.com"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline whitespace-nowrap"
+                  >
+                    {trustCopy.profileLink}
+                  </a>
+                </div>
+                <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 leading-snug">
+                  {trustCopy.heading}
+                </p>
+                <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
+                  {trustCopy.subtitle}
+                </p>
+              </div>
+
+              <a
+                href="https://www.trustpilot.com/evaluate/resumespec.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3.5 py-2 rounded-lg bg-[#00B67A] hover:bg-[#009E69] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+              >
+                <span>{trustCopy.reviewBtn}</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            </div>
+
+            <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5">
+              {trustCopy.guarantees.map((item) => (
+                <div key={item.title} className="space-y-1">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
+                    <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <span>{item.title}</span>
+                  </div>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed pl-5">
+                    {item.desc}
+                  </p>
+                </div>
+              ))}
             </div>
           </div>
         </div>
@@ -2559,6 +2755,20 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
             >
               {siteText.header.navPricing}
             </button>
+            <a
+              href="https://www.trustpilot.com/review/resumespec.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white transition-colors"
+            >
+              <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 shrink-0" aria-hidden="true">
+                <polygon
+                  points="12,1.8 14.9,8.7 22.3,9.2 16.6,14.1 18.4,21.4 12,17.4 5.6,21.4 7.4,14.1 1.7,9.2 9.1,8.7"
+                  fill="#00B67A"
+                />
+              </svg>
+              <span>Trustpilot</span>
+            </a>
           </div>
         </div>
       </footer>

@@ -64,19 +64,19 @@ const SEO_LOCALIZED_DATA: Record<
     ],
     routes: {
       home: {
-        title: 'ResumeSpec — Estúdio de Currículo & ATS',
+        title: 'ResumeSpec — Criar CV Online, Fazer Currículo & Vagas',
         description:
-          'Crie currículos A4 executivos e cartas de apresentação com Radar ATS, fórmula Google XYZ, tradução em 5 idiomas e exportação nativa Word (.docx) e PDF.',
+          'Crie o seu CV e currículo profissional em minutos. Teste a compatibilidade ATS, adapte à vaga em 1 clique e exporte em Word (.docx) e PDF.',
         keywords:
-          'curriculo ats, criador de curriculo executivo, modelo harvard cv, europass word docx, radar ats, carta de apresentacao ia',
+          'criar cv, criar curriculo, fazer curriculo online, criador de curriculo, modelo de curriculo, curriculo ats, modelo harvard cv, europass word docx, radar ats',
         breadcrumb: 'Início'
       },
       'models-cv': {
-        title: 'Modelos de Currículo ATS & Harvard A4 — ResumeSpec',
+        title: 'Modelos de CV & Currículo ATS Harvard A4 — ResumeSpec',
         description:
-          'Explore modelos de currículo executivo A4 aprovados em filtros ATS Workday, Greenhouse e Taleo. Formatos Harvard, Moderno e Europass editáveis em Word e PDF.',
+          'Explore 40+ modelos de CV e currículo A4 aprovados em filtros ATS Workday, Greenhouse e Taleo. Formatos Harvard, Moderno e Europass em Word e PDF.',
         keywords:
-          'modelos de curriculo, modelo harvard cv, modelo europass word, template curriculo ats, curriculo executivo a4',
+          'modelos de cv, modelos de curriculo, modelo harvard cv, modelo europass word, template curriculo ats, curriculo executivo a4',
         breadcrumb: 'Modelos de Currículo'
       },
       'examples-cv': {
@@ -104,11 +104,11 @@ const SEO_LOCALIZED_DATA: Record<
         breadcrumb: 'Exemplos de Carta'
       },
       editor: {
-        title: 'Editor de Currículo A4 em Tempo Real — ResumeSpec',
+        title: 'Criar CV & Editor de Currículo A4 Online — ResumeSpec',
         description:
-          'Edite o seu currículo em folha A4 com pré-visualização instantânea, ajuste de densidade, tradução em 5 idiomas e download direto em Word (.docx) e PDF.',
+          'Crie e edite o seu CV em folha A4 em tempo real com ajuste de densidade, tradução em 5 idiomas e download direto em Word (.docx) e PDF.',
         keywords:
-          'editor de curriculo online, fazer curriculo a4, exportar curriculo word docx, editar cv ats',
+          'criar cv online, editor de curriculo online, fazer curriculo a4, exportar curriculo word docx, editar cv ats',
         breadcrumb: 'Editor de Currículo'
       },
       raw: {
@@ -180,19 +180,19 @@ const SEO_LOCALIZED_DATA: Record<
     ],
     routes: {
       home: {
-        title: 'ResumeSpec — Executive Resume & ATS Studio',
+        title: 'ResumeSpec — Create Resume Online, CV Builder & ATS Match',
         description:
-          'Build ATS-ready A4 executive resumes and cover letters with ATS Radar, Google XYZ AI rewriting, 5-language translation, and native Word (.docx) & PDF export.',
+          'Create a resume or CV tailored to any job in 1 click. Check your ATS match score, pick 40+ Word (.docx) & PDF templates, and match live jobs.',
         keywords:
-          'ats resume builder, executive cv studio, harvard resume template, europass docx, google xyz resume, cover letter ai',
+          'create resume, create cv, resume builder, online resume maker, ats resume checker, tailored resume, executive cv template, harvard resume template, europass docx',
         breadcrumb: 'Home'
       },
       'models-cv': {
-        title: 'ATS & Harvard A4 Resume Templates — ResumeSpec',
+        title: 'ATS Resume Templates & Harvard CV Builder — ResumeSpec',
         description:
-          'Browse ATS-verified executive A4 resume templates built for Workday, Greenhouse, and Taleo. Harvard, Modern, and Europass layouts in Word & PDF.',
+          'Browse 40+ ATS-verified executive A4 resume templates built for Workday, Greenhouse, and Taleo. Harvard, Modern, and Europass layouts in Word & PDF.',
         keywords:
-          'ats resume templates, harvard cv template, europass resume template, executive resume layout',
+          'resume templates, ats resume templates, harvard cv template, europass resume template, executive resume layout, create cv template',
         breadcrumb: 'Resume Templates'
       },
       'examples-cv': {
@@ -220,11 +220,11 @@ const SEO_LOCALIZED_DATA: Record<
         breadcrumb: 'Cover Letter Examples'
       },
       editor: {
-        title: 'Live A4 Resume Editor & Word Export — ResumeSpec',
+        title: 'Create Resume & Live A4 CV Builder Online — ResumeSpec',
         description:
-          'Edit your A4 resume with live page preview, typography spacing controls, 5-language AI translation, and instant Word (.docx) and PDF export.',
+          'Create and edit your A4 resume with live page preview, typography spacing controls, 5-language AI translation, and instant Word (.docx) and PDF export.',
         keywords:
-          'online resume editor, live a4 cv builder, export resume to word docx',
+          'create resume online, online resume editor, live a4 cv builder, export resume to word docx',
         breadcrumb: 'Resume Editor'
       },
       raw: {
@@ -296,11 +296,11 @@ const SEO_LOCALIZED_DATA: Record<
     ],
     routes: {
       home: {
-        title: 'ResumeSpec — Estudio de CV Ejecutivo & ATS',
+        title: 'ResumeSpec — Crear Currículum y CV Online con ATS',
         description:
-          'Crea currículums A4 ejecutivos y cartas de presentación con Radar ATS, fórmula Google XYZ, traducción en 5 idiomas y descarga en Word (.docx) y PDF.',
+          'Crea tu currículum o CV adaptado a cada oferta en 1 clic. Verifica tu puntuación ATS, elige entre 40+ plantillas y descarga en Word (.docx) y PDF.',
         keywords:
-          'curriculum ats, creador cv ejecutivo, plantilla harvard cv, europass word docx, radar ats, carta presentacion ia',
+          'crear curriculum, hacer cv online, creador de curriculum, curriculum ats, plantilla harvard cv, europass word docx, radar ats',
         breadcrumb: 'Inicio'
       },
       'models-cv': {
@@ -412,11 +412,11 @@ const SEO_LOCALIZED_DATA: Record<
     ],
     routes: {
       home: {
-        title: 'ResumeSpec — Studio CV Exécutif & ATS',
+        title: 'ResumeSpec — Créer un CV en Ligne & Score ATS',
         description:
-          'Créez des CV A4 exécutifs et lettres de motivation avec Radar ATS, méthode Google XYZ, traduction en 5 langues et export Word (.docx) & PDF.',
+          'Créez un CV adapté à chaque offre en 1 clic. Vérifiez votre score ATS, choisissez parmi 40+ modèles A4 et exportez en Word (.docx) et PDF.',
         keywords:
-          'cv ats, createur cv executif, modele cv harvard, europass word docx, radar ats, lettre de motivation ia',
+          'creer un cv, faire un cv en ligne, generateur cv ats, modele cv harvard, europass word docx, lettre de motivation ia',
         breadcrumb: 'Accueil'
       },
       'models-cv': {
@@ -528,11 +528,11 @@ const SEO_LOCALIZED_DATA: Record<
     ],
     routes: {
       home: {
-        title: 'ResumeSpec — Executive Lebenslauf & ATS-Studio',
+        title: 'ResumeSpec — Lebenslauf Erstellen & ATS-Check',
         description:
-          'Erstellen Sie ATS-konforme A4-Lebensläufe und Anschreiben mit ATS-Radar, Google-XYZ-KI, 5-Sprachen-Übersetzung sowie Word- (.docx) & PDF-Export.',
+          'Erstellen Sie Ihren Lebenslauf passend zu jeder Stelle mit 1 Klick. Prüfen Sie Ihren ATS-Score und exportieren Sie als Word (.docx) und PDF.',
         keywords:
-          'ats lebenslauf, executive cv vorlage, harvard lebenslauf, europass word docx, ats radar, anschreiben ki',
+          'lebenslauf erstellen, cv generator online, ats lebenslauf check, harvard lebenslauf, europass word docx',
         breadcrumb: 'Startseite'
       },
       'models-cv': {
@@ -644,11 +644,11 @@ const SEO_LOCALIZED_DATA: Record<
     ],
     routes: {
       home: {
-        title: 'ResumeSpec — Studio CV Executive & ATS',
+        title: 'ResumeSpec — Crea Curriculum Vitae Online & ATS',
         description:
-          'Crea CV A4 executive e lettere di presentazione con Radar ATS, formula Google XYZ, traduzione in 5 lingue ed export Word (.docx) e PDF.',
+          'Crea un curriculum vitae o CV su misura per ogni annuncio in 1 clic. Verifica il punteggio ATS ed esporta in Word (.docx) e PDF.',
         keywords:
-          'curriculum ats, creatore cv executive, modello cv harvard, europass word docx, radar ats, lettera presentazione ia',
+          'crea curriculum, creare cv online, generatore curriculum ats, modello cv harvard, europass word docx',
         breadcrumb: 'Home'
       },
       'models-cv': {
@@ -758,8 +758,27 @@ export function getPathnameForTab(tab: AppTab): string {
   return getRouteConfigForTab(tab).path;
 }
 
+const SEO_PATH_ALIASES: Record<string, AppTab> = {
+  '/create-resume': 'editor',
+  '/resume-builder': 'editor',
+  '/create-cv': 'editor',
+  '/criar-cv': 'editor',
+  '/criar-curriculo': 'editor',
+  '/fazer-curriculo': 'editor',
+  '/crear-curriculum': 'editor',
+  '/creer-cv': 'editor',
+  '/lebenslauf-erstellen': 'editor',
+  '/crea-curriculum': 'editor',
+  '/resume-templates': 'models-cv',
+  '/cv-templates': 'models-cv',
+  '/ats-checker': 'ats'
+};
+
 export function getTabFromPathname(pathname: string): AppTab {
   const normalized = pathname === '/' ? '/' : pathname.replace(/\/+$/, '').toLowerCase();
+  if (SEO_PATH_ALIASES[normalized]) {
+    return SEO_PATH_ALIASES[normalized];
+  }
   const match = SEO_ROUTE_CONFIGS.find((r) => r.path === normalized);
   return match ? match.tab : 'home';
 }
@@ -857,6 +876,7 @@ export function applyPageSeo({ tab, language, faqs, brandName }: ApplyPageSeoPar
       '@id': `${resolvedOrigin}/#organization`,
       name: resolvedBrand,
       url: `${resolvedOrigin}/`,
+      sameAs: ['https://www.trustpilot.com/review/resumespec.com'],
       logo: {
         '@type': 'ImageObject',
         url: ogImageUrl,

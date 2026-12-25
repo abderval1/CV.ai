@@ -759,6 +759,10 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       faqRightNote: 'Pagamentos seguros via Cartão & Pix',
       faqs: [
         {
+          q: 'Como criar um CV ou fazer currículo online no ResumeSpec?',
+          a: 'Escolha um dos 40+ modelos A4 (Harvard, Moderno ou Europass) ou importe o seu PDF/LinkedIn existente, adapte as competências com o Radar ATS e exporte em Word (.docx) ou PDF em minutos.'
+        },
+        {
           q: 'Como funciona o pagamento via Cartão e Pix?',
           a: 'Aceitamos cartões de crédito e débito internacionais com renovação transparente, além de Pix em Reais (BRL) com QR Code e chave oficial para conferência bancária.'
         },
@@ -1342,6 +1346,10 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       faqRightNote: 'Secure payments via Card & Pix',
       faqs: [
         {
+          q: 'How do I create a resume or CV online with ResumeSpec?',
+          a: 'Pick from 40+ A4 templates (Harvard, Modern, or Europass) or import an existing PDF or LinkedIn profile, check your match score with ATS Radar, and export editable Word (.docx) or PDF in minutes.'
+        },
+        {
           q: 'How do Card and Pix payments work?',
           a: 'We accept international credit/debit cards (Visa, Mastercard, Apple Pay, Google Pay) as well as Pix (BRL) via QR Code and official key.'
         },
@@ -1924,6 +1932,10 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       faqRightNote: 'Pagos seguros vía Tarjeta y Pix',
       faqs: [
         {
+          q: '¿Cómo crear un currículum o hacer un CV online en ResumeSpec?',
+          a: 'Elige entre más de 40 plantillas A4 (Harvard, Moderno o Europass) o importa tu PDF o perfil de LinkedIn, valida las palabras clave con Radar ATS y descarga en Word (.docx) o PDF.'
+        },
+        {
           q: '¿Cómo funciona el pago con Tarjeta y Pix?',
           a: 'Aceptamos tarjetas de crédito/débito internacionales con renovación transparente y Pix en Reales (BRL) con QR Code y clave oficial.'
         },
@@ -2501,6 +2513,10 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       faqTitle: 'Questions Fréquentes',
       faqRightNote: 'Paiements sécurisés par Carte & Pix',
       faqs: [
+        {
+          q: 'Comment créer un CV ou faire un curriculum vitæ en ligne sur ResumeSpec ?',
+          a: 'Choisissez parmi plus de 40 modèles A4 (Harvard, Moderne ou Europass) ou importez votre PDF/LinkedIn existant, vérifiez votre score avec Radar ATS et exportez en Word (.docx) ou PDF.'
+        },
         {
           q: 'Comment fonctionnent les paiements par Carte et Pix ?',
           a: 'Nous acceptons les cartes bancaires internationales (Visa, Mastercard, Apple Pay, Google Pay) ainsi que Pix (BRL) par QR Code.'
@@ -3080,6 +3096,10 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       faqRightNote: 'Sichere Zahlung per Karte & Pix',
       faqs: [
         {
+          q: 'Wie erstelle ich einen Lebenslauf online mit ResumeSpec?',
+          a: 'Wählen Sie aus über 40 A4-Vorlagen (Harvard, Modern oder Europass) oder importieren Sie Ihr bestehendes PDF bzw. LinkedIn-Profil, prüfen Sie Ihren ATS-Score und exportieren Sie direkt als Word (.docx) oder PDF.'
+        },
+        {
           q: 'Wie funktionieren Zahlungen per Karte und Pix?',
           a: 'Wir akzeptieren internationale Kredit-/Debitkarten sowie Pix (BRL) per QR-Code.'
         },
@@ -3657,6 +3677,10 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       faqTitle: 'Domande Frequenti',
       faqRightNote: 'Pagamenti sicuri tramite Carta & Pix',
       faqs: [
+        {
+          q: 'Come creare un curriculum vitae o CV online su ResumeSpec?',
+          a: 'Scegli tra oltre 40 modelli A4 (Harvard, Moderno o Europass) o importa il tuo PDF/LinkedIn esistente, controlla il punteggio con Radar ATS ed esporta in Word (.docx) o PDF.'
+        },
         {
           q: 'Come funzionano i pagamenti con Carta e Pix?',
           a: 'Accettiamo carte internazionali (Visa, Mastercard, Apple Pay, Google Pay) e Pix (BRL) con QR Code.'

@@ -386,8 +386,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [captchaLoading, setCaptchaLoading] = useState<boolean>(false);
   const [captchaError, setCaptchaError] = useState<boolean>(false);
   const [captchaAnswer, setCaptchaAnswer] = useState<string>('');
-  const [honeypotWebsite, setHoneypotWebsite] = useState<string>('');
-  const [honeypotPhone, setHoneypotPhone] = useState<string>('');
 
   const errorBannerRef = React.useRef<HTMLDivElement | null>(null);
   const bodyScrollRef = React.useRef<HTMLDivElement | null>(null);
@@ -443,8 +441,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setPassword('');
       setConfirmPassword('');
       setCaptchaAnswer('');
-      setHoneypotWebsite('');
-      setHoneypotPhone('');
       setResetStep('request');
       setResetCode('');
       setNewResetPassword('');
@@ -653,9 +649,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         await register(name.trim(), cleanEmail, password, targetRole.trim(), rememberMe, {
           challengeId: captchaChallenge?.challengeId,
           challengeToken: captchaChallenge?.challengeToken,
-          challengeAnswer: captchaAnswer.trim(),
-          website: honeypotWebsite,
-          companyPhone: honeypotPhone
+          challengeAnswer: captchaAnswer.trim()
         });
         showSuccess(authFeedback.regSuccessTitle, authFeedback.regSuccessDesc);
         onRegistrationSuccess?.();
@@ -1124,33 +1118,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
             {mode === 'register' && allowNewRegistrations && botProtectionEnabled && (
               <>
-                {/* Invisible anti-bot honeypot traps (never visible or focusable for humans) */}
-                <div
-                  aria-hidden="true"
-                  className="absolute -left-[9999px] top-auto w-px h-px overflow-hidden opacity-0 pointer-events-none"
-                >
-                  <label htmlFor="hp-website">Website</label>
-                  <input
-                    id="hp-website"
-                    name="website"
-                    type="text"
-                    tabIndex={-1}
-                    autoComplete="off"
-                    value={honeypotWebsite}
-                    onChange={(e) => setHoneypotWebsite(e.target.value)}
-                  />
-                  <label htmlFor="hp-company-phone">Company Phone</label>
-                  <input
-                    id="hp-company-phone"
-                    name="companyPhone"
-                    type="text"
-                    tabIndex={-1}
-                    autoComplete="off"
-                    value={honeypotPhone}
-                    onChange={(e) => setHoneypotPhone(e.target.value)}
-                  />
-                </div>
-
                 {/* Addition CAPTCHA Box */}
                 <div className="p-3 rounded-lg border border-slate-200 bg-slate-50/90 space-y-2">
                   <div className="flex items-center justify-between gap-2">

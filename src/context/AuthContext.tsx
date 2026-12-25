@@ -271,8 +271,6 @@ interface AuthContextType {
       challengeId?: string;
       challengeToken?: string;
       challengeAnswer?: string;
-      website?: string;
-      companyPhone?: string;
     }
   ) => Promise<boolean>;
   resetPassword: (email: string) => Promise<ResetPasswordResult>;
@@ -1366,8 +1364,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       challengeId?: string;
       challengeToken?: string;
       challengeAnswer?: string;
-      website?: string;
-      companyPhone?: string;
     }
   ): Promise<boolean> => {
     if (!password || password.length < 6) {

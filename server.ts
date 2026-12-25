@@ -10007,11 +10007,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         rememberMe = true,
         challengeId,
         challengeToken,
-        challengeAnswer,
-        website,
-        companyUrl,
-        companyPhone,
-        hpTrap
+        challengeAnswer
       } = req.body || {};
 
       const cleanEmail = String(email || '').trim().toLowerCase();
@@ -10038,29 +10034,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           });
         }
 
-        // 2. Honeypot invisible fields trap
-        const honeypotTriggered = [website, companyUrl, companyPhone, hpTrap].some(
-          (val) => typeof val === 'string' && val.trim().length > 0
-        );
-        if (honeypotTriggered) {
-          appendServerAuditLog(req, {
-            actorEmail: cleanEmail || 'bot@honeypot',
-            actorRole: 'anonymous',
-            action: 'unauthorized_access_attempt',
-            category: 'security',
-            severity: 'critical',
-            status: 'blocked',
-            targetResource: '/api/auth/register',
-            details: 'Robô de spam detetado e bloqueado via campo armadilha (honeypot) no formulário de registo.',
-            metadata: { httpStatus: 403, botReason: 'honeypot_triggered' }
-          });
-          return res.status(403).json({
-            code: 'auth/bot-detected',
-            error: 'Submissão rejeitada pela proteção automática contra robôs.'
-          });
-        }
-
-        // 3. Reject spam links inside name field
+        // 2. Reject spam links inside name field
         if (!cleanName || cleanName.length > 100 || /(https?:\/\/|www\.|<script)/i.test(cleanName)) {
           return res.status(400).json({
             code: 'auth/invalid-name',
@@ -10068,7 +10042,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           });
         }
 
-        // 4. Server-signed single-use Addition CAPTCHA + human minimum timing check (stateless-capable for serverless)
+        // 3. Server-signed single-use Addition CAPTCHA + human minimum timing check (stateless-capable for serverless)
         const cid = String(challengeId || '').trim();
         const ctok = String(challengeToken || '').trim();
         const cans = String(challengeAnswer ?? '').trim();
@@ -10102,7 +10076,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         }
 
         const issuedTimestamp = entry ? entry.issuedAt : verifiedChallenge.issuedAt;
-        if (Date.now() - issuedTimestamp < 1800) {
+        if (Date.now() - issuedTimestamp < 800) {
           activeSignupChallenges.delete(cid);
           consumedChallengeIds.add(cid);
           appendServerAuditLog(req, {
@@ -10113,7 +10087,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
             severity: 'warning',
             status: 'blocked',
             targetResource: '/api/auth/register',
-            details: 'Submissão suspeita bloqueada por preenchimento instantâneo (< 1.8s).',
+            details: 'Submissão suspeita bloqueada por preenchimento instantâneo (< 0.8s).',
             metadata: { httpStatus: 403, botReason: 'submitted_too_fast' }
           });
           return res.status(403).json({
@@ -16645,9 +16619,276 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     }
   });
 
+  (app as any).__resolveSeoOrigin = resolveSeoOrigin;
   (app as any).__warmAllPortalsOnBoot = warmAllPortalsOnBoot;
 
   return app;
+}
+
+const SERVER_SEO_META: Record<
+  'en' | 'pt' | 'es' | 'fr' | 'de' | 'it',
+  {
+    ogLocale: string;
+    home: { title: string; description: string; keywords: string };
+    editor: { title: string; description: string; keywords: string };
+    models: { title: string; description: string; keywords: string };
+    ats: { title: string; description: string; keywords: string };
+    jobs: { title: string; description: string; keywords: string };
+  }
+> = {
+  en: {
+    ogLocale: 'en_US',
+    home: {
+      title: 'ResumeSpec — Create Resume Online, CV Builder & ATS Match',
+      description:
+        'Create a resume or CV tailored to any job in 1 click. Check your ATS match score, pick 40+ Word (.docx) & PDF templates, and match live jobs.',
+      keywords:
+        'create resume, create cv, resume builder, online resume maker, ats resume checker, tailored resume, executive cv template, harvard cv docx, europass cv'
+    },
+    editor: {
+      title: 'Create Resume & Live A4 CV Builder Online — ResumeSpec',
+      description:
+        'Create and edit your A4 resume with live preview, 5-language AI translation, ATS keyword alignment, and instant Word (.docx) & PDF export.',
+      keywords:
+        'create resume online, resume builder, online cv maker, export resume word docx, ats resume editor'
+    },
+    models: {
+      title: 'ATS Resume Templates & Harvard CV Builder — ResumeSpec',
+      description:
+        'Browse 40+ ATS-verified executive A4 resume templates built for Workday, Greenhouse, and Taleo. Harvard, Modern, and Europass layouts in Word & PDF.',
+      keywords:
+        'resume templates, ats resume templates, harvard cv template, europass resume template, create cv template'
+    },
+    ats: {
+      title: 'ATS Radar & Job Match Checker — ResumeSpec',
+      description:
+        'Scan your resume against any job description, uncover missing keywords, and boost your ATS match score for Workday, Greenhouse, and Taleo.',
+      keywords: 'ats resume checker, job match score, ats keyword analyzer, workday ats test'
+    },
+    jobs: {
+      title: 'Matched Jobs for Your Resume — ResumeSpec',
+      description:
+        'Discover local, remote, and global job openings matched to your resume skills and tailor your application in one click.',
+      keywords: 'matched jobs, resume job matching, remote jobs, local jobs, executive job search'
+    }
+  },
+  pt: {
+    ogLocale: 'pt_PT',
+    home: {
+      title: 'ResumeSpec — Criar CV Online, Fazer Currículo & Vagas',
+      description:
+        'Crie o seu CV e currículo profissional em minutos. Teste a compatibilidade ATS, adapte à vaga em 1 clique e exporte em Word (.docx) e PDF.',
+      keywords:
+        'criar cv, criar curriculo, fazer curriculo online, criador de curriculo, modelo de curriculo, curriculo ats, modelo harvard cv, europass word docx, radar ats'
+    },
+    editor: {
+      title: 'Criar CV & Editor de Currículo A4 Online — ResumeSpec',
+      description:
+        'Crie e edite o seu CV em folha A4 em tempo real com ajuste de densidade, tradução em 5 idiomas e download direto em Word (.docx) e PDF.',
+      keywords: 'criar cv online, fazer curriculo a4, editor de curriculo online, exportar curriculo word docx'
+    },
+    models: {
+      title: 'Modelos de CV & Currículo ATS Harvard A4 — ResumeSpec',
+      description:
+        'Explore 40+ modelos de CV e currículo A4 aprovados em filtros ATS Workday, Greenhouse e Taleo. Formatos Harvard, Moderno e Europass em Word e PDF.',
+      keywords: 'modelos de cv, modelos de curriculo, modelo harvard cv, modelo europass word, template curriculo ats'
+    },
+    ats: {
+      title: 'Radar ATS & Compatibilidade de Vaga — ResumeSpec',
+      description:
+        'Analise o seu currículo contra a descrição da vaga, descubra palavras-chave em falta e aumente a aprovação em filtros ATS como Workday e Taleo.',
+      keywords: 'radar ats, testar curriculo ats, compatibilidade vaga curriculo, analisador ats online'
+    },
+    jobs: {
+      title: 'Vagas Compatíveis com o seu CV — ResumeSpec',
+      description:
+        'Encontre vagas locais, remotas e internacionais alinhadas com as competências do seu currículo e adapte a candidatura com um clique.',
+      keywords: 'vagas compativeis curriculo, vagas emprego angola portugal brasil, vagas remotas'
+    }
+  },
+  es: {
+    ogLocale: 'es_ES',
+    home: {
+      title: 'ResumeSpec — Crear Currículum y CV Online con ATS',
+      description:
+        'Crea tu currículum o CV adaptado a cada oferta en 1 clic. Verifica tu puntuación ATS, elige entre 40+ plantillas y descarga en Word (.docx) y PDF.',
+      keywords:
+        'crear curriculum, hacer cv online, creador de curriculum, curriculum ats, plantilla harvard cv, europass word docx'
+    },
+    editor: {
+      title: 'Crear CV & Editor de Currículum A4 Online — ResumeSpec',
+      description:
+        'Edita tu currículum A4 con vista previa instantánea, traducción en 5 idiomas y descarga nativa en Word (.docx) y PDF.',
+      keywords: 'crear cv online, editor curriculum online, hacer cv a4, exportar curriculum word docx'
+    },
+    models: {
+      title: 'Plantillas de Currículum ATS & Harvard — ResumeSpec',
+      description:
+        'Explora plantillas de CV A4 aprobadas en filtros ATS Workday y Taleo. Formatos Harvard, Moderno y Europass para Word y PDF.',
+      keywords: 'plantillas curriculum ats, modelo harvard cv, plantilla europass word'
+    },
+    ats: {
+      title: 'Radar ATS & Compatibilidad de Puesto — ResumeSpec',
+      description:
+        'Analiza tu currículum frente a cualquier oferta laboral, detecta palabras clave faltantes y supera filtros ATS.',
+      keywords: 'radar ats, comprobar curriculum ats, compatibilidad puesto cv'
+    },
+    jobs: {
+      title: 'Ofertas Compatibles con tu CV — ResumeSpec',
+      description:
+        'Encuentra vacantes locales, remotas e internacionales alineadas con las competencias de tu currículum.',
+      keywords: 'ofertas compatibles curriculum, empleo remoto internacional'
+    }
+  },
+  fr: {
+    ogLocale: 'fr_FR',
+    home: {
+      title: 'ResumeSpec — Créer un CV en Ligne & Score ATS',
+      description:
+        'Créez un CV adapté à chaque offre en 1 clic. Vérifiez votre score ATS, choisissez parmi 40+ modèles A4 et exportez en Word (.docx) et PDF.',
+      keywords: 'creer un cv, faire un cv en ligne, generateur cv ats, modele cv harvard, europass word docx'
+    },
+    editor: {
+      title: 'Créer un CV & Éditeur A4 en Ligne — ResumeSpec',
+      description:
+        'Éditez votre CV A4 avec aperçu en direct, traduction en 5 langues et export direct Word (.docx) et PDF.',
+      keywords: 'editeur cv en ligne, creer cv a4, exporter cv word docx'
+    },
+    models: {
+      title: 'Modèles de CV ATS & Harvard A4 — ResumeSpec',
+      description:
+        'Parcourez nos modèles de CV A4 validés pour Workday, Greenhouse et Taleo exportables en Word et PDF.',
+      keywords: 'modeles de cv ats, modele cv harvard, modele cv europass word'
+    },
+    ats: {
+      title: 'Radar ATS & Adéquation au Poste — ResumeSpec',
+      description:
+        'Analysez votre CV face à une offre d’emploi, identifiez les mots-clés manquants et optimisez votre score ATS.',
+      keywords: 'radar ats, tester cv ats, score compatibilite emploi'
+    },
+    jobs: {
+      title: 'Offres d’Emploi Compatibles CV — ResumeSpec',
+      description:
+        'Trouvez des postes en télétravail et internationaux alignés avec les compétences de votre CV.',
+      keywords: 'offres emploi compatibles cv, emploi remote international'
+    }
+  },
+  de: {
+    ogLocale: 'de_DE',
+    home: {
+      title: 'ResumeSpec — Lebenslauf Erstellen & ATS-Check',
+      description:
+        'Erstellen Sie Ihren Lebenslauf passend zu jeder Stelle mit 1 Klick. Prüfen Sie Ihren ATS-Score und exportieren Sie als Word (.docx) und PDF.',
+      keywords: 'lebenslauf erstellen, cv generator online, ats lebenslauf check, harvard lebenslauf, europass word docx'
+    },
+    editor: {
+      title: 'Lebenslauf Erstellen & Live A4-Editor — ResumeSpec',
+      description:
+        'Bearbeiten Sie Ihren A4-Lebenslauf mit Live-Vorschau, 5-Sprachen-Übersetzung und Word- (.docx) / PDF-Export.',
+      keywords: 'lebenslauf editor online, a4 cv erstellen, lebenslauf word docx exportieren'
+    },
+    models: {
+      title: 'ATS & Harvard A4-Lebenslauf-Vorlagen — ResumeSpec',
+      description:
+        'Entdecken Sie ATS-geprüfte A4-Lebenslauf-Vorlagen für Workday, Greenhouse und Taleo für Word & PDF.',
+      keywords: 'ats lebenslauf vorlagen, harvard lebenslauf vorlage, europass vorlage word'
+    },
+    ats: {
+      title: 'ATS-Radar & Stellenabgleich — ResumeSpec',
+      description:
+        'Prüfen Sie Ihren Lebenslauf gegen Stellenanzeigen, finden Sie fehlende Keywords und steigern Sie Ihren ATS-Score.',
+      keywords: 'ats lebenslauf check, stellenabgleich lebenslauf, ats keyword analyse'
+    },
+    jobs: {
+      title: 'Passende Stellen für Ihren Lebenslauf — ResumeSpec',
+      description:
+        'Finden Sie internationale Remote- und Führungspositionen passend zu Ihren Kompetenzen im Lebenslauf.',
+      keywords: 'passende jobs lebenslauf, remote stellen international'
+    }
+  },
+  it: {
+    ogLocale: 'it_IT',
+    home: {
+      title: 'ResumeSpec — Crea Curriculum Vitae Online & ATS',
+      description:
+        'Crea un curriculum vitae o CV su misura per ogni annuncio in 1 clic. Verifica il punteggio ATS ed esporta in Word (.docx) e PDF.',
+      keywords: 'crea curriculum, creare cv online, generatore curriculum ats, modello cv harvard, europass word docx'
+    },
+    editor: {
+      title: 'Crea Curriculum & Editor CV A4 Online — ResumeSpec',
+      description:
+        'Modifica il tuo CV A4 con anteprima dal vivo, traduzione in 5 lingue ed export immediato in Word (.docx) e PDF.',
+      keywords: 'editor cv online, creare curriculum a4, esportare cv word docx'
+    },
+    models: {
+      title: 'Modelli CV ATS & Harvard A4 — ResumeSpec',
+      description:
+        'Esplora modelli di CV A4 ottimizzati per Workday, Greenhouse e Taleo pronti in Word e PDF.',
+      keywords: 'modelli cv ats, modello cv harvard, modello europass word'
+    },
+    ats: {
+      title: 'Radar ATS & Compatibilità Offerta — ResumeSpec',
+      description:
+        'Analizza il tuo CV rispetto all’annuncio di lavoro, individua le parole chiave mancanti e migliora il punteggio ATS.',
+      keywords: 'radar ats, verifica cv ats, compatibilita lavoro cv'
+    },
+    jobs: {
+      title: 'Offerte Compatibili con il tuo CV — ResumeSpec',
+      description:
+        'Scopri posizioni remote e internazionali in linea con le competenze del tuo CV e adatta la candidatura.',
+      keywords: 'offerte lavoro compatibili cv, lavoro remoto internazionale'
+    }
+  }
+};
+
+function escapeHtmlAttr(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function injectRouteSeoHtml(rawHtml: string, req: express.Request, origin: string): string {
+  const rawLang = String(req.query?.lang || '').toLowerCase();
+  const lang = (['pt', 'en', 'es', 'fr', 'de', 'it'].includes(rawLang)
+    ? rawLang
+    : 'en') as keyof typeof SERVER_SEO_META;
+  const metaPack = SERVER_SEO_META[lang];
+  const reqPath = (req.path === '/' ? '/' : req.path.replace(/\/+$/, '').toLowerCase());
+
+  let sectionKey: 'home' | 'editor' | 'models' | 'ats' | 'jobs' = 'home';
+  if (
+    ['/editor', '/create-resume', '/resume-builder', '/create-cv', '/criar-cv', '/criar-curriculo', '/fazer-curriculo', '/crear-curriculum', '/creer-cv', '/lebenslauf-erstellen', '/crea-curriculum'].includes(reqPath)
+  ) {
+    sectionKey = 'editor';
+  } else if (['/modelos-cv', '/exemplos-cv', '/resume-templates', '/cv-templates'].includes(reqPath)) {
+    sectionKey = 'models';
+  } else if (['/radar-ats', '/ats-checker'].includes(reqPath)) {
+    sectionKey = 'ats';
+  } else if (reqPath === '/vagas') {
+    sectionKey = 'jobs';
+  }
+
+  const routeMeta = metaPack[sectionKey];
+  const canonicalUrl = `${origin}${reqPath}`;
+  const escapedTitle = escapeHtmlAttr(routeMeta.title);
+  const escapedDesc = escapeHtmlAttr(routeMeta.description);
+  const escapedKeywords = escapeHtmlAttr(routeMeta.keywords);
+  const escapedUrl = escapeHtmlAttr(canonicalUrl);
+
+  return rawHtml
+    .replace(/<html lang="[^"]*">/i, `<html lang="${lang}">`)
+    .replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapedTitle}</title>`)
+    .replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i, `<meta name="description" content="${escapedDesc}" />`)
+    .replace(/<meta\s+name="keywords"\s+content="[^"]*"\s*\/?>/i, `<meta name="keywords" content="${escapedKeywords}" />`)
+    .replace(/<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:title" content="${escapedTitle}" />`)
+    .replace(/<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:description" content="${escapedDesc}" />`)
+    .replace(/<meta\s+property="og:locale"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:locale" content="${metaPack.ogLocale}" />`)
+    .replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:url" content="${escapedUrl}" />`)
+    .replace(/<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:title" content="${escapedTitle}" />`)
+    .replace(/<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:description" content="${escapedDesc}" />`)
+    .replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${escapedUrl}" />`);
 }
 
 export async function startServer() {
@@ -16675,9 +16916,24 @@ export async function startServer() {
     viteServer = createdVite;
     app.use(createdVite.middlewares);
   } else {
-    app.use(express.static(path.resolve(SERVER_ROOT_DIR, 'dist'), { extensions: ['html'] }));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.resolve(SERVER_ROOT_DIR, 'dist', 'index.html'));
+    const distDir = path.resolve(SERVER_ROOT_DIR, 'dist');
+    const distIndexPath = path.resolve(distDir, 'index.html');
+    let cachedDistHtml: string | null = null;
+    app.use(express.static(distDir, { extensions: ['html'], index: false }));
+    app.get('*', (req, res) => {
+      try {
+        if (!cachedDistHtml) {
+          cachedDistHtml = fs.readFileSync(distIndexPath, 'utf-8');
+        }
+        const origin =
+          typeof (app as any).__resolveSeoOrigin === 'function'
+            ? (app as any).__resolveSeoOrigin(req)
+            : 'https://www.resumespec.com';
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        return res.send(injectRouteSeoHtml(cachedDistHtml, req, origin));
+      } catch {
+        return res.sendFile(distIndexPath);
+      }
     });
   }
 
