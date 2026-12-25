@@ -647,5 +647,12 @@ service cloud.firestore {
         allow update, delete: if false;
       }
     }
+
+    // Persistent historical analytics sessions and connection logs
+    match /analyticsSessions/{sessionId} {
+      allow get, list: if isAdmin();
+      allow create, update: if isValidId(sessionId);
+      allow delete: if isAdmin();
+    }
   }
 }

@@ -26,7 +26,8 @@ import {
   EditablePlanConfig,
   PlatformSettingsConfig,
   FrontendTelemetryData,
-  DeviceCategory
+  DeviceCategory,
+  TrackedSessionSummary
 } from '../types/adminModules';
 import { CV_TEMPLATES } from '../data/templateCatalog';
 import { SECTION_TITLES_BY_LANG } from '../utils/cvDocumentLabels';
@@ -1709,7 +1710,17 @@ function mergeTelemetryPayload(
       },
       recentComments: Array.isArray(srv.uxFeedback?.recentComments) ? srv.uxFeedback.recentComments : []
     },
-    recentSessions: Array.isArray(srv.recentSessions) ? srv.recentSessions : [],
+    recentSessions: (() => {
+      const srvSessions = Array.isArray(srv.recentSessions) ? srv.recentSessions : [];
+      const localSessions = Array.isArray(local.recentSessions) ? local.recentSessions : [];
+      const map = new Map<string, any>();
+      for (const s of [...srvSessions, ...localSessions]) {
+        if (s?.sessionId) map.set(s.sessionId, s);
+      }
+      return Array.from(map.values()).sort(
+        (a, b) => new Date(b.lastActiveAt || b.startedAt).getTime() - new Date(a.lastActiveAt || a.startedAt).getTime()
+      );
+    })(),
     featureUsage: {
       aiTailor: Math.max(Number(srv.featureUsage?.aiTailor) || 0, local.featureUsage?.aiTailor || 0),
       atsRadar: Math.max(Number(srv.featureUsage?.atsRadar) || 0, local.featureUsage?.atsRadar || 0),
@@ -1723,22 +1734,40 @@ function mergeTelemetryPayload(
 
 export async function fetchServerTelemetry(): Promise<FrontendTelemetryData> {
   const local = getFrontendTelemetry();
+  let dbSessions: TrackedSessionSummary[] = [];
+  try {
+    dbSessions = await fetchPersistentAnalyticsSessions();
+  } catch {
+    // ignore
+  }
   try {
     const overview = await adminApiFetch('/api/admin/overview', { method: 'GET' });
     const srv = overview?.telemetry;
     if (srv && typeof srv === 'object') {
-      const merged = mergeTelemetryPayload(srv, local);
+      const merged = mergeTelemetryPayload(srv, {
+        ...local,
+        recentSessions: [...dbSessions, ...(local.recentSessions || [])]
+      });
       setStored('curriculopro_frontend_telemetry', merged);
       return merged;
     }
   } catch {
     // fallback to local
   }
-  return local;
+  return {
+    ...local,
+    recentSessions: dbSessions.length > 0 ? dbSessions : local.recentSessions || []
+  };
 }
 
 export async function fetchLiveAnalytics(): Promise<FrontendTelemetryData | null> {
   const local = getFrontendTelemetry();
+  let dbSessions: TrackedSessionSummary[] = [];
+  try {
+    dbSessions = await fetchPersistentAnalyticsSessions();
+  } catch {
+    // ignore
+  }
   try {
     const res = await adminApiFetch('/api/admin/analytics/live', { method: 'GET' });
     const srv = res?.telemetry;
@@ -1748,7 +1777,10 @@ export async function fetchLiveAnalytics(): Promise<FrontendTelemetryData | null
           ...srv,
           livePresence: res.livePresence || srv.livePresence
         },
-        local
+        {
+          ...local,
+          recentSessions: [...dbSessions, ...(local.recentSessions || [])]
+        }
       );
       setStored('curriculopro_frontend_telemetry', merged);
       return merged;
@@ -1947,8 +1979,71 @@ let clickFlushTimer: ReturnType<typeof setTimeout> | null = null;
 let lastClickFingerprint = '';
 let lastClickAtMs = 0;
 
+function persistAnalyticsSessionToFirestore(extra?: Record<string, any>) {
+  if (typeof window === 'undefined' || !sessionTrackerState.sessionId) return;
+  try {
+    const ref = doc(db, 'analyticsSessions', sessionTrackerState.sessionId);
+    const data = {
+      sessionId: sessionTrackerState.sessionId,
+      visitorId: sessionTrackerState.visitorId,
+      country: inferCountryFromTimezone() || 'ZZ',
+      device: sessionTrackerState.device,
+      os: sessionTrackerState.os,
+      browser: sessionTrackerState.browser,
+      lastStage: sessionTrackerState.lastStage,
+      registered: sessionTrackerState.registered,
+      startedCv: sessionTrackerState.startedCv,
+      completedCv: sessionTrackerState.completedCv,
+      exportedWord: sessionTrackerState.exportedWord,
+      exportedPdf: sessionTrackerState.exportedPdf,
+      startedAt: new Date(sessionTrackerState.startedAtMs).toISOString(),
+      lastActiveAt: new Date().toISOString(),
+      durationSec: Math.max(1, Math.round((Date.now() - sessionTrackerState.startedAtMs) / 1000)),
+      ...(extra || {})
+    };
+    void setDoc(ref, data, { merge: true }).catch(() => {});
+  } catch {
+    // non-blocking
+  }
+}
+
+export async function fetchPersistentAnalyticsSessions(): Promise<TrackedSessionSummary[]> {
+  try {
+    const q = query(collection(db, 'analyticsSessions'), limit(300));
+    const snap = await getDocs(q);
+    const list: TrackedSessionSummary[] = [];
+    snap.forEach((d) => {
+      const data = d.data() as any;
+      if (data && data.sessionId) {
+        list.push({
+          sessionId: data.sessionId,
+          visitorId: data.visitorId || 'anon',
+          country: data.country || 'ZZ',
+          device: data.device || 'desktop',
+          os: data.os || 'Outro',
+          browser: data.browser || 'Outro',
+          startedAt: data.startedAt || new Date().toISOString(),
+          lastActiveAt: data.lastActiveAt || new Date().toISOString(),
+          lastStage: data.lastStage || 'home',
+          registered: Boolean(data.registered),
+          startedCv: Boolean(data.startedCv),
+          completedCv: Boolean(data.completedCv),
+          exportedWord: Boolean(data.exportedWord),
+          exportedPdf: Boolean(data.exportedPdf),
+          abandoned: false,
+          durationSec: Number(data.durationSec) || 0
+        });
+      }
+    });
+    return list.sort((a, b) => new Date(b.lastActiveAt).getTime() - new Date(a.lastActiveAt).getTime());
+  } catch {
+    return [];
+  }
+}
+
 function sendTelemetryBeacon(payload: Record<string, any>): void {
   if (typeof window === 'undefined') return;
+  persistAnalyticsSessionToFirestore();
   try {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     const token = getClientAuthToken();

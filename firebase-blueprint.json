@@ -784,6 +784,29 @@
         }
       },
       "required": ["id", "threadId", "senderId", "senderName", "senderRole", "text", "createdAt"]
+    },
+    "AnalyticsSession": {
+      "title": "AnalyticsSession",
+      "description": "Persistent historical visitor session and connection record",
+      "type": "object",
+      "properties": {
+        "sessionId": { "type": "string", "maxLength": 128 },
+        "visitorId": { "type": "string", "maxLength": 128 },
+        "country": { "type": "string", "maxLength": 10 },
+        "city": { "type": "string", "maxLength": 100 },
+        "ip": { "type": "string", "maxLength": 80 },
+        "device": { "type": "string", "maxLength": 40 },
+        "os": { "type": "string", "maxLength": 50 },
+        "browser": { "type": "string", "maxLength": 50 },
+        "source": { "type": "string", "maxLength": 100 },
+        "startedAt": { "type": "string", "maxLength": 50 },
+        "lastActiveAt": { "type": "string", "maxLength": 50 },
+        "durationSec": { "type": "number" },
+        "registered": { "type": "boolean" },
+        "exportedPdf": { "type": "boolean" },
+        "exportedWord": { "type": "boolean" }
+      },
+      "required": ["sessionId", "visitorId", "country", "startedAt"]
     }
   },
   "firestore": {
@@ -834,6 +857,10 @@
     "/supportThreads/{threadId}/messages/{messageId}": {
       "schema": "SupportMessage",
       "description": "Subcollection storing immutable messages exchanged in a support thread"
+    },
+    "/analyticsSessions/{sessionId}": {
+      "schema": "AnalyticsSession",
+      "description": "Stores persistent historical connection and visitor telemetry records"
     }
   }
 }
