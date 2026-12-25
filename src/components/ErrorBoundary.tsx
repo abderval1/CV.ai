@@ -99,7 +99,7 @@ export class ErrorBoundary extends Component<Props, State> {
       localStorage.removeItem('curriculo_draft_v1');
       localStorage.removeItem('curriculopro_editable_plans');
       const savedCurrency = localStorage.getItem('saas_currency');
-      if (savedCurrency && !['USD', 'EUR', 'AOA', 'BRL'].includes(savedCurrency)) {
+      if (savedCurrency && !['USD', 'BRL', 'EUR', 'GBP', 'AOA', 'MZN'].includes(savedCurrency)) {
         localStorage.removeItem('saas_currency');
       }
     } catch {

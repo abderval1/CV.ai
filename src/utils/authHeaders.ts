@@ -1,10 +1,19 @@
 const AUTH_TOKEN_KEY = 'curriculopro_auth_token';
+let inMemoryClientAuthToken: string | null = null;
+
+export function setClientAuthToken(token: string | null): void {
+  inMemoryClientAuthToken = token;
+}
 
 export function getClientAuthToken(): string | null {
   try {
-    return localStorage.getItem(AUTH_TOKEN_KEY) || sessionStorage.getItem(AUTH_TOKEN_KEY);
+    return (
+      localStorage.getItem(AUTH_TOKEN_KEY) ||
+      sessionStorage.getItem(AUTH_TOKEN_KEY) ||
+      inMemoryClientAuthToken
+    );
   } catch {
-    return null;
+    return inMemoryClientAuthToken;
   }
 }
 

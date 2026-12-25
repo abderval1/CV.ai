@@ -1234,6 +1234,21 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
         isExportingWord={isExportingWord}
         onOpenAuthModal={() => handleOpenAuth(undefined, 'login')}
         onOpenPricingModal={() => handleOpenPricingModal()}
+        onNavigateToPricing={() => {
+          if (isStudioMode) {
+            handleOpenPricingModal();
+            return;
+          }
+          setActiveTab('home');
+          window.setTimeout(() => {
+            const plansEl = document.getElementById('planos');
+            if (plansEl) {
+              plansEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            } else {
+              handleOpenPricingModal();
+            }
+          }, 80);
+        }}
         onOpenMyResumesModal={() => setIsMyResumesModalOpen(true)}
         onOpenAdminDashboard={() => setIsAdminDashboardOpen(true)}
         onOpenTemplateAdvisor={() => setIsTemplateAdvisorOpen(true)}
@@ -1733,7 +1748,7 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
               }`}
             >
               {!hasActivePlan && (
-                <div className="bg-amber-50 border-b border-amber-200/80 text-amber-950 px-3 sm:px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <div className="no-print bg-amber-50 border-b border-amber-200/80 text-amber-950 px-3 sm:px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2 shrink-0">
                   <div className="flex items-center gap-2 min-w-0">
                     <Lock className="w-3.5 h-3.5 text-amber-700 shrink-0" />
                     <span className="font-medium text-amber-900">

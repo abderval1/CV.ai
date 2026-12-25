@@ -9,6 +9,7 @@ import { useToast } from '../context/ToastContext';
 import { SubscriptionPlan, PaymentMethod, BillingCycle } from '../types/cv';
 import { createSaaSOrder, fetchAllCoupons, incrementCouponUsage, saveOrderToLocalCache } from '../services/saasDbService';
 import { auth } from '../lib/firebase';
+import { getClientAuthToken } from '../utils/authHeaders';
 import {
   fetchEditablePlans,
   fetchPlatformSettings,
@@ -33,6 +34,11 @@ import {
 } from '../utils/billingCycles';
 import { BILLING_UI_TRANSLATIONS, BillingUiDictionary } from '../i18n/billingUiTranslations';
 import { getIntlLocale } from '../i18n/toolsUiTranslations';
+import {
+  CONVERSION_COPY,
+  getPerDayPriceUSD,
+  getCycleSavingsUSD
+} from '../i18n/conversionCopy';
 import {
   X,
   Check,
@@ -187,15 +193,9 @@ function translateCardGatewayError(
 
 function getPaymentAuthHeaders(): Record<string, string> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  try {
-    const token =
-      localStorage.getItem('curriculopro_auth_token') ||
-      sessionStorage.getItem('curriculopro_auth_token');
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
-    }
-  } catch {
-    // ignore storage access errors
+  const token = getClientAuthToken();
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
   }
   return headers;
 }
@@ -881,7 +881,16 @@ export const PricingModal: React.FC<PricingModalProps> = ({
         data.user?.subscriptionExpiresAt ||
         data.order?.subscriptionExpiresAt ||
         addCalendarMonths(new Date(), verifiedMonths).toISOString();
-      const verifiedPlan = (data.plan === 'executive' ? 'executive' : plan) as SubscriptionPlan;
+      if (data?.token) {
+        try {
+          localStorage.setItem('curriculopro_auth_token', data.token);
+        } catch {
+          // ignore storage quota errors
+        }
+      }
+      const verifiedPlan = (
+        data.plan === 'executive' ? 'executive' : data.plan === 'pro' ? 'pro' : plan
+      ) as SubscriptionPlan;
       const verifiedCurrency = String(data.currency || 'USD').toUpperCase();
       const verifiedAmount =
         typeof data.amount === 'number'
@@ -2031,7 +2040,22 @@ export const PricingModal: React.FC<PricingModalProps> = ({
           confirmData.order?.subscriptionExpiresAt ||
           addCalendarMonths(new Date(), confirmedMonths).toISOString();
 
-        await upgradePlan(selectedPlan, {
+        if (confirmData?.token) {
+          try {
+            localStorage.setItem('curriculopro_auth_token', confirmData.token);
+          } catch {
+            // ignore storage quota errors
+          }
+        }
+        const confirmedPlan = (
+          confirmData.plan === 'executive'
+            ? 'executive'
+            : confirmData.plan === 'pro'
+            ? 'pro'
+            : selectedPlan
+        ) as SubscriptionPlan;
+
+        await upgradePlan(confirmedPlan, {
           billingCycle,
           monthsPaid: confirmedMonths,
           subscriptionExpiresAt: confirmedNextBilling,
@@ -2479,7 +2503,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
               {/* Currency Selector */}
               <div className="flex items-center gap-1.5">
                 <span className="text-xs font-semibold text-slate-500 mr-1">{ui.currencyLabel}</span>
-                <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl">
+                <div className="flex flex-wrap items-center justify-center gap-1 p-1 bg-slate-100 rounded-xl">
                   {Object.values(CURRENCIES).map((c) => (
                     <button
                       key={c.code}
@@ -2535,9 +2559,13 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                 const isSelected = selectedPlan === plan.id;
 
                 const cycleUsd = getCyclePriceUSD(plan, billingCycle);
+                const monthlyBaseUsd = getCyclePriceUSD(plan, 'monthly');
                 const displayPrice = formatPrice(cycleUsd);
                 const periodSuffix = `${ui.periodSlash}${localizedCycle.shortUnit}`;
                 const monthlyEquivalent = getMonthlyEquivalentUSD(plan, billingCycle);
+                const convCopy = CONVERSION_COPY[siteLanguage] || CONVERSION_COPY.en;
+                const perDayUsd = getPerDayPriceUSD(cycleUsd, cycleMeta.durationDays);
+                const savingsUsd = getCycleSavingsUSD(monthlyBaseUsd, cycleUsd, cycleMeta.months);
 
                 return (
                   <div
@@ -2551,7 +2579,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                   >
                     {plan.isPopular && (
                       <div className="absolute -top-3 left-4 bg-slate-900 text-amber-400 text-[10px] font-bold px-2.5 py-0.5 rounded-md uppercase tracking-wider shadow-sm border border-slate-800">
-                        {ui.popularBadge}
+                        {ui.popularBadge} · {convCopy.recommendedProTag}
                       </div>
                     )}
 
@@ -2561,26 +2589,39 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                         <p className="text-xs text-slate-500 mt-0.5">{plan.tagline}</p>
                       </div>
 
-                      <div className="pt-2 border-t border-slate-100">
+                      <div className="pt-2 border-t border-slate-100 space-y-0.5">
                         <div className="text-2xl font-black font-mono tabular-nums text-slate-900">
                           <span translate="no">{displayPrice}</span>
                           <span className="text-xs font-normal text-slate-500">{periodSuffix}</span>
                         </div>
+                        <p className="text-xs font-semibold text-blue-700 tabular-nums">
+                          {convCopy.perDayPrefix}
+                          <span translate="no">{formatPrice(perDayUsd)}</span>
+                          {convCopy.perDaySuffix}
+                        </p>
                         <span translate="no" className="text-[11px] text-slate-500 font-mono tabular-nums block">
                           {currency === 'BRL'
                             ? `${ui.equivUsdPrefix}${cycleUsd} USD`
-                            : `${ui.equivBrlPrefix}${(cycleUsd * 5.4).toFixed(2)} BRL`}
+                            : currency === 'USD'
+                            ? `${ui.equivBrlPrefix}${(cycleUsd * 5.4).toFixed(2)} BRL`
+                            : `${ui.equivUsdPrefix}${cycleUsd} USD · ${(cycleUsd * 5.4).toFixed(2)} BRL`}
                         </span>
                         {monthlyEquivalent && (
-                          <span className="text-[11px] text-emerald-700 font-medium block">
+                          <span className="text-[11px] text-emerald-700 font-medium block tabular-nums">
                             <span>{ui.monthlyEquivPrefix}</span>
                             <span translate="no">{formatPrice(monthlyEquivalent)}</span>
-                            <span>{ui.monthlyEquivUnit} (</span>
-                            <span translate="no">{localizedCycle.badgeText ?? cycleMeta.badgeText}</span>
-                            <span>)</span>
+                            <span>{ui.monthlyEquivUnit}</span>
+                            {savingsUsd > 0 && (
+                              <span className="font-bold">
+                                {' · '}
+                                {convCopy.savePrefix}
+                                <span translate="no">{formatPrice(savingsUsd)}</span>
+                                {convCopy.saveVsMonthly}
+                              </span>
+                            )}
                           </span>
                         )}
-                        <span className="text-[10px] text-slate-400">
+                        <span className="text-[10px] text-slate-400 block">
                           <span>{ui.accessDaysPrefix}</span>
                           <span>{formatPaidMonthsText(cycleMeta.months, siteLanguage, billingCycle)}</span>
                         </span>
@@ -2659,6 +2700,32 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                     </span>
                   </div>
                 </div>
+
+                {/* Value Anchor & Zero-Risk Guarantee Strip */}
+                {(() => {
+                  const convCopy = CONVERSION_COPY[siteLanguage] || CONVERSION_COPY.en;
+                  const showLocalNote =
+                    paymentMethod !== 'pix' && currency !== 'USD' && currency !== 'BRL';
+                  return (
+                    <div className="space-y-2 border-b border-slate-200 pb-4">
+                      {showLocalNote && (
+                        <p className="text-[11px] text-slate-600 leading-snug">
+                          {convCopy.checkoutCurrencyNote('USD', `$${finalPriceUSD} USD`)}
+                        </p>
+                      )}
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-600">
+                        <span className="inline-flex items-center gap-1 font-medium text-slate-800">
+                          <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                          <span>{convCopy.trustFooterLine}</span>
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 leading-snug">
+                        <span className="font-semibold text-slate-700">{convCopy.valueAnchorLabel}: </span>
+                        {convCopy.valueAnchorText}
+                      </p>
+                    </div>
+                  );
+                })()}
 
                 {!user?.id && onRequireAuth && (
                   <div className="p-3.5 bg-slate-900 text-white rounded-2xl border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -3696,7 +3763,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                         <span>
                           {appliedDiscount >= 100
                             ? ui.freeActivateCouponBtn
-                            : `Enviar Comprovativo IBAN (${currency === 'BRL' ? `R$ ${priceBRL.toFixed(2)}` : `$${finalPriceUSD}`})`}
+                            : `Enviar Comprovativo IBAN (${formatPrice(finalPriceUSD)})`}
                         </span>
                         <ArrowRight className="w-3.5 h-3.5 text-white/80" />
                       </React.Fragment>

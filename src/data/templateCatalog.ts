@@ -1504,6 +1504,84 @@ export const CV_TEMPLATES: CVTemplateInfo[] = [
     proTip:
       'Especifique ordens de grandeza reais: QPS, latência p99, orçamento cloud otimizado e disponibilidade (ex: 99.995% SLA).',
     accentColor: '#0369a1'
+  },
+  {
+    id: 'editorial_monochrome',
+    name: 'Editorial Clássico Monocromático (Ícones & Timeline)',
+    shortName: 'Editorial Monocromático',
+    badge: '✦ Premium · Ícones',
+    category: 'with_photo',
+    hasPhoto: true,
+    isRecommended: true,
+    photoRule: 'recommended',
+    photoRuleLabel: 'Foto Circular com Barra Lateral & Ícones',
+    photoRuleDescription:
+      'Cabeçalho editorial serifado centrado com ornamento diamante, barra lateral cinza suave com competências em pontos, barras de idiomas, grelha de interesses com ícones e linha do tempo cronológica.',
+    tagline:
+      'Visual editorial clássico preto & cinza com ícones por profissão, competências técnicas/pessoais em pontos e secção de projetos.',
+    whenToUse:
+      'Candidaturas diretas a empresas, cargos de Tecnologia, Engenharia, Finanças, Gestão, Direito, Saúde e Educação na Europa e América Latina.',
+    whereToUse: 'Portugal, Brasil, Angola, Moçambique, União Europeia e envio direto a recrutadores.',
+    regions: ['Portugal & Brasil', 'Angola & PALOP', 'União Europeia', 'Envio Direto'],
+    bestForIndustries: [
+      'Tecnologia & Software',
+      'Engenharia & Arquitetura',
+      'Finanças & Gestão',
+      'Saúde & Direito',
+      'Educação & Operações'
+    ],
+    atsScore: 88,
+    atsRatingText: '88% ATS Score - Layout editorial 2 colunas com ícones claros',
+    whyPhotoOrNot:
+      'Foto circular em destaque na coluna esquerda com secções separadas por ícones sólidos escuros e barra de lema profissional no rodapé.',
+    keyFeatures: [
+      'Cabeçalho editorial centrado com tipografia serifada e ícones de contacto em bloco escuro',
+      'Competências divididas em Técnicas e Pessoais com medidores visuais de proficiência',
+      'Projetos & Realizações com ícones adaptados automaticamente à sua profissão',
+      'Grelha visual de Interesses com ícones minimalistas e frase-assinatura no rodapé'
+    ],
+    proTip:
+      'Personalize os ícones dos seus projetos, ferramentas e interesses diretamente no editor para combinar exatamente com a sua área.',
+    accentColor: '#111827'
+  },
+  {
+    id: 'editorial_gold',
+    name: 'Editorial Executivo Dourado (Ícones, Ferramentas & KPIs)',
+    shortName: 'Editorial Dourado',
+    badge: '✦ Premium · Dourado',
+    category: 'with_photo',
+    hasPhoto: true,
+    isRecommended: true,
+    photoRule: 'recommended',
+    photoRuleLabel: 'Foto Circular + Ferramentas & KPIs',
+    photoRuleDescription:
+      'Estética executiva de alto prestígio com detalhes em ouro queimado (#B8862D), secção Sobre Mim, grelha visual de Ferramentas por profissão, medalhões de Projetos com métricas KPI e rodapé escuro.',
+    tagline:
+      'Layout editorial sofisticado com acentos dourados, ícones de ferramentas da sua área, projetos com métricas KPI e rodapé de impacto.',
+    whenToUse:
+      'Marketing, Comunicação, Gestão Executiva, Consultoria, Arquitetura, Vendas, Saúde, Finanças e Portfólios Profissionais.',
+    whereToUse: 'Europa, América Latina, África Lusófona, agências criativas e envio direto a decisores.',
+    regions: ['Portugal & Espanha', 'Brasil & LATAM', 'Angola & PALOP', 'União Europeia'],
+    bestForIndustries: [
+      'Marketing & Publicidade',
+      'Direção & Consultoria',
+      'Vendas & CRM',
+      'Finanças & Engenharia',
+      'Saúde & Educação'
+    ],
+    atsScore: 87,
+    atsRatingText: '87% ATS Score - Design executivo editorial de alto impacto visual',
+    whyPhotoOrNot:
+      'Une fotografia editorial circular, bloco Sobre Mim, ícones de Ferramentas adaptados a todas as profissões e destaques quantitativos.',
+    keyFeatures: [
+      'Acentos em ouro executivo (personalizáveis) com medalhões escuros de alto contraste',
+      'Secção dedicada de Ferramentas & Softwares com ícones específicos de cada profissão',
+      'Projetos & Realizações com ícones circulares e coluna de resultados KPI (ex: +150%)',
+      'Faixa escura no rodapé com citação profissional de assinatura'
+    ],
+    proTip:
+      'Escolha o pacote da sua profissão (Marketing, Tech, Finanças, Saúde, Engenharia, Direito, etc.) para carregar automaticamente os ícones ideais.',
+    accentColor: '#b8862d'
   }
 ];
 

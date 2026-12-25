@@ -98,6 +98,8 @@ const LINKEDIN_DEEP_COPY: Record<
     helperPdfTip: 'Dica: Se o seu LinkedIn for privado, abra o perfil → "Mais" → "Guardar como PDF" e clique em "PDF do LinkedIn" acima para importar tudo.',
     styleOptions: [
       { id: 'executive_harvard', label: 'Clássico Executivo' },
+      { id: 'editorial_monochrome', label: 'Editorial Monocromático (Ícones)' },
+      { id: 'editorial_gold', label: 'Ouro Editorial (Ícones + KPIs)' },
       { id: 'tech_modern', label: 'Moderno Tecnologia' },
       { id: 'creative_split', label: 'Moderno 2 Colunas' },
       { id: 'un_classic', label: 'Corporativo' },
@@ -128,6 +130,8 @@ const LINKEDIN_DEEP_COPY: Record<
     helperPdfTip: 'Pro Tip: If your profile has private sections, open LinkedIn → "More" → "Save to PDF" and click "LinkedIn PDF" above to pull literally everything.',
     styleOptions: [
       { id: 'executive_harvard', label: 'Harvard Executive' },
+      { id: 'editorial_monochrome', label: 'Editorial Monochrome (Icons)' },
+      { id: 'editorial_gold', label: 'Editorial Gold (Icons + KPIs)' },
       { id: 'tech_modern', label: 'Tech Modern' },
       { id: 'creative_split', label: 'Creative Split' },
       { id: 'un_classic', label: 'Corporate Classic' },
@@ -158,6 +162,8 @@ const LINKEDIN_DEEP_COPY: Record<
     helperPdfTip: 'Consejo Pro: Si tu perfil es privado, abre LinkedIn → "Más" → "Guardar en PDF" y súbelo con el botón "PDF de LinkedIn".',
     styleOptions: [
       { id: 'executive_harvard', label: 'Harvard Ejecutivo' },
+      { id: 'editorial_monochrome', label: 'Editorial Monocromático (Iconos)' },
+      { id: 'editorial_gold', label: 'Oro Editorial (Iconos + KPIs)' },
       { id: 'tech_modern', label: 'Tech Moderno' },
       { id: 'creative_split', label: 'Creativo Split' },
       { id: 'un_classic', label: 'Corporativo' },
@@ -188,6 +194,8 @@ const LINKEDIN_DEEP_COPY: Record<
     helperPdfTip: 'Astuce Pro : Si votre profil est privé, ouvrez LinkedIn → « Plus » → « Enregistrer au format PDF » puis cliquez sur « PDF LinkedIn ».',
     styleOptions: [
       { id: 'executive_harvard', label: 'Harvard Exécutif' },
+      { id: 'editorial_monochrome', label: 'Éditorial Monochrome (Icônes)' },
+      { id: 'editorial_gold', label: 'Or Éditorial (Icônes + KPIs)' },
       { id: 'tech_modern', label: 'Tech Moderne' },
       { id: 'creative_split', label: 'Créatif Split' },
       { id: 'un_classic', label: 'Corporate' },
@@ -218,6 +226,8 @@ const LINKEDIN_DEEP_COPY: Record<
     helperPdfTip: 'Pro-Tipp: Bei privaten Profilen auf LinkedIn „Mehr → Als PDF speichern“ klicken und oben als „LinkedIn-PDF“ hochladen.',
     styleOptions: [
       { id: 'executive_harvard', label: 'Harvard Executive' },
+      { id: 'editorial_monochrome', label: 'Editorial Monochrom (Icons)' },
+      { id: 'editorial_gold', label: 'Editorial Gold (Icons + KPIs)' },
       { id: 'tech_modern', label: 'Tech Modern' },
       { id: 'creative_split', label: 'Kreativ Split' },
       { id: 'un_classic', label: 'Corporate' },
@@ -248,6 +258,8 @@ const LINKEDIN_DEEP_COPY: Record<
     helperPdfTip: 'Consiglio Pro: Se il profilo è privato, apri LinkedIn → "Altro" → "Salva come PDF" e usa il pulsante "PDF LinkedIn" qui sopra.',
     styleOptions: [
       { id: 'executive_harvard', label: 'Harvard Esecutivo' },
+      { id: 'editorial_monochrome', label: 'Editoriale Monocromatico (Icone)' },
+      { id: 'editorial_gold', label: 'Oro Editoriale (Icone + KPI)' },
       { id: 'tech_modern', label: 'Tech Moderno' },
       { id: 'creative_split', label: 'Creativo Split' },
       { id: 'un_classic', label: 'Corporate' },

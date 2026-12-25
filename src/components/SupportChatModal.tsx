@@ -184,7 +184,7 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
   prefillDraft,
   onConsumedPrefill
 }) => {
-  const { user, firebaseUser, isAuthenticated } = useAuth();
+  const { user, firebaseUser, isAuthenticated, authLoading } = useAuth();
   const { siteLanguage } = useLanguage();
   const copy = CHAT_COPY[siteLanguage] || CHAT_COPY.en;
 
@@ -211,11 +211,12 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
   }, [isOpen, prefillDraft, onConsumedPrefill]);
 
   const refreshThread = async (showSpinner = true) => {
-    if (!isAuthenticated || !user?.id) return;
+    if (authLoading || !isAuthenticated || !user?.id) return;
     if (showSpinner) setIsRefreshing(true);
     let diagnosticErr: string | null = null;
     try {
       const th = await fetchMySupportThread({
+        silentOnUnauth: !isOpenRef.current,
         onError: (msg) => {
           diagnosticErr = msg;
         }
@@ -235,6 +236,7 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
         onUnreadCountChange?.(th.unreadByUser || 0);
       }
     } catch (err: any) {
+      if (err?.status === 401 && !isOpenRef.current) return;
       const msg = err?.message || diagnosticErr || 'Não foi possível carregar o chat.';
       console.error('[SupportChatModal] refreshThread failed:', err);
       if (isOpenRef.current) {
@@ -247,6 +249,7 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
 
   // Load initial thread + unread count whenever authenticated user changes or modal opens
   useEffect(() => {
+    if (authLoading) return;
     if (!isAuthenticated || !user?.id) {
       setThread(null);
       setMessages([]);
@@ -263,6 +266,7 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
     }
 
     fetchMySupportThread({
+      silentOnUnauth: !isOpen,
       onError: (msg) => {
         diagnosticErr = msg;
         if (!cancelled && isOpenRef.current) {
@@ -287,6 +291,7 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
         }
       })
       .catch((err: any) => {
+        if (err?.status === 401 && !isOpenRef.current) return;
         console.error('[SupportChatModal] Initial load failed:', err);
         if (!cancelled && isOpenRef.current) {
           setErrorMsg(err?.message || diagnosticErr || 'Não foi possível carregar o chat.');
@@ -299,11 +304,11 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [isAuthenticated, user?.id, firebaseUser?.uid, isOpen, onUnreadCountChange]);
+  }, [authLoading, isAuthenticated, user?.id, firebaseUser?.uid, isOpen, onUnreadCountChange]);
 
   // Real-time WebSocket + Firestore subscriptions for authenticated user (stays active for unread badge even when modal is closed)
   useEffect(() => {
-    if (!isAuthenticated || !user?.id) return;
+    if (authLoading || !isAuthenticated || !user?.id) return;
 
     const unsubWs = subscribeSupportChatWebSocket(
       (evt) => {
@@ -376,16 +381,17 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
       unsubFsMsgs();
       unsubFsThread();
     };
-  }, [isAuthenticated, user?.id, firebaseUser?.uid, onUnreadCountChange]);
+  }, [authLoading, isAuthenticated, user?.id, firebaseUser?.uid, onUnreadCountChange]);
 
   // Fallback HTTP + Firestore polling whenever WebSocket is NOT connected (connecting, reconnecting, or disconnected)
   useEffect(() => {
-    if (!isAuthenticated || !user?.id || wsStatus === 'connected') return;
+    if (authLoading || !isAuthenticated || !user?.id || wsStatus === 'connected') return;
     const pollMs = isOpen ? 5000 : 15000;
     const timer = setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       let pollErr: string | null = null;
       fetchMySupportThread({
+        silentOnUnauth: !isOpenRef.current,
         onError: (msg) => {
           pollErr = msg;
         }
@@ -406,7 +412,8 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
             onUnreadCountChange?.(th.unreadByUser || 0);
           }
         })
-        .catch((err) => {
+        .catch((err: any) => {
+          if (err?.status === 401 && !isOpenRef.current) return;
           console.error('[SupportChatModal] Fallback polling failed:', err);
           if (isOpenRef.current) {
             setErrorMsg(err?.message || pollErr || 'Falha ao sincronizar mensagens.');
@@ -414,7 +421,7 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
         });
     }, pollMs);
     return () => clearInterval(timer);
-  }, [isOpen, isAuthenticated, user?.id, firebaseUser?.uid, wsStatus, onUnreadCountChange]);
+  }, [authLoading, isOpen, isAuthenticated, user?.id, firebaseUser?.uid, wsStatus, onUnreadCountChange]);
 
   // Auto-scroll to bottom when messages change while open
   useEffect(() => {

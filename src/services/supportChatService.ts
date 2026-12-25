@@ -68,6 +68,19 @@ function sanitizeAvatarUrl(url?: string | null): string | undefined {
   return undefined;
 }
 
+type HttpError = Error & { status?: number };
+
+async function buildSupportAuthHeaders(): Promise<Record<string, string>> {
+  const fbUser = auth.currentUser;
+  if (!fbUser) return {};
+  try {
+    const idToken = await fbUser.getIdToken();
+    return idToken ? { 'x-firebase-id-token': idToken } : {};
+  } catch {
+    return {};
+  }
+}
+
 async function parseJsonResponse<T>(res: Response): Promise<T> {
   const contentType = (res.headers.get('content-type') || '').toLowerCase();
   const text = await res.text().catch(() => '');
@@ -80,7 +93,9 @@ async function parseJsonResponse<T>(res: Response): Promise<T> {
     }
   }
   if (!res.ok) {
-    throw new Error(data?.error || `Erro HTTP ${res.status}`);
+    const err = new Error(data?.error || `Erro HTTP ${res.status}`) as HttpError;
+    err.status = res.status;
+    throw err;
   }
   if (!data || typeof data !== 'object') {
     throw new Error('Servidor API indisponível ou resposta inválida (HTML recebido).');
@@ -190,7 +205,12 @@ export async function fetchSupportAttachmentBlobUrl(
   if (!safePath.startsWith('/api/support-chat/attachments/') && !safePath.startsWith('/api/orders/')) {
     throw new Error('URL de anexo inválido.');
   }
-  const res = await authorizedFetch(safePath, { method: 'GET', cache: 'no-store' });
+  const fbHeaders = await buildSupportAuthHeaders();
+  const res = await authorizedFetch(safePath, {
+    method: 'GET',
+    cache: 'no-store',
+    headers: fbHeaders
+  });
   if (!res.ok) {
     const errPayload = await res.json().catch(() => null);
     throw new Error(errPayload?.error || 'Não foi possível carregar o comprovativo.');
@@ -454,12 +474,20 @@ async function fetchMyFirestoreThread(
 
 export async function fetchMySupportThread(options?: {
   onError?: (msg: string) => void;
+  silentOnUnauth?: boolean;
 }): Promise<SupportChatThread> {
   let backendError: string | undefined;
+  let backendStatus: number | undefined;
   let fsError: string | undefined;
 
+  const fbHeaders = await buildSupportAuthHeaders();
+
   const [backendResult, fsRes] = await Promise.all([
-    authorizedFetch('/api/support-chat/thread', { method: 'GET', cache: 'no-store' })
+    authorizedFetch('/api/support-chat/thread', {
+      method: 'GET',
+      cache: 'no-store',
+      headers: fbHeaders
+    })
       .then((res) => parseJsonResponse<{ thread?: SupportChatThread }>(res))
       .then((data) =>
         data?.thread?.id
@@ -471,7 +499,11 @@ export async function fetchMySupportThread(options?: {
       )
       .catch((err: unknown) => {
         backendError = err instanceof Error ? err.message : String(err || 'Erro HTTP');
-        console.warn('[SupportChat:fetchMySupportThread] HTTP /api/support-chat/thread fallback triggered:', backendError);
+        backendStatus =
+          typeof (err as HttpError)?.status === 'number' ? (err as HttpError).status : undefined;
+        if (!(options?.silentOnUnauth && backendStatus === 401)) {
+          console.warn('[SupportChat:fetchMySupportThread] HTTP /api/support-chat/thread fallback triggered:', backendError);
+        }
         return null;
       }),
     fetchMyFirestoreThread((msg) => {
@@ -537,9 +569,16 @@ export async function fetchMySupportThread(options?: {
   }
 
   const finalErr = fsError || backendError || 'Não foi possível carregar a conversa de suporte.';
-  console.error('[SupportChat:fetchMySupportThread] All channels failed:', finalErr);
-  options?.onError?.(finalErr);
-  throw new Error(finalErr);
+  const isUnauth = backendStatus === 401 && !fsError;
+  if (!(options?.silentOnUnauth && isUnauth)) {
+    console.error('[SupportChat:fetchMySupportThread] All channels failed:', finalErr);
+    options?.onError?.(finalErr);
+  }
+  const err = new Error(finalErr) as HttpError;
+  if (isUnauth) {
+    err.status = 401;
+  }
+  throw err;
 }
 
 export async function sendUserSupportMessage(
@@ -562,8 +601,10 @@ export async function sendUserSupportMessage(
   }
 
   try {
+    const fbHeaders = await buildSupportAuthHeaders();
     const res = await authorizedFetch('/api/support-chat/messages', {
       method: 'POST',
+      headers: fbHeaders,
       body: JSON.stringify({
         text: cleanText,
         ...(attachment
@@ -641,7 +682,11 @@ export async function sendUserSupportMessage(
 
 export async function markMySupportThreadRead(): Promise<void> {
   try {
-    await authorizedFetch('/api/support-chat/read', { method: 'POST' });
+    const fbHeaders = await buildSupportAuthHeaders();
+    await authorizedFetch('/api/support-chat/read', {
+      method: 'POST',
+      headers: fbHeaders
+    });
   } catch {
     // non-critical read marker failure
   }

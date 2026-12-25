@@ -41,14 +41,70 @@ async function inlineCloneImages(container: HTMLElement): Promise<void> {
   await Promise.all(
     images.map(async (img) => {
       const src = img.getAttribute('src') || img.src;
-      if (!src || src.startsWith('data:')) return;
-      const dataUrl = await resolveImageAsDataUrl(src);
-      if (dataUrl) {
-        img.setAttribute('src', dataUrl);
+      if (src && !src.startsWith('data:')) {
+        const dataUrl = await resolveImageAsDataUrl(src);
+        if (dataUrl) {
+          img.setAttribute('src', dataUrl);
+        }
       }
       img.removeAttribute('loading');
+      if (typeof img.decode === 'function') {
+        await img.decode().catch(() => {});
+      }
     })
   );
+}
+
+function bakeComputedStylesForSvgCapture(root: HTMLElement): void {
+  const allElements = [root, ...Array.from(root.querySelectorAll('*'))];
+
+  for (const node of allElements) {
+    if (node instanceof SVGSVGElement) {
+      const cs = window.getComputedStyle(node);
+      const w = parseFloat(cs.width);
+      const h = parseFloat(cs.height);
+      if (w > 0 && !node.getAttribute('width')) {
+        node.setAttribute('width', String(w));
+      }
+      if (h > 0 && !node.getAttribute('height')) {
+        node.setAttribute('height', String(h));
+      }
+      if (w > 0) node.style.width = `${w}px`;
+      if (h > 0) node.style.height = `${h}px`;
+      if (cs.color) node.style.color = cs.color;
+      if (node.getAttribute('stroke') === 'currentColor' && cs.color) {
+        node.setAttribute('stroke', cs.color);
+      }
+      if (node.getAttribute('fill') === 'currentColor' && cs.color) {
+        node.setAttribute('fill', cs.color);
+      }
+      continue;
+    }
+
+    if (node instanceof HTMLElement) {
+      const cs = window.getComputedStyle(node);
+
+      if (cs.borderTopWidth !== '0px' && cs.borderTopStyle !== 'none') {
+        node.style.borderTopStyle = cs.borderTopStyle;
+        node.style.borderTopColor = cs.borderTopColor;
+      }
+      if (cs.borderRightWidth !== '0px' && cs.borderRightStyle !== 'none') {
+        node.style.borderRightStyle = cs.borderRightStyle;
+        node.style.borderRightColor = cs.borderRightColor;
+      }
+      if (cs.borderBottomWidth !== '0px' && cs.borderBottomStyle !== 'none') {
+        node.style.borderBottomStyle = cs.borderBottomStyle;
+        node.style.borderBottomColor = cs.borderBottomColor;
+      }
+      if (cs.borderLeftWidth !== '0px' && cs.borderLeftStyle !== 'none') {
+        node.style.borderLeftStyle = cs.borderLeftStyle;
+        node.style.borderLeftColor = cs.borderLeftColor;
+      }
+      if (cs.backgroundImage && cs.backgroundImage !== 'none' && !node.style.backgroundImage) {
+        node.style.backgroundImage = cs.backgroundImage;
+      }
+    }
+  }
 }
 
 export async function exportElementToPdf(
@@ -67,13 +123,14 @@ export async function exportElementToPdf(
   const stage = document.createElement('div');
   stage.setAttribute('aria-hidden', 'true');
   stage.style.position = 'fixed';
-  stage.style.left = '-16000px';
+  stage.style.left = '-9999px';
   stage.style.top = '0';
   stage.style.width = '794px';
   stage.style.backgroundColor = '#ffffff';
   stage.style.color = '#0f172a';
   stage.style.colorScheme = 'light';
-  stage.style.zIndex = '-1';
+  stage.style.zIndex = '0';
+  stage.style.opacity = '1';
   stage.style.pointerEvents = 'none';
   stage.style.overflow = 'visible';
 
@@ -105,9 +162,10 @@ export async function exportElementToPdf(
       requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
     );
 
-    const captureHeight = Math.max(clone.scrollHeight, clone.offsetHeight, 1123);
+    bakeComputedStylesForSvgCapture(clone);
 
-    const canvas = await toCanvas(clone, {
+    const captureHeight = Math.max(clone.scrollHeight, clone.offsetHeight, 1123);
+    const baseOptions = {
       pixelRatio: 2,
       backgroundColor: '#ffffff',
       width: 794,
@@ -117,7 +175,15 @@ export async function exportElementToPdf(
         margin: '0',
         transform: 'none'
       }
-    });
+    };
+
+    let canvas: HTMLCanvasElement;
+    try {
+      canvas = await toCanvas(clone, baseOptions);
+    } catch (fontOrCssErr) {
+      console.warn('Primary toCanvas failed, retrying with skipFonts:', fontOrCssErr);
+      canvas = await toCanvas(clone, { ...baseOptions, skipFonts: true });
+    }
 
     const pdf = new jsPDF({
       orientation: 'portrait',

@@ -31,6 +31,19 @@ import {
   normalizeHex
 } from './cvDocumentLabels';
 import { getEuFlagPngBytes } from './europassFlagBytes';
+import { deriveEditorialCVExtras } from './cvIconRegistry';
+import {
+  PngAsset,
+  renderCalendarMiniPng,
+  renderCirclePortraitPng,
+  renderContactBadgePng,
+  renderDotMeterPng,
+  renderInterestIconPng,
+  renderProjectBadgePng,
+  renderSectionBadgePng,
+  renderTimelineMarkerPng,
+  renderToolBadgePng
+} from './docxCanvasAssets';
 
 const A4_WIDTH_TWIP = convertMillimetersToTwip(210);
 const A4_HEIGHT_TWIP = convertMillimetersToTwip(297);
@@ -3759,6 +3772,1041 @@ function buildEuropassClassicDoc(
 }
 
 // ============================================================================
+// EDITORIAL SHOWCASE ENGINE (Editorial Monochrome & Editorial Gold — 1:1 Fidelity)
+// ============================================================================
+async function buildEditorialShowcaseDoc(
+  cv: CVData,
+  hasActivePlan: boolean,
+  _COLOR_PRIMARY: string,
+  photoBytes: { data: Uint8Array; type: 'png' | 'jpg' } | null,
+  density: 'compact' | 'normal' | 'relaxed',
+  lang: LanguageCode
+): Promise<Document> {
+  const profile = resolveTemplateStyleProfile(cv.templateStyle);
+  const isGold = profile.isEditorialGold;
+  const accentHex = isGold
+    ? cv.accentColor && cv.accentColor !== '#0f172a'
+      ? normalizeHex(cv.accentColor)
+      : 'B8862D'
+    : cv.accentColor && cv.accentColor !== '#0f172a'
+    ? normalizeHex(cv.accentColor)
+    : '111827';
+  const asideBg = cv.barColor ? normalizeHex(cv.barColor) : isGold ? 'F7F6F3' : 'F4F5F6';
+  const headerBg = cv.headerColor ? normalizeHex(cv.headerColor) : 'FFFFFF';
+  const headerContrast = getSurfaceContrastPalette(`#${headerBg}`);
+  const isDarkCustomHeader = Boolean(cv.headerColor && !headerContrast.isLight);
+  const sectionRuleHex = isGold ? accentHex : 'CBD5E1';
+  const timelineLineHex = isGold ? 'D4B882' : 'CBD5E1';
+  const photoRingHex = isGold ? 'D6C39C' : 'CBD5E1';
+
+  const FONT = 'Calibri';
+  const SERIF = 'Georgia';
+  const titles = getResolvedSectionTitles(lang, cv.templateStyle);
+  const m = getSpacingMetrics(density);
+  const extras = deriveEditorialCVExtras(cv);
+  const maxDots = isGold ? 5 : 6;
+
+  const badgeBg = isGold ? '111827' : accentHex;
+  const badgeFg = isGold ? accentHex : 'FFFFFF';
+
+  const iconImg = (asset: PngAsset | null, width: number, height: number): ImageRun[] =>
+    asset
+      ? [
+          new ImageRun({
+            data: asset.data,
+            transformation: { width, height },
+            type: 'png'
+          })
+        ]
+      : [];
+
+  const getLanguageBarPct = (level: string): number => {
+    const l = (level || '').toLowerCase();
+    if (/nativo|native|materna|c2|muttersprache/.test(l)) return 96;
+    if (/fluente|fluent|avan[çc]ad|c1|proficient/.test(l)) return 82;
+    if (/interm[eé]d|b2|b1|upper/.test(l)) return 56;
+    if (/b[aá]sic|element|a2|a1|iniciante/.test(l)) return 32;
+    return 70;
+  };
+
+  // Pre-render PNG icons cleanly
+  const circularPortrait = photoBytes ? await renderCirclePortraitPng(photoBytes, 114, photoRingHex) : null;
+  const contactIcons = {
+    email: renderContactBadgePng('email', accentHex),
+    phone: renderContactBadgePng('phone', accentHex),
+    location: renderContactBadgePng('location', accentHex),
+    linkedin: renderContactBadgePng('linkedin', accentHex),
+    website: renderContactBadgePng('website', accentHex)
+  };
+  const sectionIcons = {
+    about: renderSectionBadgePng('user', badgeBg, badgeFg),
+    competencies: renderSectionBadgePng(isGold ? 'barchart' : 'user', badgeBg, badgeFg),
+    tools: renderSectionBadgePng('settings', badgeBg, badgeFg),
+    languages: renderSectionBadgePng(isGold ? 'message' : 'globe', badgeBg, badgeFg),
+    interests: renderSectionBadgePng('heart', badgeBg, badgeFg),
+    summary: renderSectionBadgePng(isGold ? 'target' : 'user', badgeBg, badgeFg),
+    experiences: renderSectionBadgePng('briefcase', badgeBg, badgeFg),
+    educations: renderSectionBadgePng('graduation', badgeBg, badgeFg),
+    projects: renderSectionBadgePng('trophy', badgeBg, badgeFg),
+    trainings: renderSectionBadgePng('shield', badgeBg, badgeFg)
+  };
+  const calendarMini = renderCalendarMiniPng('64748B');
+  const targetMarkerPng = renderTimelineMarkerPng(true, accentHex);
+  const plainMarkerPng = renderTimelineMarkerPng(false, '475569');
+
+  // Flanking Rule Tables for Diamond & Subtitle
+  const ruleLineColor = isGold ? accentHex : 'CBD5E1';
+  const diamondOrnamentTable = new Table({
+    width: { size: 42, type: WidthType.PERCENTAGE },
+    alignment: AlignmentType.CENTER,
+    borders: NO_BORDERS,
+    rows: [
+      new TableRow({
+        children: [
+          new TableCell({
+            width: { size: 43, type: WidthType.PERCENTAGE },
+            verticalAlign: VerticalAlign.CENTER,
+            borders: { ...NO_BORDERS, bottom: { style: BorderStyle.SINGLE, size: 6, color: ruleLineColor } },
+            margins: { top: 0, bottom: 30, left: 0, right: 0 },
+            children: [new Paragraph({ spacing: { after: 0 }, children: [new TextRun({ text: ' ', size: 4 })] })]
+          }),
+          new TableCell({
+            width: { size: 14, type: WidthType.PERCENTAGE },
+            verticalAlign: VerticalAlign.CENTER,
+            borders: NO_BORDERS,
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                spacing: { after: 0 },
+                children: [new TextRun({ text: '◇', bold: true, size: 18, font: FONT, color: isGold ? accentHex : '64748B' })]
+              })
+            ]
+          }),
+          new TableCell({
+            width: { size: 43, type: WidthType.PERCENTAGE },
+            verticalAlign: VerticalAlign.CENTER,
+            borders: { ...NO_BORDERS, bottom: { style: BorderStyle.SINGLE, size: 6, color: ruleLineColor } },
+            margins: { top: 0, bottom: 30, left: 0, right: 0 },
+            children: [new Paragraph({ spacing: { after: 0 }, children: [new TextRun({ text: ' ', size: 4 })] })]
+          })
+        ]
+      })
+    ]
+  });
+
+  const subtitleFlankTable = new Table({
+    width: { size: 84, type: WidthType.PERCENTAGE },
+    alignment: AlignmentType.CENTER,
+    borders: NO_BORDERS,
+    rows: [
+      new TableRow({
+        children: [
+          new TableCell({
+            width: { size: 18, type: WidthType.PERCENTAGE },
+            verticalAlign: VerticalAlign.CENTER,
+            borders: { ...NO_BORDERS, bottom: { style: BorderStyle.SINGLE, size: 6, color: ruleLineColor } },
+            margins: { top: 0, bottom: 35, left: 0, right: 0 },
+            children: [new Paragraph({ spacing: { after: 0 }, children: [new TextRun({ text: ' ', size: 4 })] })]
+          }),
+          new TableCell({
+            width: { size: 64, type: WidthType.PERCENTAGE },
+            verticalAlign: VerticalAlign.CENTER,
+            borders: NO_BORDERS,
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                spacing: { after: 0 },
+                children: [
+                  new TextRun({
+                    text: (cv.personalDetails.title || '').toUpperCase(),
+                    bold: true,
+                    size: 17,
+                    font: FONT,
+                    color: isDarkCustomHeader ? normalizeHex(headerContrast.mutedText) : isGold ? '334155' : '1E293B'
+                  })
+                ]
+              })
+            ]
+          }),
+          new TableCell({
+            width: { size: 18, type: WidthType.PERCENTAGE },
+            verticalAlign: VerticalAlign.CENTER,
+            borders: { ...NO_BORDERS, bottom: { style: BorderStyle.SINGLE, size: 6, color: ruleLineColor } },
+            margins: { top: 0, bottom: 35, left: 0, right: 0 },
+            children: [new Paragraph({ spacing: { after: 0 }, children: [new TextRun({ text: ' ', size: 4 })] })]
+          })
+        ]
+      })
+    ]
+  });
+
+  const contactItems: Array<{ asset: PngAsset | null; text: string }> = [
+    cv.personalDetails.email ? { asset: contactIcons.email, text: cv.personalDetails.email } : null,
+    cv.personalDetails.phone ? { asset: contactIcons.phone, text: cv.personalDetails.phone } : null,
+    cv.personalDetails.location ? { asset: contactIcons.location, text: cv.personalDetails.location } : null,
+    cv.personalDetails.linkedin ? { asset: contactIcons.linkedin, text: cv.personalDetails.linkedin } : null,
+    cv.personalDetails.website ? { asset: contactIcons.website, text: cv.personalDetails.website } : null
+  ].filter(Boolean) as Array<{ asset: PngAsset | null; text: string }>;
+
+  const contactRuns: (ImageRun | TextRun)[] = [];
+  contactItems.forEach((item, idx) => {
+    if (idx > 0) {
+      contactRuns.push(new TextRun({ text: '      ', size: 15, font: FONT }));
+    }
+    contactRuns.push(...iconImg(item.asset, 13, 13));
+    contactRuns.push(
+      new TextRun({
+        text: `  ${item.text}`,
+        size: 16,
+        font: FONT,
+        color: isDarkCustomHeader ? normalizeHex(headerContrast.text) : '1E293B'
+      })
+    );
+  });
+
+  const headerChildren: (Paragraph | Table)[] = [];
+  if (!hasActivePlan) {
+    headerChildren.push(createWatermarkNotice(FONT));
+  }
+  headerChildren.push(
+    diamondOrnamentTable,
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { before: 40, after: 25 },
+      children: [
+        new TextRun({
+          text: (cv.personalDetails.name || 'SEU NOME').toUpperCase(),
+          bold: true,
+          size: 46,
+          font: SERIF,
+          color: isDarkCustomHeader ? normalizeHex(headerContrast.text) : '09090B'
+        })
+      ]
+    }),
+    subtitleFlankTable,
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { before: 110, after: 20 },
+      children: contactRuns
+    })
+  );
+
+  const headerTable = new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    borders: NO_BORDERS,
+    rows: [
+      new TableRow({
+        children: [
+          new TableCell({
+            width: { size: 100, type: WidthType.PERCENTAGE },
+            shading: { fill: headerBg, type: ShadingType.CLEAR },
+            borders: { ...NO_BORDERS, bottom: { style: BorderStyle.SINGLE, size: 6, color: 'E2E8F0' } },
+            margins: { top: 220, bottom: 180, left: 380, right: 380 },
+            children: headerChildren
+          })
+        ]
+      })
+    ]
+  });
+
+  // Helper: circular PNG badge + uppercase title + bottom border rule
+  const makeSectionHeader = (
+    label: string,
+    badge: PngAsset | null,
+    fontSize: number,
+    spaceBefore = 140
+  ): Paragraph =>
+    new Paragraph({
+      spacing: { before: spaceBefore, after: 80 },
+      keepNext: true,
+      border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: sectionRuleHex, space: 4 } },
+      children: [
+        ...iconImg(badge, 17, 17),
+        new TextRun({ text: badge ? '  ' : '', size: fontSize }),
+        new TextRun({ text: label.toUpperCase(), bold: true, size: fontSize, font: FONT, color: '0F172A' })
+      ]
+    });
+
+  // Classify Competencies identically to CVDocumentView
+  const classifiedCompetencies = (cv.competencies || []).map((comp, idx) => {
+    const inferredPersonal =
+      comp.group === 'personal'
+        ? true
+        : comp.group === 'technical'
+        ? false
+        : /comunica|lider|equipa|team|pensamento|cr[ií]tico|tempo|adapt|organiz|criativ|empat|soft|pesso|negocia|resolu/i.test(
+            comp.category
+          ) || (cv.competencies.length >= 4 && idx >= Math.ceil(cv.competencies.length * 0.6));
+    const rawDots =
+      typeof comp.level === 'number' && !Number.isNaN(comp.level)
+        ? comp.level
+        : isGold
+        ? idx < 2
+          ? 5
+          : 4
+        : idx % 3 === 0
+        ? 6
+        : 5;
+    const dots = Math.max(1, Math.min(maxDots, Math.round(rawDots)));
+    return { comp, idx, isPersonal: inferredPersonal, dots };
+  });
+  const technicalSkills = classifiedCompetencies.filter((item) => !item.isPersonal);
+  const personalSkills = classifiedCompetencies.filter((item) => item.isPersonal);
+
+  // Build Left Sidebar (Aside) Blocks
+  const asideBlocks: (Paragraph | Table)[] = [];
+  if (circularPortrait) {
+    asideBlocks.push(
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { before: 20, after: 140 },
+        children: [
+          new ImageRun({
+            data: circularPortrait.data,
+            transformation: { width: 98, height: 98 },
+            type: 'png'
+          })
+        ]
+      })
+    );
+  } else if (photoBytes) {
+    asideBlocks.push(
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { before: 20, after: 140 },
+        children: [
+          new ImageRun({
+            data: photoBytes.data,
+            transformation: { width: 96, height: 96 },
+            type: photoBytes.type
+          })
+        ]
+      })
+    );
+  }
+
+  if (isGold || cv.aboutMe?.trim()) {
+    asideBlocks.push(
+      makeSectionHeader(titles.chrome.aboutMeLabel, sectionIcons.about, 17, 60),
+      new Paragraph({
+        spacing: { after: 90, line: m.lineSpacing },
+        children: [
+          new TextRun({
+            text: cv.aboutMe?.trim() || cv.summary || '',
+            size: m.fontSizeSubtext,
+            font: FONT,
+            color: '334155'
+          })
+        ]
+      })
+    );
+  }
+
+  if (isSecVisible(cv, 'competencies') && classifiedCompetencies.length > 0) {
+    asideBlocks.push(makeSectionHeader(titles.competencies, sectionIcons.competencies, 17, 90));
+
+    const appendCompetencyGroup = (
+      groupLabel: string,
+      items: typeof technicalSkills,
+      spaceBefore = 20
+    ) => {
+      if (items.length === 0) return;
+      asideBlocks.push(
+        new Paragraph({
+          spacing: { before: spaceBefore, after: 45 },
+          children: [
+            new TextRun({
+              text: groupLabel.toUpperCase(),
+              bold: true,
+              size: 15,
+              font: FONT,
+              color: isGold ? accentHex : '0F172A'
+            })
+          ]
+        })
+      );
+
+      const compRows: TableRow[] = items.map(({ comp, dots }) => {
+        const dotPng = renderDotMeterPng(dots, maxDots, accentHex);
+        const dotStr = `${'●'.repeat(dots)}${'○'.repeat(maxDots - dots)}`;
+        const leftRuns: TextRun[] = [
+          ...(!isGold ? [new TextRun({ text: '•  ', size: 15, font: FONT, color: '334155' })] : []),
+          new TextRun({ text: comp.category, bold: false, size: 15.5, font: FONT, color: '1E293B' })
+        ];
+        const leftChildren: Paragraph[] = [new Paragraph({ spacing: { after: 15 }, children: leftRuns })];
+        if (
+          comp.description &&
+          comp.description.trim() &&
+          comp.description.trim().toLowerCase() !== comp.category.trim().toLowerCase()
+        ) {
+          leftChildren.push(
+            new Paragraph({
+              spacing: { after: 20 },
+              children: [new TextRun({ text: comp.description, size: 13.5, font: FONT, color: '64748B' })]
+            })
+          );
+        }
+
+        return new TableRow({
+          children: [
+            new TableCell({
+              width: { size: 68, type: WidthType.PERCENTAGE },
+              verticalAlign: VerticalAlign.CENTER,
+              borders: NO_BORDERS,
+              margins: { top: 20, bottom: 25, left: 0, right: 40 },
+              children: leftChildren
+            }),
+            new TableCell({
+              width: { size: 32, type: WidthType.PERCENTAGE },
+              verticalAlign: VerticalAlign.CENTER,
+              borders: NO_BORDERS,
+              margins: { top: 20, bottom: 25, left: 0, right: 0 },
+              children: [
+                new Paragraph({
+                  alignment: AlignmentType.RIGHT,
+                  spacing: { after: 0 },
+                  children: dotPng
+                    ? [new ImageRun({ data: dotPng.data, transformation: { width: isGold ? 46 : 56, height: 8 }, type: 'png' })]
+                    : [new TextRun({ text: dotStr, size: 13, font: FONT, color: accentHex })]
+                })
+              ]
+            })
+          ]
+        });
+      });
+
+      asideBlocks.push(
+        new Table({
+          width: { size: 100, type: WidthType.PERCENTAGE },
+          borders: NO_BORDERS,
+          rows: compRows
+        })
+      );
+    };
+
+    appendCompetencyGroup(titles.chrome.technicalSkillsLabel, technicalSkills, 20);
+    appendCompetencyGroup(titles.chrome.personalSkillsLabel, personalSkills, 70);
+  }
+
+  // Tools 4-Column Icon Grid
+  if ((isGold || (cv.tools && cv.tools.length > 0)) && extras.tools.length > 0) {
+    asideBlocks.push(makeSectionHeader(titles.chrome.toolsLabel, sectionIcons.tools, 17, 110));
+    const toolsList = extras.tools.slice(0, 12);
+    const toolRows: TableRow[] = [];
+    for (let i = 0; i < toolsList.length; i += 4) {
+      const chunk = toolsList.slice(i, i + 4);
+      const cells: TableCell[] = [];
+      for (let c = 0; c < 4; c++) {
+        const tool = chunk[c];
+        if (!tool) {
+          cells.push(
+            new TableCell({
+              width: { size: 25, type: WidthType.PERCENTAGE },
+              borders: NO_BORDERS,
+              children: [new Paragraph({ spacing: { after: 0 }, children: [] })]
+            })
+          );
+        } else {
+          const toolPng = renderToolBadgePng(tool, 26);
+          cells.push(
+            new TableCell({
+              width: { size: 25, type: WidthType.PERCENTAGE },
+              verticalAlign: VerticalAlign.TOP,
+              borders: NO_BORDERS,
+              margins: { top: 25, bottom: 45, left: 20, right: 20 },
+              children: [
+                ...(toolPng
+                  ? [
+                      new Paragraph({
+                        alignment: AlignmentType.CENTER,
+                        spacing: { after: 25 },
+                        children: [new ImageRun({ data: toolPng.data, transformation: { width: 22, height: 22 }, type: 'png' })]
+                      })
+                    ]
+                  : []),
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  spacing: { after: 0 },
+                  children: [new TextRun({ text: tool.name, size: 13.5, font: FONT, color: '334155' })]
+                })
+              ]
+            })
+          );
+        }
+      }
+      toolRows.push(new TableRow({ children: cells }));
+    }
+    asideBlocks.push(
+      new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE },
+        borders: NO_BORDERS,
+        rows: toolRows
+      })
+    );
+  }
+
+  // Languages with Real Horizontal Shaded Progress Bars
+  if (isSecVisible(cv, 'languages') && cv.languages.length > 0) {
+    asideBlocks.push(makeSectionHeader(titles.languages, sectionIcons.languages, 17, 110));
+    cv.languages.forEach((l) => {
+      const pct = getLanguageBarPct(l.level);
+      const trackPct = Math.max(4, 100 - pct);
+      const progressBarTable = new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE },
+        borders: NO_BORDERS,
+        rows: [
+          new TableRow({
+            height: { value: 75, rule: HeightRule.EXACT },
+            children: [
+              new TableCell({
+                width: { size: pct, type: WidthType.PERCENTAGE },
+                shading: { fill: accentHex, type: ShadingType.CLEAR },
+                borders: NO_BORDERS,
+                margins: { top: 0, bottom: 0, left: 0, right: 0 },
+                children: [new Paragraph({ spacing: { after: 0 }, children: [new TextRun({ text: ' ', size: 2 })] })]
+              }),
+              new TableCell({
+                width: { size: trackPct, type: WidthType.PERCENTAGE },
+                shading: { fill: 'E2E8F0', type: ShadingType.CLEAR },
+                borders: NO_BORDERS,
+                margins: { top: 0, bottom: 0, left: 0, right: 0 },
+                children: [new Paragraph({ spacing: { after: 0 }, children: [new TextRun({ text: ' ', size: 2 })] })]
+              })
+            ]
+          })
+        ]
+      });
+
+      const langRowTable = new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE },
+        borders: NO_BORDERS,
+        rows: [
+          new TableRow({
+            children: [
+              new TableCell({
+                width: { size: 42, type: WidthType.PERCENTAGE },
+                verticalAlign: VerticalAlign.CENTER,
+                borders: NO_BORDERS,
+                margins: { top: 20, bottom: 10, left: 0, right: 40 },
+                children: [
+                  new Paragraph({
+                    spacing: { after: 0 },
+                    children: [new TextRun({ text: l.language, bold: true, size: 15.5, font: FONT, color: '0F172A' })]
+                  })
+                ]
+              }),
+              new TableCell({
+                width: { size: 58, type: WidthType.PERCENTAGE },
+                verticalAlign: VerticalAlign.CENTER,
+                borders: NO_BORDERS,
+                margins: { top: 35, bottom: 10, left: 0, right: 0 },
+                children: [progressBarTable]
+              })
+            ]
+          })
+        ]
+      });
+
+      asideBlocks.push(
+        langRowTable,
+        new Paragraph({
+          spacing: { before: 10, after: 45 },
+          children: [new TextRun({ text: l.level, size: 13.5, font: FONT, color: '64748B' })]
+        })
+      );
+    });
+  }
+
+  // Interests Grid with Outline PNG Icons
+  if (extras.interests.length > 0) {
+    asideBlocks.push(makeSectionHeader(titles.chrome.interestsLabel, sectionIcons.interests, 17, 100));
+    const interestItems = extras.interests.slice(0, 6);
+    const cols = interestItems.length <= 4 ? 4 : 3;
+    const colPct = Math.floor(100 / cols);
+    const interestRows: TableRow[] = [];
+    for (let i = 0; i < interestItems.length; i += cols) {
+      const chunk = interestItems.slice(i, i + cols);
+      const cells: TableCell[] = [];
+      for (let c = 0; c < cols; c++) {
+        const item = chunk[c];
+        if (!item) {
+          cells.push(
+            new TableCell({
+              width: { size: colPct, type: WidthType.PERCENTAGE },
+              borders: NO_BORDERS,
+              children: [new Paragraph({ spacing: { after: 0 }, children: [] })]
+            })
+          );
+        } else {
+          const intPng = renderInterestIconPng(item.iconKey || item.label, '0F172A');
+          cells.push(
+            new TableCell({
+              width: { size: colPct, type: WidthType.PERCENTAGE },
+              verticalAlign: VerticalAlign.TOP,
+              borders: NO_BORDERS,
+              margins: { top: 25, bottom: 45, left: 20, right: 20 },
+              children: [
+                ...(intPng
+                  ? [
+                      new Paragraph({
+                        alignment: AlignmentType.CENTER,
+                        spacing: { after: 25 },
+                        children: [new ImageRun({ data: intPng.data, transformation: { width: 17, height: 17 }, type: 'png' })]
+                      })
+                    ]
+                  : []),
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  spacing: { after: 0 },
+                  children: [new TextRun({ text: item.label, size: 13.5, font: FONT, color: '334155' })]
+                })
+              ]
+            })
+          );
+        }
+      }
+      interestRows.push(new TableRow({ children: cells }));
+    }
+    asideBlocks.push(
+      new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE },
+        borders: NO_BORDERS,
+        rows: interestRows
+      })
+    );
+  }
+
+  // Right Main Column Blocks
+  const mainBlocks: (Paragraph | Table)[] = [];
+  if (isSecVisible(cv, 'summary') && cv.summary) {
+    mainBlocks.push(
+      makeSectionHeader(titles.summary, sectionIcons.summary, m.fontSizeHeading, 40),
+      new Paragraph({
+        alignment: AlignmentType.JUSTIFIED,
+        spacing: { after: 90, line: m.lineSpacing },
+        children: [new TextRun({ text: cv.summary, size: m.fontSizeBody, font: FONT, color: '1E293B' })]
+      })
+    );
+  }
+
+  // Experience Vertical Timeline Table
+  if (isSecVisible(cv, 'experiences') && cv.experiences.length > 0) {
+    mainBlocks.push(makeSectionHeader(titles.experiences, sectionIcons.experiences, m.fontSizeHeading, 110));
+    const timelineBorder = {
+      style: isGold ? BorderStyle.DASHED : BorderStyle.SINGLE,
+      size: 6,
+      color: timelineLineHex
+    };
+    const expRows: TableRow[] = cv.experiences.map((exp, expIdx) => {
+      const useTarget = isGold || expIdx < 2;
+      const markerPng = useTarget ? targetMarkerPng : plainMarkerPng;
+
+      const roleHeaderTable = new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE },
+        borders: NO_BORDERS,
+        rows: [
+          new TableRow({
+            children: [
+              new TableCell({
+                width: { size: 72, type: WidthType.PERCENTAGE },
+                borders: NO_BORDERS,
+                margins: { top: 0, bottom: 10, left: 0, right: 60 },
+                children: [
+                  new Paragraph({
+                    spacing: { after: 0 },
+                    keepNext: true,
+                    children: [new TextRun({ text: exp.role.toUpperCase(), bold: true, size: m.fontSizeBody, font: FONT, color: '0F172A' })]
+                  })
+                ]
+              }),
+              new TableCell({
+                width: { size: 28, type: WidthType.PERCENTAGE },
+                borders: NO_BORDERS,
+                margins: { top: 0, bottom: 10, left: 0, right: 0 },
+                children: [
+                  new Paragraph({
+                    alignment: AlignmentType.RIGHT,
+                    spacing: { after: 0 },
+                    keepNext: true,
+                    children: [new TextRun({ text: exp.period, italics: true, size: m.fontSizeSubtext, font: FONT, color: '64748B' })]
+                  })
+                ]
+              })
+            ]
+          })
+        ]
+      });
+
+      const contentChildren: (Paragraph | Table)[] = [
+        roleHeaderTable,
+        new Paragraph({
+          spacing: { after: 35 },
+          keepNext: true,
+          children: [
+            new TextRun({
+              text: `${exp.company}${exp.location ? ` – ${exp.location}` : ''}`,
+              italics: true,
+              size: m.fontSizeSubtext + 0.5,
+              font: FONT,
+              color: '475569'
+            })
+          ]
+        }),
+        ...(exp.highlights || []).map(
+          (h) =>
+            new Paragraph({
+              spacing: { after: 28, line: m.lineSpacing - 10 },
+              indent: { left: 190, hanging: 140 },
+              children: [
+                new TextRun({ text: '•  ', bold: true, size: m.fontSizeSubtext, font: FONT, color: accentHex }),
+                new TextRun({ text: h, size: m.fontSizeSubtext + 0.5, font: FONT, color: '334155' })
+              ]
+            })
+        )
+      ];
+
+      return new TableRow({
+        children: [
+          new TableCell({
+            width: { size: 6, type: WidthType.PERCENTAGE },
+            verticalAlign: VerticalAlign.TOP,
+            borders: NO_BORDERS,
+            margins: { top: 20, bottom: 80, left: 0, right: 40 },
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                spacing: { after: 0 },
+                children: markerPng
+                  ? [new ImageRun({ data: markerPng.data, transformation: { width: 11, height: 11 }, type: 'png' })]
+                  : [new TextRun({ text: useTarget ? '⊙' : '○', size: 16, font: FONT, color: accentHex })]
+              })
+            ]
+          }),
+          new TableCell({
+            width: { size: 94, type: WidthType.PERCENTAGE },
+            verticalAlign: VerticalAlign.TOP,
+            borders: { ...NO_BORDERS, left: timelineBorder },
+            margins: { top: 0, bottom: expIdx === cv.experiences.length - 1 ? 20 : 100, left: 160, right: 0 },
+            children: contentChildren
+          })
+        ]
+      });
+    });
+
+    mainBlocks.push(
+      new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE },
+        borders: NO_BORDERS,
+        rows: expRows
+      })
+    );
+  }
+
+  // Education Vertical Timeline Table
+  if (isSecVisible(cv, 'educations') && cv.educations.length > 0) {
+    mainBlocks.push(makeSectionHeader(titles.educations, sectionIcons.educations, m.fontSizeHeading, 110));
+    const timelineBorder = {
+      style: isGold ? BorderStyle.DASHED : BorderStyle.SINGLE,
+      size: 6,
+      color: timelineLineHex
+    };
+    const eduRows: TableRow[] = cv.educations.map((edu, eduIdx) => {
+      const markerPng = eduIdx === 0 || isGold ? targetMarkerPng : plainMarkerPng;
+      const eduHeaderTable = new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE },
+        borders: NO_BORDERS,
+        rows: [
+          new TableRow({
+            children: [
+              new TableCell({
+                width: { size: 74, type: WidthType.PERCENTAGE },
+                borders: NO_BORDERS,
+                margins: { top: 0, bottom: 10, left: 0, right: 60 },
+                children: [
+                  new Paragraph({
+                    spacing: { after: 15 },
+                    children: [new TextRun({ text: edu.degree.toUpperCase(), bold: true, size: m.fontSizeBody - 0.5, font: FONT, color: '0F172A' })]
+                  }),
+                  new Paragraph({
+                    spacing: { after: 0 },
+                    children: [
+                      new TextRun({
+                        text: `${edu.institution}${edu.gpaOrHonors ? ` · ${edu.gpaOrHonors}` : ''}`,
+                        italics: true,
+                        size: m.fontSizeSubtext,
+                        font: FONT,
+                        color: '475569'
+                      })
+                    ]
+                  })
+                ]
+              }),
+              new TableCell({
+                width: { size: 26, type: WidthType.PERCENTAGE },
+                borders: NO_BORDERS,
+                margins: { top: 0, bottom: 10, left: 0, right: 0 },
+                children: [
+                  new Paragraph({
+                    alignment: AlignmentType.RIGHT,
+                    spacing: { after: 0 },
+                    children: [new TextRun({ text: edu.period, italics: true, size: m.fontSizeSubtext, font: FONT, color: '64748B' })]
+                  })
+                ]
+              })
+            ]
+          })
+        ]
+      });
+
+      return new TableRow({
+        children: [
+          new TableCell({
+            width: { size: 6, type: WidthType.PERCENTAGE },
+            verticalAlign: VerticalAlign.TOP,
+            borders: NO_BORDERS,
+            margins: { top: 20, bottom: 60, left: 0, right: 40 },
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                spacing: { after: 0 },
+                children: markerPng
+                  ? [new ImageRun({ data: markerPng.data, transformation: { width: 11, height: 11 }, type: 'png' })]
+                  : [new TextRun({ text: eduIdx === 0 ? '⊙' : '○', size: 15, font: FONT, color: accentHex })]
+              })
+            ]
+          }),
+          new TableCell({
+            width: { size: 94, type: WidthType.PERCENTAGE },
+            verticalAlign: VerticalAlign.TOP,
+            borders: { ...NO_BORDERS, left: timelineBorder },
+            margins: { top: 0, bottom: eduIdx === cv.educations.length - 1 ? 20 : 80, left: 160, right: 0 },
+            children: [eduHeaderTable]
+          })
+        ]
+      });
+    });
+
+    mainBlocks.push(
+      new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE },
+        borders: NO_BORDERS,
+        rows: eduRows
+      })
+    );
+  }
+
+  // Projects & Achievements with Rounded-Square / Gold Medallion PNG Icons
+  if (extras.projects.length > 0) {
+    mainBlocks.push(makeSectionHeader(titles.chrome.projectsLabel, sectionIcons.projects, m.fontSizeHeading, 110));
+    const projRows: TableRow[] = extras.projects.slice(0, 4).map((proj) => {
+      const projBadge = renderProjectBadgePng(proj.iconKey || 'briefcase', isGold, accentHex);
+      const showGoldMetricCol = isGold && Boolean(proj.metric || proj.period);
+
+      const titleRow = new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE },
+        borders: NO_BORDERS,
+        rows: [
+          new TableRow({
+            children: [
+              new TableCell({
+                width: { size: !isGold && proj.period ? 76 : 100, type: WidthType.PERCENTAGE },
+                borders: NO_BORDERS,
+                margins: { top: 0, bottom: 15, left: 0, right: 40 },
+                children: [
+                  new Paragraph({
+                    spacing: { after: 0 },
+                    children: [new TextRun({ text: proj.title.toUpperCase(), bold: true, size: m.fontSizeBody - 0.5, font: FONT, color: '0F172A' })]
+                  })
+                ]
+              }),
+              ...(!isGold && proj.period
+                ? [
+                    new TableCell({
+                      width: { size: 24, type: WidthType.PERCENTAGE },
+                      borders: NO_BORDERS,
+                      margins: { top: 0, bottom: 15, left: 0, right: 0 },
+                      children: [
+                        new Paragraph({
+                          alignment: AlignmentType.RIGHT,
+                          spacing: { after: 0 },
+                          children: [
+                            ...iconImg(calendarMini, 10, 10),
+                            new TextRun({ text: ` ${proj.period}`, size: 14.5, font: FONT, color: '64748B' })
+                          ]
+                        })
+                      ]
+                    })
+                  ]
+                : [])
+            ]
+          })
+        ]
+      });
+
+      const cells: TableCell[] = [
+        new TableCell({
+          width: { size: 13, type: WidthType.PERCENTAGE },
+          verticalAlign: VerticalAlign.TOP,
+          borders: NO_BORDERS,
+          margins: { top: 20, bottom: 85, left: 0, right: 60 },
+          children: [
+            new Paragraph({
+              spacing: { after: 0 },
+              children: iconImg(projBadge, 30, 30)
+            })
+          ]
+        }),
+        new TableCell({
+          width: { size: showGoldMetricCol ? 65 : 87, type: WidthType.PERCENTAGE },
+          verticalAlign: VerticalAlign.TOP,
+          borders: NO_BORDERS,
+          margins: { top: 10, bottom: 85, left: 0, right: showGoldMetricCol ? 60 : 0 },
+          children: [
+            titleRow,
+            new Paragraph({
+              spacing: { after: 0, line: m.lineSpacing - 10 },
+              children: [new TextRun({ text: proj.description, size: m.fontSizeSubtext, font: FONT, color: '334155' })]
+            })
+          ]
+        })
+      ];
+
+      if (showGoldMetricCol) {
+        cells.push(
+          new TableCell({
+            width: { size: 22, type: WidthType.PERCENTAGE },
+            verticalAlign: VerticalAlign.TOP,
+            borders: NO_BORDERS,
+            margins: { top: 15, bottom: 85, left: 0, right: 0 },
+            children: proj.metric
+              ? [
+                  new Paragraph({
+                    alignment: AlignmentType.RIGHT,
+                    spacing: { after: 15 },
+                    children: [new TextRun({ text: `↗ ${proj.metric}`, bold: true, size: 19, font: FONT, color: accentHex })]
+                  }),
+                  ...(proj.metricLabel
+                    ? [
+                        new Paragraph({
+                          alignment: AlignmentType.RIGHT,
+                          spacing: { after: 0 },
+                          children: [new TextRun({ text: proj.metricLabel, size: 13.5, font: FONT, color: '64748B' })]
+                        })
+                      ]
+                    : [])
+                ]
+              : [
+                  new Paragraph({
+                    alignment: AlignmentType.RIGHT,
+                    spacing: { after: 0 },
+                    children: [new TextRun({ text: proj.period || '', italics: true, size: 15, font: FONT, color: '64748B' })]
+                  })
+                ]
+          })
+        );
+      }
+
+      return new TableRow({ children: cells });
+    });
+
+    mainBlocks.push(
+      new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE },
+        borders: NO_BORDERS,
+        rows: projRows
+      })
+    );
+  }
+
+  if (isSecVisible(cv, 'trainings') && cv.trainings && cv.trainings.length > 0) {
+    mainBlocks.push(makeSectionHeader(titles.trainings, sectionIcons.trainings, m.fontSizeHeading, 100));
+    cv.trainings.slice(0, 5).forEach((tr) => {
+      mainBlocks.push(
+        new Paragraph({
+          spacing: { after: 28, line: m.lineSpacing - 10 },
+          indent: { left: 190, hanging: 140 },
+          children: [
+            new TextRun({ text: '•  ', bold: true, size: m.fontSizeSubtext, font: FONT, color: accentHex }),
+            new TextRun({ text: tr, size: m.fontSizeSubtext, font: FONT, color: '334155' })
+          ]
+        })
+      );
+    });
+  }
+
+  const bodyTable = new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    borders: NO_BORDERS,
+    rows: [
+      new TableRow({
+        children: [
+          new TableCell({
+            width: { size: 33, type: WidthType.PERCENTAGE },
+            shading: { fill: asideBg, type: ShadingType.CLEAR },
+            borders: { ...NO_BORDERS, right: { style: BorderStyle.SINGLE, size: 4, color: 'E2E8F0' } },
+            margins: { top: 240, bottom: 240, left: 260, right: 220 },
+            children: asideBlocks.length > 0 ? asideBlocks : [new Paragraph({ children: [] })]
+          }),
+          new TableCell({
+            width: { size: 67, type: WidthType.PERCENTAGE },
+            borders: NO_BORDERS,
+            margins: { top: 240, bottom: 240, left: 300, right: 280 },
+            children: mainBlocks.length > 0 ? mainBlocks : [new Paragraph({ children: [] })]
+          })
+        ]
+      })
+    ]
+  });
+
+  const footerQuoteTable = new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    borders: NO_BORDERS,
+    rows: [
+      new TableRow({
+        children: [
+          new TableCell({
+            width: { size: 100, type: WidthType.PERCENTAGE },
+            shading: { fill: isGold ? '18181B' : asideBg, type: ShadingType.CLEAR },
+            borders: { ...NO_BORDERS, top: { style: BorderStyle.SINGLE, size: 4, color: isGold ? '18181B' : 'E2E8F0' } },
+            margins: { top: 150, bottom: 150, left: 380, right: 380 },
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                spacing: { after: 0 },
+                children: [
+                  new TextRun({ text: '“  ', bold: true, size: 24, font: SERIF, color: isGold ? accentHex : '0F172A' }),
+                  new TextRun({
+                    text: `${extras.quote}”`,
+                    italics: true,
+                    size: 17,
+                    font: FONT,
+                    color: isGold ? 'F4F4F5' : '1E293B'
+                  })
+                ]
+              })
+            ]
+          })
+        ]
+      })
+    ]
+  });
+
+  return new Document({
+    sections: [
+      {
+        properties: {
+          page: {
+            size: { width: A4_WIDTH_TWIP, height: A4_HEIGHT_TWIP },
+            margin: { top: 0, bottom: 0, left: 0, right: 0 }
+          }
+        },
+        children: [headerTable, bodyTable, footerQuoteTable]
+      }
+    ]
+  });
+}
+
+// ============================================================================
 // MAIN WORD EXPORT DISPATCHER (Resolves Template Style, Spacing Density, Lang & Photo)
 // ============================================================================
 export async function generateWordDocument(
@@ -3775,7 +4823,9 @@ export async function generateWordDocument(
   const styleProfile = resolveTemplateStyleProfile(cv.templateStyle);
   const euFlagBytes = styleProfile.isEuropass ? await getEuFlagPngBytes() : null;
   let doc: Document;
-  if (styleProfile.isCreative) {
+  if (styleProfile.isEditorialShowcase) {
+    doc = await buildEditorialShowcaseDoc(cv, hasActivePlan, COLOR_PRIMARY, photoBytes, density, lang);
+  } else if (styleProfile.isCreative) {
     doc = buildCreativeSplitDoc(cv, hasActivePlan, COLOR_PRIMARY, photoBytes, density, lang);
   } else if (styleProfile.europassVariant === 'sidebar') {
     doc = buildEuropassSidebarDoc(cv, hasActivePlan, COLOR_PRIMARY, photoBytes, euFlagBytes, density, lang);

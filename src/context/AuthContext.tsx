@@ -41,6 +41,7 @@ import {
   dispatchUserNotification,
   loadNotificationPreferences
 } from '../services/notificationService';
+import { setClientAuthToken } from '../utils/authHeaders';
 
 const LOCAL_STORAGE_USER_KEY = 'curriculopro_user_session';
 const LOCAL_STORAGE_RESUMES_KEY = 'curriculopro_saved_resumes';
@@ -116,6 +117,7 @@ function getStoredAuthToken(): string | null {
 
 function setStoredAuthToken(token: string | null, rememberMe = true) {
   inMemoryAuthToken = token;
+  setClientAuthToken(token);
   try {
     localStorage.removeItem(AUTH_TOKEN_KEY);
     sessionStorage.removeItem(AUTH_TOKEN_KEY);
@@ -441,11 +443,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           }
         : null;
 
+    const candidateHasUnexpiredPaidPlan = Boolean(
+      candidate &&
+        candidate.plan !== 'free' &&
+        (candidate.stripeStatus === 'active' || candidate.stripeStatus === 'trialing') &&
+        candidate.subscriptionExpiresAt &&
+        Number.isFinite(Date.parse(candidate.subscriptionExpiresAt)) &&
+        Date.parse(candidate.subscriptionExpiresAt) > Date.now() &&
+        fsUser.plan === 'free' &&
+        fsUser.stripeStatus !== 'canceled'
+    );
+
     const candidateIsVerifiedPlanMutation = Boolean(
       candidate &&
-        candidate.at > fsUpdatedMs &&
-        ((candidate.plan !== 'free' && candidate.stripeStatus === 'active') ||
-          (candidate.plan === 'free' && candidate.stripeStatus === 'canceled'))
+        (candidateHasUnexpiredPaidPlan ||
+          (candidate.at > fsUpdatedMs &&
+            ((candidate.plan !== 'free' &&
+              (candidate.stripeStatus === 'active' || candidate.stripeStatus === 'trialing')) ||
+              (candidate.plan === 'free' && candidate.stripeStatus === 'canceled'))))
     );
 
     if (!candidateIsVerifiedPlanMutation || !candidate) {
@@ -952,9 +967,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                       syncedUser &&
                       syncedUser.id === uid
                     ) {
-                      setUser((curr) =>
-                        curr && curr.id === uid ? { ...curr, ...syncedUser } : curr
-                      );
+                      setUser((curr) => {
+                        if (!curr || curr.id !== uid) return curr;
+                        const currHasActivePaid =
+                          curr.plan !== 'free' &&
+                          (curr.stripeStatus === 'active' || curr.stripeStatus === 'trialing') &&
+                          (!curr.subscriptionExpiresAt ||
+                            Date.parse(curr.subscriptionExpiresAt) > Date.now());
+                        if (
+                          currHasActivePaid &&
+                          syncedUser.plan === 'free' &&
+                          syncedUser.stripeStatus !== 'canceled'
+                        ) {
+                          return {
+                            ...curr,
+                            totalCvGenerated: Math.max(
+                              curr.totalCvGenerated || 0,
+                              syncedUser.totalCvGenerated || 0
+                            )
+                          };
+                        }
+                        return { ...curr, ...syncedUser };
+                      });
                     }
                   });
                 }
@@ -987,7 +1021,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               }
               setUser(data.user);
               void hydrateResumesFromBackend(epochAtStart, data.user.id);
-            } else if (!localStorage.getItem('curriculopro_impersonating_admin') && !getStoredAuthToken()) {
+            } else if (
+              response.ok &&
+              data?.authenticated === false &&
+              !localStorage.getItem('curriculopro_impersonating_admin')
+            ) {
               resetResumesForUserSwitch(null);
               setUser(null);
               setStoredAuthToken(null);
@@ -1015,6 +1053,84 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     };
   }, []);
+
+  const autoReconciledUidRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (authLoading || !user?.id || !user?.email || originalAdminUser) return;
+    const isAdmin = isUserAdmin(user.email, user.role);
+    if (isAdmin) return;
+    const expMs = user.subscriptionExpiresAt ? Date.parse(user.subscriptionExpiresAt) : 0;
+    const isExpiredPaid =
+      user.plan !== 'free' && Number.isFinite(expMs) && expMs > 0 && expMs <= Date.now();
+    const needsCheck = user.plan === 'free' || isExpiredPaid;
+    if (!needsCheck) return;
+    const checkKey = `${user.id}:${user.plan}`;
+    if (autoReconciledUidRef.current === checkKey) return;
+    autoReconciledUidRef.current = checkKey;
+
+    const epochAtStart = sessionEpochRef.current;
+    void (async () => {
+      try {
+        const extraHeaders: Record<string, string> = {};
+        if (auth.currentUser) {
+          try {
+            const fbIdToken = await auth.currentUser.getIdToken();
+            if (fbIdToken) extraHeaders['x-firebase-id-token'] = fbIdToken;
+          } catch {
+            // ignore
+          }
+        }
+        const { response, data } = await apiAuthFetch('/api/stripe/reconcile-my-plan', {
+          method: 'POST',
+          headers: extraHeaders,
+          body: JSON.stringify({ force: false })
+        });
+        if (!response.ok || epochAtStart !== sessionEpochRef.current) return;
+        if (data?.token) {
+          setStoredAuthToken(data.token, true);
+        }
+        const reconciledUser = data?.user as User | undefined;
+        if (
+          reconciledUser &&
+          reconciledUser.plan !== 'free' &&
+          (reconciledUser.stripeStatus === 'active' || reconciledUser.stripeStatus === 'trialing')
+        ) {
+          const planTimestamp = reconciledUser.planUpdatedAt || Date.now();
+          localPlanSyncRef.current = {
+            userId: user.id,
+            plan: reconciledUser.plan,
+            at: planTimestamp,
+            creditsRemaining: reconciledUser.creditsRemaining ?? 9999,
+            billingCycle: reconciledUser.billingCycle,
+            monthsPaid: reconciledUser.monthsPaid,
+            subscriptionExpiresAt: reconciledUser.subscriptionExpiresAt,
+            stripeStatus: reconciledUser.stripeStatus,
+            stripeSubscriptionId: reconciledUser.stripeSubscriptionId,
+            stripeCustomerId: reconciledUser.stripeCustomerId
+          };
+          lastSyncedClaimsRef.current = `${user.id}|${reconciledUser.plan}|${reconciledUser.role}|${reconciledUser.status}|${reconciledUser.creditsRemaining}|${reconciledUser.subscriptionExpiresAt || ''}`;
+          setUser((curr) =>
+            curr && curr.id === user.id
+              ? {
+                  ...curr,
+                  plan: reconciledUser.plan,
+                  creditsRemaining: reconciledUser.creditsRemaining ?? 9999,
+                  billingCycle: reconciledUser.billingCycle || curr.billingCycle,
+                  monthsPaid: reconciledUser.monthsPaid ?? curr.monthsPaid,
+                  subscriptionExpiresAt: reconciledUser.subscriptionExpiresAt,
+                  stripeStatus: reconciledUser.stripeStatus,
+                  stripeSubscriptionId: reconciledUser.stripeSubscriptionId || curr.stripeSubscriptionId,
+                  stripeCustomerId: reconciledUser.stripeCustomerId || curr.stripeCustomerId,
+                  planUpdatedAt: planTimestamp
+                }
+              : curr
+          );
+        }
+      } catch {
+        // non-blocking self-healing reconciliation
+      }
+    })();
+  }, [authLoading, user?.id, user?.email, user?.plan, user?.subscriptionExpiresAt, user?.role, originalAdminUser]);
 
   const syncFirebaseUserToBackend = async (
     fbUser: FirebaseUser,

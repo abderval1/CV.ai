@@ -20,14 +20,28 @@ import {
   Ban,
   Clock,
   ArrowUpRight,
-  Bell
+  Bell,
+  Download,
+  Trash2,
+  Star,
+  AlertTriangle
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useCurrency } from '../context/CurrencyContext';
+import { auth } from '../lib/firebase';
+import { getClientAuthToken } from '../utils/authHeaders';
 import { useLanguage } from '../context/LanguageContext';
 import { useToast } from '../context/ToastContext';
 import { SaaSOrder } from '../types/cv';
-import { fetchUserOrders, cancelUserSubscription } from '../services/saasDbService';
+import {
+  fetchUserOrders,
+  cancelUserSubscription,
+  reactivateUserSubscription,
+  fetchSubscriptionDetails,
+  setDefaultCard,
+  detachCard,
+  StripeSubscriptionDetails
+} from '../services/saasDbService';
 import { getStoredPlatformSettingsSync, submitGdprRequest } from '../services/adminModulesService';
 import {
   formatCycleLabel,
@@ -59,7 +73,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   onOpenMyResumes,
   onOpenNotificationPreferences
 }) => {
-  const { user, logout, hasActivePlan } = useAuth();
+  const { user, logout, hasActivePlan, refreshUser } = useAuth();
   const { formatPrice } = useCurrency();
   const { siteLanguage } = useLanguage();
   const { showSuccess, showError, showInfo } = useToast();
@@ -71,8 +85,12 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
 
   const [activeTab, setActiveTab] = useState<'profile' | 'billing'>('profile');
   const [orders, setOrders] = useState<SaaSOrder[]>([]);
+  const [subDetails, setSubDetails] = useState<StripeSubscriptionDetails | null>(null);
   const [isLoadingOrders, setIsLoadingOrders] = useState<boolean>(false);
   const [isCanceling, setIsCanceling] = useState<boolean>(false);
+  const [isReactivating, setIsReactivating] = useState<boolean>(false);
+  const [cardBusyId, setCardBusyId] = useState<string | null>(null);
+  const [cardRemoveWarning, setCardRemoveWarning] = useState<{ id: string; warning: string } | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copiedPix, setCopiedPix] = useState<boolean>(false);
   const [isSubmittingGdpr, setIsSubmittingGdpr] = useState<boolean>(false);
@@ -97,8 +115,12 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     if (!user) return;
     setIsLoadingOrders(true);
     try {
-      const list = await fetchUserOrders(user.id, user.email);
+      const [list, details] = await Promise.all([
+        fetchUserOrders(user.id, user.email),
+        fetchSubscriptionDetails().catch(() => null)
+      ]);
       setOrders(list);
+      if (details) setSubDetails(details);
     } catch (err) {
       console.warn('Erro ao carregar faturas:', err);
     } finally {
@@ -106,7 +128,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     }
   }, [user]);
 
-  // Load orders when modal opens or when switching to billing tab
+  // Load orders & live subscription details when modal opens or switches to billing tab
   useEffect(() => {
     if (isOpen && activeTab === 'billing' && user) {
       loadOrders();
@@ -132,11 +154,12 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const handleCancelSubscription = async () => {
     setIsCanceling(true);
     try {
-      const res = await cancelUserSubscription(user.id, user.stripeSubscriptionId);
+      const targetSubId = subDetails?.stripeSubscriptionId || user.stripeSubscriptionId;
+      const res = await cancelUserSubscription(user.id, targetSubId || undefined);
       if (res.success) {
         setConfirmCancelStep(false);
         showSuccess(ui.toastCanceledTitle, res.message);
-        // Refresh local orders list to show updated status
+        await refreshUser().catch(() => null);
         await loadOrders();
       } else {
         showError(ui.toastCancelErrTitle, res.message);
@@ -148,26 +171,82 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     }
   };
 
+  const handleReactivateSubscription = async () => {
+    setIsReactivating(true);
+    try {
+      const targetSubId = subDetails?.stripeSubscriptionId || user.stripeSubscriptionId;
+      const res = await reactivateUserSubscription(user.id, targetSubId || undefined);
+      if (res.success) {
+        showSuccess('Renovação reativada', res.message);
+        await refreshUser().catch(() => null);
+        await loadOrders();
+      } else {
+        showError('Não foi possível reativar', res.message);
+      }
+    } catch (err: any) {
+      showError('Erro ao reativar', err?.message || 'Tente novamente mais tarde.');
+    } finally {
+      setIsReactivating(false);
+    }
+  };
+
+  const handleSetDefaultCard = async (pmId: string) => {
+    setCardBusyId(pmId);
+    try {
+      const res = await setDefaultCard(pmId);
+      if (res.success) {
+        showSuccess('Cartão principal', res.message);
+        await loadOrders();
+      } else {
+        showError('Erro no cartão', res.message);
+      }
+    } finally {
+      setCardBusyId(null);
+    }
+  };
+
+  const handleRemoveCard = async (pmId: string, forceRemove = false) => {
+    setCardBusyId(pmId);
+    try {
+      const res = await detachCard(pmId, forceRemove);
+      if (res.requiresConfirmation && res.warning) {
+        setCardRemoveWarning({ id: pmId, warning: res.warning });
+        return;
+      }
+      setCardRemoveWarning(null);
+      if (res.success) {
+        showSuccess('Cartão removido', res.message);
+        await loadOrders();
+      } else {
+        showError('Erro ao remover cartão', res.message);
+      }
+    } finally {
+      setCardBusyId(null);
+    }
+  };
+
   const handleOpenStripePortal = async () => {
     if (!user.stripeCustomerId) {
       showInfo(ui.toastBillingTitle, ui.toastBillingDirect);
       return;
     }
     try {
-      let token: string | null = null;
-      try {
-        token =
-          localStorage.getItem('curriculopro_auth_token') ||
-          sessionStorage.getItem('curriculopro_auth_token');
-      } catch {
-        token = null;
+      const token = getClientAuthToken();
+      let fbToken: string | null = null;
+      if (auth.currentUser) {
+        try {
+          fbToken = await auth.currentUser.getIdToken();
+        } catch {
+          fbToken = null;
+        }
       }
       const res = await fetch('/api/stripe/customer-portal', {
         method: 'POST',
         credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {})
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...(fbToken ? { 'x-firebase-id-token': fbToken } : {})
         },
         body: JSON.stringify({
           customerId: user.stripeCustomerId,
@@ -214,12 +293,22 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     }
   };
 
+  const effectivePeriodEnd = subDetails?.currentPeriodEnd || user.subscriptionExpiresAt || null;
   const isSubscriptionExpired = Boolean(
-    user.subscriptionExpiresAt && Date.parse(user.subscriptionExpiresAt) <= Date.now()
+    effectivePeriodEnd && Date.parse(effectivePeriodEnd) <= Date.now()
   );
-  const isSubscriptionCanceled = user.stripeStatus === 'canceled';
+  const isCancelScheduled = Boolean(
+    subDetails?.cancelAtPeriodEnd || user.cancelAtPeriodEnd || user.stripeStatus === 'canceled'
+  );
+  const isSubscriptionCanceled = isCancelScheduled;
+  const isPastDue = subDetails?.stripeStatus === 'past_due' || user.stripeStatus === 'past_due';
   const isSubscriptionActive =
-    hasActivePlan && !isSubscriptionCanceled && !isSubscriptionExpired;
+    hasActivePlan && !isCancelScheduled && !isSubscriptionExpired && !isPastDue;
+  const canReactivate = Boolean(
+    isCancelScheduled &&
+      !isSubscriptionExpired &&
+      (subDetails?.stripeSubscriptionId || user.stripeSubscriptionId)
+  );
 
   const planLabel =
     user.plan === 'executive'
@@ -553,10 +642,15 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                         <span>{ui.statusActive}</span>
                       </span>
+                    ) : isPastDue ? (
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-200">
+                        <AlertTriangle className="w-3.5 h-3.5 text-rose-600" />
+                        <span>Pagamento pendente</span>
+                      </span>
                     ) : isSubscriptionCanceled ? (
                       <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300">
                         <Ban className="w-3.5 h-3.5 text-amber-700" />
-                        <span>{ui.statusCanceled}</span>
+                        <span>{isSubscriptionExpired ? 'Expirada' : 'Cancelamento agendado'}</span>
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200">
@@ -571,13 +665,22 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div className="p-3 bg-white rounded-xl border border-slate-200 space-y-1">
                     <span className="text-[10px] text-slate-400 uppercase font-semibold block">{ui.currentPlanLabel}</span>
-                    <span className="font-bold text-slate-900 text-sm capitalize">
-                      {user.plan === 'executive'
-                        ? shortPlanNames.executiveFull
-                        : user.plan === 'pro'
-                        ? shortPlanNames.pro
-                        : shortPlanNames.free}
-                    </span>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="font-bold text-slate-900 text-sm capitalize">
+                        {user.plan === 'executive'
+                          ? shortPlanNames.executiveFull
+                          : user.plan === 'pro'
+                          ? shortPlanNames.pro
+                          : shortPlanNames.free}
+                      </span>
+                      {user.plan !== 'free' && subDetails && subDetails.priceAmount > 0 && (
+                        <span className="font-mono text-xs font-bold text-slate-700">
+                          {subDetails.currency === 'BRL'
+                            ? `R$ ${subDetails.priceAmount.toFixed(2)}`
+                            : `$${subDetails.priceAmount.toFixed(2)} ${subDetails.currency}`}
+                        </span>
+                      )}
+                    </div>
                     <span className="text-[11px] text-slate-500 block">
                       {ui.cyclePrefix}
                       <strong className="text-slate-700">
@@ -594,21 +697,119 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
 
                   <div className="p-3 bg-white rounded-xl border border-slate-200 space-y-1">
                     <span className="text-[10px] text-slate-400 uppercase font-semibold block">
-                      {isSubscriptionCanceled || isSubscriptionExpired ? ui.periodEndLabel : ui.nextRenewLabel}
+                      {isSubscriptionCanceled || isSubscriptionExpired ? 'Benefícios pagos até' : ui.nextRenewLabel}
                     </span>
                     <span className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
                       <Calendar className="w-3.5 h-3.5 text-slate-500" />
-                      {user.subscriptionExpiresAt
-                        ? new Date(user.subscriptionExpiresAt).toLocaleDateString(intlLocale)
+                      {effectivePeriodEnd
+                        ? new Date(effectivePeriodEnd).toLocaleDateString(intlLocale)
                         : ui.continuousRenew}
                     </span>
                     <span className="text-[11px] text-slate-500 block">
-                      {isSubscriptionCanceled || isSubscriptionExpired ? ui.noAutoRenew : ui.autoBillingActive}
+                      {isSubscriptionCanceled || isSubscriptionExpired
+                        ? 'Sem novas cobranças. Os seus CVs ficam guardados.'
+                        : ui.autoBillingActive}
                     </span>
                   </div>
                 </div>
 
-                {user.stripeCustomerId && (
+                {/* Clear notice when auto-renewal is canceled */}
+                {isCancelScheduled && !isSubscriptionExpired && effectivePeriodEnd && (
+                  <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-950 flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                    <p className="leading-relaxed">
+                      A renovação automática está cancelada. Os seus benefícios do plano{' '}
+                      <strong className="capitalize">{planLabel}</strong> permanecem ativos até{' '}
+                      <strong>{new Date(effectivePeriodEnd).toLocaleDateString(intlLocale)}</strong>.
+                      Após essa data, a conta regressa automaticamente ao plano Free sem apagar os seus CVs ou dados.
+                    </p>
+                  </div>
+                )}
+
+                {/* Saved Cards (masked only, powered by Stripe) */}
+                {(subDetails?.paymentMethods?.length || 0) > 0 && (
+                  <div className="space-y-2 pt-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
+                      Cartões associados (geridos na Stripe)
+                    </span>
+                    <div className="space-y-2">
+                      {subDetails!.paymentMethods.map((pm) => (
+                        <div
+                          key={pm.id}
+                          className="p-3 bg-white rounded-xl border border-slate-200 text-xs flex flex-wrap items-center justify-between gap-2"
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <CreditCard className="w-4 h-4 text-slate-700 shrink-0" />
+                            <div>
+                              <div className="font-bold text-slate-900 flex items-center gap-1.5">
+                                <span>{pm.brand} •••• {pm.last4}</span>
+                                {pm.isDefault && (
+                                  <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[9px] font-bold uppercase">
+                                    Principal
+                                  </span>
+                                )}
+                              </div>
+                              <span className="text-[10px] text-slate-500">
+                                Validade {String(pm.expMonth).padStart(2, '0')}/{pm.expYear}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            {!pm.isDefault && (
+                              <button
+                                type="button"
+                                disabled={cardBusyId === pm.id}
+                                onClick={() => handleSetDefaultCard(pm.id)}
+                                className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg font-semibold text-[11px] flex items-center gap-1 disabled:opacity-50"
+                              >
+                                <Star className="w-3 h-3" />
+                                <span>Principal</span>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={cardBusyId === pm.id}
+                              onClick={() => handleRemoveCard(pm.id, false)}
+                              className="px-2.5 py-1 bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 rounded-lg font-semibold text-[11px] flex items-center gap-1 disabled:opacity-50"
+                              title="Remover cartão"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                              <span>Remover</span>
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {cardRemoveWarning && (
+                      <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs space-y-2">
+                        <p className="text-rose-900 font-medium leading-relaxed flex items-start gap-2">
+                          <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                          <span>{cardRemoveWarning.warning}</span>
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={cardBusyId === cardRemoveWarning.id}
+                            onClick={() => handleRemoveCard(cardRemoveWarning.id, true)}
+                            className="px-3 py-1.5 bg-rose-700 hover:bg-rose-800 text-white font-bold rounded-lg text-[11px] disabled:opacity-50"
+                          >
+                            Remover mesmo assim
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setCardRemoveWarning(null)}
+                            className="px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-semibold rounded-lg text-[11px]"
+                          >
+                            Manter cartão
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {(subDetails?.stripeCustomerId || user.stripeCustomerId) && (subDetails?.paymentMethods?.length || 0) === 0 && (
                   <div className="p-3 bg-white/80 rounded-xl border border-slate-200 text-xs flex items-center justify-between text-slate-600">
                     <span>{ui.renewMethodActiveLabel} <strong className="text-slate-800">{ui.renewMethodCard.split(': ').pop() || ui.cardWord}</strong></span>
                     <span className="text-emerald-700 font-semibold flex items-center gap-1">
@@ -618,17 +819,29 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   </div>
                 )}
 
-                {/* Action Buttons: Billing Portal & Cancel Subscription */}
+                {/* Action Buttons: Billing Portal, Cancel & Reactivate Subscription */}
                 <div className="space-y-2.5 pt-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    {user.stripeCustomerId && (
+                    {(subDetails?.stripeCustomerId || user.stripeCustomerId) && (
                       <button
                         type="button"
                         onClick={handleOpenStripePortal}
                         className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-bold text-xs transition-colors flex items-center gap-1.5 shadow-2xs"
                       >
                         <ExternalLink className="w-3.5 h-3.5 text-amber-400" />
-                        <span>{ui.manageCardInvoicesBtn}</span>
+                        <span>Adicionar / Atualizar Cartão</span>
+                      </button>
+                    )}
+
+                    {canReactivate && (
+                      <button
+                        type="button"
+                        onClick={handleReactivateSubscription}
+                        disabled={isReactivating}
+                        className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs transition-colors flex items-center gap-1.5 disabled:opacity-50 shadow-2xs"
+                      >
+                        <RefreshCw className={`w-3.5 h-3.5 ${isReactivating ? 'animate-spin' : ''}`} />
+                        <span>{isReactivating ? 'A reativar...' : 'Reativar renovação automática'}</span>
                       </button>
                     )}
 
@@ -662,7 +875,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   {confirmCancelStep && (
                     <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl space-y-2.5 text-xs">
                       <p className="text-rose-900 leading-relaxed font-medium">
-                        {ui.cancelConfirmText}
+                        {effectivePeriodEnd
+                          ? `Tem a certeza? O seu plano continuará ativo até ${new Date(effectivePeriodEnd).toLocaleDateString(intlLocale)} sem novas cobranças. Após essa data reverte para Free e todos os seus CVs permanecem guardados.`
+                          : ui.cancelConfirmText}
                       </p>
                       <div className="flex flex-wrap items-center gap-2">
                         <button
@@ -837,17 +1052,30 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                               <span>{isPix ? 'Pix' : ui.cardWord}</span>
                             </span>
 
-                            {order.receiptUrl && getSafeExternalUrl(order.receiptUrl) && (
-                              <a
-                                href={getSafeExternalUrl(order.receiptUrl)!}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-slate-800 hover:text-slate-950 font-semibold flex items-center gap-1"
-                              >
-                                <span>{ui.viewReceipt}</span>
-                                <ArrowUpRight className="w-3 h-3" />
-                              </a>
-                            )}
+                            <div className="flex items-center gap-3">
+                              {order.invoicePdfUrl && getSafeExternalUrl(order.invoicePdfUrl) && (
+                                <a
+                                  href={getSafeExternalUrl(order.invoicePdfUrl)!}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-slate-700 hover:text-slate-950 font-semibold flex items-center gap-1"
+                                >
+                                  <Download className="w-3 h-3" />
+                                  <span>PDF</span>
+                                </a>
+                              )}
+                              {order.receiptUrl && getSafeExternalUrl(order.receiptUrl) && (
+                                <a
+                                  href={getSafeExternalUrl(order.receiptUrl)!}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-slate-800 hover:text-slate-950 font-semibold flex items-center gap-1"
+                                >
+                                  <span>{ui.viewReceipt}</span>
+                                  <ArrowUpRight className="w-3 h-3" />
+                                </a>
+                              )}
+                            </div>
                           </div>
                         </div>
                       );

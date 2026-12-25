@@ -371,7 +371,7 @@ export interface SiteDictionary {
 
 export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
   pt: {
-    brandName: 'Resume2Job',
+    brandName: 'ResumeSpec',
     billingCycles: {
       monthly: { label: 'Mensal', shortUnit: 'mês' },
       quarterly: { label: 'Trimestral', shortUnit: 'trimestre' },
@@ -383,7 +383,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       navModelsExamples: 'Modelos & Exemplos',
       navEditor: 'Editor de CV',
       navTools: 'Ferramentas',
-      navPricing: 'Planos',
+      navPricing: 'Preços',
       showcaseCvHeader: 'Currículos (Visualização Livre)',
       showcaseModelsCv: 'Modelos de CV',
       showcaseModelsCvDesc: '40+ layouts A4 ATS, Harvard, Finanças, Produto e Europass',
@@ -443,14 +443,14 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       mobileSignInRegister: 'Entrar / Registar'
     },
     landing: {
-      heroKicker: 'Match Score % · Tradutor ATS & Recrutador (~7s)',
-      heroTitle: 'Escreva o CV uma vez. Adapte para todas as vagas em 1 clique.',
+      heroKicker: '',
+      heroTitle: 'Não lhe falta experiência. Falta o currículo certo para essa vaga.',
       heroSubtitle:
-        'Você cola o link da vaga (ou escolhe nas 40 mil já dentro do sistema) e recebe um CV reescrito com as palavras que o recrutador dela procura — com nota de compatibilidade antes de enviar.',
-      ctaBuild: 'Adaptar CV em 1 Clique',
+        'Você cola o link da vaga (ou escolhe entre as vagas já dentro do sistema) e recebe um currículo reescrito com as palavras que o recrutador dela procura — com nota de compatibilidade antes de enviar.',
+      ctaBuild: 'Adaptar Currículo em 1 Clique',
       ctaExploreModels: 'Explorar 40+ Modelos',
-      ctaMatchJobs: 'Filtrar Vagas pelo CV',
-      linkCvModels: 'Modelos de CV',
+      ctaMatchJobs: 'Filtrar Vagas pelo Currículo',
+      linkCvModels: 'Modelos de Currículo',
       linkRealExamples: 'Exemplos Reais',
       linkCoverModels: 'Modelos de Carta',
       linkPlansStarting: 'Planos a partir de',
@@ -718,7 +718,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       daysSuffix: 'dias',
       includesStarAndCLevel: 'Inclui Simulador STAR e Modelos C-Level',
       roiKicker: 'Retorno Sobre o Investimento',
-      roiTitle: 'Consultoria Tradicional vs. Resume2Job',
+      roiTitle: 'Consultoria Tradicional vs. ResumeSpec',
       roiSavings: 'Economize até 95% frente a agências de recolocação',
       roiAgencyTitle: 'Consultoria / Freelancer Tradicional',
       roiAgencyPrice: '$150 – $400 / entrega',
@@ -728,7 +728,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
         '• Tradução para inglês ou outro idioma cobrada à parte (+$80)',
         '• Sem pontuação ATS ao vivo nem simulador de entrevista'
       ],
-      roiPlatformTitle: 'Resume2Job (Pro & VIP)',
+      roiPlatformTitle: 'ResumeSpec (Pro & VIP)',
       roiPlatformPricePrefix: 'A partir de',
       roiPlatformPoints: [
         '• Criação e exportação em Word (.docx) e PDF em menos de 5 min',
@@ -954,7 +954,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
     }
   },
   en: {
-    brandName: 'Resume2Job',
+    brandName: 'ResumeSpec',
     billingCycles: {
       monthly: { label: 'Monthly', shortUnit: 'mo' },
       quarterly: { label: 'Quarterly', shortUnit: 'quarter' },
@@ -966,7 +966,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       navModelsExamples: 'Templates & Examples',
       navEditor: 'CV Editor',
       navTools: 'Tools',
-      navPricing: 'Pricing',
+      navPricing: 'Prices',
       showcaseCvHeader: 'Resumes (Free Preview)',
       showcaseModelsCv: 'CV Templates',
       showcaseModelsCvDesc: '40+ A4 ATS, Harvard, Finance, Product & Europass layouts',
@@ -1026,14 +1026,14 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       mobileSignInRegister: 'Sign In / Register'
     },
     landing: {
-      heroKicker: 'Match Score % · ATS & Recruiter Translator (~7s)',
-      heroTitle: 'Write your CV once. Tailor it to every job in 1 click.',
+      heroKicker: '',
+      heroTitle: 'You don’t lack experience. You lack the resume built for that job.',
       heroSubtitle:
-        'Paste the job link (or pick from 40,000 openings already inside the platform) and receive a rewritten CV with the exact words the recruiter looks for — plus your compatibility score before you send.',
-      ctaBuild: 'Tailor My CV in 1 Click',
+        'Paste the job link (or pick from the openings already inside the platform) and receive a rewritten resume with the exact words the recruiter looks for — plus your compatibility score before you send.',
+      ctaBuild: 'Tailor My Resume in 1 Click',
       ctaExploreModels: 'Explore 40+ Templates',
-      ctaMatchJobs: 'Match Jobs to My CV',
-      linkCvModels: 'CV Templates',
+      ctaMatchJobs: 'Match Jobs to My Resume',
+      linkCvModels: 'Resume Templates',
       linkRealExamples: 'Real Examples',
       linkCoverModels: 'Cover Letter Models',
       linkPlansStarting: 'Plans starting at',
@@ -1301,7 +1301,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       daysSuffix: 'days',
       includesStarAndCLevel: 'Includes STAR Simulator & C-Level Templates',
       roiKicker: 'Return on Investment',
-      roiTitle: 'Traditional Resume Agency vs. Resume2Job',
+      roiTitle: 'Traditional Resume Agency vs. ResumeSpec',
       roiSavings: 'Save up to 95% compared to executive career agencies',
       roiAgencyTitle: 'Traditional Agency / Freelancer',
       roiAgencyPrice: '$150 – $400 / delivery',
@@ -1311,7 +1311,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
         '• Translation into English or a second language billed separately (+$80)',
         '• No live ATS match score or interview simulator'
       ],
-      roiPlatformTitle: 'Resume2Job (Pro & VIP)',
+      roiPlatformTitle: 'ResumeSpec (Pro & VIP)',
       roiPlatformPricePrefix: 'Starting at',
       roiPlatformPoints: [
         '• Create and export clean Word (.docx) & PDF in under 5 min',
@@ -1537,7 +1537,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
     }
   },
   es: {
-    brandName: 'Resume2Job',
+    brandName: 'ResumeSpec',
     billingCycles: {
       monthly: { label: 'Mensual', shortUnit: 'mes' },
       quarterly: { label: 'Trimestral', shortUnit: 'trimestre' },
@@ -1549,7 +1549,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       navModelsExamples: 'Plantillas & Ejemplos',
       navEditor: 'Editor de CV',
       navTools: 'Herramientas',
-      navPricing: 'Planes',
+      navPricing: 'Precios',
       showcaseCvHeader: 'Currículums (Vista Libre)',
       showcaseModelsCv: 'Plantillas de CV',
       showcaseModelsCvDesc: '40+ diseños A4 ATS, Harvard, Finanzas, Producto y Europass',
@@ -1608,14 +1608,14 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       mobileSignInRegister: 'Entrar / Registro'
     },
     landing: {
-      heroKicker: 'Match Score % · Traductor ATS y Reclutador (~7s)',
-      heroTitle: 'Escribe tu CV una vez. Adáptalo a cada vacante en 1 clic.',
+      heroKicker: '',
+      heroTitle: 'No te falta experiencia. Te falta el currículum exacto para esa vacante.',
       heroSubtitle:
-        'Pega el enlace de la oferta (o elige entre las 40 mil ya dentro del sistema) y recibe un CV reescrito con las palabras que su reclutador busca — con nota de compatibilidad antes de enviar.',
-      ctaBuild: 'Adaptar CV en 1 Clic',
+        'Pega el enlace de la oferta (o elige entre las vacantes ya dentro del sistema) y recibe un currículum reescrito con las palabras que su reclutador busca — con nota de compatibilidad antes de enviar.',
+      ctaBuild: 'Adaptar Currículum en 1 Clic',
       ctaExploreModels: 'Explorar 40+ Plantillas',
-      ctaMatchJobs: 'Filtrar Vacantes por CV',
-      linkCvModels: 'Plantillas de CV',
+      ctaMatchJobs: 'Filtrar Vacantes por Currículum',
+      linkCvModels: 'Plantillas de Currículum',
       linkRealExamples: 'Ejemplos Reales',
       linkCoverModels: 'Plantillas de Carta',
       linkPlansStarting: 'Planes desde',
@@ -1883,7 +1883,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       daysSuffix: 'días',
       includesStarAndCLevel: 'Incluye Simulador STAR y Plantillas C-Level',
       roiKicker: 'Retorno de la Inversión',
-      roiTitle: 'Consultoría Tradicional vs. Resume2Job',
+      roiTitle: 'Consultoría Tradicional vs. ResumeSpec',
       roiSavings: 'Ahorra hasta un 95% frente a agencias de recolocación',
       roiAgencyTitle: 'Consultoría / Freelancer Tradicional',
       roiAgencyPrice: '$150 – $400 / entrega',
@@ -1893,7 +1893,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
         '• Traducción a inglés u otro idioma cobrada aparte (+$80)',
         '• Sin puntuación ATS en vivo ni simulador de entrevista'
       ],
-      roiPlatformTitle: 'Resume2Job (Pro y VIP)',
+      roiPlatformTitle: 'ResumeSpec (Pro y VIP)',
       roiPlatformPricePrefix: 'Desde',
       roiPlatformPoints: [
         '• Creación y exportación en Word (.docx) y PDF en menos de 5 min',
@@ -2115,7 +2115,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
     }
   },
   fr: {
-    brandName: 'Resume2Job',
+    brandName: 'ResumeSpec',
     billingCycles: {
       monthly: { label: 'Mensuel', shortUnit: 'mois' },
       quarterly: { label: 'Trimestriel', shortUnit: 'trimestre' },
@@ -2186,14 +2186,14 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       mobileSignInRegister: 'Connexion / Inscription'
     },
     landing: {
-      heroKicker: 'Match Score % · Traducteur ATS & Recruteur (~7s)',
-      heroTitle: 'Rédigez votre CV une fois. Adaptez-le à chaque offre en 1 clic.',
+      heroKicker: '',
+      heroTitle: 'Vous ne manquez pas d’expérience. Il vous manque le CV pensé pour ce poste.',
       heroSubtitle:
-        'Collez le lien de l’offre (ou choisissez parmi les 40 000 déjà intégrées) et recevez un CV réécrit avec les mots attendus par le recruteur — avec votre score de compatibilité avant d’envoyer.',
-      ctaBuild: 'Adapter mon CV en 1 Clic',
+        'Collez le lien de l’offre (ou choisissez parmi les offres déjà intégrées) et recevez un curriculum réécrit avec les mots attendus par le recruteur — avec votre score de compatibilité avant d’envoyer.',
+      ctaBuild: 'Adapter mon Curriculum en 1 Clic',
       ctaExploreModels: 'Explorer 40+ Modèles',
-      ctaMatchJobs: 'Filtrer les Offres par CV',
-      linkCvModels: 'Modèles de CV',
+      ctaMatchJobs: 'Filtrer les Offres par Curriculum',
+      linkCvModels: 'Modèles de Curriculum',
       linkRealExamples: 'Exemples Réels',
       linkCoverModels: 'Modèles de Lettre',
       linkPlansStarting: 'Tarifs dès',
@@ -2461,7 +2461,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       daysSuffix: 'jours',
       includesStarAndCLevel: 'Inclut Simulateur STAR et Modèles Direction',
       roiKicker: 'Retour sur Investissement',
-      roiTitle: 'Cabinet de Conseil vs. Resume2Job',
+      roiTitle: 'Cabinet de Conseil vs. ResumeSpec',
       roiSavings: 'Économisez jusqu’à 95% par rapport aux agences de carrière',
       roiAgencyTitle: 'Cabinet / Rédacteur Traditionnel',
       roiAgencyPrice: '150 $ – 400 $ / dossier',
@@ -2471,7 +2471,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
         '• Traduction en anglais facturée à part (+80 $)',
         '• Aucun score ATS en direct ni simulateur d’entretien'
       ],
-      roiPlatformTitle: 'Resume2Job (Pro & VIP)',
+      roiPlatformTitle: 'ResumeSpec (Pro & VIP)',
       roiPlatformPricePrefix: 'À partir de',
       roiPlatformPoints: [
         '• Création et export Word (.docx) & PDF en moins de 5 min',
@@ -2693,7 +2693,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
     }
   },
   de: {
-    brandName: 'Resume2Job',
+    brandName: 'ResumeSpec',
     billingCycles: {
       monthly: { label: 'Monatlich', shortUnit: 'Monat' },
       quarterly: { label: 'Vierteljährlich', shortUnit: 'Quartal' },
@@ -2764,14 +2764,14 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       mobileSignInRegister: 'Anmelden / Registrieren'
     },
     landing: {
-      heroKicker: 'Match Score % · ATS- & Recruiter-Übersetzer (~7s)',
-      heroTitle: 'Einmal Lebenslauf schreiben. Per 1-Klick auf jede Stelle anpassen.',
+      heroKicker: '',
+      heroTitle: 'Ihnen fehlt keine Erfahrung. Ihnen fehlt der Lebenslauf für genau diese Stelle.',
       heroSubtitle:
-        'Stellenlink einfügen (oder aus 40.000 integrierten Jobs wählen) und einen umgeschriebenen Lebenslauf mit genau den Wörtern erhalten, die der Recruiter sucht — inklusive Match-Score vor dem Absenden.',
-      ctaBuild: 'CV per 1-Klick anpassen',
+        'Stellenlink einfügen (oder aus den integrierten Jobs wählen) und einen umgeschriebenen Lebenslauf mit genau den Wörtern erhalten, die der Recruiter sucht — inklusive Match-Score vor dem Absenden.',
+      ctaBuild: 'Lebenslauf per 1-Klick anpassen',
       ctaExploreModels: '40+ Vorlagen ansehen',
-      ctaMatchJobs: 'Jobs nach Profil filtern',
-      linkCvModels: 'CV-Vorlagen',
+      ctaMatchJobs: 'Jobs nach Lebenslauf filtern',
+      linkCvModels: 'Lebenslauf-Vorlagen',
       linkRealExamples: 'Praxisbeispiele',
       linkCoverModels: 'Anschreiben-Vorlagen',
       linkPlansStarting: 'Tarife ab',
@@ -3039,7 +3039,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       daysSuffix: 'Tage',
       includesStarAndCLevel: 'Inkl. STAR-Simulator & C-Level-Vorlagen',
       roiKicker: 'Wirtschaftlichkeit',
-      roiTitle: 'Klassische Karriereberatung vs. Resume2Job',
+      roiTitle: 'Klassische Karriereberatung vs. ResumeSpec',
       roiSavings: 'Sparen Sie bis zu 95% gegenüber Bewerbungsagenturen',
       roiAgencyTitle: 'Klassische Agentur / Ghostwriter',
       roiAgencyPrice: '$150 – $400 / Auftrag',
@@ -3049,7 +3049,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
         '• Übersetzung ins Englische wird separat berechnet (+$80)',
         '• Kein Live-ATS-Score und kein Interview-Training'
       ],
-      roiPlatformTitle: 'Resume2Job (Pro & VIP)',
+      roiPlatformTitle: 'ResumeSpec (Pro & VIP)',
       roiPlatformPricePrefix: 'Ab',
       roiPlatformPoints: [
         '• Erstellung & Word (.docx) / PDF-Export in unter 5 Min.',
@@ -3271,7 +3271,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
     }
   },
   it: {
-    brandName: 'Resume2Job',
+    brandName: 'ResumeSpec',
     billingCycles: {
       monthly: { label: 'Mensile', shortUnit: 'mese' },
       quarterly: { label: 'Trimestrale', shortUnit: 'trimestre' },
@@ -3283,7 +3283,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       navModelsExamples: 'Modelli & Esempi',
       navEditor: 'Editor CV',
       navTools: 'Strumenti',
-      navPricing: 'Piani',
+      navPricing: 'Prezzi',
       showcaseCvHeader: 'Curriculum (Anteprima Gratuita)',
       showcaseModelsCv: 'Modelli di CV',
       showcaseModelsCvDesc: '40+ layout A4 ATS, Harvard, Finanza, Prodotto ed Europass',
@@ -3342,14 +3342,14 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       mobileSignInRegister: 'Accedi / Registrati'
     },
     landing: {
-      heroKicker: 'Match Score % · Traduttore ATS & Recruiter (~7s)',
-      heroTitle: 'Scrivi il CV una volta. Adattalo a ogni offerta in 1 clic.',
+      heroKicker: '',
+      heroTitle: 'Non ti manca esperienza. Ti manca il curriculum costruito per quell’offerta.',
       heroSubtitle:
-        'Incolla il link dell’annuncio (o scegli tra le 40 mila offerte già nel sistema) e ricevi un CV riscritto con le parole che il recruiter cerca — con punteggio di compatibilità prima di inviare.',
-      ctaBuild: 'Adatta CV in 1 Clic',
+        'Incolla il link dell’annuncio (o scegli tra le offerte già nel sistema) e ricevi un curriculum riscritto con le parole che il recruiter cerca — con punteggio di compatibilità prima di inviare.',
+      ctaBuild: 'Adatta Curriculum in 1 Clic',
       ctaExploreModels: 'Esplora 40+ Modelli',
-      ctaMatchJobs: 'Filtra Offerte dal CV',
-      linkCvModels: 'Modelli di CV',
+      ctaMatchJobs: 'Filtra Offerte dal Curriculum',
+      linkCvModels: 'Modelli di Curriculum',
       linkRealExamples: 'Esempi Reali',
       linkCoverModels: 'Modelli di Lettera',
       linkPlansStarting: 'Piani a partire da',
@@ -3617,7 +3617,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       daysSuffix: 'giorni',
       includesStarAndCLevel: 'Include Simulatore STAR e Modelli Executive',
       roiKicker: 'Ritorno sull’Investimento',
-      roiTitle: 'Consulenza Tradizionale vs. Resume2Job',
+      roiTitle: 'Consulenza Tradizionale vs. ResumeSpec',
       roiSavings: 'Risparmia fino al 95% rispetto alle agenzie di carriera',
       roiAgencyTitle: 'Consulenza / Freelancer Tradizionale',
       roiAgencyPrice: '$150 – $400 / consegna',
@@ -3627,7 +3627,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
         '• Traduzione in inglese o altra lingua fatturata a parte (+$80)',
         '• Nessun punteggio ATS in diretta né simulatore colloqui'
       ],
-      roiPlatformTitle: 'Resume2Job (Pro & VIP)',
+      roiPlatformTitle: 'ResumeSpec (Pro & VIP)',
       roiPlatformPricePrefix: 'Da',
       roiPlatformPoints: [
         '• Creazione ed export Word (.docx) e PDF in meno di 5 min',

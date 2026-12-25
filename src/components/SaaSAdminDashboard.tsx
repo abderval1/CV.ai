@@ -16,7 +16,8 @@ import {
   isUserAdmin,
   ADMIN_EMAILS,
   fetchAdminUserResumes,
-  AdminUserResumeSummary
+  AdminUserResumeSummary,
+  reconcileAllStripePaymentsAndSyncFirestore
 } from '../services/saasDbService';
 import {
   DEFAULT_PROMPT_CONFIGS,
@@ -334,6 +335,8 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
   const [auditLiveLastAt, setAuditLiveLastAt] = useState<string | null>(null);
   const [auditLiveError, setAuditLiveError] = useState<string | null>(null);
   const unauthorizedAuditRecordedRef = React.useRef<boolean>(false);
+  const [isReconcilingPayments, setIsReconcilingPayments] = useState<boolean>(false);
+  const hasAutoReconciledStripeRef = React.useRef<boolean>(false);
 
   // Prompt Studio State
   const [selectedPrompt, setSelectedPrompt] = useState<PromptTemplateConfig | null>(null);
@@ -534,6 +537,28 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
       setUsersList(users);
       setOrdersList(orders);
       setCouponsList(coupons);
+
+      if (!hasAutoReconciledStripeRef.current && isUserAdmin(user?.email, user?.role)) {
+        hasAutoReconciledStripeRef.current = true;
+        void reconcileAllStripePaymentsAndSyncFirestore()
+          .then(async (report) => {
+            if (
+              report.ordersSavedInFirestore > 0 ||
+              report.usersUpdatedInFirestore > 0 ||
+              report.summary.ordersCount > orders.length
+            ) {
+              const [freshUsers, freshOrders] = await Promise.all([
+                fetchAllUsers(),
+                fetchAllOrders()
+              ]);
+              setUsersList(freshUsers);
+              setOrdersList(freshOrders);
+            }
+          })
+          .catch(() => {
+            // non-blocking initial Stripe reconciliation
+          });
+      }
 
       setPromptsList(prompts);
       if (prompts.length > 0 && !selectedPrompt) {
@@ -1165,7 +1190,7 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
         : null;
       const nextStripeStatus: User['stripeStatus'] | null = isPaidPlan
         ? inspectedUser.stripeStatus || 'active'
-        : null;
+        : 'canceled';
 
       await updateUserManagement(inspectedUser.id, {
         email: inspectedUser.email,
@@ -2124,6 +2149,34 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
     } catch (e) {
       console.error(e);
       showNotification('Erro ao aprovar pagamento.');
+    }
+  };
+
+  const handleReconcileAllPayments = async () => {
+    if (isReconcilingPayments) return;
+    setIsReconcilingPayments(true);
+    try {
+      const report = await reconcileAllStripePaymentsAndSyncFirestore();
+      const [freshUsers, freshOrders] = await Promise.all([
+        fetchAllUsers(),
+        fetchAllOrders()
+      ]);
+      setUsersList(freshUsers);
+      setOrdersList(freshOrders);
+      if (!report.stripeConfigured) {
+        showNotification(
+          `Reconciliação local concluída: ${report.usersUpdatedInFirestore} utilizador(es) corrigido(s) e ${report.ordersSavedInFirestore} fatura(s) sincronizada(s). (Chave Stripe não detetada neste ambiente.)`
+        );
+      } else {
+        showNotification(
+          `Stripe sincronizado! ${report.summary.stripeInvoicesFound} fatura(s) / ${report.summary.stripeSubscriptionsFound} subscrição(ões) analisadas · ${report.usersUpdatedInFirestore} utilizador(es) atualizado(s) · ${report.ordersSavedInFirestore} fatura(s) gravada(s) no CRM.`
+        );
+      }
+    } catch (err: any) {
+      console.error('Erro ao reconciliar pagamentos Stripe:', err);
+      showNotification(err?.message || 'Erro ao sincronizar pagamentos Stripe.');
+    } finally {
+      setIsReconcilingPayments(false);
     }
   };
 
@@ -5441,7 +5494,17 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                             </select>
                           </div>
 
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={handleReconcileAllPayments}
+                              disabled={isReconcilingPayments}
+                              className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold rounded-lg flex items-center gap-1.5"
+                              title="Verifica todos os pagamentos e faturas na Stripe e atribui automaticamente o plano pago a cada utilizador"
+                            >
+                              <RefreshCw className={`w-3.5 h-3.5 ${isReconcilingPayments ? 'animate-spin' : ''}`} />
+                              <span>{isReconcilingPayments ? 'Sincronizando...' : 'Sincronizar Pagamentos'}</span>
+                            </button>
                             <button
                               type="button"
                               onClick={() => handleExportCSV('users')}
@@ -5468,7 +5531,8 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                               <thead className="bg-slate-50 border-b border-slate-200 text-slate-400 font-bold uppercase tracking-wider text-[10px]">
                                 <tr>
                                   <th className="p-3">Utilizador &amp; Contacto</th>
-                                  <th className="p-3">Plano &amp; Status</th>
+                                  <th className="p-3">Plano &amp; Subscrição</th>
+                                  <th className="p-3">Cartão &amp; Sync</th>
                                   <th className="p-3">Créditos IA</th>
                                   <th className="p-3">Docs</th>
                                   <th className="p-3">Ações Rápidas</th>
@@ -5478,12 +5542,16 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                               <tbody className="divide-y divide-slate-100">
                                 {filteredUsers.length === 0 ? (
                                   <tr>
-                                    <td colSpan={6} className="p-8 text-center text-xs text-slate-400">
+                                    <td colSpan={7} className="p-8 text-center text-xs text-slate-400">
                                       Nenhum utilizador encontrado com os filtros selecionados.
                                     </td>
                                   </tr>
                                 ) : (
-                                  filteredUsers.map((u) => (
+                                  filteredUsers.map((u) => {
+                                    const expMs = u.subscriptionExpiresAt ? Date.parse(u.subscriptionExpiresAt) : 0;
+                                    const isExpired = Boolean(expMs > 0 && expMs <= Date.now());
+                                    const isCancelScheduled = Boolean(u.cancelAtPeriodEnd || (u.stripeStatus === 'canceled' && expMs > Date.now()));
+                                    return (
                                     <tr key={u.id} className="hover:bg-slate-50/80 transition-colors">
                                       <td className="p-3">
                                         <div className="flex items-center gap-1.5">
@@ -5499,7 +5567,7 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                                       </td>
 
                                       <td className="p-3">
-                                        <div className="flex items-center gap-1.5">
+                                        <div className="flex flex-wrap items-center gap-1.5">
                                           <span
                                             className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
                                               u.plan === 'executive'
@@ -5511,6 +5579,27 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                                           >
                                             {u.plan}
                                           </span>
+                                          {u.plan !== 'free' && (
+                                            <span
+                                              className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                                u.stripeStatus === 'past_due'
+                                                  ? 'bg-rose-100 text-rose-800'
+                                                  : isExpired
+                                                  ? 'bg-slate-200 text-slate-700'
+                                                  : isCancelScheduled
+                                                  ? 'bg-amber-100 text-amber-900'
+                                                  : 'bg-emerald-100 text-emerald-800'
+                                              }`}
+                                            >
+                                              {u.stripeStatus === 'past_due'
+                                                ? 'Pendente'
+                                                : isExpired
+                                                ? 'Expirada'
+                                                : isCancelScheduled
+                                                ? 'Cancel. agendado'
+                                                : 'Ativa'}
+                                            </span>
+                                          )}
                                           {u.status === 'suspended' && (
                                             <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">
                                               Suspenso
@@ -5518,10 +5607,41 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                                           )}
                                         </div>
                                         {u.subscriptionExpiresAt && (
-                                          <div className="text-[10px] text-slate-400 mt-0.5 font-mono">
-                                            Exp: {new Date(u.subscriptionExpiresAt).toLocaleDateString('pt-PT')}
+                                          <div className="text-[10px] text-slate-500 mt-0.5 font-mono">
+                                            {isCancelScheduled || isExpired ? 'Fim: ' : 'Renov: '}
+                                            {new Date(u.subscriptionExpiresAt).toLocaleDateString('pt-PT')}
                                           </div>
                                         )}
+                                        {u.canceledAt && (
+                                          <div className="text-[10px] text-amber-700 font-mono">
+                                            Cancel: {new Date(u.canceledAt).toLocaleDateString('pt-PT')}
+                                          </div>
+                                        )}
+                                      </td>
+
+                                      <td className="p-3">
+                                        {u.cardLast4 ? (
+                                          <div className="text-[11px] font-mono font-semibold text-slate-800">
+                                            {(u.cardBrand || 'CARD').toUpperCase()} •••• {u.cardLast4}
+                                          </div>
+                                        ) : (
+                                          <div className="text-[10px] text-slate-400">—</div>
+                                        )}
+                                        {u.syncStatus === 'error' ? (
+                                          <div
+                                            className="mt-0.5 inline-block px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 text-[9px] font-bold"
+                                            title={u.syncError || 'Erro de sincronização'}
+                                          >
+                                            Erro sync
+                                          </div>
+                                        ) : u.lastSyncAt ? (
+                                          <div
+                                            className="mt-0.5 inline-block px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[9px] font-semibold"
+                                            title={`Sincronizado em ${new Date(u.lastSyncAt).toLocaleString('pt-PT')}`}
+                                          >
+                                            Sincronizado
+                                          </div>
+                                        ) : null}
                                       </td>
 
                                       <td className="p-3 font-mono font-bold tabular-nums text-slate-800">
@@ -5588,7 +5708,8 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                                         </div>
                                       </td>
                                     </tr>
-                                  ))
+                                    );
+                                  })
                                 )}
                               </tbody>
                             </table>
@@ -5644,7 +5765,17 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                             })()}
                           </div>
 
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={handleReconcileAllPayments}
+                              disabled={isReconcilingPayments}
+                              className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold rounded-lg flex items-center gap-1.5"
+                              title="Importa todas as faturas pagas da Stripe para o CRM e corrige os planos dos clientes"
+                            >
+                              <RefreshCw className={`w-3.5 h-3.5 ${isReconcilingPayments ? 'animate-spin' : ''}`} />
+                              <span>{isReconcilingPayments ? 'Sincronizando...' : 'Sincronizar Stripe & Planos'}</span>
+                            </button>
                             <button
                               type="button"
                               onClick={() => handleExportCSV('orders')}
@@ -5729,10 +5860,15 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                                           </span>
                                           {o.receiptUrl && (
                                             <span className="px-1.5 py-0.5 rounded bg-teal-100 text-teal-800 text-[9px] font-bold">
-                                              Anexo
+                                              Fatura
                                             </span>
                                           )}
                                         </div>
+                                        {o.cardLast4 && (
+                                          <div className="text-[9px] text-slate-500 mt-0.5">
+                                            {(o.cardBrand || 'CARD').toUpperCase()} •••• {o.cardLast4}
+                                          </div>
+                                        )}
                                       </td>
                                       <td className="p-3">
                                         <span
@@ -5746,6 +5882,14 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                                         >
                                           {o.status}
                                         </span>
+                                        {o.syncStatus === 'error' && (
+                                          <div
+                                            className="mt-0.5 text-[9px] font-bold text-rose-700"
+                                            title={o.syncError || 'Erro de sincronização'}
+                                          >
+                                            Erro sync
+                                          </div>
+                                        )}
                                       </td>
                                       <td className="p-3 text-right space-x-1.5 whitespace-nowrap">
                                         <button
@@ -5754,8 +5898,20 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                                           className="px-2 py-1 border border-slate-200 hover:bg-slate-100 rounded text-[11px] font-semibold inline-flex items-center gap-1"
                                         >
                                           <Receipt className="w-3 h-3" />
-                                          <span>{o.receiptUrl ? 'Ver Anexo' : 'Recibo'}</span>
+                                          <span>{o.receiptUrl ? 'Ver' : 'Recibo'}</span>
                                         </button>
+                                        {o.invoicePdfUrl && /^https?:\/\//i.test(o.invoicePdfUrl) && (
+                                          <a
+                                            href={o.invoicePdfUrl}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="px-2 py-1 border border-slate-200 hover:bg-slate-100 rounded text-[11px] font-semibold inline-flex items-center gap-1 text-slate-800"
+                                            title="Descarregar PDF da fatura Stripe"
+                                          >
+                                            <Download className="w-3 h-3" />
+                                            <span>PDF</span>
+                                          </a>
+                                        )}
                                         {o.status === 'pending' && (
                                           <>
                                             <button

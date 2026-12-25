@@ -1,16 +1,16 @@
 {
-  "name": "Resume2Job — Estúdio de Currículo Executivo & ATS",
-  "short_name": "Resume2Job",
-  "description": "Estúdio profissional de currículos A4 e cartas de apresentação com Radar ATS, fórmula Google XYZ, tradução em 5 idiomas e exportação nativa Word (.docx) e PDF.",
+  "name": "ResumeSpec — Tailored Resumes & ATS Studio",
+  "short_name": "ResumeSpec",
+  "description": "Tailor your CV in 1 click, check your ATS match score, and export clean Word (.docx) and PDF resumes.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0b0f17",
   "theme_color": "#0f172a",
-  "lang": "pt",
+  "lang": "en",
   "icons": [
     {
       "src": "/og-preview.jpg",
-      "sizes": "1200x630",
+      "sizes": "1376x768",
       "type": "image/jpeg"
     }
   ]

@@ -632,6 +632,34 @@ export const TEMPLATE_CATALOG_I18N: Partial<
       regions: ['Silicon Valley (US)', 'London & Berlin', 'Zurich & Amsterdam', 'Remote Global'],
       bestForIndustries: ['Distributed Systems', 'Platform & SRE', 'AI / MLOps Infra', 'Core Payments', 'Cloud Architecture']
     },
+    editorial_monochrome: {
+      name: 'Classic Monochrome Editorial (Icons & Timeline)',
+      shortName: 'Monochrome Editorial',
+      badge: '✦ Premium · Icons',
+      photoRuleLabel: 'Circular Photo + Sidebar Icons',
+      tagline: 'Crisp black & gray editorial layout with profession icons, dotted skill meters, and projects timeline.',
+      whenToUse: 'Direct employer applications across Tech, Engineering, Finance, Legal, Healthcare, and Management.',
+      whereToUse: 'Continental Europe, Latin America, Africa, and direct hiring manager outreach.',
+      whyPhotoOrNot: 'Features a circular headshot on a cool gray sidebar paired with clean solid-black section icons and signature quote.',
+      proTip: 'Customize your project, tool, and interest icons in the editor to fit your exact field.',
+      atsRatingText: '88% ATS Score - 2-column editorial layout with structured icons',
+      regions: ['Europe', 'Latin America', 'Africa', 'Direct Outreach'],
+      bestForIndustries: ['Tech & Software', 'Engineering', 'Finance', 'Healthcare & Law', 'Management']
+    },
+    editorial_gold: {
+      name: 'Executive Gold Editorial (Icons, Tools & KPIs)',
+      shortName: 'Executive Gold',
+      badge: '✦ Premium · Gold',
+      photoRuleLabel: 'Circular Photo + Tools & KPIs',
+      tagline: 'Prestige burnished-gold editorial CV with About Me, profession tool icon grid, KPI project medallions, and dark quote footer.',
+      whenToUse: 'Marketing, Consulting, Executive Management, Sales, Architecture, Finance, Healthcare, and Creative Portfolios.',
+      whereToUse: 'Europe, LATAM, agencies, executive boards, and direct applications.',
+      whyPhotoOrNot: 'Combines an editorial headshot with visual tool icons and high-impact quantitative KPI callouts.',
+      proTip: 'Select your profession pack to auto-load crisp icons tailored to your career.',
+      atsRatingText: '87% ATS Score - High-impact executive editorial layout',
+      regions: ['Europe', 'Latin America', 'Agencies', 'Executive Outreach'],
+      bestForIndustries: ['Marketing & Brand', 'Consulting & Leadership', 'Sales & CRM', 'Finance & Engineering', 'Healthcare']
+    },
     executive_resume: {
       name: 'Executive Resume',
       shortName: 'Executive Resume',
@@ -1277,6 +1305,34 @@ export const TEMPLATE_CATALOG_I18N: Partial<
       atsRatingText: '96% ATS Score - Indexación técnica limpia',
       regions: ['Silicon Valley', 'Londres & Berlín', 'Zúrich', 'Remoto Global'],
       bestForIndustries: ['Sistemas Distribuidos', 'Platform & SRE', 'Infraestructura IA', 'Pagos & Fintech', 'Arquitectura Cloud']
+    },
+    editorial_monochrome: {
+      name: 'Editorial Clásico Monocromático (Iconos y Timeline)',
+      shortName: 'Editorial Monocromático',
+      badge: '✦ Premium · Iconos',
+      photoRuleLabel: 'Foto Circular + Barra Lateral con Iconos',
+      tagline: 'Diseño editorial clásico en negro y gris con iconos por profesión, puntos de nivel y línea temporal.',
+      whenToUse: 'Envíos directos en Tecnología, Ingeniería, Finanzas, Salud, Derecho y Gestión.',
+      whereToUse: 'Europa, América Latina y candidaturas directas a responsables de selección.',
+      whyPhotoOrNot: 'Combina foto circular con iconos limpios en negro y barra de frase profesional al pie.',
+      proTip: 'Personaliza los iconos de proyectos e intereses para adaptarlos a tu sector.',
+      atsRatingText: '88% ATS Score - Diseño editorial de 2 columnas con iconos',
+      regions: ['Europa', 'Latinoamérica', 'Envío Directo'],
+      bestForIndustries: ['Tecnología', 'Ingeniería', 'Finanzas', 'Salud y Derecho', 'Gestión']
+    },
+    editorial_gold: {
+      name: 'Editorial Ejecutivo Dorado (Iconos, Herramientas y KPIs)',
+      shortName: 'Editorial Dorado',
+      badge: '✦ Premium · Dorado',
+      photoRuleLabel: 'Foto Circular + Herramientas y KPIs',
+      tagline: 'Currículum editorial con acentos dorados, parrilla de herramientas por profesión, proyectos con KPIs y pie oscuro.',
+      whenToUse: 'Marketing, Consultoría, Dirección, Ventas, Arquitectura, Finanzas y Salud.',
+      whereToUse: 'Europa, Latinoamérica, agencias y candidaturas directas.',
+      whyPhotoOrNot: 'Destaca tu perfil visualmente junto a herramientas e indicadores cuantitativos de impacto.',
+      proTip: 'Elige el paquete de tu profesión para cargar al instante los iconos adecuados.',
+      atsRatingText: '87% ATS Score - Diseño editorial ejecutivo de alto impacto',
+      regions: ['Europa', 'Latinoamérica', 'Agencias'],
+      bestForIndustries: ['Marketing & Marca', 'Consultoría', 'Ventas', 'Finanzas e Ingeniería', 'Salud']
     }
   },
   fr: {
@@ -1517,6 +1573,34 @@ export const TEMPLATE_CATALOG_I18N: Partial<
       atsRatingText: '96% ATS Score - Indexation technique optimale',
       regions: ['Silicon Valley', 'Londres & Berlin', 'Paris & Zurich', 'Télétravail Global'],
       bestForIndustries: ['Systèmes Distribués', 'Platform & SRE', 'Infra IA & MLOps', 'Paiements', 'Architecture Cloud']
+    },
+    editorial_monochrome: {
+      name: 'Éditorial Classique Monochrome (Icônes & Timeline)',
+      shortName: 'Éditorial Monochrome',
+      badge: '✦ Premium · Icônes',
+      photoRuleLabel: 'Photo Circulaire + Barre Latérale',
+      tagline: 'Mise en page éditoriale noir et gris avec icônes par métier, jauges de compétences et chronologie.',
+      whenToUse: 'Candidatures directes en Tech, Ingénierie, Finance, Santé, Droit et Management.',
+      whereToUse: 'Europe, Amérique latine et candidatures spontanées.',
+      whyPhotoOrNot: 'Associe portrait circulaire, icônes épurées et citation de signature en pied de page.',
+      proTip: 'Personnalisez les icônes de vos projets et centres d’intérêt selon votre domaine.',
+      atsRatingText: '88% ATS Score - Mise en page éditoriale 2 colonnes',
+      regions: ['Europe', 'International', 'Envoi Direct'],
+      bestForIndustries: ['Tech & Logiciel', 'Ingénierie', 'Finance', 'Santé & Droit', 'Management']
+    },
+    editorial_gold: {
+      name: 'Éditorial Exécutif Or (Icônes, Outils & KPIs)',
+      shortName: 'Éditorial Or',
+      badge: '✦ Premium · Or',
+      photoRuleLabel: 'Photo Circulaire + Outils & KPIs',
+      tagline: 'CV éditorial prestigieux aux touches dorées avec grille d’outils métier, projets chiffrés et pied de page sombre.',
+      whenToUse: 'Marketing, Conseil, Direction, Vente, Architecture, Finance et Santé.',
+      whereToUse: 'Europe, agences et candidatures auprès de dirigeants.',
+      whyPhotoOrNot: 'Met en valeur vos outils professionnels et vos résultats chiffrés (KPI) au premier regard.',
+      proTip: 'Sélectionnez votre pack métier pour charger automatiquement les bonnes icônes.',
+      atsRatingText: '87% ATS Score - Design éditorial exécutif à fort impact',
+      regions: ['Europe', 'Agences', 'Direction'],
+      bestForIndustries: ['Marketing & Marque', 'Conseil', 'Ventes', 'Finance & Ingénierie', 'Santé']
     }
   },
   de: {
@@ -1757,6 +1841,34 @@ export const TEMPLATE_CATALOG_I18N: Partial<
       atsRatingText: '96% ATS Score - Saubere Stack-Indexierung',
       regions: ['Silicon Valley', 'Berlin & London', 'Zürich & München', 'Remote Global'],
       bestForIndustries: ['Verteilte Systeme', 'Platform & SRE', 'KI & MLOps Infra', 'Payments', 'Cloud-Architektur']
+    },
+    editorial_monochrome: {
+      name: 'Klassisch Monochrom Editorial (Icons & Zeitachse)',
+      shortName: 'Monochrom Editorial',
+      badge: '✦ Premium · Icons',
+      photoRuleLabel: 'Rundes Foto + Seitenleiste mit Icons',
+      tagline: 'Klares Schwarz-Grau-Editorial-Design mit Branchen-Icons, Punkte-Kompetenzen und Zeitachse.',
+      whenToUse: 'Direktbewerbungen in IT, Ingenieurwesen, Finanzen, Medizin, Recht und Management.',
+      whereToUse: 'Europa, DACH-Region und Direktversand an Entscheider.',
+      whyPhotoOrNot: 'Verbindet rundes Bewerbungsfoto mit prägnanten schwarzen Rubrik-Icons und Fußzeilen-Motto.',
+      proTip: 'Passen Sie die Projekt- und Interessen-Icons gezielt an Ihr Berufsfeld an.',
+      atsRatingText: '88% ATS Score - 2-Spalten-Editorial mit klaren Icons',
+      regions: ['DACH & Europa', 'Direktbewerbung'],
+      bestForIndustries: ['IT & Software', 'Ingenieurwesen', 'Finanzen', 'Medizin & Recht', 'Management']
+    },
+    editorial_gold: {
+      name: 'Executive Gold Editorial (Icons, Tools & KPIs)',
+      shortName: 'Executive Gold',
+      badge: '✦ Premium · Gold',
+      photoRuleLabel: 'Rundes Foto + Tools & KPIs',
+      tagline: 'Hochwertiges Editorial-Design in Gold & Anthrazit mit Berufs-Tools, KPI-Projekten und dunklem Zitat-Banner.',
+      whenToUse: 'Marketing, Beratung, Geschäftsführung, Vertrieb, Architektur, Finanzen und Gesundheitswesen.',
+      whereToUse: 'Europa, Agenturen und Direktbewerbungen.',
+      whyPhotoOrNot: 'Kombiniert Porträt, Tool-Icons Ihres Fachbereichs und messbare KPI-Erfolge.',
+      proTip: 'Wählen Sie Ihr Berufspaket für sofort passende Tool- und Projekt-Icons.',
+      atsRatingText: '87% ATS Score - Ausdrucksstarkes Executive-Editorial',
+      regions: ['Europa', 'Agenturen', 'Executive'],
+      bestForIndustries: ['Marketing & Brand', 'Consulting', 'Vertrieb', 'Finanzen & Technik', 'Gesundheitswesen']
     }
   },
   it: {
@@ -1997,6 +2109,34 @@ export const TEMPLATE_CATALOG_I18N: Partial<
       atsRatingText: '96% ATS Score - Indicizzazione stack pulita',
       regions: ['Silicon Valley', 'Londra & Berlino', 'Milano & Zurigo', 'Remoto Globale'],
       bestForIndustries: ['Sistemi Distribuiti', 'Platform & SRE', 'Infra AI & MLOps', 'Pagamenti', 'Architettura Cloud']
+    },
+    editorial_monochrome: {
+      name: 'Editoriale Classico Monocromatico (Icone & Timeline)',
+      shortName: 'Editoriale Monocromatico',
+      badge: '✦ Premium · Icone',
+      photoRuleLabel: 'Foto Circolare + Barra Laterale',
+      tagline: 'Layout editoriale classico in bianco e grigio con icone di settore, competenze a punti e timeline.',
+      whenToUse: 'Candidature dirette in Tech, Ingegneria, Finanza, Sanità, Legale e Management.',
+      whereToUse: 'Italia, Europa, America Latina e invio diretto.',
+      whyPhotoOrNot: 'Foto circolare con icone scure ad alto contrasto e citazione personale in chiusura.',
+      proTip: 'Personalizza le icone di progetti e interessi direttamente dall’editor.',
+      atsRatingText: '88% ATS Score - Layout editoriale a 2 colonne',
+      regions: ['Italia & Europa', 'Invio Diretto'],
+      bestForIndustries: ['Tech & Software', 'Ingegneria', 'Finanza', 'Sanità & Legale', 'Management']
+    },
+    editorial_gold: {
+      name: 'Editoriale Executive Oro (Icone, Strumenti & KPI)',
+      shortName: 'Editoriale Oro',
+      badge: '✦ Premium · Oro',
+      photoRuleLabel: 'Foto Circolare + Strumenti & KPI',
+      tagline: 'Design editoriale di prestigio con dettagli oro, griglia strumenti professionali, progetti con KPI e footer scuro.',
+      whenToUse: 'Marketing, Consulenza, Direzione, Vendite, Architettura, Finanza e Sanità.',
+      whereToUse: 'Europa, agenzie creative e candidature dirette.',
+      whyPhotoOrNot: 'Unisce foto editoriale, icone degli strumenti di lavoro e risultati quantitativi.',
+      proTip: 'Seleziona il pacchetto della tua professione per caricare subito le icone adatte.',
+      atsRatingText: '87% ATS Score - Layout editoriale executive ad alto impatto',
+      regions: ['Italia & Europa', 'Agenzie', 'Executive'],
+      bestForIndustries: ['Marketing & Brand', 'Consulenza', 'Vendite', 'Finanza & Ingegneria', 'Sanità']
     }
   }
 };

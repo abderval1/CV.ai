@@ -46,6 +46,13 @@ import {
   extractCefrGrade,
   EUROPASS_UI_LABELS
 } from '../utils/cvDocumentLabels';
+import {
+  deriveEditorialCVExtras,
+  renderToolBadgeIcon,
+  renderProjectIcon,
+  renderInterestIcon,
+  EditorialSectionBadge
+} from '../utils/cvIconRegistry';
 import { getStoredPlatformSettingsSync } from '../services/adminModulesService';
 import { recordAuditLog } from '../services/auditLogService';
 import { dispatchUserNotification } from '../services/notificationService';
@@ -67,6 +74,7 @@ interface CVDocumentViewProps {
 
 const ACCENT_COLORS = [
   { id: 'slate', name: 'Grafite Executivo', hex: '#0f172a' },
+  { id: 'gold', name: 'Ouro Editorial', hex: '#b8862d' },
   { id: 'navy', name: 'Azul Corporativo Global', hex: '#1e3a8a' },
   { id: 'blue', name: 'Azul Europeu Europass', hex: '#1d4ed8' },
   { id: 'emerald', name: 'Verde Esmeralda', hex: '#065f46' },
@@ -231,9 +239,21 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
     isBoard,
     isProduct,
     isEditorial,
+    isEditorialMonochrome,
+    isEditorialGold,
+    isEditorialShowcase,
     isBlueprint,
     supportsPhoto
   } = resolveTemplateStyleProfile(cv.templateStyle);
+
+  const showcaseAccent = isEditorialGold
+    ? cv.accentColor && cv.accentColor !== '#0f172a'
+      ? cv.accentColor
+      : '#b8862d'
+    : cv.accentColor && cv.accentColor !== '#0f172a'
+    ? cv.accentColor
+    : '#111827';
+  const editorialExtras = isEditorialShowcase ? deriveEditorialCVExtras(cv) : null;
 
   const europassAccent =
     cv.accentColor && cv.accentColor !== '#0f172a'
@@ -1366,8 +1386,872 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
           }}
           className="cv-scale-wrapper w-full max-w-[210mm] md:w-[210mm]"
         >
-          {/* CASE 1: Creative Split Two-Column Layout */}
-          {isCreative ? (
+          {/* CASE 0: Editorial Monochrome & Editorial Gold Showcase Layouts */}
+          {isEditorialShowcase && editorialExtras ? (() => {
+            const asideBg = customBarColor || (isEditorialGold ? '#f7f6f3' : '#f4f5f6');
+            const headerBg = cv.headerColor || '#ffffff';
+            const headerContrast = getSurfaceContrastPalette(headerBg);
+            const isDarkCustomHeader = Boolean(cv.headerColor && !headerContrast.isLight);
+            const maxDots = isEditorialGold ? 5 : 6;
+
+            const classifiedCompetencies = (cv.competencies || []).map((comp, idx) => {
+              const inferredPersonal =
+                comp.group === 'personal'
+                  ? true
+                  : comp.group === 'technical'
+                  ? false
+                  : /comunica|lider|equipa|team|pensamento|cr[ií]tico|tempo|adapt|organiz|criativ|empat|soft|pesso|negocia|resolu/i.test(
+                      comp.category
+                    ) || (cv.competencies.length >= 4 && idx >= Math.ceil(cv.competencies.length * 0.6));
+              const rawDots =
+                typeof comp.level === 'number' && !Number.isNaN(comp.level)
+                  ? comp.level
+                  : isEditorialGold
+                  ? idx < 2
+                    ? 5
+                    : 4
+                  : idx % 3 === 0
+                  ? 6
+                  : 5;
+              const dots = Math.max(1, Math.min(maxDots, Math.round(rawDots)));
+              return { comp, idx, isPersonal: inferredPersonal, dots };
+            });
+
+            const technicalSkills = classifiedCompetencies.filter((item) => !item.isPersonal);
+            const personalSkills = classifiedCompetencies.filter((item) => item.isPersonal);
+
+            const getLanguageBarWidth = (level: string): number => {
+              const l = (level || '').toLowerCase();
+              if (/nativo|native|materna|c2|muttersprache/.test(l)) return 96;
+              if (/fluente|fluent|avan[çc]ad|c1|proficient/.test(l)) return 82;
+              if (/interm[eé]d|b2|b1|upper/.test(l)) return 56;
+              if (/b[aá]sic|element|a2|a1|iniciante/.test(l)) return 32;
+              return 70;
+            };
+
+            const renderShowcaseBadge = (IconComp: React.ComponentType<{ className?: string; style?: React.CSSProperties }>) => (
+              <span
+                className="w-6 h-6 rounded-full flex items-center justify-center shrink-0"
+                style={{
+                  backgroundColor: isEditorialGold ? '#111827' : showcaseAccent,
+                  color: isEditorialGold ? showcaseAccent : '#ffffff'
+                }}
+              >
+                <IconComp className="w-3.5 h-3.5" />
+              </span>
+            );
+
+            const sectionRuleColor = isEditorialGold ? showcaseAccent : '#cbd5e1';
+            const timelineLineColor = isEditorialGold ? '#d4b882' : '#cbd5e1';
+            const photoRingColor = isEditorialGold ? '#d6c39c' : '#cbd5e1';
+
+            return (
+              <article
+                className={`cv-a4-sheet cv-editorial-showcase bg-white text-slate-900 shadow-[0_20px_60px_-15px_rgba(15,23,42,0.18),0_2px_8px_rgba(15,23,42,0.06)] border border-slate-300/70 rounded-xs min-h-[580px] md:min-h-[1120px] flex flex-col justify-between relative overflow-hidden ${
+                  cv.fontFamily ? resolvedFontClass : 'font-jakarta'
+                } ${density === 'compact' ? 'cv-density-compact' : density === 'relaxed' ? 'cv-density-relaxed' : ''}`}
+              >
+                <CVWatermarkOverlay isVisible={!hasActivePlan} />
+
+                {/* Full-Width Centered Editorial Top Header */}
+                <header
+                  className="cv-editorial-showcase-header px-6 sm:px-10 pt-5 pb-4 border-b border-slate-200 text-center"
+                  style={{
+                    backgroundColor: headerBg,
+                    color: isDarkCustomHeader ? headerContrast.text : '#0f172a',
+                    borderBottomStyle: 'solid'
+                  }}
+                >
+                  {/* Diamond Ornament */}
+                  <div className="flex items-center justify-center gap-2.5 mb-2">
+                    <span
+                      className="cv-editorial-diamond-line h-[1px] w-16 sm:w-24"
+                      style={{ backgroundColor: isEditorialGold ? showcaseAccent : '#cbd5e1' }}
+                    />
+                    <span
+                      className="w-2 h-2 rotate-45 border-[1.5px] inline-block"
+                      style={{ borderColor: isEditorialGold ? showcaseAccent : '#64748b', borderStyle: 'solid' }}
+                    />
+                    <span
+                      className="cv-editorial-diamond-line h-[1px] w-16 sm:w-24"
+                      style={{ backgroundColor: isEditorialGold ? showcaseAccent : '#cbd5e1' }}
+                    />
+                  </div>
+
+                  {/* Display Serif Name */}
+                  <h1
+                    contentEditable={isInlineEditing}
+                    suppressContentEditableWarning
+                    onKeyDown={handleSingleLineEnter}
+                    onBlur={(e) => updatePersonalField('name', e.currentTarget.textContent || '')}
+                    className={`font-cinzel text-[24px] sm:text-[34px] font-bold uppercase tracking-[0.06em] leading-tight break-words ${inlineEditableClass}`}
+                    style={{ color: isDarkCustomHeader ? headerContrast.text : '#09090b' }}
+                  >
+                    {cv.personalDetails.name || 'SEU NOME'}
+                  </h1>
+
+                  {/* Flanking Role Line */}
+                  <div className="mt-1.5 flex items-center justify-center gap-3">
+                    <span
+                      className="cv-editorial-role-line h-[1px] w-10 sm:w-20 shrink-0"
+                      style={{ backgroundColor: isEditorialGold ? showcaseAccent : '#cbd5e1' }}
+                    />
+                    <div
+                      contentEditable={isInlineEditing}
+                      suppressContentEditableWarning
+                      onKeyDown={handleSingleLineEnter}
+                      onBlur={(e) => updatePersonalField('title', e.currentTarget.textContent || '')}
+                      className={`text-[10.5px] sm:text-[12px] font-semibold uppercase tracking-[0.24em] ${inlineEditableClass}`}
+                      style={{
+                        color: isDarkCustomHeader
+                          ? headerContrast.mutedText
+                          : isEditorialGold
+                          ? '#334155'
+                          : '#1e293b'
+                      }}
+                    >
+                      {cv.personalDetails.title}
+                    </div>
+                    <span
+                      className="cv-editorial-role-line h-[1px] w-10 sm:w-20 shrink-0"
+                      style={{ backgroundColor: isEditorialGold ? showcaseAccent : '#cbd5e1' }}
+                    />
+                  </div>
+
+                  {/* Centered Contact Icons Bar */}
+                  <div className="mt-3.5 flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 text-[10.5px]">
+                    {cv.personalDetails.email && (
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className="w-[18px] h-[18px] rounded-[3px] flex items-center justify-center shrink-0"
+                          style={{
+                            backgroundColor: isEditorialGold ? showcaseAccent : showcaseAccent,
+                            color: '#ffffff'
+                          }}
+                        >
+                          <Mail className="w-2.5 h-2.5" />
+                        </span>
+                        <span
+                          contentEditable={isInlineEditing}
+                          suppressContentEditableWarning
+                          onKeyDown={handleSingleLineEnter}
+                          onBlur={(e) => updatePersonalField('email', e.currentTarget.textContent || '')}
+                          className={inlineEditableClass}
+                        >
+                          {cv.personalDetails.email}
+                        </span>
+                      </div>
+                    )}
+                    {cv.personalDetails.phone && (
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className="w-[18px] h-[18px] rounded-[3px] flex items-center justify-center shrink-0"
+                          style={{ backgroundColor: showcaseAccent, color: '#ffffff' }}
+                        >
+                          <Phone className="w-2.5 h-2.5" />
+                        </span>
+                        <span
+                          contentEditable={isInlineEditing}
+                          suppressContentEditableWarning
+                          onKeyDown={handleSingleLineEnter}
+                          onBlur={(e) => updatePersonalField('phone', e.currentTarget.textContent || '')}
+                          className={inlineEditableClass}
+                        >
+                          {cv.personalDetails.phone}
+                        </span>
+                      </div>
+                    )}
+                    {cv.personalDetails.location && (
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className="w-[18px] h-[18px] rounded-[3px] flex items-center justify-center shrink-0"
+                          style={{ backgroundColor: showcaseAccent, color: '#ffffff' }}
+                        >
+                          <MapPin className="w-2.5 h-2.5" />
+                        </span>
+                        <span
+                          contentEditable={isInlineEditing}
+                          suppressContentEditableWarning
+                          onKeyDown={handleSingleLineEnter}
+                          onBlur={(e) => updatePersonalField('location', e.currentTarget.textContent || '')}
+                          className={inlineEditableClass}
+                        >
+                          {cv.personalDetails.location}
+                        </span>
+                      </div>
+                    )}
+                    {cv.personalDetails.linkedin && (
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className="w-[18px] h-[18px] rounded-[3px] flex items-center justify-center shrink-0"
+                          style={{ backgroundColor: showcaseAccent, color: '#ffffff' }}
+                        >
+                          <Linkedin className="w-2.5 h-2.5" />
+                        </span>
+                        <span
+                          contentEditable={isInlineEditing}
+                          suppressContentEditableWarning
+                          onKeyDown={handleSingleLineEnter}
+                          onBlur={(e) => updatePersonalField('linkedin', e.currentTarget.textContent || '')}
+                          className={inlineEditableClass}
+                        >
+                          {cv.personalDetails.linkedin}
+                        </span>
+                      </div>
+                    )}
+                    {cv.personalDetails.website && (
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className="w-[18px] h-[18px] rounded-[3px] flex items-center justify-center shrink-0"
+                          style={{ backgroundColor: showcaseAccent, color: '#ffffff' }}
+                        >
+                          <Globe className="w-2.5 h-2.5" />
+                        </span>
+                        <span
+                          contentEditable={isInlineEditing}
+                          suppressContentEditableWarning
+                          onKeyDown={handleSingleLineEnter}
+                          onBlur={(e) => updatePersonalField('website', e.currentTarget.textContent || '')}
+                          className={inlineEditableClass}
+                        >
+                          {cv.personalDetails.website}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </header>
+
+                {/* Two-Column Content Body */}
+                <div className="cv-editorial-showcase-body flex-1 flex flex-col md:flex-row">
+                  {/* Left Sidebar (~33%) */}
+                  <aside
+                    className="cv-editorial-showcase-aside w-full md:w-[33%] px-5 py-5 sm:px-6 sm:py-6 border-b md:border-b-0 md:border-r border-slate-200/80 space-y-5 shrink-0"
+                    style={{ backgroundColor: asideBg }}
+                  >
+                    {/* Circular Portrait */}
+                    {shouldRenderPhoto && (
+                      <div className="flex justify-center pt-0.5 pb-1">
+                        <div
+                          className="cv-editorial-portrait w-28 h-28 sm:w-32 sm:h-32 rounded-full overflow-hidden border-[3px] shadow-xs bg-white"
+                          style={{ borderColor: photoRingColor, borderStyle: 'solid' }}
+                        >
+                          <img
+                            src={cv.personalDetails.photoUrl}
+                            alt={cv.personalDetails.name}
+                            className="w-full h-full object-cover object-top"
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Sobre Mim (Sidebar bio in Gold model or when user populates cv.aboutMe) */}
+                    {(isEditorialGold || Boolean(cv.aboutMe?.trim())) && (
+                      <section className="cv-section space-y-2">
+                        <div
+                          className="flex items-center gap-2 pb-1 border-b"
+                          style={{ borderColor: sectionRuleColor, borderBottomStyle: 'solid' }}
+                        >
+                          {renderShowcaseBadge(EditorialSectionBadge.User)}
+                          <h2 className="text-[11px] font-extrabold uppercase tracking-[0.08em] text-slate-900">
+                            {sectionTitles.chrome.aboutMeLabel}
+                          </h2>
+                        </div>
+                        <p
+                          contentEditable={isInlineEditing}
+                          suppressContentEditableWarning
+                          onBlur={(e) => onChange({ ...cv, aboutMe: e.currentTarget.textContent || '' })}
+                          className={`text-[10.5px] leading-[1.52] text-slate-700 ${inlineEditableClass}`}
+                        >
+                          {cv.aboutMe?.trim() || cv.summary}
+                        </p>
+                      </section>
+                    )}
+
+                    {/* Competências with Dot Proficiency Meters */}
+                    {isSectionVisible('competencies') && cv.competencies && cv.competencies.length > 0 && (
+                      <section className="cv-section space-y-2.5">
+                        <div className="flex items-center gap-2 pb-1 border-b" style={{ borderColor: sectionRuleColor, borderBottomStyle: 'solid' }}>
+                          {renderShowcaseBadge(
+                            isEditorialGold ? EditorialSectionBadge.BarChart3 : EditorialSectionBadge.User
+                          )}
+                          <h2 className="text-[11px] font-extrabold uppercase tracking-[0.08em] text-slate-900">
+                            {sectionTitles.competencies}
+                          </h2>
+                        </div>
+
+                        {technicalSkills.length > 0 && (
+                          <div className="space-y-1.5">
+                            <div
+                              className="text-[9.5px] font-extrabold uppercase tracking-wider"
+                              style={{ color: isEditorialGold ? showcaseAccent : '#0f172a' }}
+                            >
+                              {sectionTitles.chrome.technicalSkillsLabel}
+                            </div>
+                            <div className="space-y-1.5">
+                              {technicalSkills.map(({ comp, idx, dots }) => (
+                                <div key={comp.id || idx} className="space-y-0.5">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <div className="flex items-start gap-1.5 min-w-0">
+                                      {!isEditorialGold && (
+                                        <span className="text-slate-700 text-[10px] leading-[1.3] shrink-0">•</span>
+                                      )}
+                                      <span
+                                        contentEditable={isInlineEditing}
+                                        suppressContentEditableWarning
+                                        onKeyDown={handleSingleLineEnter}
+                                        onBlur={(e) => updateCompetencyField(idx, 'category', e.currentTarget.textContent || '')}
+                                        className={`text-[10px] font-medium text-slate-800 leading-tight truncate ${inlineEditableClass}`}
+                                      >
+                                        {comp.category}
+                                      </span>
+                                    </div>
+                                    <div className="flex items-center gap-[3px] shrink-0">
+                                      {Array.from({ length: maxDots }).map((_, dIdx) => (
+                                        <span
+                                          key={dIdx}
+                                          className="w-[7px] h-[7px] rounded-full inline-block"
+                                          style={{
+                                            backgroundColor: dIdx < dots ? showcaseAccent : '#d1d5db'
+                                          }}
+                                        />
+                                      ))}
+                                    </div>
+                                  </div>
+                                  {comp.description &&
+                                    comp.description.trim() &&
+                                    comp.description.trim().toLowerCase() !== comp.category.trim().toLowerCase() && (
+                                      <p
+                                        contentEditable={isInlineEditing}
+                                        suppressContentEditableWarning
+                                        onBlur={(e) => updateCompetencyField(idx, 'description', e.currentTarget.textContent || '')}
+                                        className={`text-[8.8px] text-slate-500 leading-snug ${
+                                          !isEditorialGold ? 'pl-2.5' : ''
+                                        } ${inlineEditableClass}`}
+                                      >
+                                        {comp.description}
+                                      </p>
+                                    )}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {personalSkills.length > 0 && (
+                          <div className="space-y-1.5 pt-1">
+                            <div
+                              className="text-[9.5px] font-extrabold uppercase tracking-wider"
+                              style={{ color: isEditorialGold ? showcaseAccent : '#0f172a' }}
+                            >
+                              {sectionTitles.chrome.personalSkillsLabel}
+                            </div>
+                            <div className="space-y-1.5">
+                              {personalSkills.map(({ comp, idx, dots }) => (
+                                <div key={comp.id || idx} className="space-y-0.5">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <div className="flex items-start gap-1.5 min-w-0">
+                                      {!isEditorialGold && (
+                                        <span className="text-slate-700 text-[10px] leading-[1.3] shrink-0">•</span>
+                                      )}
+                                      <span
+                                        contentEditable={isInlineEditing}
+                                        suppressContentEditableWarning
+                                        onKeyDown={handleSingleLineEnter}
+                                        onBlur={(e) => updateCompetencyField(idx, 'category', e.currentTarget.textContent || '')}
+                                        className={`text-[10px] font-medium text-slate-800 leading-tight truncate ${inlineEditableClass}`}
+                                      >
+                                        {comp.category}
+                                      </span>
+                                    </div>
+                                    <div className="flex items-center gap-[3px] shrink-0">
+                                      {Array.from({ length: maxDots }).map((_, dIdx) => (
+                                        <span
+                                          key={dIdx}
+                                          className="w-[7px] h-[7px] rounded-full inline-block"
+                                          style={{
+                                            backgroundColor: dIdx < dots ? showcaseAccent : '#d1d5db'
+                                          }}
+                                        />
+                                      ))}
+                                    </div>
+                                  </div>
+                                  {comp.description &&
+                                    comp.description.trim() &&
+                                    comp.description.trim().toLowerCase() !== comp.category.trim().toLowerCase() && (
+                                      <p
+                                        contentEditable={isInlineEditing}
+                                        suppressContentEditableWarning
+                                        onBlur={(e) => updateCompetencyField(idx, 'description', e.currentTarget.textContent || '')}
+                                        className={`text-[8.8px] text-slate-500 leading-snug ${
+                                          !isEditorialGold ? 'pl-2.5' : ''
+                                        } ${inlineEditableClass}`}
+                                      >
+                                        {comp.description}
+                                      </p>
+                                    )}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </section>
+                    )}
+
+                    {/* Ferramentas & Software (Always visible on Gold, or whenever tools explicitly added on Monochrome) */}
+                    {(isEditorialGold || (Array.isArray(cv.tools) && cv.tools.length > 0)) &&
+                      editorialExtras.tools.length > 0 && (
+                        <section className="cv-section space-y-2.5">
+                          <div className="flex items-center gap-2 pb-1 border-b" style={{ borderColor: sectionRuleColor, borderBottomStyle: 'solid' }}>
+                            {renderShowcaseBadge(EditorialSectionBadge.Settings)}
+                            <h2 className="text-[11px] font-extrabold uppercase tracking-[0.08em] text-slate-900">
+                              {sectionTitles.chrome.toolsLabel}
+                            </h2>
+                          </div>
+                          <div className="grid grid-cols-4 gap-x-1.5 gap-y-2.5 pt-0.5">
+                            {editorialExtras.tools.slice(0, 12).map((tool, tIdx) => (
+                              <div key={`${tool.name}-${tIdx}`} className="flex flex-col items-center text-center gap-1 min-w-0">
+                                {renderToolBadgeIcon(tool, 24)}
+                                <span className="text-[8.2px] leading-[1.15] font-medium text-slate-700 line-clamp-2 break-words">
+                                  {tool.name}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </section>
+                      )}
+
+                    {/* Idiomas with Horizontal Progress Bars */}
+                    {isSectionVisible('languages') && cv.languages && cv.languages.length > 0 && (
+                      <section className="cv-section space-y-2.5">
+                        <div className="flex items-center gap-2 pb-1 border-b" style={{ borderColor: sectionRuleColor, borderBottomStyle: 'solid' }}>
+                          {renderShowcaseBadge(
+                            isEditorialGold ? EditorialSectionBadge.MessageSquare : EditorialSectionBadge.Globe
+                          )}
+                          <h2 className="text-[11px] font-extrabold uppercase tracking-[0.08em] text-slate-900">
+                            {sectionTitles.languages}
+                          </h2>
+                        </div>
+                        <div className="space-y-2">
+                          {cv.languages.map((langItem, lIdx) => {
+                            const barPct = getLanguageBarWidth(langItem.level);
+                            return (
+                              <div key={lIdx} className="space-y-0.5">
+                                <div className="grid grid-cols-[74px_1fr] items-center gap-2">
+                                  <span
+                                    contentEditable={isInlineEditing}
+                                    suppressContentEditableWarning
+                                    onKeyDown={handleSingleLineEnter}
+                                    onBlur={(e) => updateLanguageField(lIdx, 'language', e.currentTarget.textContent || '')}
+                                    className={`text-[10px] font-semibold text-slate-800 truncate ${inlineEditableClass}`}
+                                  >
+                                    {langItem.language}
+                                  </span>
+                                  <div className="h-[5px] rounded-full bg-slate-200/90 overflow-hidden">
+                                    <div
+                                      className="h-full rounded-full"
+                                      style={{ width: `${barPct}%`, backgroundColor: showcaseAccent }}
+                                    />
+                                  </div>
+                                </div>
+                                <div
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onKeyDown={handleSingleLineEnter}
+                                  onBlur={(e) => updateLanguageField(lIdx, 'level', e.currentTarget.textContent || '')}
+                                  className={`text-[8.5px] text-slate-500 ${inlineEditableClass}`}
+                                >
+                                  {langItem.level}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </section>
+                    )}
+
+                    {/* Interesses with Profession/Lifestyle Icons */}
+                    {editorialExtras.interests.length > 0 && (
+                      <section className="cv-section space-y-2.5">
+                        <div className="flex items-center gap-2 pb-1 border-b" style={{ borderColor: sectionRuleColor, borderBottomStyle: 'solid' }}>
+                          {renderShowcaseBadge(EditorialSectionBadge.Heart)}
+                          <h2 className="text-[11px] font-extrabold uppercase tracking-[0.08em] text-slate-900">
+                            {sectionTitles.chrome.interestsLabel}
+                          </h2>
+                        </div>
+                        <div
+                          className={`grid gap-x-2 gap-y-2.5 pt-0.5 ${
+                            editorialExtras.interests.length <= 4 ? 'grid-cols-4' : 'grid-cols-3'
+                          }`}
+                        >
+                          {editorialExtras.interests.slice(0, 6).map((item, iIdx) => (
+                            <div key={`${item.label}-${iIdx}`} className="flex flex-col items-center text-center gap-1">
+                              <span className="text-slate-900">
+                                {renderInterestIcon(item.iconKey || item.label, 'w-4 h-4 stroke-[1.7]')}
+                              </span>
+                              <span className="text-[8.5px] leading-tight font-medium text-slate-700 break-words">
+                                {item.label}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </section>
+                    )}
+                  </aside>
+
+                  {/* Right Main Column (~67%) */}
+                  <main className="cv-editorial-showcase-main w-full md:w-[67%] px-5 py-5 sm:px-7 sm:py-6 space-y-5 bg-white">
+                    {/* Resumo Profissional */}
+                    {isSectionVisible('summary') && cv.summary && (
+                      <section className="cv-section space-y-2">
+                        <div className="flex items-center gap-2.5 pb-1 border-b" style={{ borderColor: sectionRuleColor, borderBottomStyle: 'solid' }}>
+                          {renderShowcaseBadge(
+                            isEditorialGold ? EditorialSectionBadge.Target : EditorialSectionBadge.User
+                          )}
+                          <h2 className="text-[11.5px] font-extrabold uppercase tracking-[0.08em] text-slate-900">
+                            {sectionTitles.summary}
+                          </h2>
+                        </div>
+                        <p
+                          contentEditable={isInlineEditing}
+                          suppressContentEditableWarning
+                          onBlur={(e) => onChange({ ...cv, summary: e.currentTarget.textContent || '' })}
+                          className={`text-[11px] sm:text-[11.5px] leading-[1.6] text-slate-700 text-justify ${inlineEditableClass}`}
+                        >
+                          {cv.summary}
+                        </p>
+                      </section>
+                    )}
+
+                    {/* Experiência Profissional (Vertical Timeline) */}
+                    {isSectionVisible('experiences') && cv.experiences && cv.experiences.length > 0 && (
+                      <section className="cv-section space-y-3">
+                        <div className="flex items-center gap-2.5 pb-1 border-b" style={{ borderColor: sectionRuleColor, borderBottomStyle: 'solid' }}>
+                          {renderShowcaseBadge(EditorialSectionBadge.Briefcase)}
+                          <h2 className="text-[11.5px] font-extrabold uppercase tracking-[0.08em] text-slate-900">
+                            {sectionTitles.experiences}
+                          </h2>
+                        </div>
+
+                        <div
+                          className={`relative pl-5 space-y-4 ${
+                            isEditorialGold ? 'border-l border-dashed' : 'border-l'
+                          }`}
+                          style={{
+                            borderColor: timelineLineColor,
+                            borderLeftStyle: isEditorialGold ? 'dashed' : 'solid',
+                            borderLeftWidth: '1px'
+                          }}
+                        >
+                          {cv.experiences.map((exp, expIdx) => {
+                            const isTargetRing = isEditorialGold || expIdx < 2;
+                            return (
+                              <div key={exp.id || expIdx} className="cv-item relative space-y-1">
+                                {/* Timeline Marker */}
+                                {isTargetRing ? (
+                                  <span
+                                    className="w-3 h-3 rounded-full bg-white border-[1.5px] flex items-center justify-center absolute -left-[26px] top-0.5"
+                                    style={{ borderColor: showcaseAccent, borderStyle: 'solid' }}
+                                  >
+                                    <span
+                                      className="w-1 h-1 rounded-full"
+                                      style={{ backgroundColor: showcaseAccent }}
+                                    />
+                                  </span>
+                                ) : (
+                                  <span
+                                    className="w-2.5 h-2.5 rounded-full bg-white border-[1.5px] absolute -left-[25px] top-0.5"
+                                    style={{ borderColor: '#475569', borderStyle: 'solid' }}
+                                  />
+                                )}
+
+                                <div className="flex items-baseline justify-between gap-2">
+                                  <h3
+                                    contentEditable={isInlineEditing}
+                                    suppressContentEditableWarning
+                                    onKeyDown={handleSingleLineEnter}
+                                    onBlur={(e) => updateExperienceField(expIdx, 'role', e.currentTarget.textContent || '')}
+                                    className={`text-[11px] font-extrabold uppercase tracking-wide text-slate-900 ${inlineEditableClass}`}
+                                  >
+                                    {exp.role}
+                                  </h3>
+                                  <span
+                                    contentEditable={isInlineEditing}
+                                    suppressContentEditableWarning
+                                    onKeyDown={handleSingleLineEnter}
+                                    onBlur={(e) => updateExperienceField(expIdx, 'period', e.currentTarget.textContent || '')}
+                                    className={`text-[10.5px] italic text-slate-600 shrink-0 ${inlineEditableClass}`}
+                                  >
+                                    {exp.period}
+                                  </span>
+                                </div>
+
+                                <div className="text-[10.5px] italic text-slate-600">
+                                  <span
+                                    contentEditable={isInlineEditing}
+                                    suppressContentEditableWarning
+                                    onKeyDown={handleSingleLineEnter}
+                                    onBlur={(e) => updateExperienceField(expIdx, 'company', e.currentTarget.textContent || '')}
+                                    className={inlineEditableClass}
+                                  >
+                                    {exp.company}
+                                  </span>
+                                  {exp.location && (
+                                    <>
+                                      <span> – </span>
+                                      <span
+                                        contentEditable={isInlineEditing}
+                                        suppressContentEditableWarning
+                                        onKeyDown={handleSingleLineEnter}
+                                        onBlur={(e) => updateExperienceField(expIdx, 'location', e.currentTarget.textContent || '')}
+                                        className={inlineEditableClass}
+                                      >
+                                        {exp.location}
+                                      </span>
+                                    </>
+                                  )}
+                                </div>
+
+                                {exp.highlights && exp.highlights.length > 0 && (
+                                  <ul className="space-y-1 pt-0.5 text-[10.5px] leading-[1.5] text-slate-700">
+                                    {exp.highlights.map((hl, hlIdx) => (
+                                      <li key={hlIdx} className="flex items-start gap-1.5">
+                                        <span className="text-slate-800 shrink-0">•</span>
+                                        <span
+                                          contentEditable={isInlineEditing}
+                                          suppressContentEditableWarning
+                                          onBlur={(e) =>
+                                            updateExperienceHighlight(expIdx, hlIdx, e.currentTarget.textContent || '')
+                                          }
+                                          className={`flex-1 ${inlineEditableClass}`}
+                                        >
+                                          {hl}
+                                        </span>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </section>
+                    )}
+
+                    {/* Educação (Vertical Timeline) */}
+                    {isSectionVisible('educations') && cv.educations && cv.educations.length > 0 && (
+                      <section className="cv-section space-y-3">
+                        <div className="flex items-center gap-2.5 pb-1 border-b" style={{ borderColor: sectionRuleColor, borderBottomStyle: 'solid' }}>
+                          {renderShowcaseBadge(EditorialSectionBadge.GraduationCap)}
+                          <h2 className="text-[11.5px] font-extrabold uppercase tracking-[0.08em] text-slate-900">
+                            {sectionTitles.educations}
+                          </h2>
+                        </div>
+
+                        <div
+                          className={`relative pl-5 space-y-2.5 ${
+                            isEditorialGold ? 'border-l border-dashed' : 'border-l'
+                          }`}
+                          style={{
+                            borderColor: timelineLineColor,
+                            borderLeftStyle: isEditorialGold ? 'dashed' : 'solid',
+                            borderLeftWidth: '1px'
+                          }}
+                        >
+                          {cv.educations.map((edu, eduIdx) => (
+                            <div key={edu.id || eduIdx} className="cv-item relative flex items-start justify-between gap-3">
+                              {isEditorialGold ? (
+                                <span
+                                  className="w-1.5 h-1.5 rounded-full absolute -left-[23.5px] top-1.5"
+                                  style={{ backgroundColor: showcaseAccent }}
+                                />
+                              ) : eduIdx === 0 ? (
+                                <span
+                                  className="w-3 h-3 rounded-full bg-white border-[1.5px] flex items-center justify-center absolute -left-[26px] top-0.5"
+                                  style={{ borderColor: showcaseAccent, borderStyle: 'solid' }}
+                                >
+                                  <span
+                                    className="w-1 h-1 rounded-full"
+                                    style={{ backgroundColor: showcaseAccent }}
+                                  />
+                                </span>
+                              ) : (
+                                <span
+                                  className="w-2.5 h-2.5 rounded-full bg-white border-[1.5px] border-slate-600 absolute -left-[25px] top-0.5"
+                                  style={{ borderStyle: 'solid' }}
+                                />
+                              )}
+
+                              <div className="min-w-0">
+                                <div
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onKeyDown={handleSingleLineEnter}
+                                  onBlur={(e) => updateEducationField(eduIdx, 'degree', e.currentTarget.textContent || '')}
+                                  className={`text-[10.8px] font-extrabold uppercase text-slate-900 leading-snug ${inlineEditableClass}`}
+                                >
+                                  {edu.degree}
+                                </div>
+                                <div
+                                  contentEditable={isInlineEditing}
+                                  suppressContentEditableWarning
+                                  onKeyDown={handleSingleLineEnter}
+                                  onBlur={(e) => updateEducationField(eduIdx, 'institution', e.currentTarget.textContent || '')}
+                                  className={`text-[10.5px] italic text-slate-600 ${inlineEditableClass}`}
+                                >
+                                  {edu.institution}
+                                  {edu.gpaOrHonors ? ` · ${edu.gpaOrHonors}` : ''}
+                                </div>
+                              </div>
+
+                              <span
+                                contentEditable={isInlineEditing}
+                                suppressContentEditableWarning
+                                onKeyDown={handleSingleLineEnter}
+                                onBlur={(e) => updateEducationField(eduIdx, 'period', e.currentTarget.textContent || '')}
+                                className={`text-[10.5px] italic text-slate-600 shrink-0 text-right ${inlineEditableClass}`}
+                              >
+                                {edu.period}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </section>
+                    )}
+
+                    {/* Projetos & Realizações (Profession-Adapted Icon Boxes & Gold KPI Callouts) */}
+                    {editorialExtras.projects.length > 0 && (
+                      <section className="cv-section space-y-3">
+                        <div className="flex items-center gap-2.5 pb-1 border-b" style={{ borderColor: sectionRuleColor, borderBottomStyle: 'solid' }}>
+                          {renderShowcaseBadge(EditorialSectionBadge.Trophy)}
+                          <h2 className="text-[11.5px] font-extrabold uppercase tracking-[0.08em] text-slate-900">
+                            {sectionTitles.chrome.projectsLabel}
+                          </h2>
+                        </div>
+
+                        <div className="space-y-3">
+                          {editorialExtras.projects.slice(0, 4).map((proj, pIdx) => (
+                            <div key={proj.id || pIdx} className="cv-item flex items-start gap-3">
+                              {isEditorialGold ? (
+                                <span className="w-9 h-9 rounded-full bg-slate-950 flex items-center justify-center shrink-0 mt-0.5">
+                                  <span style={{ color: showcaseAccent }}>
+                                    {renderProjectIcon(proj.iconKey, 'w-4 h-4')}
+                                  </span>
+                                </span>
+                              ) : (
+                                <span
+                                  className="w-10 h-10 rounded-xl flex items-center justify-center text-white shrink-0 mt-0.5"
+                                  style={{ backgroundColor: showcaseAccent }}
+                                >
+                                  {renderProjectIcon(proj.iconKey, 'w-5 h-5')}
+                                </span>
+                              )}
+
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-start justify-between gap-2">
+                                  <h3 className="text-[10.8px] font-extrabold uppercase tracking-wide text-slate-900 leading-tight">
+                                    {proj.title}
+                                  </h3>
+
+                                  {!isEditorialGold && proj.period && (
+                                    <span className="inline-flex items-center gap-1 text-[10px] text-slate-600 shrink-0 font-medium">
+                                      <EditorialSectionBadge.Calendar className="w-3 h-3 text-slate-500" />
+                                      <span>{proj.period}</span>
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-[10px] leading-[1.48] text-slate-600 mt-0.5">
+                                  {proj.description}
+                                </p>
+                              </div>
+
+                              {isEditorialGold && (proj.metric || proj.period) && (
+                                <div className="shrink-0 text-right min-w-[78px] pt-0.5">
+                                  {proj.metric ? (
+                                    <>
+                                      <div
+                                        className="text-[12px] font-extrabold leading-none"
+                                        style={{ color: showcaseAccent }}
+                                      >
+                                        ↗ {proj.metric}
+                                      </div>
+                                      {proj.metricLabel && (
+                                        <div className="text-[8.5px] text-slate-500 mt-0.5 leading-tight">
+                                          {proj.metricLabel}
+                                        </div>
+                                      )}
+                                    </>
+                                  ) : (
+                                    <div className="text-[10px] font-semibold italic text-slate-500">
+                                      {proj.period}
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </section>
+                    )}
+
+                    {/* Optional Trainings / Certifications if user populated them */}
+                    {isSectionVisible('trainings') && cv.trainings && cv.trainings.length > 0 && (
+                      <section className="cv-section space-y-2">
+                        <div className="flex items-center gap-2.5 pb-1 border-b" style={{ borderColor: sectionRuleColor, borderBottomStyle: 'solid' }}>
+                          {renderShowcaseBadge(EditorialSectionBadge.ShieldCheck)}
+                          <h2 className="text-[11px] font-extrabold uppercase tracking-[0.08em] text-slate-900">
+                            {sectionTitles.trainings}
+                          </h2>
+                        </div>
+                        <ul className="space-y-1 text-[10px] text-slate-700">
+                          {cv.trainings.slice(0, 5).map((tr, trIdx) => (
+                            <li key={trIdx} className="flex items-start gap-1.5">
+                              <span style={{ color: showcaseAccent }}>•</span>
+                              <span
+                                contentEditable={isInlineEditing}
+                                suppressContentEditableWarning
+                                onBlur={(e) => updateTrainingItem(trIdx, e.currentTarget.textContent || '')}
+                                className={`flex-1 ${inlineEditableClass}`}
+                              >
+                                {tr}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+                    )}
+                  </main>
+                </div>
+
+                {/* Full-Width Bottom Quote Signature Banner */}
+                <footer
+                  className={`cv-editorial-showcase-footer px-6 sm:px-10 py-3.5 flex items-center justify-center gap-2.5 border-t ${
+                    isEditorialGold ? 'border-zinc-900 text-white' : 'border-slate-200 text-slate-800'
+                  }`}
+                  style={{
+                    backgroundColor: isEditorialGold ? '#18181b' : asideBg
+                  }}
+                >
+                  <span
+                    className="font-serif text-2xl leading-none select-none shrink-0"
+                    style={{ color: isEditorialGold ? showcaseAccent : '#0f172a' }}
+                  >
+                    “
+                  </span>
+                  <p
+                    contentEditable={isInlineEditing}
+                    suppressContentEditableWarning
+                    onBlur={(e) => onChange({ ...cv, quote: e.currentTarget.textContent || '' })}
+                    className={`text-[11px] sm:text-[11.5px] italic text-center leading-snug ${
+                      isEditorialGold ? 'text-zinc-100' : 'text-slate-800'
+                    } ${inlineEditableClass}`}
+                  >
+                    {editorialExtras.quote}
+                  </p>
+                </footer>
+              </article>
+            );
+          })() : /* CASE 1: Creative Split Two-Column Layout */
+          isCreative ? (
             <article className={`cv-a4-sheet cv-creative-split bg-white text-slate-900 shadow-[0_20px_60px_-15px_rgba(15,23,42,0.18),0_2px_8px_rgba(15,23,42,0.06)] border border-slate-300/70 rounded-xs min-h-[580px] md:min-h-[1120px] flex flex-col md:flex-row relative overflow-hidden ${
               cv.fontFamily ? resolvedFontClass : 'font-jakarta'
             } ${

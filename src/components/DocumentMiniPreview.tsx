@@ -9,6 +9,13 @@ import { TOOLS_UI_TRANSLATIONS } from '../i18n/toolsUiTranslations';
 import { resolveTemplateStyleProfile, getSurfaceContrastPalette } from '../utils/cvDocumentLabels';
 import { getTemplateById } from '../data/templateCatalog';
 import { EuropassLogo } from './EuropassLogo';
+import {
+  deriveEditorialCVExtras,
+  renderToolBadgeIcon,
+  renderProjectIcon,
+  renderInterestIcon,
+  EditorialSectionBadge
+} from '../utils/cvIconRegistry';
 
 interface CVPreviewCardProps {
   kind: 'cv';
@@ -613,6 +620,270 @@ export const DocumentMiniPreview: React.FC<DocumentMiniPreviewProps> = (props) =
               </span>
             ))}
           </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (profile.isEditorialShowcase) {
+    const isGold = profile.isEditorialGold;
+    const showcaseAccent = isGold
+      ? accent && accent !== '#0f172a'
+        ? accent
+        : '#b8862d'
+      : accent && accent !== '#0f172a'
+      ? accent
+      : '#111827';
+    const asideBg = customBar || (isGold ? '#f7f6f3' : '#f4f5f6');
+    const extras = deriveEditorialCVExtras(cv);
+    const maxDots = isGold ? 5 : 6;
+    const miniTools = extras.tools.slice(0, isLarge ? 12 : 8);
+    const miniProjects = extras.projects.slice(0, isLarge ? 3 : 3);
+    const miniInterests = extras.interests.slice(0, isLarge ? 6 : 4);
+
+    const renderMiniSectionHeading = (
+      label: string,
+      IconComp: React.ComponentType<{ className?: string }>
+    ) => (
+      <div
+        className={`flex items-center ${isLarge ? 'gap-1.5 pb-0.5 mb-1.5' : 'gap-1 pb-0.5 mb-1'} border-b`}
+        style={{ borderColor: isGold ? showcaseAccent : '#cbd5e1' }}
+      >
+        <span
+          className={`${isLarge ? 'w-3.5 h-3.5' : 'w-2.5 h-2.5'} rounded-full flex items-center justify-center shrink-0`}
+          style={{
+            backgroundColor: isGold ? '#111827' : showcaseAccent,
+            color: isGold ? showcaseAccent : '#ffffff'
+          }}
+        >
+          <IconComp className={isLarge ? 'w-2 h-2' : 'w-1.5 h-1.5'} />
+        </span>
+        <p className={`${isLarge ? 'text-[9px]' : 'text-[4.4px]'} font-extrabold uppercase tracking-wider text-slate-900 truncate`}>
+          {label}
+        </p>
+      </div>
+    );
+
+    return (
+      <div className="a4-paper-preserve w-full h-full bg-white text-slate-900 flex flex-col justify-between overflow-hidden select-none font-jakarta">
+        {/* Centered Diamond Header */}
+        <div
+          className={`${isLarge ? 'px-7 pt-5 pb-3.5' : 'px-2.5 pt-2 pb-1.5'} border-b border-slate-200 text-center`}
+          style={{ backgroundColor: customHeader || '#ffffff' }}
+        >
+          <div className="flex items-center justify-center gap-1.5 mb-0.5">
+            <span className={`${isLarge ? 'w-14' : 'w-7'} h-[1px]`} style={{ backgroundColor: isGold ? showcaseAccent : '#cbd5e1' }} />
+            <span
+              className={`${isLarge ? 'w-1.5 h-1.5' : 'w-1 h-1'} rotate-45 border inline-block`}
+              style={{ borderColor: isGold ? showcaseAccent : '#64748b' }}
+            />
+            <span className={`${isLarge ? 'w-14' : 'w-7'} h-[1px]`} style={{ backgroundColor: isGold ? showcaseAccent : '#cbd5e1' }} />
+          </div>
+          <p className={`font-cinzel font-bold uppercase tracking-[0.06em] truncate text-slate-950 ${isLarge ? 'text-xl' : 'text-[9.5px]'}`}>
+            {cv.personalDetails.name}
+          </p>
+          <div className="flex items-center justify-center gap-1.5 mt-0.5">
+            <span className={`${isLarge ? 'w-10' : 'w-5'} h-[1px]`} style={{ backgroundColor: isGold ? showcaseAccent : '#cbd5e1' }} />
+            <p className={`${isLarge ? 'text-[9.5px] tracking-[0.2em]' : 'text-[4.3px] tracking-[0.16em]'} uppercase font-semibold text-slate-700 truncate`}>
+              {cv.personalDetails.title}
+            </p>
+            <span className={`${isLarge ? 'w-10' : 'w-5'} h-[1px]`} style={{ backgroundColor: isGold ? showcaseAccent : '#cbd5e1' }} />
+          </div>
+          <div className={`flex items-center justify-center flex-wrap ${isLarge ? 'gap-3 mt-2 text-[8.5px]' : 'gap-2 mt-1 text-[3.9px]'} text-slate-700`}>
+            {cv.personalDetails.email && (
+              <span className="inline-flex items-center gap-0.5 truncate max-w-[34%]">
+                <span className={`${isLarge ? 'w-3 h-3' : 'w-[7px] h-[7px]'} rounded-[1.5px] inline-block shrink-0`} style={{ backgroundColor: showcaseAccent }} />
+                <span className="truncate">{cv.personalDetails.email}</span>
+              </span>
+            )}
+            {cv.personalDetails.phone && (
+              <span className="inline-flex items-center gap-0.5 truncate max-w-[28%]">
+                <span className={`${isLarge ? 'w-3 h-3' : 'w-[7px] h-[7px]'} rounded-[1.5px] inline-block shrink-0`} style={{ backgroundColor: showcaseAccent }} />
+                <span className="truncate">{cv.personalDetails.phone}</span>
+              </span>
+            )}
+            {cv.personalDetails.location && (
+              <span className="inline-flex items-center gap-0.5 truncate max-w-[28%]">
+                <span className={`${isLarge ? 'w-3 h-3' : 'w-[7px] h-[7px]'} rounded-[1.5px] inline-block shrink-0`} style={{ backgroundColor: showcaseAccent }} />
+                <span className="truncate">{cv.personalDetails.location}</span>
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* 2-Column Body */}
+        <div className="flex-1 flex min-h-0 overflow-hidden">
+          <div
+            className={`w-[34%] border-r border-slate-200/80 shrink-0 ${isLarge ? 'p-4 space-y-3' : 'p-2 space-y-1.5'}`}
+            style={{ backgroundColor: asideBg }}
+          >
+            {showPhoto && (
+              <div
+                className={`${isLarge ? 'w-16 h-16 border-2' : 'w-9 h-9 border-[1.5px]'} rounded-full overflow-hidden mx-auto bg-white`}
+                style={{ borderColor: isGold ? '#d6c39c' : '#cbd5e1' }}
+              >
+                <img src={photoSrc} alt={cv.personalDetails.name} className="w-full h-full object-cover object-top" />
+              </div>
+            )}
+
+            <div>
+              {renderMiniSectionHeading(
+                ui.competencies,
+                isGold ? EditorialSectionBadge.BarChart3 : EditorialSectionBadge.User
+              )}
+              <div className={isLarge ? 'space-y-1.5' : 'space-y-0.5'}>
+                {(cv.competencies || []).slice(0, isLarge ? 5 : 4).map((c, idx) => {
+                  const dots = Math.min(maxDots, c.level || (idx === 0 ? maxDots : maxDots - 1));
+                  return (
+                    <div key={c.id || idx} className="flex items-center justify-between gap-1">
+                      <span className={`${isLarge ? 'text-[8.5px]' : 'text-[3.9px]'} text-slate-800 truncate font-medium`}>
+                        {c.category}
+                      </span>
+                      <span className="flex items-center gap-[1.5px] shrink-0">
+                        {Array.from({ length: maxDots }).map((_, dIdx) => (
+                          <span
+                            key={dIdx}
+                            className={`${isLarge ? 'w-1.5 h-1.5' : 'w-[3px] h-[3px]'} rounded-full inline-block`}
+                            style={{ backgroundColor: dIdx < dots ? showcaseAccent : '#d1d5db' }}
+                          />
+                        ))}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {(isGold || (cv.tools && cv.tools.length > 0)) && miniTools.length > 0 && (
+              <div>
+                {renderMiniSectionHeading('Ferramentas', EditorialSectionBadge.Settings)}
+                <div className={`grid grid-cols-4 ${isLarge ? 'gap-1.5' : 'gap-1'}`}>
+                  {miniTools.map((tool, tIdx) => (
+                    <div key={tIdx} className="flex flex-col items-center">
+                      {renderToolBadgeIcon(tool, isLarge ? 16 : 10)}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div>
+              {renderMiniSectionHeading(
+                ui.langSkills,
+                isGold ? EditorialSectionBadge.MessageSquare : EditorialSectionBadge.Globe
+              )}
+              <div className={isLarge ? 'space-y-1.5' : 'space-y-0.5'}>
+                {(cv.languages || []).slice(0, 3).map((l, idx) => (
+                  <div key={idx} className="flex items-center gap-1.5">
+                    <span className={`${isLarge ? 'text-[8.5px] w-12' : 'text-[3.9px] w-7'} text-slate-800 truncate font-medium`}>
+                      {l.language}
+                    </span>
+                    <div className={`flex-1 ${isLarge ? 'h-1' : 'h-[2.5px]'} rounded-full bg-slate-200 overflow-hidden`}>
+                      <div
+                        className="h-full rounded-full"
+                        style={{ width: idx === 0 ? '94%' : idx === 1 ? '78%' : '54%', backgroundColor: showcaseAccent }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {miniInterests.length > 0 && (
+              <div>
+                {renderMiniSectionHeading('Interesses', EditorialSectionBadge.Heart)}
+                <div className={`grid ${miniInterests.length <= 4 ? 'grid-cols-4' : 'grid-cols-3'} gap-1`}>
+                  {miniInterests.map((item, idx) => (
+                    <div key={idx} className="flex flex-col items-center text-center">
+                      {renderInterestIcon(item.iconKey || item.label, isLarge ? 'w-3 h-3 text-slate-800' : 'w-2 h-2 text-slate-800')}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className={`flex-1 bg-white min-w-0 ${isLarge ? 'p-5 space-y-3' : 'p-2.5 space-y-1.5'}`}>
+            <div>
+              {renderMiniSectionHeading(
+                ui.stdSummary,
+                isGold ? EditorialSectionBadge.Target : EditorialSectionBadge.User
+              )}
+              <p className={`${isLarge ? 'text-[9.5px] line-clamp-3 leading-relaxed' : 'text-[4.1px] line-clamp-3 leading-[1.35]'} text-slate-600`}>
+                {cv.summary}
+              </p>
+            </div>
+
+            {exp1 && (
+              <div>
+                {renderMiniSectionHeading(ui.stdExp, EditorialSectionBadge.Briefcase)}
+                <div className={`border-l ${isGold ? 'border-dashed border-amber-300' : 'border-slate-300'} ${isLarge ? 'pl-3 space-y-2' : 'pl-2 space-y-1'} relative`}>
+                  {[exp1, exp2].filter(Boolean).map((e) => (
+                    <div key={e!.id} className="relative">
+                      <span
+                        className={`${isLarge ? 'w-2 h-2 -left-[16px]' : 'w-1.5 h-1.5 -left-[11px]'} rounded-full bg-white border flex items-center justify-center absolute top-0.5`}
+                        style={{ borderColor: showcaseAccent }}
+                      >
+                        <span className="w-[2px] h-[2px] rounded-full" style={{ backgroundColor: showcaseAccent }} />
+                      </span>
+                      <div className="flex items-baseline justify-between gap-1">
+                        <p className={`${isLarge ? 'text-[9.5px]' : 'text-[4.3px]'} font-extrabold uppercase text-slate-900 truncate`}>
+                          {e!.role}
+                        </p>
+                        <span className={`${isLarge ? 'text-[8.5px]' : 'text-[3.7px]'} italic text-slate-500 shrink-0`}>{e!.period}</span>
+                      </div>
+                      <p className={`${isLarge ? 'text-[8.5px]' : 'text-[3.8px]'} italic text-slate-600 truncate`}>{e!.company}</p>
+                      <p className={`${isLarge ? 'text-[8.5px] line-clamp-2' : 'text-[3.8px] line-clamp-1'} text-slate-600`}>• {e!.highlights[0]}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {miniProjects.length > 0 && (
+              <div>
+                {renderMiniSectionHeading('Projetos & Realizações', EditorialSectionBadge.Trophy)}
+                <div className={isLarge ? 'space-y-1.5' : 'space-y-1'}>
+                  {miniProjects.map((proj, idx) => (
+                    <div key={proj.id || idx} className="flex items-center gap-1.5">
+                      <span
+                        className={`${isLarge ? 'w-5 h-5' : 'w-3.5 h-3.5'} ${isGold ? 'rounded-full bg-slate-950' : 'rounded-sm'} flex items-center justify-center shrink-0`}
+                        style={{
+                          backgroundColor: isGold ? '#111827' : showcaseAccent,
+                          color: isGold ? showcaseAccent : '#ffffff'
+                        }}
+                      >
+                        {renderProjectIcon(proj.iconKey, isLarge ? 'w-2.5 h-2.5' : 'w-2 h-2')}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className={`${isLarge ? 'text-[8.5px]' : 'text-[4px]'} font-bold uppercase text-slate-900 truncate`}>
+                          {proj.title}
+                        </p>
+                        {!isLarge && proj.description && (
+                          <p className="text-[3.4px] text-slate-500 truncate">{proj.description}</p>
+                        )}
+                      </div>
+                      {isGold && proj.metric && (
+                        <span className={`${isLarge ? 'text-[8.5px]' : 'text-[4.1px]'} font-extrabold shrink-0`} style={{ color: showcaseAccent }}>
+                          ↗ {proj.metric}
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Bottom Quote Banner */}
+        <div
+          className={`${isLarge ? 'px-5 py-2 text-[9px]' : 'px-2.5 py-1 text-[4.1px]'} italic text-center truncate border-t ${
+            isGold ? 'bg-[#18181b] text-zinc-100 border-zinc-900' : 'text-slate-700 border-slate-200'
+          }`}
+          style={!isGold ? { backgroundColor: asideBg } : undefined}
+        >
+          “{extras.quote}”
         </div>
       </div>
     );

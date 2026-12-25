@@ -21,6 +21,11 @@ import { GENERIC_DEFAULT_CV, GENERIC_DEFAULT_CV_PT } from '../data/initialCV';
 import { TEMPLATE_CATALOG_I18N } from '../i18n/editorUiTranslations';
 import { useCurrency } from '../context/CurrencyContext';
 import { useLanguage } from '../context/LanguageContext';
+import {
+  CONVERSION_COPY,
+  getPerDayPriceUSD,
+  getCycleSavingsUSD
+} from '../i18n/conversionCopy';
 import { BillingCycle, CVData, SubscriptionPlan, TemplateStyle } from '../types/cv';
 import { DocumentMiniPreview } from './DocumentMiniPreview';
 import { ShowcaseMode } from './ShowcaseGalleryView';
@@ -72,10 +77,12 @@ function getSafeHttpJobUrl(raw?: string | null): string {
   return /^https?:\/\//i.test(trimmed) ? trimmed : '#';
 }
 
+import portraitWomanImg from '../assets/images/portrait_executive_woman_1794571428995.jpg';
+
 const FEATURED_TEMPLATE_IDS: TemplateStyle[] = [
+  'editorial_gold',
   'executive_harvard',
-  'european_europass',
-  'modern_editorial'
+  'european_europass'
 ];
 
 const HERO_PREVIEW_MODELS: Array<{
@@ -84,6 +91,18 @@ const HERO_PREVIEW_MODELS: Array<{
   accentColor: string;
   hasPhoto: boolean;
 }> = [
+  {
+    id: 'editorial_gold',
+    label: 'Ouro Editorial',
+    accentColor: '#b8862d',
+    hasPhoto: true
+  },
+  {
+    id: 'editorial_monochrome',
+    label: 'Editorial Mono',
+    accentColor: '#111827',
+    hasPhoto: true
+  },
   {
     id: 'executive_harvard',
     label: 'Harvard ATS',
@@ -103,6 +122,210 @@ const HERO_PREVIEW_MODELS: Array<{
     hasPhoto: true
   }
 ];
+
+function buildHeroMarketingShowcaseCV(lang: 'pt' | 'en'): CVData {
+  const base = lang === 'pt' ? GENERIC_DEFAULT_CV_PT : GENERIC_DEFAULT_CV;
+  const isPt = lang === 'pt';
+  return {
+    ...base,
+    templateStyle: 'editorial_gold',
+    accentColor: '#b8862d',
+    personalDetails: {
+      name: 'CARLA SOARES',
+      title: isPt ? 'MARKETING & ADVERTISING SPECIALIST' : 'MARKETING & ADVERTISING DIRECTOR',
+      location: isPt ? 'Lisboa, Portugal' : 'Lisbon / London',
+      phone: '+351 912 345 678',
+      email: 'carla.soares@email.com',
+      linkedin: 'linkedin.com/in/carlasoares',
+      website: '',
+      photoUrl: portraitWomanImg,
+      showPhoto: true
+    },
+    aboutMe: isPt
+      ? 'Profissional de Marketing e Publicidade apaixonada por contar histórias que conectam marcas e pessoas. Combino criatividade, estratégia e análise de dados para campanhas com impacto mensurável.'
+      : 'Marketing & Advertising specialist combining brand storytelling, paid media, and analytics to scale qualified pipeline and measurable ROI.',
+    summary: isPt
+      ? 'Profissional de Marketing e Publicidade com mais de 5 anos de experiência no desenvolvimento e execução de estratégias integradas que aumentam a visibilidade de marcas, geram engagement e impulsionam o crescimento do negócio.'
+      : 'Senior Marketing & Advertising specialist with 5+ years of experience leading 360° brand campaigns, performance acquisition, and data-driven growth strategies.',
+    competencies: isPt
+      ? [
+          { id: 'hm-1', category: 'Marketing Digital', description: '', group: 'technical', level: 5 },
+          { id: 'hm-2', category: 'Google Ads & Meta Ads', description: '', group: 'technical', level: 5 },
+          { id: 'hm-3', category: 'SEO / SEM & Analytics', description: '', group: 'technical', level: 4 },
+          { id: 'hm-4', category: 'Branding & Posicionamento', description: '', group: 'technical', level: 5 },
+          { id: 'hm-5', category: 'Criatividade & Estratégia', description: '', group: 'personal', level: 5 },
+          { id: 'hm-6', category: 'Comunicação & Liderança', description: '', group: 'personal', level: 5 }
+        ]
+      : [
+          { id: 'hm-1', category: 'Digital Marketing', description: '', group: 'technical', level: 5 },
+          { id: 'hm-2', category: 'Paid Media (Google & Meta)', description: '', group: 'technical', level: 5 },
+          { id: 'hm-3', category: 'SEO / SEM & Analytics', description: '', group: 'technical', level: 4 },
+          { id: 'hm-4', category: 'Brand Strategy', description: '', group: 'technical', level: 5 },
+          { id: 'hm-5', category: 'Creative Direction', description: '', group: 'personal', level: 5 },
+          { id: 'hm-6', category: 'Stakeholder Leadership', description: '', group: 'personal', level: 5 }
+        ],
+    experiences: isPt
+      ? [
+          {
+            id: 'hme-1',
+            role: 'MARKETING & ADVERTISING MANAGER',
+            company: 'BrandUp Agência Criativa',
+            location: 'Lisboa',
+            period: '2021 – Presente',
+            highlights: [
+              'Estratégias de marketing 360° para marcas nacionais e internacionais.',
+              'Gestão de campanhas Google Ads, Meta Ads e LinkedIn Ads com foco em ROI.'
+            ]
+          },
+          {
+            id: 'hme-2',
+            role: 'MARKETING SPECIALIST',
+            company: 'Creative Solutions',
+            location: 'Lisboa',
+            period: '2019 – 2021',
+            highlights: [
+              'Campanhas multicanal com aumento de +70% em engagement orgânico e pago.',
+              'Estratégias de email marketing e funis orientados à conversão.'
+            ]
+          }
+        ]
+      : [
+          {
+            id: 'hme-1',
+            role: 'MARKETING & ADVERTISING MANAGER',
+            company: 'BrandUp Creative Agency',
+            location: 'Lisbon',
+            period: '2021 – Present',
+            highlights: [
+              'Led 360° growth campaigns for international consumer and B2B brands.',
+              'Scaled Google, Meta & LinkedIn paid acquisition focused on ROAS and CPA.'
+            ]
+          },
+          {
+            id: 'hme-2',
+            role: 'MARKETING SPECIALIST',
+            company: 'Creative Solutions',
+            location: 'Lisbon',
+            period: '2019 – 2021',
+            highlights: [
+              'Delivered multichannel campaigns lifting organic & paid engagement by +70%.',
+              'Built lifecycle email automation and conversion funnels.'
+            ]
+          }
+        ],
+    educations: isPt
+      ? [
+          {
+            id: 'hmed-1',
+            degree: 'Mestrado em Gestão de Marketing',
+            institution: 'ISCTE – Instituto Universitário de Lisboa',
+            period: '2017'
+          }
+        ]
+      : [
+          {
+            id: 'hmed-1',
+            degree: 'M.Sc. in Marketing Management',
+            institution: 'ISCTE Business School',
+            period: '2017'
+          }
+        ],
+    languages: isPt
+      ? [
+          { language: 'Português', level: 'Nativo' },
+          { language: 'Inglês', level: 'Fluente (C1)' },
+          { language: 'Espanhol', level: 'Intermédio (B1)' }
+        ]
+      : [
+          { language: 'English', level: 'Fluent / C1' },
+          { language: 'Portuguese', level: 'Native' },
+          { language: 'Spanish', level: 'Intermediate (B1)' }
+        ],
+    tools: [
+      { name: 'Photoshop', iconKey: 'photoshop' },
+      { name: 'Illustrator', iconKey: 'illustrator' },
+      { name: 'InDesign', iconKey: 'indesign' },
+      { name: 'Canva', iconKey: 'canva' },
+      { name: 'Google Ads', iconKey: 'google_ads' },
+      { name: 'Meta Ads', iconKey: 'meta_ads' },
+      { name: 'Analytics', iconKey: 'analytics' },
+      { name: 'Mailchimp', iconKey: 'mailchimp' },
+      { name: 'SEMrush', iconKey: 'semrush' },
+      { name: 'Hootsuite', iconKey: 'hootsuite' },
+      { name: 'Notion', iconKey: 'notion' },
+      { name: 'Trello', iconKey: 'trello' }
+    ],
+    projects: isPt
+      ? [
+          {
+            id: 'hmp-1',
+            title: 'Lançamento de Nova Marca',
+            description: 'Liderança da estratégia de lançamento com 15% de quota nos primeiros 6 meses.',
+            iconKey: 'megaphone',
+            metric: '+150%',
+            metricLabel: 'Alcance social'
+          },
+          {
+            id: 'hmp-2',
+            title: 'Campanha Digital 360°',
+            description: 'Campanha integrada com redução de 30% no custo por aquisição (CPA).',
+            iconKey: 'analytics',
+            metric: '+120%',
+            metricLabel: 'Aumento vendas'
+          },
+          {
+            id: 'hmp-3',
+            title: 'Rebranding & Posicionamento',
+            description: 'Rebranding completo com reforço da identidade e reconhecimento.',
+            iconKey: 'award',
+            metric: '+40%',
+            metricLabel: 'Reconhecimento'
+          }
+        ]
+      : [
+          {
+            id: 'hmp-1',
+            title: 'New Brand Launch',
+            description: 'Go-to-market brand strategy reaching 15% market share in 6 months.',
+            iconKey: 'megaphone',
+            metric: '+150%',
+            metricLabel: 'Social reach'
+          },
+          {
+            id: 'hmp-2',
+            title: '360° Digital Campaign',
+            description: 'Full-funnel paid & organic campaign reducing CPA by 30%.',
+            iconKey: 'analytics',
+            metric: '+120%',
+            metricLabel: 'Sales lift'
+          },
+          {
+            id: 'hmp-3',
+            title: 'Brand Rebranding',
+            description: 'Complete identity refresh elevating brand recall and authority.',
+            iconKey: 'award',
+            metric: '+40%',
+            metricLabel: 'Brand recall'
+          }
+        ],
+    interests: isPt
+      ? [
+          { label: 'Fotografia', iconKey: 'fotografia' },
+          { label: 'Viagens', iconKey: 'viagens_aviao' },
+          { label: 'Leitura', iconKey: 'leitura' },
+          { label: 'Música', iconKey: 'musica' }
+        ]
+      : [
+          { label: 'Photography', iconKey: 'fotografia' },
+          { label: 'Travel', iconKey: 'viagens_aviao' },
+          { label: 'Reading', iconKey: 'leitura' },
+          { label: 'Music', iconKey: 'musica' }
+        ],
+    quote: isPt
+      ? 'Marcas não são apenas vistas, são sentidas. O meu trabalho é fazer com que sejam inesquecíveis.'
+      : 'Brands are not just seen, they are felt. My work is making them unforgettable.'
+  };
+}
 
 interface FlowchartStep {
   num: string;
@@ -239,6 +462,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
   const uiCopy = useMemo<{
     importCv: string;
     findJobBtn: string;
+    heroSubtitle: string;
     positioningStatement: string;
     matchScoreTitle: string;
     matchScoreSub: string;
@@ -265,39 +489,57 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
     featuredTitle: string;
     viewAllModels: string;
     formatsNote: string;
+    companiesLabel: string;
     flowTitle: string;
     flowSubtitle: string;
     flowSteps: FlowchartStep[];
     outcomeTitle: string;
     outcomeDrivers: OutcomeDriver[];
   }>(() => {
+    const intlLocale =
+      siteLanguage === 'pt'
+        ? 'pt-BR'
+        : siteLanguage === 'es'
+          ? 'es-ES'
+          : siteLanguage === 'fr'
+            ? 'fr-FR'
+            : siteLanguage === 'de'
+              ? 'de-DE'
+              : siteLanguage === 'it'
+                ? 'it-IT'
+                : 'en-US';
+    const realJobsCount = totalJobsPool > 0 ? totalJobsPool.toLocaleString(intlLocale) : '';
+
     switch (siteLanguage) {
       case 'en':
         return {
           importCv: 'Upload my PDF',
-          findJobBtn: 'Explore 40,000+ jobs',
+          findJobBtn: realJobsCount ? `Explore ${realJobsCount} jobs` : 'Explore live jobs',
+          heroSubtitle: `Paste the job link — or pick from ${
+            realJobsCount ? `the ${realJobsCount} live roles` : 'the live roles'
+          } inside the platform — and get a tailored resume aligned with the exact skills recruiters and ATS screen for, plus your match score before you apply.`,
           positioningStatement:
-            'Everyone has a CV. Few have the right CV for that job. We build both and show you the score before you hit "send".',
+            'Sending the same generic PDF everywhere creates silence. Align your real experience to each role and verify your match score before clicking send.',
           matchScoreTitle: 'Match Score %',
           matchScoreSub:
-            'Recruiters and ATS read your CV in ~7 seconds — we translate your history for those 7 seconds.',
-          matchScoreGenericLabel: 'Generic CV',
+            'Recruiters and ATS read your resume in ~7 seconds — we translate your history for those 7 seconds.',
+          matchScoreGenericLabel: 'Generic resume',
           matchScoreTailoredLabel: '1-click tailored',
           matchScoreCheckCta: 'Test my Match Score',
-          painTitle: 'You do not lack experience. You lack the CV for that job.',
+          painTitle: 'Why sending the same resume to 200 jobs stops working.',
           painBody:
-            'The same Analyst title shows up 200 times on the same board, and 200 postings ask for different things. Sending the same PDF to all 200 is why you get silence. It is not a rejection of your talent — it is a rejection of how your story is formatted.',
+            'The same Analyst title appears hundreds of times across job boards, yet every hiring team prioritizes different tools, keywords, and outcomes. Instead of rewriting everything manually for every posting, adapt your real track record to speak the exact language of that role in seconds.',
           painMetrics: [
-            { stat: '4 of 5', text: '4 out of 5 CVs are discarded before any human reads them' },
+            { stat: '4 of 5', text: '4 out of 5 resumes are discarded before any human reads them' },
             { stat: '38 min → 90s', text: 'Each application took 38 min of manual tweaking. Now it takes 90 seconds' },
             { stat: '3.1×', text: 'A tailored candidate is contacted 3.1× more often than a generic one' }
           ],
           objectionsTitle: 'Questions before choosing a plan',
           objectionsSubtitle:
-            'Everyone has a CV. Few have the right CV for that job — and you see the score before clicking send.',
+            'Keep your real career history — simply adapt how it is matched to each role and check your score before applying.',
           objections: [
             {
-              question: '"Is this just another CV generator?"',
+              question: '"Is this just another resume generator?"',
               answer:
                 'No. A generator gives you paper. We give you a decision: whether the role is worth applying to and exactly where you are losing points.'
             },
@@ -325,11 +567,12 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
           jobsRecent: 'Recent',
           jobsToday: 'Today',
           jobsPoolLabel: 'live jobs indexed',
-          jobsAuthPrompt: 'Register and activate a paid plan to unlock the official job link and tailor your CV with AI!',
-          jobsPaidPrompt: 'Activate a paid plan (Pro or Executive) to unlock official job links and AI CV tailoring.',
+          jobsAuthPrompt: 'Register and activate a paid plan to unlock the official job link and tailor your resume with AI!',
+          jobsPaidPrompt: 'Activate a paid plan (Pro or Executive) to unlock official job links and AI resume tailoring.',
           featuredTitle: 'Main templates',
           viewAllModels: 'See all templates',
           formatsNote: 'Word (.docx) & PDF · ATS & Europass',
+          companiesLabel: 'Our clients land jobs at top companies',
           flowTitle: 'How the system works from sign-up to job offer',
           flowSubtitle:
             'A clear workflow designed to pass automated screening and turn applications into interviews.',
@@ -342,7 +585,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
             },
             {
               num: '02',
-              title: 'Build or Import CV',
+              title: 'Build or Import Resume',
               desc: 'Start with a guided template or extract everything from an existing PDF/Word file.',
               action: 'raw'
             },
@@ -372,41 +615,44 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
               desc: 'Single-column and official Europass structures prevent parsers from scrambling your experience.'
             },
             {
-              title: 'Role-matched CV',
+              title: 'Role-matched resume',
               desc: 'Tailoring bullet points and skills to each posting directly improves screening relevance.'
             },
             {
               title: 'Complete application kit',
-              desc: 'Editable CV, tailored cover letter, and STAR interview prep ready in minutes.'
+              desc: 'Editable resume, tailored cover letter, and STAR interview prep ready in minutes.'
             }
           ]
         };
       case 'es':
         return {
           importCv: 'Subir mi PDF',
-          findJobBtn: 'Explorar 40 mil vacantes',
+          findJobBtn: realJobsCount ? `Ver ${realJobsCount} vacantes` : 'Explorar vacantes',
+          heroSubtitle: `Pega el enlace de la vacante — o elige entre ${
+            realJobsCount ? `las ${realJobsCount} ofertas activas` : 'las ofertas activas'
+          } — y recibe tu currículum adaptado con las palabras clave que buscan los reclutadores y filtros ATS, junto con tu nota antes de postular.`,
           positioningStatement:
-            'Todo el mundo tiene CV. Pocos tienen el CV correcto para esa vacante. Hacemos ambos y te mostramos la nota antes de pulsar "enviar".',
+            'Enviar el mismo PDF genérico a decenas de vacantes genera silencio. Alinea tu experiencia real con cada puesto y verifica tu compatibilidad antes de enviar.',
           matchScoreTitle: 'Match Score %',
           matchScoreSub:
-            'Reclutadores y ATS leen tu CV en ~7 segundos — traducimos tu historial para esos 7 segundos.',
-          matchScoreGenericLabel: 'CV genérico',
+            'Reclutadores y ATS leen tu currículum en ~7 segundos — traducimos tu historial para esos 7 segundos.',
+          matchScoreGenericLabel: 'Currículum genérico',
           matchScoreTailoredLabel: 'Adaptado en 1 clic',
           matchScoreCheckCta: 'Calcular mi Match Score',
-          painTitle: 'No te falta experiencia. Te falta el CV de esa vacante.',
+          painTitle: 'Por qué enviar el mismo currículum a 200 vacantes frena tus entrevistas.',
           painBody:
-            'El mismo puesto de Analista aparece 200 veces en el mismo portal y 200 vacantes piden cosas distintas. Enviar el mismo PDF a las 200 es por qué recibes silencio. No es rechazo a tu talento — es rechazo al formato de tu historia.',
+            'El mismo puesto aparece cientos de veces en los portales, pero cada empresa prioriza herramientas, logros y criterios distintos. En lugar de rehacer todo manualmente en cada postulación, traduce tu trayectoria real al idioma exacto de la oferta en segundos.',
           painMetrics: [
-            { stat: '4 de 5', text: '4 de cada 5 CVs son descartados antes de que un humano los lea' },
+            { stat: '4 de 5', text: '4 de cada 5 currículums son descartados antes de que un humano los lea' },
             { stat: '38 min → 90s', text: 'Cada vacante llevaba 38 min de retoque manual. Ahora lleva 90 segundos' },
             { stat: '3,1×', text: 'El candidato adaptado es contactado 3,1× más que el candidato genérico' }
           ],
           objectionsTitle: 'Antes de elegir tu plan',
           objectionsSubtitle:
-            'Todo el mundo tiene CV. Pocos tienen el CV correcto para esa vacante — y ves tu nota antes de enviar.',
+            'Mantén tu experiencia real — adapta solo cómo se presenta para cada oferta y comprueba tu nota antes de enviar.',
           objections: [
             {
-              question: '"¿Es solo otro generador de CV?"',
+              question: '"¿Es solo otro generador de currículum?"',
               answer:
                 'No. Un generador entrega papel. Nosotros entregamos decisión: si esa vacante vale tu postulación y dónde pierdes puntos.'
             },
@@ -434,11 +680,12 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
           jobsRecent: 'Reciente',
           jobsToday: 'Hoy',
           jobsPoolLabel: 'vacantes indexadas',
-          jobsAuthPrompt: '¡Regístrate y activa un plan de pago para desbloquear el enlace oficial de la vacante y adaptar tu CV con IA!',
+          jobsAuthPrompt: '¡Regístrate y activa un plan de pago para desbloquear el enlace oficial de la vacante y adaptar tu currículum con IA!',
           jobsPaidPrompt: 'Activa un plan de pago (Pro o Ejecutivo) para desbloquear los enlaces oficiales de las vacantes.',
           featuredTitle: 'Plantillas principales',
           viewAllModels: 'Ver todas las plantillas',
           formatsNote: 'Word (.docx) y PDF · ATS y Europass',
+          companiesLabel: 'Nuestros usuarios consiguen empleo en empresas globales',
           flowTitle: 'Cómo funciona del registro hasta conseguir el puesto',
           flowSubtitle:
             'Un flujo directo para superar filtros automáticos y convertir postulaciones en entrevistas.',
@@ -451,7 +698,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
             },
             {
               num: '02',
-              title: 'Crear o Importar CV',
+              title: 'Crear o Importar Currículum',
               desc: 'Elige una plantilla o extrae todo el contenido de tu PDF/Word actual.',
               action: 'raw'
             },
@@ -470,7 +717,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
             {
               num: '05',
               title: 'Más Opciones de Éxito',
-              desc: 'CV alineado a la vacante + entrevista preparada multiplica tus llamadas.',
+              desc: 'Currículum alineado a la vacante + entrevista preparada multiplica tus llamadas.',
               isOutcome: true
             }
           ],
@@ -481,7 +728,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
               desc: 'Diseños limpios que superan filtros de selección automática.'
             },
             {
-              title: 'CV adaptado por oferta',
+              title: 'Currículum adaptado por oferta',
               desc: 'Palabras clave y logros alineados a lo que busca cada empresa.'
             },
             {
@@ -493,29 +740,32 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
       case 'fr':
         return {
           importCv: 'Importer mon PDF',
-          findJobBtn: 'Explorer 40 000 offres',
+          findJobBtn: realJobsCount ? `Voir ${realJobsCount} offres` : 'Explorer les offres',
+          heroSubtitle: `Collez le lien de l’offre — ou choisissez parmi ${
+            realJobsCount ? `les ${realJobsCount} postes actifs` : 'les postes actifs'
+          } — et obtenez votre CV adapté avec les mots-clés attendus par les recruteurs et les filtres ATS, avec votre score avant d’envoyer.`,
           positioningStatement:
-            'Tout le monde a un CV. Peu ont le bon CV pour ce poste. Nous faisons les deux et vous montrons la note avant de cliquer sur "envoyer".',
+            'Envoyer le même PDF générique partout mène au silence. Alignez votre véritable expérience sur les attentes du poste et vérifiez votre score avant de postuler.',
           matchScoreTitle: 'Match Score %',
           matchScoreSub:
-            'Recruteurs et ATS lisent votre CV en ~7 secondes — nous traduisons votre parcours pour ces 7 secondes.',
-          matchScoreGenericLabel: 'CV générique',
+            'Recruteurs et ATS lisent votre curriculum en ~7 secondes — nous traduisons votre parcours pour ces 7 secondes.',
+          matchScoreGenericLabel: 'Curriculum générique',
           matchScoreTailoredLabel: 'Adapté en 1 clic',
           matchScoreCheckCta: 'Tester mon Match Score',
-          painTitle: 'Vous ne manquez pas d’expérience. Il vous manque le CV de cette offre.',
+          painTitle: 'Pourquoi envoyer le même CV à 200 offres bloque vos entretiens.',
           painBody:
-            'Le même intitulé d’Analyste apparaît 200 fois sur le même portail et 200 offres exigent des critères différents. Envoyer le même PDF aux 200 explique le silence. Ce n’est pas un rejet de votre talent — c’est un rejet de la mise en forme de votre histoire.',
+            'Un même intitulé de poste revient des centaines de fois, mais chaque entreprise cible des compétences, outils et résultats différents. Plutôt que de tout réécrire à la main, traduisez votre parcours dans les mots exacts de chaque offre en quelques secondes.',
           painMetrics: [
-            { stat: '4 sur 5', text: '4 CV sur 5 sont écartés avant même qu’un humain ne les lise' },
+            { stat: '4 sur 5', text: '4 curriculums sur 5 sont écartés avant même qu’un humain ne les lise' },
             { stat: '38 min → 90s', text: 'Chaque candidature prenait 38 min de retouche manuelle. Désormais 90 secondes' },
             { stat: '3,1×', text: 'Un candidat adapté est contacté 3,1× plus souvent qu’un candidat générique' }
           ],
           objectionsTitle: 'Questions avant de choisir',
           objectionsSubtitle:
-            'Tout le monde a un CV. Peu ont le bon CV pour ce poste — et vous voyez la note avant d’envoyer.',
+            'Conservez votre parcours réel — adaptez simplement sa présentation à chaque offre et vérifiez votre score avant d’envoyer.',
           objections: [
             {
-              question: '"Est-ce juste un énième générateur de CV ?"',
+              question: '"Est-ce juste un énième générateur de curriculum ?"',
               answer:
                 'Non. Un générateur livre du papier. Nous livrons une décision : cette offre vaut-elle votre candidature et où perdez-vous des points.'
             },
@@ -543,11 +793,12 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
           jobsRecent: 'Récent',
           jobsToday: 'Aujourd’hui',
           jobsPoolLabel: 'offres en ligne',
-          jobsAuthPrompt: 'Inscrivez-vous et activez une offre payante pour débloquer le lien officiel et adapter votre CV !',
+          jobsAuthPrompt: 'Inscrivez-vous et activez une offre payante pour débloquer le lien officiel et adapter votre curriculum !',
           jobsPaidPrompt: 'Activez une offre payante (Pro ou Executive) pour débloquer les liens officiels des offres.',
           featuredTitle: 'Modèles principaux',
           viewAllModels: 'Voir tous les modèles',
           formatsNote: 'Word (.docx) & PDF · ATS & Europass',
+          companiesLabel: 'Nos candidats décrochent des postes dans les plus grandes entreprises',
           flowTitle: 'Votre parcours de l’inscription jusqu’au poste',
           flowSubtitle:
             'Un flux structuré pour passer les filtres ATS et décrocher davantage d’entretiens.',
@@ -561,7 +812,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
             {
               num: '02',
               title: 'Créer ou Importer',
-              desc: 'Partez d’un modèle ou importez l’intégralité de votre CV PDF/Word.',
+              desc: 'Partez d’un modèle ou importez l’intégralité de votre curriculum PDF/Word.',
               action: 'raw'
             },
             {
@@ -595,25 +846,28 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
             },
             {
               title: 'Candidature complète',
-              desc: 'CV, lettre et préparation aux entretiens réunis au même endroit.'
+              desc: 'Curriculum, lettre et préparation aux entretiens réunis au même endroit.'
             }
           ]
         };
       case 'de':
         return {
           importCv: 'PDF hochladen',
-          findJobBtn: '40.000 Stellen ansehen',
+          findJobBtn: realJobsCount ? `${realJobsCount} Stellen ansehen` : 'Stellen ansehen',
+          heroSubtitle: `Fügen Sie den Stellenlink ein — oder wählen Sie aus ${
+            realJobsCount ? `${realJobsCount} aktiven Stellen` : 'aktiven Stellen'
+          } auf der Plattform — und erhalten Sie Ihren angepassten Lebenslauf mit den exakten Keywords für Recruiter und ATS-Filter samt Match-Score vor der Bewerbung.`,
           positioningStatement:
-            'Jeder hat einen Lebenslauf. Wenige haben den richtigen Lebenslauf für genau diese Stelle. Wir liefern beides und zeigen Ihnen den Score, bevor Sie auf "Senden" klicken.',
+            'Dasselbe Standard-PDF überall einzureichen führt oft ins Leere. Richten Sie Ihre echte Erfahrung gezielt auf jede Ausschreibung aus und prüfen Sie Ihren Match-Score vor dem Absenden.',
           matchScoreTitle: 'Match Score %',
           matchScoreSub:
             'Recruiter und ATS lesen Ihren Lebenslauf in ~7 Sekunden — wir übersetzen Ihren Werdegang für genau diese 7 Sekunden.',
-          matchScoreGenericLabel: 'Standard-CV',
+          matchScoreGenericLabel: 'Standard-Lebenslauf',
           matchScoreTailoredLabel: '1-Klick-angepasst',
           matchScoreCheckCta: 'Meinen Match-Score prüfen',
-          painTitle: 'Ihnen fehlt keine Erfahrung. Ihnen fehlt der CV für genau diese Stelle.',
+          painTitle: 'Warum derselbe Lebenslauf bei 200 Bewerbungen kaum Rückmeldungen bringt.',
           painBody:
-            'Derselbe Analysten-Titel steht 200-mal im selben Portal — und 200 Stellen verlangen unterschiedliche Schwerpunkte. Dasselbe PDF an alle 200 zu schicken erklärt das Schweigen. Keine Ablehnung Ihres Talents, sondern der Formatierung Ihrer Geschichte.',
+            'Dieselbe Stellenbezeichnung taucht hundertfach auf, doch jedes Unternehmen gewichtet Skills, Tools und Erfolge anders. Statt alles manuell neu zu schreiben, übersetzen Sie Ihre echte Erfahrung in Sekunden exakt auf die jeweilige Ausschreibung.',
           painMetrics: [
             { stat: '4 von 5', text: '4 von 5 Lebensläufen werden aussortiert, bevor ein Mensch sie liest' },
             { stat: '38 Min → 90s', text: 'Jede Bewerbung kostete 38 Min Feinschliff. Jetzt dauert es 90 Sekunden' },
@@ -621,10 +875,10 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
           ],
           objectionsTitle: 'Vor Ihrer Entscheidung',
           objectionsSubtitle:
-            'Jeder hat einen Lebenslauf. Wenige haben den richtigen für diese Stelle — Sie sehen den Score vor dem Absenden.',
+            'Behalten Sie Ihre echte Erfahrung — passen Sie nur die Darstellung gezielt an jede Stelle an und prüfen Sie Ihren Score vorab.',
           objections: [
             {
-              question: '"Ist das nur ein weiterer CV-Generator?"',
+              question: '"Ist das nur ein weiterer Lebenslauf-Generator?"',
               answer:
                 'Nein. Ein Generator liefert Papier. Wir liefern eine Entscheidung: Lohnt sich die Bewerbung und wo verlieren Sie Punkte.'
             },
@@ -657,6 +911,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
           featuredTitle: 'Wichtigste Vorlagen',
           viewAllModels: 'Alle Vorlagen ansehen',
           formatsNote: 'Word (.docx) & PDF · ATS & Europass',
+          companiesLabel: 'Unsere Kandidaten erhalten Angebote bei Top-Unternehmen',
           flowTitle: 'Von der Registrierung bis zum Job-Erfolg',
           flowSubtitle:
             'Ein klarer Ablauf, der ATS-Filter besteht und Bewerbungen in Vorstellungsgespräche verwandelt.',
@@ -711,29 +966,32 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
       case 'it':
         return {
           importCv: 'Carica il tuo PDF',
-          findJobBtn: 'Esplora 40 mila offerte',
+          findJobBtn: realJobsCount ? `Vedi ${realJobsCount} offerte` : 'Esplora le offerte',
+          heroSubtitle: `Incolla il link dell’annuncio — o scegli tra ${
+            realJobsCount ? `le ${realJobsCount} offerte attive` : 'le offerte attive'
+          } nella piattaforma — e ottieni il tuo curriculum adattato con le parole chiave cercate da recruiter e filtri ATS, insieme al punteggio prima di inviare.`,
           positioningStatement:
-            'Tutti hanno un CV. Pochi hanno il CV giusto per quell’offerta. Facciamo entrambi e ti mostriamo il punteggio prima che tu clicchi "invia".',
+            'Inviare lo stesso PDF generico ovunque porta al silenzio. Allinea la tua esperienza reale a ciò che cerca l’azienda e verifica la tua compatibilità prima di candidarti.',
           matchScoreTitle: 'Match Score %',
           matchScoreSub:
-            'Recruiter e ATS leggono il tuo CV in ~7 secondi — traduciamo la tua esperienza per quei 7 secondi.',
-          matchScoreGenericLabel: 'CV generico',
+            'Recruiter e ATS leggono il tuo curriculum in ~7 secondi — traduciamo la tua esperienza per quei 7 secondi.',
+          matchScoreGenericLabel: 'Curriculum generico',
           matchScoreTailoredLabel: 'Adattato in 1 clic',
           matchScoreCheckCta: 'Verifica il mio Match Score',
-          painTitle: 'Non ti manca esperienza. Ti manca il CV per quell’annuncio.',
+          painTitle: 'Perché inviare lo stesso curriculum a 200 annunci blocca i tuoi colloqui.',
           painBody:
-            'Lo stesso ruolo di Analista compare 200 volte sullo stesso portale e 200 annunci chiedono cose diverse. Inviare lo stesso PDF a tutti e 200 è il motivo del silenzio. Non è un rifiuto al tuo talento — è un rifiuto al formato della tua storia.',
+            'Lo stesso titolo compare centinaia di volte sui portali, ma ogni azienda cerca competenze, strumenti e risultati diversi. Invece di riscrivere tutto a mano ogni volta, adatta la tua esperienza reale al linguaggio preciso dell’offerta in pochi secondi.',
           painMetrics: [
-            { stat: '4 su 5', text: '4 CV su 5 vengono scartati prima ancora che un umano li legga' },
+            { stat: '4 su 5', text: '4 curriculum su 5 vengono scartati prima ancora che un umano li legga' },
             { stat: '38 min → 90s', text: 'Ogni candidatura richiedeva 38 min di ritocco manuale. Ora richiede 90 secondi' },
             { stat: '3,1×', text: 'Un candidato adattato viene contattato 3,1× volte in più rispetto a uno generico' }
           ],
           objectionsTitle: 'Prima di scegliere il piano',
           objectionsSubtitle:
-            'Tutti hanno un CV. Pochi hanno quello giusto per l’offerta — e vedi il voto prima di inviare.',
+            'Mantieni la tua esperienza reale — adatta solo il modo in cui la presenti a ciascun ruolo e verifica il punteggio prima di inviare.',
           objections: [
             {
-              question: '"È solo un altro generatore di CV?"',
+              question: '"È solo un altro generatore di curriculum?"',
               answer:
                 'No. Un generatore consegna carta. Noi consegniamo decisione: se l’offerta merita la candidatura e dove stai perdendo punti.'
             },
@@ -766,6 +1024,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
           featuredTitle: 'Modelli principali',
           viewAllModels: 'Vedi tutti i modelli',
           formatsNote: 'Word (.docx) e PDF · ATS e Europass',
+          companiesLabel: 'I nostri utenti lavorano in aziende leader globali',
           flowTitle: 'Dalla registrazione fino al successo nella candidatura',
           flowSubtitle:
             'Un flusso chiaro per superare i filtri ATS e ottenere più colloqui.',
@@ -778,7 +1037,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
             },
             {
               num: '02',
-              title: 'Crea o Importa CV',
+              title: 'Crea o Importa Curriculum',
               desc: 'Scegli un modello o estrai tutti i dati dal tuo vecchio PDF/Word.',
               action: 'raw'
             },
@@ -797,7 +1056,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
             {
               num: '05',
               title: 'Più Possibilità di Successo',
-              desc: 'CV mirato e preparazione al colloquio aumentano le chiamate.',
+              desc: 'Curriculum mirato e preparazione al colloquio aumentano le chiamate.',
               isOutcome: true
             }
           ],
@@ -813,36 +1072,39 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
             },
             {
               title: 'Candidatura completa',
-              desc: 'CV, lettera e simulazione colloquio pronti in pochi minuti.'
+              desc: 'Curriculum, lettera e simulazione colloquio pronti in pochi minuti.'
             }
           ]
         };
       default:
         return {
           importCv: 'Subir meu PDF',
-          findJobBtn: 'Ver 40 mil vagas',
+          findJobBtn: realJobsCount ? `Ver ${realJobsCount} vagas` : 'Ver vagas disponíveis',
+          heroSubtitle: `Cole o link da vaga — ou escolha ${
+            realJobsCount ? `entre as ${realJobsCount} vagas ativas` : 'entre as vagas ativas'
+          } na plataforma — e receba o seu currículo adaptado com as palavras-chave que recrutadores e filtros ATS procuram, com nota de compatibilidade antes de enviar.`,
           positioningStatement:
-            'Todo mundo tem CV. Poucos têm o CV certo para aquela vaga. Nós fazemos os dois e te mostramos a nota antes de você clicar em "enviar".',
+            'Enviar o mesmo PDF genérico para dezenas de vagas gera silêncio. Alinhe a sua experiência real ao que cada empresa procura e valide a sua nota de compatibilidade antes de se candidatar.',
           matchScoreTitle: 'Match Score %',
           matchScoreSub:
-            'Recrutador e ATS leem seu CV em ~7 segundos — traduzimos seu histórico para essa janela.',
-          matchScoreGenericLabel: 'CV genérico',
+            'Recrutador e ATS leem seu currículo em ~7 segundos — traduzimos seu histórico para essa janela.',
+          matchScoreGenericLabel: 'Currículo genérico',
           matchScoreTailoredLabel: 'Adaptado em 1 clique',
           matchScoreCheckCta: 'Ver minha nota agora',
-          painTitle: 'Você não está sem experiência. Você está sem o CV dela.',
+          painTitle: 'Porque enviar o mesmo currículo para 200 vagas trava as suas entrevistas.',
           painBody:
-            'O mesmo Cargo de Analista aparece 200 vezes no mesmo portal e 200 vagas exigem coisas diferentes. Mandar o mesmo PDF para as 200 é por que você recebe silêncio. Não é rejeição ao seu talento — é rejeição à formatação da sua história.',
+            'O mesmo cargo aparece centenas de vezes nos portais de emprego, mas cada empresa prioriza competências, ferramentas e resultados diferentes. Em vez de reescrever tudo do zero a cada candidatura, traduza a sua trajetória real para a linguagem exata da vaga em segundos.',
           painMetrics: [
-            { stat: '4 de 5', text: '4 de 5 CVs são descartados antes de qualquer humano ler' },
+            { stat: '4 de 5', text: '4 de 5 currículos são descartados antes de qualquer humano ler' },
             { stat: '38 min → 90s', text: 'Cada vaga levava 38 min de retoque manual. Agora leva 90 segundos' },
             { stat: '3,1×', text: 'Candidato adaptado é contatado 3,1× mais que candidato genérico' }
           ],
           objectionsTitle: 'Antes de escolher o seu plano',
           objectionsSubtitle:
-            'Todo mundo tem CV. Poucos têm o CV certo para aquela vaga — e você confere a nota antes de enviar.',
+            'Mantenha a sua experiência real — adapte apenas a forma como a apresenta para cada vaga e confira a sua nota antes de enviar.',
           objections: [
             {
-              question: '"Isso é só mais um gerador de CV?"',
+              question: '"Isso é só mais um gerador de currículo?"',
               answer:
                 'Não. Gerador entrega papel. Nós entregamos decisão: essa vaga vale sua candidatura e onde você está perdendo ponto.'
             },
@@ -870,11 +1132,12 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
           jobsRecent: 'Recente',
           jobsToday: 'Hoje',
           jobsPoolLabel: 'vagas ativas',
-          jobsAuthPrompt: 'Registe-se e ative um plano pago para desbloquear o link oficial desta vaga e adaptar o seu CV com IA!',
+          jobsAuthPrompt: 'Registe-se e ative um plano pago para desbloquear o link oficial desta vaga e adaptar o seu currículo com IA!',
           jobsPaidPrompt: 'Ative um plano pago (Pro ou Executivo) para desbloquear os links oficiais das vagas.',
           featuredTitle: 'Modelos principais',
           viewAllModels: 'Ver todos os modelos',
           formatsNote: 'Word (.docx) e PDF · Padrão ATS e Europass',
+          companiesLabel: 'Candidatos conquistam vagas em empresas globais',
           flowTitle: 'Como funciona: do registo até conquistar a vaga',
           flowSubtitle:
             'Um fluxo direto para passar nos filtros dos recrutadores e aumentar as suas hipóteses reais de entrevista.',
@@ -887,8 +1150,8 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
             },
             {
               num: '02',
-              title: 'Criar ou Importar CV',
-              desc: 'Preenche no editor ou importa tudo de um CV antigo em PDF ou Word.',
+              title: 'Criar ou Importar Currículo',
+              desc: 'Preenche no editor ou importa tudo de um currículo antigo em PDF ou Word.',
               action: 'raw'
             },
             {
@@ -906,7 +1169,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
             {
               num: '05',
               title: 'Sucesso na Vaga',
-              desc: 'CV legível, alinhado ao anúncio e entrevista preparada multiplicam os convites.',
+              desc: 'Currículo legível, alinhado ao anúncio e entrevista preparada multiplicam os convites.',
               isOutcome: true
             }
           ],
@@ -922,14 +1185,22 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
             },
             {
               title: 'Candidatura completa num só fluxo',
-              desc: 'CV editável, carta de apresentação e treino no simulador de entrevista aumentam a conversão até à oferta.'
+              desc: 'Currículo editável, carta de apresentação e treino no simulador de entrevista aumentam a conversão até à oferta.'
             }
           ]
         };
     }
-  }, [siteLanguage]);
+  }, [siteLanguage, totalJobsPool]);
+
+  const heroMarketingPreviewCV = useMemo<CVData>(
+    () => buildHeroMarketingShowcaseCV(heroPreviewLang),
+    [heroPreviewLang]
+  );
 
   const heroPreviewCVData = useMemo<CVData>(() => {
+    if (activeHeroModel.id === 'editorial_gold') {
+      return heroMarketingPreviewCV;
+    }
     const base = heroPreviewLang === 'pt' ? GENERIC_DEFAULT_CV_PT : GENERIC_DEFAULT_CV;
     return {
       ...base,
@@ -940,7 +1211,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
         showPhoto: activeHeroModel.hasPhoto
       }
     };
-  }, [activeHeroModel, heroPreviewLang]);
+  }, [activeHeroModel, heroPreviewLang, heroMarketingPreviewCV]);
 
   const featuredTemplates = useMemo(() => {
     const adminMap = new Map(adminTemplates.map((t) => [t.id, t]));
@@ -1020,10 +1291,17 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
 
   const proCycleUsd = getCyclePriceUSD(proPlan, pricingCycle);
   const execCycleUsd = getCyclePriceUSD(execPlan, pricingCycle);
+  const proMonthlyBaseUsd = getCyclePriceUSD(proPlan, 'monthly');
+  const execMonthlyBaseUsd = getCyclePriceUSD(execPlan, 'monthly');
   const proMonthlyEq = getMonthlyEquivalentUSD(proPlan, pricingCycle);
   const execMonthlyEq = getMonthlyEquivalentUSD(execPlan, pricingCycle);
   const cycleMeta = BILLING_CYCLE_META[pricingCycle] || BILLING_CYCLE_META.monthly;
   const cycleText = cycles[pricingCycle] || cycles.monthly;
+  const convCopy = CONVERSION_COPY[siteLanguage] || CONVERSION_COPY.en;
+  const proPerDayUsd = getPerDayPriceUSD(proCycleUsd, cycleMeta.durationDays);
+  const execPerDayUsd = getPerDayPriceUSD(execCycleUsd, cycleMeta.durationDays);
+  const proSavingsUsd = getCycleSavingsUSD(proMonthlyBaseUsd, proCycleUsd, cycleMeta.months);
+  const execSavingsUsd = getCycleSavingsUSD(execMonthlyBaseUsd, execCycleUsd, cycleMeta.months);
   const proDisplayName = siteLanguage === 'pt' ? proPlan?.name || l.proDefaultName : l.proDefaultName;
   const proDisplayBadge =
     siteLanguage === 'pt' ? proPlan?.badgeText || l.proPopularBadge : l.proPopularBadge;
@@ -1048,10 +1326,6 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
             {/* Left Column: Core Proposition + Positioning + Primary Actions */}
             <div className="lg:col-span-6 space-y-5 text-center lg:text-left">
-              <p className="text-xs font-mono font-semibold uppercase tracking-[0.08em] text-blue-700 dark:text-blue-400">
-                {l.heroKicker}
-              </p>
-
               <h1
                 className="font-bold tracking-[-0.03em] text-slate-950 dark:text-slate-50 leading-[1.08]"
                 style={{ fontSize: 'clamp(2rem, 3.4vw, 3.05rem)', textWrap: 'balance' }}
@@ -1060,7 +1334,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
               </h1>
 
               <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl mx-auto lg:mx-0">
-                {l.heroSubtitle}
+                {uiCopy.heroSubtitle}
               </p>
 
               <p className="text-sm font-medium text-slate-800 dark:text-slate-100 leading-relaxed max-w-xl mx-auto lg:mx-0 pt-3 border-t border-slate-200/80 dark:border-slate-800/80">
@@ -1198,7 +1472,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
                 </div>
 
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1 p-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-xs">
+                  <div className="flex items-center gap-1 p-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-xs overflow-x-auto max-w-full">
                     {HERO_PREVIEW_MODELS.map((m, idx) => (
                       <button
                         key={m.id}
@@ -1206,7 +1480,9 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
                         onClick={() => setHeroModelIdx(idx)}
                         className={`px-2.5 py-1 rounded-md font-semibold transition-colors whitespace-nowrap shrink-0 ${
                           heroModelIdx === idx
-                            ? 'bg-blue-600 text-white'
+                            ? m.id === 'editorial_gold'
+                              ? 'bg-[#b8862d] text-white'
+                              : 'bg-blue-600 text-white'
                             : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
                         }`}
                       >
@@ -1215,7 +1491,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
                     ))}
                   </div>
 
-                  <div className="flex items-center gap-1 p-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-[11px] font-mono">
+                  <div className="flex items-center gap-1 p-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-[11px] font-mono shrink-0">
                     {(['pt', 'en'] as const).map((lng) => (
                       <button
                         key={lng}
@@ -1243,7 +1519,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
                   }}
                   className="flex items-center justify-center py-1 cursor-pointer group"
                 >
-                  <div className="a4-paper-preserve w-full max-w-[275px] aspect-[210/297] bg-white shadow-xl border border-slate-200/80 rounded-xs overflow-hidden transition-transform duration-200 group-hover:scale-[1.015]">
+                  <div className="a4-paper-preserve w-full max-w-[318px] aspect-[210/297] bg-white shadow-xl border border-slate-200/80 rounded-xs overflow-hidden transition-transform duration-200 group-hover:scale-[1.015]">
                     <DocumentMiniPreview
                       kind="cv"
                       templateStyle={activeHeroModel.id}
@@ -1255,6 +1531,147 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
                   </div>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 1B. GLOBAL TOP COMPANIES CREDIBILITY BAND */}
+      <section
+        aria-label={uiCopy.companiesLabel}
+        className="py-8 sm:py-10 bg-white dark:bg-[#0B0F17] border-b border-slate-200/80 dark:border-slate-800/80"
+      >
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+          <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">
+            {uiCopy.companiesLabel}
+          </p>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-x-8 gap-y-6 items-center justify-items-center">
+            {/* Walmart */}
+            <div className="flex items-center justify-center h-9 opacity-95 hover:opacity-100 transition-opacity" title="Walmart">
+              <svg viewBox="0 0 176 38" className="h-7 w-auto" role="img" aria-label="Walmart">
+                <text
+                  x="0"
+                  y="27"
+                  fill="#0071CE"
+                  fontFamily="'Plus Jakarta Sans', 'Arial', sans-serif"
+                  fontWeight="700"
+                  fontSize="24"
+                  letterSpacing="-0.5"
+                >
+                  Walmart
+                </text>
+                <g transform="translate(154, 19)" stroke="#FFC220" strokeWidth="3.2" strokeLinecap="round">
+                  <line x1="0" y1="-12" x2="0" y2="-6" />
+                  <line x1="0" y1="6" x2="0" y2="12" />
+                  <line x1="10.4" y1="-6" x2="5.2" y2="-3" />
+                  <line x1="-5.2" y1="3" x2="-10.4" y2="6" />
+                  <line x1="10.4" y1="6" x2="5.2" y2="3" />
+                  <line x1="-5.2" y1="-3" x2="-10.4" y2="-6" />
+                </g>
+              </svg>
+            </div>
+
+            {/* ExxonMobil */}
+            <div className="flex items-center justify-center h-9 opacity-95 hover:opacity-100 transition-opacity" title="ExxonMobil">
+              <svg viewBox="0 0 165 36" className="h-6 w-auto" role="img" aria-label="ExxonMobil">
+                <text
+                  x="2"
+                  y="25"
+                  fill="#EE2B2E"
+                  fontFamily="'Plus Jakarta Sans', 'Arial', sans-serif"
+                  fontWeight="700"
+                  fontSize="23"
+                  letterSpacing="-0.6"
+                >
+                  ExxonMobil
+                </text>
+                <path d="M29 14 L42 30 M47 14 L34 30" stroke="#EE2B2E" strokeWidth="2.4" strokeLinecap="round" opacity="0.85" />
+              </svg>
+            </div>
+
+            {/* Pfizer */}
+            <div className="flex items-center justify-center h-9 opacity-95 hover:opacity-100 transition-opacity" title="Pfizer">
+              <svg viewBox="0 0 132 42" className="h-8 w-auto" role="img" aria-label="Pfizer">
+                <g transform="translate(2, 4)">
+                  <path d="M10 4 C24 4 34 9 34 16 C34 21 26 24 18 22 L18 15 C24 16 28 15 28 13 C28 10 21 9 10 9 Z" fill="#0093FF" />
+                  <path d="M4 18 C4 12 12 10 20 12 L20 19 C14 17 10 18 10 21 C10 24 18 26 29 26 L29 32 C14 32 4 27 4 18 Z" fill="#0000D0" className="dark:fill-blue-400" />
+                </g>
+                <text
+                  x="42"
+                  y="29"
+                  fill="#0000D0"
+                  className="dark:fill-blue-300"
+                  fontFamily="'Georgia', 'Playfair Display', serif"
+                  fontStyle="italic"
+                  fontWeight="700"
+                  fontSize="25"
+                  letterSpacing="-0.4"
+                >
+                  Pfizer
+                </text>
+              </svg>
+            </div>
+
+            {/* National Geographic */}
+            <div className="flex items-center justify-center h-9 opacity-95 hover:opacity-100 transition-opacity" title="National Geographic">
+              <div className="inline-flex items-center gap-2.5">
+                <span className="w-[22px] h-[30px] border-[3.5px] border-[#FFCC00] shrink-0" aria-hidden="true" />
+                <div className="flex flex-col leading-[1.04] font-bold text-[12px] tracking-[0.04em] text-slate-900 dark:text-slate-100 uppercase">
+                  <span>National</span>
+                  <span>Geographic</span>
+                </div>
+              </div>
+            </div>
+
+            {/* CBRE */}
+            <div className="flex items-center justify-center h-9 opacity-95 hover:opacity-100 transition-opacity" title="CBRE">
+              <svg viewBox="0 0 110 34" className="h-5 w-auto" role="img" aria-label="CBRE">
+                <text
+                  x="2"
+                  y="26"
+                  fill="#006A4E"
+                  className="dark:fill-emerald-400"
+                  fontFamily="'Plus Jakarta Sans', 'Arial Black', sans-serif"
+                  fontWeight="900"
+                  fontSize="25"
+                  letterSpacing="-0.8"
+                >
+                  CBRE
+                </text>
+              </svg>
+            </div>
+
+            {/* Amazon */}
+            <div className="flex items-center justify-center h-9 opacity-95 hover:opacity-100 transition-opacity" title="Amazon">
+              <svg viewBox="0 0 132 42" className="h-8 w-auto" role="img" aria-label="Amazon">
+                <text
+                  x="6"
+                  y="24"
+                  className="fill-slate-950 dark:fill-white"
+                  fontFamily="'Plus Jakarta Sans', 'Arial', sans-serif"
+                  fontWeight="800"
+                  fontSize="25"
+                  letterSpacing="-0.7"
+                >
+                  amazon
+                </text>
+                <path
+                  d="M22 28 C46 37 78 37 101 26"
+                  fill="none"
+                  stroke="#FF9900"
+                  strokeWidth="2.8"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M93 24 L103 25 L99 34"
+                  fill="none"
+                  stroke="#FF9900"
+                  strokeWidth="2.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
             </div>
           </div>
         </div>
@@ -1736,6 +2153,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
                       templateStyle={tmpl.id}
                       accentColor={tmpl.accentColor}
                       hasPhoto={tmpl.hasPhoto}
+                      cvData={tmpl.id === 'editorial_gold' ? heroMarketingPreviewCV : undefined}
                       size="sm"
                     />
                   </div>
@@ -1919,20 +2337,38 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
                       <span key="pro-usd">
                         <span translate="no">${proCycleUsd} USD</span> · {l.cardAndPix}
                       </span>
-                    ) : (
-                      <span key="pro-conv">
+                    ) : currency === 'BRL' ? (
+                      <span key="pro-brl">
                         {l.equivalentPrefix}{' '}
                         <span translate="no">
                           ${proCycleUsd} USD · R$ {convertFromUSD(proCycleUsd, 'BRL').toFixed(2).replace('.', ',')} BRL
                         </span>
                       </span>
+                    ) : (
+                      <span key="pro-local">
+                        {l.equivalentPrefix}{' '}
+                        <span translate="no">${proCycleUsd} USD</span> · {l.cardAndPix}
+                      </span>
                     )}
+                  </p>
+                  <p className="text-xs font-semibold text-blue-700 dark:text-blue-400 tabular-nums">
+                    {convCopy.perDayPrefix}
+                    <span translate="no">{formatPrice(proPerDayUsd)}</span>
+                    {convCopy.perDaySuffix}
                   </p>
                   {proMonthlyEq && (
                     <p key="pro-eq" className="text-xs text-emerald-600 dark:text-emerald-400 tabular-nums">
                       <span>{l.equivalentMonthlyPrefix} </span>
                       <span translate="no">{formatPrice(proMonthlyEq)}</span>
-                      <span>{`${l.perMonth} (${cycleMeta.badgeText})`}</span>
+                      <span>{`${l.perMonth}`}</span>
+                      {proSavingsUsd > 0 && (
+                        <span className="font-semibold">
+                          {' · '}
+                          {convCopy.savePrefix}
+                          <span translate="no">{formatPrice(proSavingsUsd)}</span>
+                          {convCopy.saveVsMonthly}
+                        </span>
+                      )}
                     </p>
                   )}
                 </div>
@@ -1981,20 +2417,38 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
                       <span key="exec-usd">
                         <span translate="no">${execCycleUsd} USD</span> · {l.cardAndPix}
                       </span>
-                    ) : (
-                      <span key="exec-conv">
+                    ) : currency === 'BRL' ? (
+                      <span key="exec-brl">
                         {l.equivalentPrefix}{' '}
                         <span translate="no">
                           ${execCycleUsd} USD · R$ {convertFromUSD(execCycleUsd, 'BRL').toFixed(2).replace('.', ',')} BRL
                         </span>
                       </span>
+                    ) : (
+                      <span key="exec-local">
+                        {l.equivalentPrefix}{' '}
+                        <span translate="no">${execCycleUsd} USD</span> · {l.cardAndPix}
+                      </span>
                     )}
                   </p>
+                  <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 tabular-nums">
+                    {convCopy.perDayPrefix}
+                    <span translate="no">{formatPrice(execPerDayUsd)}</span>
+                    {convCopy.perDaySuffix}
+                  </p>
                   {execMonthlyEq && (
-                    <p key="exec-eq" className="text-xs text-slate-600 dark:text-slate-300 tabular-nums">
+                    <p key="exec-eq" className="text-xs text-emerald-600 dark:text-emerald-400 tabular-nums">
                       <span>{l.equivalentMonthlyPrefix} </span>
                       <span translate="no">{formatPrice(execMonthlyEq)}</span>
-                      <span>{`${l.perMonth} (${cycleMeta.badgeText})`}</span>
+                      <span>{`${l.perMonth}`}</span>
+                      {execSavingsUsd > 0 && (
+                        <span className="font-semibold">
+                          {' · '}
+                          {convCopy.savePrefix}
+                          <span translate="no">{formatPrice(execSavingsUsd)}</span>
+                          {convCopy.saveVsMonthly}
+                        </span>
+                      )}
                     </p>
                   )}
                 </div>
@@ -2020,6 +2474,45 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
+          </div>
+
+          {/* Value Anchor & Zero-Risk Guarantee Strip */}
+          <div className="pt-6 border-t border-slate-200/80 dark:border-slate-800/80 space-y-5">
+            <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed max-w-3xl">
+              <span className="font-semibold text-slate-950 dark:text-white">
+                {convCopy.valueAnchorLabel}:{' '}
+              </span>
+              {convCopy.valueAnchorText}
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 text-xs">
+              <div className="space-y-1">
+                <h4 className="font-semibold text-slate-900 dark:text-white">
+                  {convCopy.cancelAnytimeTitle}
+                </h4>
+                <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
+                  {convCopy.cancelAnytimeDesc}
+                </p>
+              </div>
+              <div className="space-y-1">
+                <h4 className="font-semibold text-slate-900 dark:text-white">
+                  {convCopy.instantAccessTitle}
+                </h4>
+                <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
+                  {convCopy.instantAccessDesc}
+                </p>
+              </div>
+              <div className="space-y-1">
+                <h4 className="font-semibold text-slate-900 dark:text-white">
+                  {convCopy.directSupportTitle}
+                </h4>
+                <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
+                  {convCopy.directSupportDesc}
+                </p>
+              </div>
+            </div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              {convCopy.trustFooterLine}
+            </p>
           </div>
         </div>
       </section>
@@ -2054,7 +2547,14 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
             </button>
             <button
               type="button"
-              onClick={onOpenPricing}
+              onClick={() => {
+                const plansEl = document.getElementById('planos');
+                if (plansEl) {
+                  plansEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                } else {
+                  onOpenPricing();
+                }
+              }}
               className="hover:text-slate-900 dark:hover:text-white transition-colors"
             >
               {siteText.header.navPricing}

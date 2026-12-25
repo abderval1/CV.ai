@@ -1,0 +1,154 @@
+import { SiteLanguageCode } from './siteTranslations';
+
+export interface ConversionCopy {
+  perDayPrefix: string;
+  perDaySuffix: string;
+  savePrefix: string;
+  saveVsMonthly: string;
+  valueAnchorLabel: string;
+  valueAnchorText: string;
+  cancelAnytimeTitle: string;
+  cancelAnytimeDesc: string;
+  instantAccessTitle: string;
+  instantAccessDesc: string;
+  directSupportTitle: string;
+  directSupportDesc: string;
+  checkoutCurrencyNote: (checkoutCurr: 'USD' | 'BRL', amountText: string) => string;
+  recommendedProTag: string;
+  trustFooterLine: string;
+}
+
+export const CONVERSION_COPY: Record<SiteLanguageCode, ConversionCopy> = {
+  pt: {
+    perDayPrefix: 'Cerca de ',
+    perDaySuffix: ' / dia',
+    savePrefix: 'Economize ',
+    saveVsMonthly: ' vs. mensal',
+    valueAnchorLabel: 'Comparação real',
+    valueAnchorText:
+      'Uma única revisão manual com consultor custa entre R$ 300 e R$ 600. Aqui você adapta seu currículo para todas as vagas que quiser em segundos.',
+    cancelAnytimeTitle: 'Sem contrato nem surpresas',
+    cancelAnytimeDesc: 'Cancele ou troque de plano quando quiser, sem multa.',
+    instantAccessTitle: 'Liberação imediata',
+    instantAccessDesc: 'Downloads sem marca e links oficiais de vagas desbloqueados na hora.',
+    directSupportTitle: 'Suporte humano direto',
+    directSupportDesc: 'Fale com nossa equipe pelo chat interno sempre que precisar.',
+    checkoutCurrencyNote: (curr, amt) =>
+      `Valor estimado na sua moeda local. No cartão/checkout, cobrança processada em ${curr} (${amt}).`,
+    recommendedProTag: 'Melhor custo-benefício',
+    trustFooterLine: 'Pagamento criptografado · Ativação imediata · Cancele quando quiser'
+  },
+  en: {
+    perDayPrefix: 'About ',
+    perDaySuffix: ' / day',
+    savePrefix: 'Save ',
+    saveVsMonthly: ' vs. monthly',
+    valueAnchorLabel: 'Real value benchmark',
+    valueAnchorText:
+      'A single manual review with a career coach typically costs $150–$300. Here you tailor your resume for every job posting in seconds.',
+    cancelAnytimeTitle: 'No lock-in contract',
+    cancelAnytimeDesc: 'Cancel or switch plans anytime in one click, with zero hidden fees.',
+    instantAccessTitle: 'Instant unlock',
+    instantAccessDesc: 'Watermark-free downloads and direct job links open right after payment.',
+    directSupportTitle: 'Direct human support',
+    directSupportDesc: 'Message our team straight from in-app chat whenever you need help.',
+    checkoutCurrencyNote: (curr, amt) =>
+      `Shown in your local currency for reference. Checkout settles in ${curr} (${amt}).`,
+    recommendedProTag: 'Best value',
+    trustFooterLine: 'Encrypted checkout · Instant activation · Cancel anytime'
+  },
+  es: {
+    perDayPrefix: 'Aprox. ',
+    perDaySuffix: ' / día',
+    savePrefix: 'Ahorra ',
+    saveVsMonthly: ' frente al mensual',
+    valueAnchorLabel: 'Referencia real de valor',
+    valueAnchorText:
+      'Una sola revisión manual con un consultor cuesta entre $100 y $250. Aquí adaptas tu currículum a cada oferta en segundos.',
+    cancelAnytimeTitle: 'Sin permanencia',
+    cancelAnytimeDesc: 'Cancela o cambia de plan cuando quieras, sin costes ocultos.',
+    instantAccessTitle: 'Acceso inmediato',
+    instantAccessDesc: 'Descargas sin marca y enlaces oficiales desbloqueados al instante.',
+    directSupportTitle: 'Soporte humano directo',
+    directSupportDesc: 'Habla con nuestro equipo en el chat interno cuando lo necesites.',
+    checkoutCurrencyNote: (curr, amt) =>
+      `Importe orientativo en tu moneda local. El cobro se procesa en ${curr} (${amt}).`,
+    recommendedProTag: 'Mejor relación calidad-precio',
+    trustFooterLine: 'Pago cifrado · Activación inmediata · Cancela cuando quieras'
+  },
+  fr: {
+    perDayPrefix: 'Environ ',
+    perDaySuffix: ' / jour',
+    savePrefix: 'Économisez ',
+    saveVsMonthly: ' vs mensuel',
+    valueAnchorLabel: 'Repère de valeur réel',
+    valueAnchorText:
+      'Une seule relecture de CV par un coach coûte entre 120 € et 250 €. Ici, vous adaptez votre CV à chaque offre en quelques secondes.',
+    cancelAnytimeTitle: 'Sans engagement',
+    cancelAnytimeDesc: 'Annulez ou changez de formule à tout moment, sans frais cachés.',
+    instantAccessTitle: 'Déblocage immédiat',
+    instantAccessDesc: 'Téléchargements sans filigrane et liens officiels accessibles dès le paiement.',
+    directSupportTitle: 'Support humain direct',
+    directSupportDesc: 'Écrivez à notre équipe dans le chat intégré à tout moment.',
+    checkoutCurrencyNote: (curr, amt) =>
+      `Affiché dans votre devise locale à titre indicatif. Paiement traité en ${curr} (${amt}).`,
+    recommendedProTag: 'Meilleur rapport valeur/prix',
+    trustFooterLine: 'Paiement sécurisé · Activation immédiate · Résiliation libre'
+  },
+  de: {
+    perDayPrefix: 'Etwa ',
+    perDaySuffix: ' / Tag',
+    savePrefix: 'Sparen Sie ',
+    saveVsMonthly: ' ggü. monatlich',
+    valueAnchorLabel: 'Realer Wertvergleich',
+    valueAnchorText:
+      'Eine einzelne manuelle Lebenslauf-Prüfung durch einen Coach kostet 120 €–250 €. Hier passen Sie Ihren Lebenslauf in Sekunden an jede Stelle an.',
+    cancelAnytimeTitle: 'Ohne Bindung',
+    cancelAnytimeDesc: 'Jederzeit kündigen oder wechseln, ohne versteckte Gebühren.',
+    instantAccessTitle: 'Sofortige Freischaltung',
+    instantAccessDesc: 'Exporte ohne Wasserzeichen und direkte Stellenlinks sofort verfügbar.',
+    directSupportTitle: 'Direkter Support',
+    directSupportDesc: 'Erreichen Sie unser Team jederzeit über den integrierten Chat.',
+    checkoutCurrencyNote: (curr, amt) =>
+      `Anzeige in Ihrer Landeswährung zur Orientierung. Abrechnung erfolgt in ${curr} (${amt}).`,
+    recommendedProTag: 'Bestes Preis-Leistungs-Verhältnis',
+    trustFooterLine: 'Verschlüsselte Zahlung · Sofort aktiv · Jederzeit kündbar'
+  },
+  it: {
+    perDayPrefix: 'Circa ',
+    perDaySuffix: ' / giorno',
+    savePrefix: 'Risparmia ',
+    saveVsMonthly: ' rispetto al mensile',
+    valueAnchorLabel: 'Confronto reale di valore',
+    valueAnchorText:
+      'Una sola revisione manuale con un coach costa tra 120 € e 250 €. Qui adatti il tuo curriculum a ogni annuncio in pochi secondi.',
+    cancelAnytimeTitle: 'Nessun vincolo',
+    cancelAnytimeDesc: 'Disdici o cambia piano quando vuoi, senza costi nascosti.',
+    instantAccessTitle: 'Sblocco immediato',
+    instantAccessDesc: 'Download senza filigrana e link ufficiali disponibili subito.',
+    directSupportTitle: 'Supporto umano diretto',
+    directSupportDesc: 'Scrivi al nostro team nella chat interna quando ne hai bisogno.',
+    checkoutCurrencyNote: (curr, amt) =>
+      `Importo stimato nella tua valuta locale. L’addebito avviene in ${curr} (${amt}).`,
+    recommendedProTag: 'Miglior valore',
+    trustFooterLine: 'Pagamento sicuro · Attivazione immediata · Disdici quando vuoi'
+  }
+};
+
+export function getPerDayPriceUSD(cyclePriceUSD: number, durationDays: number): number {
+  const safePrice = Number.isFinite(cyclePriceUSD) ? Math.max(0, cyclePriceUSD) : 0;
+  const safeDays = Math.max(1, Number(durationDays) || 30);
+  return safePrice / safeDays;
+}
+
+export function getCycleSavingsUSD(
+  monthlyPriceUSD: number,
+  cyclePriceUSD: number,
+  months: number
+): number {
+  if (!Number.isFinite(monthlyPriceUSD) || !Number.isFinite(cyclePriceUSD) || months <= 1) {
+    return 0;
+  }
+  const full = monthlyPriceUSD * months;
+  return Math.max(0, Math.round((full - cyclePriceUSD) * 100) / 100);
+}

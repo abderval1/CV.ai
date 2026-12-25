@@ -58,6 +58,14 @@ async function apiRequest<T = any>(url: string, options: RequestInit = {}): Prom
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
   }
+  if (auth.currentUser && !headers['x-firebase-id-token']) {
+    try {
+      const fbIdToken = await auth.currentUser.getIdToken();
+      if (fbIdToken) headers['x-firebase-id-token'] = fbIdToken;
+    } catch {
+      // ignore token fetch failure
+    }
+  }
   const res = await fetch(url, {
     cache: 'no-store',
     ...options,
@@ -105,6 +113,15 @@ function normalizeUserRecord(id: string, data: any): User {
     stripeCustomerId: data.stripeCustomerId,
     stripeSubscriptionId: data.stripeSubscriptionId,
     stripeStatus: data.stripeStatus || undefined,
+    cancelAtPeriodEnd: typeof data.cancelAtPeriodEnd === 'boolean' ? data.cancelAtPeriodEnd : undefined,
+    canceledAt: data.canceledAt || undefined,
+    cardBrand: data.cardBrand || undefined,
+    cardLast4: data.cardLast4 || undefined,
+    cardExpMonth: typeof data.cardExpMonth === 'number' ? data.cardExpMonth : undefined,
+    cardExpYear: typeof data.cardExpYear === 'number' ? data.cardExpYear : undefined,
+    syncStatus: data.syncStatus || undefined,
+    syncError: data.syncError || undefined,
+    lastSyncAt: data.lastSyncAt || undefined,
     createdAt: data.createdAt || new Date().toISOString(),
     updatedAt: data.updatedAt || undefined,
     planUpdatedAt: typeof data.planUpdatedAt === 'number' ? data.planUpdatedAt : undefined,
@@ -201,6 +218,18 @@ export async function fetchAllUsers(): Promise<User[]> {
           }
         : {}),
       totalCvGenerated: Math.max(existing.totalCvGenerated || 0, incoming.totalCvGenerated || 0),
+      cancelAtPeriodEnd:
+        typeof primary.cancelAtPeriodEnd === 'boolean'
+          ? primary.cancelAtPeriodEnd
+          : secondary.cancelAtPeriodEnd,
+      canceledAt: primary.canceledAt || secondary.canceledAt,
+      cardBrand: primary.cardBrand || secondary.cardBrand,
+      cardLast4: primary.cardLast4 || secondary.cardLast4,
+      cardExpMonth: primary.cardExpMonth || secondary.cardExpMonth,
+      cardExpYear: primary.cardExpYear || secondary.cardExpYear,
+      syncStatus: primary.syncStatus || secondary.syncStatus,
+      syncError: primary.syncError || secondary.syncError,
+      lastSyncAt: primary.lastSyncAt || secondary.lastSyncAt,
       notes: primary.notes || secondary.notes
     };
 
@@ -504,6 +533,11 @@ export async function fetchAllOrders(): Promise<SaaSOrder[]> {
           stripeSubscriptionId: data.stripeSubscriptionId || existing?.stripeSubscriptionId,
           stripePaymentIntentId: data.stripePaymentIntentId || existing?.stripePaymentIntentId,
           receiptUrl: existing?.receiptUrl || data.receiptUrl,
+          invoicePdfUrl: existing?.invoicePdfUrl,
+          cardBrand: existing?.cardBrand,
+          cardLast4: existing?.cardLast4,
+          syncStatus: existing?.syncStatus,
+          syncError: existing?.syncError,
           createdAt: data.createdAt || existing?.createdAt || new Date().toISOString(),
           activatedAt: existing?.activatedAt,
           subscriptionExpiresAt: existing?.subscriptionExpiresAt,
@@ -520,7 +554,20 @@ export async function fetchAllOrders(): Promise<SaaSOrder[]> {
     }
   }
 
-  return Array.from(ordersMap.values()).sort(
+  const dedupedByPaymentRef = new Map<string, SaaSOrder>();
+  Array.from(ordersMap.values())
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .forEach((o) => {
+      const refKey = o.stripePaymentIntentId ? `pi:${o.stripePaymentIntentId}` : `id:${o.id}`;
+      const existing = dedupedByPaymentRef.get(refKey);
+      if (!existing) {
+        dedupedByPaymentRef.set(refKey, o);
+      } else if (existing.status !== 'paid' && o.status === 'paid') {
+        dedupedByPaymentRef.set(refKey, { ...existing, ...o });
+      }
+    });
+
+  return Array.from(dedupedByPaymentRef.values()).sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
   );
 }
@@ -545,20 +592,276 @@ const ALLOWED_FIRESTORE_ORDER_KEYS = [
   'notes'
 ] as const;
 
+const VALID_FIRESTORE_PAYMENT_METHODS = new Set([
+  'multicaixa', 'card', 'transfer', 'pix', 'stripe', 'manual'
+]);
+
 function sanitizeOrderForFirestore(order: Partial<SaaSOrder> & Record<string, any>): Record<string, any> {
   const clean: Record<string, any> = {};
   for (const key of ALLOWED_FIRESTORE_ORDER_KEYS) {
     const val = order[key];
-    if (val === undefined) continue;
+    if (val === undefined || val === null) continue;
     if (key === 'notes' && typeof val === 'string') {
       clean[key] = val.slice(0, 500);
     } else if (key === 'receiptUrl' && typeof val === 'string') {
       clean[key] = val.slice(0, 500);
+    } else if (key === 'userName' && typeof val === 'string') {
+      clean[key] = val.slice(0, 120);
+    } else if (key === 'userEmail' && typeof val === 'string') {
+      clean[key] = val.slice(0, 180);
+    } else if (key === 'orderNumber' && typeof val === 'string') {
+      clean[key] = val.slice(0, 60);
+    } else if (key === 'paymentMethod') {
+      const pm = String(val).toLowerCase();
+      clean[key] = VALID_FIRESTORE_PAYMENT_METHODS.has(pm) ? pm : 'card';
+    } else if (key === 'billingCycle') {
+      clean[key] = normalizeBillingCycle(String(val));
+    } else if (key === 'plan') {
+      clean[key] = val === 'executive' ? 'executive' : val === 'pro' ? 'pro' : 'free';
+    } else if (key === 'amount') {
+      clean[key] = Math.max(0, Number(val) || 0);
+    } else if (key === 'stripeSubscriptionId' && typeof val === 'string') {
+      clean[key] = val.slice(0, 128);
+    } else if (key === 'stripePaymentIntentId' && typeof val === 'string') {
+      clean[key] = val.slice(0, 128);
     } else {
       clean[key] = val;
     }
   }
   return clean;
+}
+
+export interface StripeReconciliationReport {
+  stripeConfigured: boolean;
+  reconciledAt: string;
+  summary: {
+    stripeSubscriptionsFound: number;
+    stripeSessionsFound: number;
+    stripeInvoicesFound: number;
+    paidUsersCount: number;
+    ordersCount: number;
+    upgradedUsersCount: number;
+  };
+  usersUpdatedInFirestore: number;
+  ordersSavedInFirestore: number;
+  users: User[];
+  orders: SaaSOrder[];
+}
+
+export async function reconcileAllStripePaymentsAndSyncFirestore(): Promise<StripeReconciliationReport> {
+  const { ok, status, data } = await apiRequest<{
+    success?: boolean;
+    error?: string;
+    stripeConfigured?: boolean;
+    reconciledAt?: string;
+    summary?: StripeReconciliationReport['summary'];
+    users?: any[];
+    orders?: SaaSOrder[];
+  }>('/api/admin/stripe/reconcile-all', {
+    method: 'POST',
+    body: JSON.stringify({})
+  });
+
+  if (!ok) {
+    throw new Error(data?.error || `Falha ao reconciliar pagamentos (HTTP ${status}).`);
+  }
+
+  const serverUsers = Array.isArray(data?.users)
+    ? data.users.map((u) => normalizeUserRecord(String(u.id), u))
+    : [];
+  const serverOrders = Array.isArray(data?.orders) ? data.orders : [];
+  let usersUpdatedInFirestore = 0;
+  let ordersSavedInFirestore = 0;
+
+  if (auth.currentUser) {
+    const nowIso = new Date().toISOString();
+    // 1. Load existing Firestore users & orders to match by email/paymentIntentId without duplicates
+    const fsUsersByEmail = new Map<string, Array<{ id: string; data: Record<string, any> }>>();
+    const fsUsersById = new Map<string, Record<string, any>>();
+    try {
+      const usersSnap = await getDocs(collection(db, 'users'));
+      usersSnap.docs.forEach((d) => {
+        const raw = d.data() || {};
+        fsUsersById.set(d.id, raw);
+        const em = String(raw.email || '').trim().toLowerCase();
+        if (em) {
+          const arr = fsUsersByEmail.get(em) || [];
+          arr.push({ id: d.id, data: raw });
+          fsUsersByEmail.set(em, arr);
+        }
+      });
+    } catch (err) {
+      console.warn('Aviso ao ler utilizadores do Firestore na reconciliação:', err);
+    }
+
+    const fsOrdersById = new Map<string, Record<string, any>>();
+    const fsOrderIdByRef = new Map<string, string>();
+    try {
+      const ordersSnap = await getDocs(query(collection(db, 'orders'), limit(250)));
+      ordersSnap.docs.forEach((d) => {
+        const raw = d.data() || {};
+        fsOrdersById.set(d.id, raw);
+        if (raw.stripePaymentIntentId) {
+          fsOrderIdByRef.set(`pi:${raw.stripePaymentIntentId}`, d.id);
+        }
+      });
+    } catch (err) {
+      console.warn('Aviso ao ler faturas do Firestore na reconciliação:', err);
+    }
+
+    // 2. Sync paid users to Firestore (only upgrading free/older/incomplete records; preserving admin role)
+    for (const srvUser of serverUsers) {
+      if (srvUser.plan === 'free') continue;
+      const expMs = srvUser.subscriptionExpiresAt ? Date.parse(srvUser.subscriptionExpiresAt) : 0;
+      if (Number.isFinite(expMs) && expMs > 0 && expMs <= Date.now()) continue;
+
+      const emailKey = srvUser.email.trim().toLowerCase();
+      const targetDocs: Array<{ id: string; data: Record<string, any> }> = [];
+      const exactDoc = fsUsersById.get(srvUser.id);
+      if (exactDoc) {
+        targetDocs.push({ id: srvUser.id, data: exactDoc });
+      }
+      const emailDocs = fsUsersByEmail.get(emailKey) || [];
+      for (const ed of emailDocs) {
+        if (!targetDocs.some((t) => t.id === ed.id)) {
+          targetDocs.push(ed);
+        }
+      }
+
+      if (targetDocs.length === 0) {
+        // Create Firestore user doc so CRM displays them immediately
+        try {
+          await setDoc(doc(db, 'users', srvUser.id), {
+            id: srvUser.id,
+            name: (srvUser.name || emailKey.split('@')[0] || 'Assinante').slice(0, 120),
+            email: emailKey.slice(0, 180),
+            role: srvUser.role === 'admin' ? 'admin' : 'user',
+            status: 'active',
+            plan: srvUser.plan,
+            billingCycle: normalizeBillingCycle(srvUser.billingCycle),
+            creditsRemaining: 9999,
+            creditsUsed: Number(srvUser.creditsUsed) || 0,
+            totalCvGenerated: Number(srvUser.totalCvGenerated) || 0,
+            ...(srvUser.subscriptionExpiresAt ? { subscriptionExpiresAt: srvUser.subscriptionExpiresAt.slice(0, 50) } : {}),
+            ...(srvUser.stripeCustomerId ? { stripeCustomerId: srvUser.stripeCustomerId.slice(0, 128) } : {}),
+            ...(srvUser.stripeSubscriptionId ? { stripeSubscriptionId: srvUser.stripeSubscriptionId.slice(0, 128) } : {}),
+            stripeStatus: srvUser.stripeStatus || 'active',
+            createdAt: (srvUser.createdAt || nowIso).slice(0, 50),
+            updatedAt: nowIso
+          });
+          usersUpdatedInFirestore += 1;
+        } catch (err) {
+          console.warn(`Aviso ao criar utilizador ${emailKey} no Firestore:`, err);
+        }
+        continue;
+      }
+
+      for (const target of targetDocs) {
+        const fsPlan = String(target.data.plan || 'free');
+        const fsExpMs = target.data.subscriptionExpiresAt ? Date.parse(String(target.data.subscriptionExpiresAt)) : 0;
+        const planRank = (p: string) => (p === 'executive' ? 2 : p === 'pro' ? 1 : 0);
+        const needsUpgrade =
+          planRank(srvUser.plan) > planRank(fsPlan) ||
+          (planRank(srvUser.plan) === planRank(fsPlan) && expMs > fsExpMs) ||
+          (srvUser.stripeSubscriptionId && !target.data.stripeSubscriptionId) ||
+          (srvUser.stripeCustomerId && !target.data.stripeCustomerId) ||
+          (target.data.stripeStatus !== 'active' && target.data.stripeStatus !== 'trialing');
+
+        if (!needsUpgrade) continue;
+
+        const patch: Record<string, any> = {
+          plan: srvUser.plan,
+          billingCycle: normalizeBillingCycle(srvUser.billingCycle),
+          creditsRemaining: Math.max(Number(target.data.creditsRemaining) || 0, 9999),
+          stripeStatus: srvUser.stripeStatus || 'active',
+          status: target.data.status === 'suspended' ? 'suspended' : 'active',
+          updatedAt: nowIso
+        };
+        if (srvUser.subscriptionExpiresAt) {
+          patch.subscriptionExpiresAt = srvUser.subscriptionExpiresAt.slice(0, 50);
+        }
+        if (srvUser.stripeCustomerId) {
+          patch.stripeCustomerId = srvUser.stripeCustomerId.slice(0, 128);
+        }
+        if (srvUser.stripeSubscriptionId) {
+          patch.stripeSubscriptionId = srvUser.stripeSubscriptionId.slice(0, 128);
+        }
+        // Repair legacy invalid fields that could violate firestore.rules isValidUser()
+        if (target.data.billingCycle === null || (target.data.billingCycle !== undefined && !['monthly', 'quarterly', 'semiannual', 'yearly'].includes(target.data.billingCycle))) {
+          patch.billingCycle = normalizeBillingCycle(srvUser.billingCycle);
+        }
+        if (typeof target.data.notes === 'string' && target.data.notes.length > 1000) {
+          patch.notes = target.data.notes.slice(0, 1000);
+        }
+
+        try {
+          await updateDoc(doc(db, 'users', target.id), patch);
+          usersUpdatedInFirestore += 1;
+        } catch (err) {
+          console.warn(`Aviso ao atualizar plano de ${target.id} no Firestore:`, err);
+        }
+      }
+    }
+
+    // 3. Sync reconciled orders to Firestore (avoiding duplicates by paymentIntentId)
+    for (const order of serverOrders) {
+      if (!order?.id || !order?.orderNumber) continue;
+      const matchedFsId =
+        (fsOrdersById.has(order.id) ? order.id : undefined) ||
+        (order.stripePaymentIntentId ? fsOrderIdByRef.get(`pi:${order.stripePaymentIntentId}`) : undefined);
+      const emailKey = String(order.userEmail || '').trim().toLowerCase();
+      const canonicalUserId =
+        (emailKey && fsUsersByEmail.get(emailKey)?.[0]?.id) ||
+        order.userId ||
+        'manual';
+      const payload = sanitizeOrderForFirestore({
+        ...order,
+        userId: String(canonicalUserId).slice(0, 128),
+        updatedAt: nowIso
+      });
+      if (!payload.id || !payload.orderNumber || !payload.userId || !payload.plan || !payload.status) continue;
+      try {
+        if (matchedFsId) {
+          const existingDoc = fsOrdersById.get(matchedFsId);
+          if (existingDoc?.status !== 'paid' && order.status === 'paid') {
+            await updateDoc(doc(db, 'orders', matchedFsId), {
+              status: 'paid',
+              ...(payload.receiptUrl ? { receiptUrl: payload.receiptUrl } : {}),
+              ...(payload.stripeSubscriptionId ? { stripeSubscriptionId: payload.stripeSubscriptionId } : {}),
+              updatedAt: nowIso
+            });
+            ordersSavedInFirestore += 1;
+          }
+        } else {
+          await setDoc(doc(db, 'orders', order.id), payload);
+          fsOrdersById.set(order.id, payload);
+          if (payload.stripePaymentIntentId) {
+            fsOrderIdByRef.set(`pi:${payload.stripePaymentIntentId}`, order.id);
+          }
+          ordersSavedInFirestore += 1;
+        }
+      } catch (err) {
+        console.warn(`Aviso ao gravar fatura ${order.orderNumber} no Firestore:`, err);
+      }
+    }
+  }
+
+  return {
+    stripeConfigured: Boolean(data?.stripeConfigured),
+    reconciledAt: data?.reconciledAt || new Date().toISOString(),
+    summary: data?.summary || {
+      stripeSubscriptionsFound: 0,
+      stripeSessionsFound: 0,
+      stripeInvoicesFound: 0,
+      paidUsersCount: serverUsers.length,
+      ordersCount: serverOrders.length,
+      upgradedUsersCount: 0
+    },
+    usersUpdatedInFirestore,
+    ordersSavedInFirestore,
+    users: serverUsers,
+    orders: serverOrders
+  };
 }
 
 export async function createSaaSOrder(
@@ -746,10 +1049,20 @@ export async function fetchUserOrders(userId: string, userEmail?: string): Promi
 
   try {
     const authToken = getAuthToken();
-    if (authToken) {
-      const res = await fetch('/api/orders', {
+    const headers: Record<string, string> = {};
+    if (authToken) headers.Authorization = `Bearer ${authToken}`;
+    if (auth.currentUser) {
+      try {
+        const fbIdToken = await auth.currentUser.getIdToken();
+        if (fbIdToken) headers['x-firebase-id-token'] = fbIdToken;
+      } catch {
+        // ignore
+      }
+    }
+    if (headers.Authorization || headers['x-firebase-id-token']) {
+      const res = await fetch('/api/orders?sync=1', {
         credentials: 'include',
-        headers: { Authorization: `Bearer ${authToken}` }
+        headers
       });
       if (res.ok) {
         const json = await res.json();
@@ -841,40 +1154,167 @@ export async function fetchUserOrders(userId: string, userEmail?: string): Promi
   return allOrders.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 }
 
+export interface StripeCardSummary {
+  id: string;
+  brand: string;
+  last4: string;
+  expMonth: number;
+  expYear: number;
+  isDefault: boolean;
+}
+
+export interface StripeInvoiceSummary {
+  id: string;
+  number: string;
+  amount: number;
+  currency: string;
+  status: string;
+  createdAt: string;
+  hostedInvoiceUrl: string | null;
+  invoicePdfUrl: string | null;
+  plan: string;
+  billingCycle: string;
+}
+
+export interface StripeSubscriptionDetails {
+  plan: string;
+  billingCycle: string;
+  priceAmount: number;
+  currency: string;
+  status: string;
+  stripeStatus: string | null;
+  cancelAtPeriodEnd: boolean;
+  canceledAt: string | null;
+  currentPeriodEnd: string | null;
+  nextBillingDate: string | null;
+  hasActiveSubscription: boolean;
+  stripeCustomerId: string | null;
+  stripeSubscriptionId: string | null;
+  paymentMethods: StripeCardSummary[];
+  invoices: StripeInvoiceSummary[];
+  portalAvailable: boolean;
+}
+
+export async function fetchSubscriptionDetails(): Promise<StripeSubscriptionDetails | null> {
+  const { ok, data } = await apiRequest<StripeSubscriptionDetails>('/api/stripe/subscription-details', {
+    method: 'GET'
+  });
+  return ok && data ? data : null;
+}
+
+export async function setDefaultCard(
+  paymentMethodId: string
+): Promise<{ success: boolean; message: string }> {
+  const { ok, data } = await apiRequest<{ success?: boolean; message?: string; error?: string }>(
+    '/api/stripe/set-default-payment-method',
+    {
+      method: 'POST',
+      body: JSON.stringify({ paymentMethodId })
+    }
+  );
+  return {
+    success: Boolean(ok && data?.success),
+    message: data?.message || data?.error || (ok ? 'Cartão principal atualizado.' : 'Falha ao atualizar cartão.')
+  };
+}
+
+export async function detachCard(
+  paymentMethodId: string,
+  forceRemove = false
+): Promise<{ success: boolean; requiresConfirmation?: boolean; warning?: string; message: string }> {
+  const { ok, status, data } = await apiRequest<{
+    success?: boolean;
+    requiresConfirmation?: boolean;
+    warning?: string;
+    message?: string;
+    error?: string;
+  }>('/api/stripe/detach-payment-method', {
+    method: 'POST',
+    body: JSON.stringify({ paymentMethodId, forceRemove })
+  });
+  if (status === 409 && data?.requiresConfirmation) {
+    return {
+      success: false,
+      requiresConfirmation: true,
+      warning: data.warning || 'Este cartão está associado a uma subscrição ativa.',
+      message: data.warning || 'Confirmação necessária.'
+    };
+  }
+  return {
+    success: Boolean(ok && data?.success),
+    message: data?.message || data?.error || (ok ? 'Cartão removido.' : 'Não foi possível remover o cartão.')
+  };
+}
+
 export async function cancelUserSubscription(
   userId: string,
   subscriptionId?: string
-): Promise<{ success: boolean; message: string }> {
+): Promise<{ success: boolean; message: string; subscriptionExpiresAt?: string }> {
   try {
+    let backendRes: {
+      success?: boolean;
+      message?: string;
+      error?: string;
+      token?: string;
+      subscriptionExpiresAt?: string;
+    } | null = null;
+    let backendOk = false;
+
     if (subscriptionId) {
-      try {
-        await apiRequest('/api/stripe/cancel-subscription', {
-          method: 'POST',
-          body: JSON.stringify({ subscriptionId })
-        });
-      } catch (e) {
-        console.warn('Falha na chamada da API de cancelamento:', e);
+      const res = await apiRequest<{
+        success?: boolean;
+        message?: string;
+        error?: string;
+        token?: string;
+        subscriptionExpiresAt?: string;
+      }>('/api/stripe/cancel-subscription', {
+        method: 'POST',
+        body: JSON.stringify({ subscriptionId })
+      });
+      backendOk = res.ok;
+      backendRes = res.data;
+      if (res.ok && res.data?.token) {
+        try {
+          localStorage.setItem('curriculopro_auth_token', res.data.token);
+        } catch {
+          // ignore
+        }
+      }
+      if (!res.ok && res.status >= 400 && res.status < 500 && res.data?.error) {
+        return { success: false, message: res.data.error };
       }
     }
 
-    const authToken = getAuthToken();
-    if (authToken) {
-      await fetch('/api/auth/sync-plan', {
-        method: 'POST',
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${authToken}`
-        },
-        body: JSON.stringify({ stripeStatus: 'canceled' })
-      }).catch(() => {});
+    if (!backendOk) {
+      const authToken = getAuthToken();
+      if (authToken) {
+        const syncRes = await fetch('/api/auth/sync-plan', {
+          method: 'POST',
+          credentials: 'include',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authToken}`
+          },
+          body: JSON.stringify({ stripeStatus: 'canceled' })
+        }).catch(() => null);
+        if (syncRes?.ok) {
+          const syncJson = await syncRes.json().catch(() => null);
+          if (syncJson?.token) {
+            try {
+              localStorage.setItem('curriculopro_auth_token', syncJson.token);
+            } catch {
+              // ignore
+            }
+          }
+        }
+      }
     }
 
     if (auth.currentUser) {
       const userDocRef = doc(db, 'users', userId);
       await updateDoc(userDocRef, {
         stripeStatus: 'canceled',
-        notes: `Assinatura cancelada pelo cliente em ${new Date().toLocaleDateString('pt-PT')}`,
+        notes: `Renovação automática cancelada pelo cliente em ${new Date().toLocaleDateString('pt-PT')}`,
         updatedAt: new Date().toISOString()
       });
     }
@@ -889,14 +1329,17 @@ export async function cancelUserSubscription(
       status: 'success',
       targetResource: `users/${userId}`,
       details: subscriptionId
-        ? `Subscrição ${subscriptionId} cancelada pelo cliente.`
-        : 'Subscrição cancelada pelo cliente.',
+        ? `Renovação automática da subscrição ${subscriptionId} cancelada pelo cliente.`
+        : 'Renovação automática cancelada pelo cliente.',
       metadata: subscriptionId ? { subscriptionId } : undefined
     });
 
     return {
       success: true,
-      message: 'Assinatura cancelada com sucesso. O seu plano permanecerá válido até ao final do período pago.'
+      subscriptionExpiresAt: backendRes?.subscriptionExpiresAt,
+      message:
+        backendRes?.message ||
+        'Renovação automática cancelada com sucesso. O seu plano permanecerá ativo até ao final do período pago sem novas cobranças.'
     };
   } catch (err: any) {
     if (auth.currentUser && String(err?.code || '').includes('permission-denied')) {
@@ -904,7 +1347,62 @@ export async function cancelUserSubscription(
     }
     return {
       success: false,
-      message: err.message || 'Não foi possível cancelar a assinatura no momento.'
+      message: err.message || 'Não foi possível cancelar a renovação automática no momento.'
+    };
+  }
+}
+
+export async function reactivateUserSubscription(
+  userId: string,
+  subscriptionId?: string
+): Promise<{ success: boolean; message: string; subscriptionExpiresAt?: string }> {
+  try {
+    const res = await apiRequest<{
+      success?: boolean;
+      message?: string;
+      error?: string;
+      token?: string;
+      subscriptionExpiresAt?: string;
+    }>('/api/stripe/reactivate-subscription', {
+      method: 'POST',
+      body: JSON.stringify({ subscriptionId })
+    });
+
+    if (!res.ok) {
+      return {
+        success: false,
+        message: res.data?.error || 'Não foi possível reativar a renovação automática.'
+      };
+    }
+
+    if (res.data?.token) {
+      try {
+        localStorage.setItem('curriculopro_auth_token', res.data.token);
+      } catch {
+        // ignore
+      }
+    }
+
+    if (auth.currentUser) {
+      const userDocRef = doc(db, 'users', userId);
+      await updateDoc(userDocRef, {
+        stripeStatus: 'active',
+        notes: `Renovação automática reativada pelo cliente em ${new Date().toLocaleDateString('pt-PT')}`,
+        updatedAt: new Date().toISOString()
+      }).catch(() => {});
+    }
+
+    return {
+      success: true,
+      subscriptionExpiresAt: res.data?.subscriptionExpiresAt,
+      message:
+        res.data?.message ||
+        'Renovação automática reativada com sucesso. O seu plano continuará ativo sem interrupções.'
+    };
+  } catch (err: any) {
+    return {
+      success: false,
+      message: err?.message || 'Não foi possível reativar a renovação automática.'
     };
   }
 }

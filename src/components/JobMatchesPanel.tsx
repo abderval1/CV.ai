@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { CVData } from '../types/cv';
 import { useLanguage, SiteLanguageCode } from '../context/LanguageContext';
 import { useToast } from '../context/ToastContext';
@@ -67,6 +67,7 @@ export interface MatchedRadarJob {
   applyUrl: string;
   radarUrl: string;
   matchScore: number;
+  isAdaptedToProfile?: boolean;
   matchedKeywords: string[];
   fitReason: string;
 }
@@ -83,6 +84,13 @@ interface JobMatchResponse {
   totalPlatformJobs: number;
   scannedPoolCount: number;
   compatibleCount: number;
+  adaptedCount?: number;
+  viewAllJobs?: boolean;
+  page?: number;
+  pageSize?: number;
+  radarBatch?: number;
+  hasMore?: boolean;
+  needsNextRadarBatch?: boolean;
   totalCompatibleAllSources?: number;
   sourceCounts?: Record<string, number>;
   sectorCounts?: Record<string, number>;
@@ -653,6 +661,74 @@ const GLOBAL_LOC_LABELS: Record<
   }
 };
 
+const JOB_SCOPE_COPY: Record<
+  SiteLanguageCode,
+  {
+    scopeLabel: string;
+    adaptedBtn: string;
+    adaptedHint: string;
+    allJobsBtn: string;
+    allJobsHint: string;
+    badgeAdapted: string;
+    badgeOtherArea: string;
+  }
+> = {
+  pt: {
+    scopeLabel: 'Modo de visualização',
+    adaptedBtn: 'Para o meu perfil',
+    adaptedHint: 'Baseado nas suas experiências de trabalho e área de formação',
+    allJobsBtn: 'Visualizar todas as vagas',
+    allJobsHint: 'Mostra todas as vagas abertas, para além do seu perfil e experiência',
+    badgeAdapted: 'Compatível com o CV',
+    badgeOtherArea: 'Outra área'
+  },
+  en: {
+    scopeLabel: 'Display mode',
+    adaptedBtn: 'Matched to my profile',
+    adaptedHint: 'Based on your work experience and field of education',
+    allJobsBtn: 'View all jobs',
+    allJobsHint: 'Shows all open positions beyond your profile and work experience',
+    badgeAdapted: 'Fits your CV',
+    badgeOtherArea: 'Other field'
+  },
+  es: {
+    scopeLabel: 'Modo de visualización',
+    adaptedBtn: 'Adaptadas a mi perfil',
+    adaptedHint: 'Basado en tu experiencia laboral y área de formación',
+    allJobsBtn: 'Ver todas las ofertas',
+    allJobsHint: 'Muestra todas las ofertas abiertas más allá de tu perfil y experiencia',
+    badgeAdapted: 'Compatible con tu CV',
+    badgeOtherArea: 'Otra área'
+  },
+  fr: {
+    scopeLabel: 'Mode d’affichage',
+    adaptedBtn: 'Adaptées à mon profil',
+    adaptedHint: 'Basé sur vos expériences professionnelles et votre domaine de formation',
+    allJobsBtn: 'Voir toutes les offres',
+    allJobsHint: 'Affiche toutes les offres ouvertes au-delà de votre profil et expérience',
+    badgeAdapted: 'Compatible CV',
+    badgeOtherArea: 'Autre domaine'
+  },
+  de: {
+    scopeLabel: 'Anzeigemodus',
+    adaptedBtn: 'Passend zu meinem Profil',
+    adaptedHint: 'Basierend auf Ihrer Berufserfahrung und Ihrem Ausbildungsbereich',
+    allJobsBtn: 'Alle Stellen anzeigen',
+    allJobsHint: 'Zeigt alle offenen Stellen über Ihr Profil und Ihre Erfahrung hinaus',
+    badgeAdapted: 'Passend zum Lebenslauf',
+    badgeOtherArea: 'Anderer Bereich'
+  },
+  it: {
+    scopeLabel: 'Modalità di visualizzazione',
+    adaptedBtn: 'Adatte al mio profilo',
+    adaptedHint: 'Basato sulle tue esperienze lavorative e area di formazione',
+    allJobsBtn: 'Visualizza tutte le offerte',
+    allJobsHint: 'Mostra tutte le offerte aperte oltre al tuo profilo ed esperienza',
+    badgeAdapted: 'Compatibile con il CV',
+    badgeOtherArea: 'Altro settore'
+  }
+};
+
 function loadSavedPreferences(): JobPreferences {
   try {
     const raw = localStorage.getItem(PREFS_STORAGE_KEY);
@@ -776,7 +852,13 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
   const [workplaceFilter, setWorkplaceFilter] = useState<'all' | 'remote' | 'hybrid' | 'onsite'>('all');
   const [sourceFilter, setSourceFilter] = useState<string>('all');
   const [areaFilter, setAreaFilter] = useState<JobSectorFilterId>('all');
+  const [showAllJobs, setShowAllJobs] = useState<boolean>(false);
+  const [applyPrefsInAllMode, setApplyPrefsInAllMode] = useState<boolean>(false);
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [radarBatch, setRadarBatch] = useState<number>(1);
+  const [isLoadingMore, setIsLoadingMore] = useState<boolean>(false);
   const [tailoringJobId, setTailoringJobId] = useState<string | null>(null);
+  const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
 
   // Hero "Aplicar a vagas" URL/Description AI Analyzer state
   const [jobUrlInput, setJobUrlInput] = useState<string>('');
@@ -836,11 +918,14 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
     const title = cv.personalDetails?.title || '';
     const loc = cv.personalDetails?.location || '';
     const comps = (cv.competencies || []).map((c) => c.category).join('|');
-    const roles = (cv.experiences || []).slice(0, 3).map((e) => e.role).join('|');
-    return `${title}::${loc}::${comps}::${roles}`;
+    const roles = (cv.experiences || []).slice(0, 8).map((e) => e.role).join('|');
+    const edus = (cv.educations || []).slice(0, 6).map((ed) => ed.degree).join('|');
+    const trains = (cv.trainings || []).slice(0, 8).join('|');
+    return `${title}::${loc}::${comps}::${roles}::${edus}::${trains}`;
   }, [cv]);
 
   const locUi = GLOBAL_LOC_LABELS[siteLanguage] || GLOBAL_LOC_LABELS.en;
+  const scopeUi = JOB_SCOPE_COPY[siteLanguage] || JOB_SCOPE_COPY.en;
   const [customProvinceInput, setCustomProvinceInput] = useState<string>('');
 
   const sortedWorldCountries = useMemo(() => {
@@ -878,10 +963,18 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
       workplaceOverride?: 'all' | 'remote' | 'hybrid' | 'onsite',
       sourceOverride?: string,
       prefsOverride?: JobPreferences,
-      areaOverride?: JobSectorFilterId
+      areaOverride?: JobSectorFilterId,
+      viewAllOverride?: boolean,
+      applyPrefsOverride?: boolean
     ) => {
       setIsLoading(true);
       setError(null);
+      setCurrentPage(1);
+      setRadarBatch(1);
+      const effectiveViewAll = viewAllOverride !== undefined ? viewAllOverride : showAllJobs;
+      const effectiveApplyPrefs =
+        applyPrefsOverride !== undefined ? applyPrefsOverride : applyPrefsInAllMode;
+      const pageSizeToUse = effectiveViewAll ? 200 : 60;
       try {
         const res = await authorizedFetch('/api/jobs/match', {
           method: 'POST',
@@ -891,6 +984,11 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
             workplace: workplaceOverride !== undefined ? workplaceOverride : workplaceFilter,
             source: sourceOverride !== undefined ? sourceOverride : sourceFilter,
             area: areaOverride !== undefined ? areaOverride : areaFilter,
+            viewAllJobs: effectiveViewAll,
+            ignorePreferences: effectiveViewAll && !effectiveApplyPrefs,
+            page: 1,
+            pageSize: pageSizeToUse,
+            radarBatch: 1,
             preferences: prefsOverride !== undefined ? prefsOverride : preferences
           })
         });
@@ -905,8 +1003,78 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
         setIsLoading(false);
       }
     },
-    [cv, activeSearch, workplaceFilter, sourceFilter, areaFilter, preferences, ui.errFetch]
+    [
+      cv,
+      activeSearch,
+      workplaceFilter,
+      sourceFilter,
+      areaFilter,
+      showAllJobs,
+      applyPrefsInAllMode,
+      preferences,
+      ui.errFetch
+    ]
   );
+
+  const loadMoreJobs = useCallback(async () => {
+    if (isLoading || isLoadingMore || !data?.hasMore) return;
+    const nextPage = currentPage + 1;
+    const nextBatch = data.needsNextRadarBatch ? radarBatch + 1 : radarBatch;
+    const pageSizeToUse = showAllJobs ? 200 : 60;
+    setIsLoadingMore(true);
+    try {
+      const res = await authorizedFetch('/api/jobs/match', {
+        method: 'POST',
+        body: JSON.stringify({
+          cv,
+          search: activeSearch,
+          workplace: workplaceFilter,
+          source: sourceFilter,
+          area: areaFilter,
+          viewAllJobs: showAllJobs,
+          ignorePreferences: showAllJobs && !applyPrefsInAllMode,
+          page: nextPage,
+          pageSize: pageSizeToUse,
+          radarBatch: nextBatch,
+          preferences
+        })
+      });
+      const json = (await res.json()) as JobMatchResponse;
+      if (!res.ok) {
+        throw new Error((json as any)?.error || ui.errFetch);
+      }
+      setCurrentPage(nextPage);
+      setRadarBatch(nextBatch);
+      setData((prev) => {
+        if (!prev) return json;
+        const existingIds = new Set(prev.matchedJobs.map((j) => j.id));
+        const appended = (json.matchedJobs || []).filter((j) => !existingIds.has(j.id));
+        return {
+          ...json,
+          matchedJobs: [...prev.matchedJobs, ...appended]
+        };
+      });
+    } catch (err: any) {
+      setError(err?.message || ui.errFetch);
+    } finally {
+      setIsLoadingMore(false);
+    }
+  }, [
+    isLoading,
+    isLoadingMore,
+    data,
+    currentPage,
+    radarBatch,
+    cv,
+    activeSearch,
+    workplaceFilter,
+    sourceFilter,
+    areaFilter,
+    showAllJobs,
+    applyPrefsInAllMode,
+    preferences,
+    ui.errFetch
+  ]);
 
   // Automatic debounced personalization whenever CV, filters, preferences, or plan access change
   useEffect(() => {
@@ -914,10 +1082,40 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
       void fetchMatches();
     }, 300);
     return () => clearTimeout(timer);
-  }, [profileSignature, prefsSignature, workplaceFilter, activeSearch, sourceFilter, areaFilter, hasPaidPlan]);
+  }, [
+    profileSignature,
+    prefsSignature,
+    workplaceFilter,
+    activeSearch,
+    sourceFilter,
+    areaFilter,
+    showAllJobs,
+    applyPrefsInAllMode,
+    hasPaidPlan
+  ]);
+
+  // Continuous infinite scroll pagination when viewing all jobs
+  useEffect(() => {
+    if (!showAllJobs || viewTab !== 'matches' || !data?.hasMore || isLoading || isLoadingMore) {
+      return;
+    }
+    const target = loadMoreSentinelRef.current;
+    if (!target || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          void loadMoreJobs();
+        }
+      },
+      { rootMargin: '600px 0px' }
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [showAllJobs, viewTab, data?.hasMore, isLoading, isLoadingMore, loadMoreJobs]);
 
   const toggleCountry = (id: string) => {
     const resolved = resolveCountryEntry(id)?.code || id;
+    if (showAllJobs) setApplyPrefsInAllMode(true);
     setPreferences((prev) => {
       const exists = prev.countries.some((c) => (resolveCountryEntry(c)?.code || c) === resolved);
       const nextCountries = exists
@@ -936,6 +1134,7 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
       setPreferences((prev) => ({ ...prev, countries: [], provinces: [] }));
       return;
     }
+    if (showAllJobs) setApplyPrefsInAllMode(true);
     const resolved = resolveCountryEntry(code)?.code || code;
     setPreferences((prev) => {
       const keepRemote = resolved !== 'remoto_global' && prev.countries.includes('remoto_global') ? ['remoto_global'] : [];
@@ -948,6 +1147,7 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
   };
 
   const handleSelectProvince = (provinceName: string) => {
+    if (showAllJobs && provinceName) setApplyPrefsInAllMode(true);
     setPreferences((prev) => ({
       ...prev,
       provinces: provinceName ? [provinceName] : []
@@ -965,6 +1165,7 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
   };
 
   const toggleContractType = (id: string) => {
+    if (showAllJobs) setApplyPrefsInAllMode(true);
     setPreferences((prev) => {
       const exists = prev.contractTypes.includes(id);
       return {
@@ -1008,6 +1209,7 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
 
   const handleResetPreferences = () => {
     setCustomProvinceInput('');
+    setApplyPrefsInAllMode(false);
     setPreferences({ countries: [], provinces: [], targetRoles: [], contractTypes: [] });
   };
 
@@ -1524,7 +1726,12 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
               <span className="font-semibold text-slate-900">
                 {preferences.targetRoles.length > 0
                   ? preferences.targetRoles.join(', ')
-                  : cv.personalDetails?.title || ui.subtitleDefaultProfile}
+                  : [
+                      ...(cv.experiences || []).slice(0, 2).map((e) => e.role).filter(Boolean),
+                      ...(cv.educations || []).slice(0, 1).map((ed) => ed.degree).filter(Boolean)
+                    ].join(' · ') ||
+                    cv.personalDetails?.title ||
+                    ui.subtitleDefaultProfile}
               </span>
               .
             </p>
@@ -1823,6 +2030,82 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
 
       {/* Filter & Search Bar + Global Country/Province Filter + Portal Tabs */}
       <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-2.5">
+        {/* View Scope Toggle: Adapted to Work Experience & Education vs View All Jobs */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-100">
+          <div className="min-w-0">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
+              {scopeUi.scopeLabel}
+            </span>
+            <span className="text-[11px] text-slate-600 block">
+              {showAllJobs ? scopeUi.allJobsHint : scopeUi.adaptedHint}
+            </span>
+          </div>
+
+          <div className="inline-flex items-center p-1 bg-slate-100 border border-slate-200 rounded-lg shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setShowAllJobs(false);
+                setAreaFilter('all');
+              }}
+              className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors whitespace-nowrap ${
+                !showAllJobs
+                  ? 'bg-white text-slate-950 shadow-2xs font-bold'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {scopeUi.adaptedBtn}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowAllJobs(true);
+                setApplyPrefsInAllMode(false);
+                setAreaFilter('all');
+                setSourceFilter('all');
+                setWorkplaceFilter('all');
+                setSearchInput('');
+                setActiveSearch('');
+              }}
+              className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors whitespace-nowrap ${
+                showAllJobs
+                  ? 'bg-blue-600 text-white shadow-2xs font-bold'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {scopeUi.allJobsBtn}
+            </button>
+          </div>
+        </div>
+
+        {showAllJobs &&
+          (preferences.countries.length > 0 ||
+            preferences.provinces.length > 0 ||
+            preferences.contractTypes.length > 0) && (
+            <div
+              className={`px-3 py-2 rounded-lg border flex flex-wrap items-center justify-between gap-2 text-xs ${
+                applyPrefsInAllMode
+                  ? 'bg-amber-50 border-amber-200'
+                  : 'bg-blue-50/70 border-blue-200'
+              }`}
+            >
+              <span className={applyPrefsInAllMode ? 'text-amber-900 font-medium' : 'text-blue-900 font-medium'}>
+                {applyPrefsInAllMode
+                  ? preferences.countries.length > 0
+                    ? `Filtro de país/região ativo (${preferences.countries.map((c) => getCountryDisplayName(c, siteLanguage)).join(', ')}) a limitar as vagas mostradas.`
+                    : 'Filtros de localização/contrato ativos a limitar as vagas mostradas.'
+                  : 'A mostrar vagas de todo o mundo (os filtros de país/contrato foram ignorados para exibir todas as vagas).'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setApplyPrefsInAllMode((prev) => !prev)}
+                className="px-2.5 py-1 bg-slate-900 hover:bg-slate-800 text-white rounded-md text-[11px] font-bold whitespace-nowrap transition-colors"
+              >
+                {applyPrefsInAllMode ? 'Ver todo o mundo' : 'Aplicar o meu filtro de país'}
+              </button>
+            </div>
+          )}
+
         <form onSubmit={handleSearchSubmit} className="flex items-center gap-2">
           <div className="relative flex-1 min-w-0">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -2047,22 +2330,41 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
               {ui.emptyDesc}
             </p>
           </div>
-          {(activeSearch || workplaceFilter !== 'all' || sourceFilter !== 'all' || areaFilter !== 'all' || activePrefCount > 0) && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearchInput('');
-                setActiveSearch('');
-                setWorkplaceFilter('all');
-                setSourceFilter('all');
-                setAreaFilter('all');
-                handleResetPreferences();
-              }}
-              className="px-3.5 py-1.5 bg-slate-900 text-white rounded-lg text-xs font-semibold hover:bg-slate-800 transition-colors"
-            >
-              {ui.resetFiltersBtn}
-            </button>
-          )}
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            {!showAllJobs && (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAllJobs(true);
+                  setApplyPrefsInAllMode(false);
+                  setAreaFilter('all');
+                  setSourceFilter('all');
+                  setWorkplaceFilter('all');
+                  setSearchInput('');
+                  setActiveSearch('');
+                }}
+                className="px-3.5 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-semibold hover:bg-blue-700 transition-colors"
+              >
+                {scopeUi.allJobsBtn}
+              </button>
+            )}
+            {(activeSearch || workplaceFilter !== 'all' || sourceFilter !== 'all' || areaFilter !== 'all' || activePrefCount > 0) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchInput('');
+                  setActiveSearch('');
+                  setWorkplaceFilter('all');
+                  setSourceFilter('all');
+                  setAreaFilter('all');
+                  handleResetPreferences();
+                }}
+                className="px-3.5 py-1.5 bg-slate-900 text-white rounded-lg text-xs font-semibold hover:bg-slate-800 transition-colors"
+              >
+                {ui.resetFiltersBtn}
+              </button>
+            )}
+          </div>
         </div>
       ) : (
         <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-200 overflow-hidden">
@@ -2133,6 +2435,18 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
                       <span>{locationText}</span>
                       {' · '}
                       <span className="tabular-nums">{formatRelativeDate(job.postedAt, ui, intlLocale)}</span>
+                      {showAllJobs && typeof job.isAdaptedToProfile === 'boolean' && (
+                        <>
+                          {' · '}
+                          <span
+                            className={`font-semibold ${
+                              job.isAdaptedToProfile ? 'text-emerald-700' : 'text-slate-500'
+                            }`}
+                          >
+                            {job.isAdaptedToProfile ? scopeUi.badgeAdapted : scopeUi.badgeOtherArea}
+                          </span>
+                        </>
+                      )}
                     </p>
                   </div>
 
@@ -2217,6 +2531,40 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
               </article>
             );
           })}
+
+          {/* Auto-scroll Sentinel & Pagination / Load More Footer */}
+          {data?.hasMore && <div ref={loadMoreSentinelRef} className="h-1 w-full" aria-hidden="true" />}
+          <div className="p-4 bg-slate-50/70 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <span className="text-xs text-slate-600 tabular-nums">
+              A mostrar <strong className="text-slate-900">{jobs.length.toLocaleString(intlLocale)}</strong> de{' '}
+              <strong className="text-slate-900">{compatibleCount.toLocaleString(intlLocale)}</strong> vagas sincronizadas
+              {totalPlatformJobs > compatibleCount
+                ? ` · Total nos portais: ${totalPlatformJobs.toLocaleString(intlLocale)}`
+                : ''}
+            </span>
+
+            {data?.hasMore && (
+              <button
+                type="button"
+                disabled={isLoadingMore}
+                onClick={() => void loadMoreJobs()}
+                className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-bold inline-flex items-center gap-2 transition-colors disabled:opacity-50 whitespace-nowrap"
+              >
+                {isLoadingMore ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Plus className="w-3.5 h-3.5" />
+                )}
+                <span>
+                  {isLoadingMore
+                    ? 'A carregar mais vagas...'
+                    : showAllJobs
+                    ? 'Carregar próximo lote (+200 vagas)'
+                    : 'Carregar mais vagas'}
+                </span>
+              </button>
+            )}
+          </div>
         </div>
       )}
         </>

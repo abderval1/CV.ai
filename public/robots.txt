@@ -4,5 +4,4 @@ Disallow: /api/
 Disallow: /conta
 Disallow: /admin
 
-Sitemap: https://resume2job.vercel.app/sitemap.xml
-
+Sitemap: https://www.resumespec.com/sitemap.xml

@@ -46,6 +46,12 @@ export interface CVLocaleStrings {
   europassCefrCol: string;
   donorLabel: string;
   contactPrefix: string;
+  aboutMeLabel: string;
+  toolsLabel: string;
+  interestsLabel: string;
+  projectsLabel: string;
+  technicalSkillsLabel: string;
+  personalSkillsLabel: string;
 }
 
 export const SECTION_TITLES_BY_LANG: Record<LanguageCode, CVLocaleStrings> = {
@@ -91,7 +97,13 @@ export const SECTION_TITLES_BY_LANG: Record<LanguageCode, CVLocaleStrings> = {
     europassLangCol: 'Língua',
     europassCefrCol: 'Nível CEFR / Proficiência',
     donorLabel: 'Projeto / Entidade',
-    contactPrefix: 'Contacto'
+    contactPrefix: 'Contacto',
+    aboutMeLabel: 'Sobre Mim',
+    toolsLabel: 'Ferramentas',
+    interestsLabel: 'Interesses',
+    projectsLabel: 'Projetos & Realizações',
+    technicalSkillsLabel: 'Habilidades Técnicas',
+    personalSkillsLabel: 'Habilidades Pessoais'
   },
   en: {
     summary: 'Executive Summary',
@@ -135,7 +147,13 @@ export const SECTION_TITLES_BY_LANG: Record<LanguageCode, CVLocaleStrings> = {
     europassLangCol: 'Language',
     europassCefrCol: 'CEFR Level / Proficiency',
     donorLabel: 'Program / Project',
-    contactPrefix: 'Contact'
+    contactPrefix: 'Contact',
+    aboutMeLabel: 'About Me',
+    toolsLabel: 'Tools & Software',
+    interestsLabel: 'Interests',
+    projectsLabel: 'Projects & Achievements',
+    technicalSkillsLabel: 'Technical Skills',
+    personalSkillsLabel: 'Soft Skills'
   },
   es: {
     summary: 'Resumen Ejecutivo',
@@ -179,7 +197,13 @@ export const SECTION_TITLES_BY_LANG: Record<LanguageCode, CVLocaleStrings> = {
     europassLangCol: 'Idioma',
     europassCefrCol: 'Nivel MCER / Dominio',
     donorLabel: 'Proyecto / Programa',
-    contactPrefix: 'Contacto'
+    contactPrefix: 'Contacto',
+    aboutMeLabel: 'Sobre Mí',
+    toolsLabel: 'Herramientas',
+    interestsLabel: 'Intereses',
+    projectsLabel: 'Proyectos y Logros',
+    technicalSkillsLabel: 'Habilidades Técnicas',
+    personalSkillsLabel: 'Habilidades Personales'
   },
   fr: {
     summary: 'Profil Professionnel & Synthèse',
@@ -223,7 +247,13 @@ export const SECTION_TITLES_BY_LANG: Record<LanguageCode, CVLocaleStrings> = {
     europassLangCol: 'Langue',
     europassCefrCol: 'Niveau CECRL / Maîtrise',
     donorLabel: 'Projet / Programme',
-    contactPrefix: 'Contact'
+    contactPrefix: 'Contact',
+    aboutMeLabel: 'À Propos',
+    toolsLabel: 'Outils & Logiciels',
+    interestsLabel: 'Centres d’Intérêt',
+    projectsLabel: 'Projets & Réalisations',
+    technicalSkillsLabel: 'Compétences Techniques',
+    personalSkillsLabel: 'Compétences Personnelles'
   },
   de: {
     summary: 'Exekutiv-Zusammenfassung',
@@ -267,7 +297,13 @@ export const SECTION_TITLES_BY_LANG: Record<LanguageCode, CVLocaleStrings> = {
     europassLangCol: 'Sprache',
     europassCefrCol: 'GER-Niveau / Kenntnisse',
     donorLabel: 'Projekt / Programm',
-    contactPrefix: 'Kontakt'
+    contactPrefix: 'Kontakt',
+    aboutMeLabel: 'Über Mich',
+    toolsLabel: 'Tools & Software',
+    interestsLabel: 'Interessen',
+    projectsLabel: 'Projekte & Erfolge',
+    technicalSkillsLabel: 'Fachliche Kompetenzen',
+    personalSkillsLabel: 'Persönliche Stärken'
   }
 };
 
@@ -304,6 +340,9 @@ export interface ResolvedTemplateStyleProfile {
   isBoard: boolean;
   isProduct: boolean;
   isEditorial: boolean;
+  isEditorialMonochrome: boolean;
+  isEditorialGold: boolean;
+  isEditorialShowcase: boolean;
   isBlueprint: boolean;
   isSerifFamily: boolean;
   supportsPhoto: boolean;
@@ -368,6 +407,9 @@ export function resolveTemplateStyleProfile(style: TemplateStyle): ResolvedTempl
     style === 'project_based' ||
     style === 'freelancer_consultant';
   const isEditorial = style === 'modern_editorial' || style === 'marketing_professional';
+  const isEditorialMonochrome = style === 'editorial_monochrome';
+  const isEditorialGold = style === 'editorial_gold';
+  const isEditorialShowcase = isEditorialMonochrome || isEditorialGold;
   const isBlueprint = style === 'engineering_blueprint' || style === 'engineering_resume';
   const isSerifFamily = isClassic || isHarvard || isAcademic || isFinance || isBoard;
 
@@ -391,6 +433,9 @@ export function resolveTemplateStyleProfile(style: TemplateStyle): ResolvedTempl
     isBoard,
     isProduct,
     isEditorial,
+    isEditorialMonochrome,
+    isEditorialGold,
+    isEditorialShowcase,
     isBlueprint,
     isSerifFamily,
     supportsPhoto

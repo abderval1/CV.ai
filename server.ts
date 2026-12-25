@@ -1641,6 +1641,28 @@ export function createApiApp() {
     });
   });
 
+  // Lightweight geo/locale hint derived from edge headers (Vercel/Cloudflare) and Accept-Language
+  app.get('/api/geo', (req, res) => {
+    const rawCountry =
+      req.headers['x-vercel-ip-country'] ||
+      req.headers['cf-ipcountry'] ||
+      req.headers['x-geo-country'] ||
+      req.headers['x-country-code'] ||
+      '';
+    const cleanCountry = String(Array.isArray(rawCountry) ? rawCountry[0] : rawCountry)
+      .trim()
+      .toUpperCase();
+    const countryCode = /^[A-Z]{2}$/.test(cleanCountry) && cleanCountry !== 'XX' && cleanCountry !== 'T1'
+      ? cleanCountry
+      : null;
+    const rawAccept = req.headers['accept-language'];
+    const acceptLanguage = rawAccept
+      ? String(Array.isArray(rawAccept) ? rawAccept[0] : rawAccept).slice(0, 120)
+      : null;
+    res.setHeader('Cache-Control', 'no-store, private');
+    return res.json({ countryCode, acceptLanguage });
+  });
+
   // Extract clean text from binary documents (PDF, DOCX, DOC, RTF)
   app.post('/api/extract-document', async (req, res) => {
     try {
@@ -2906,25 +2928,224 @@ Respond STRICTLY in valid JSON matching the exact CVData schema at top-level (wi
   });
 
   // -------------------------------------------------------------
-  // CONVERSATIONAL CV ASSISTANT CHAT (OPTIONAL FLOATING COPILOT)
+  // AI CHAT SERVERLESS ROUTE (/api/chat) & CV ASSISTANT COPILOT
+  // Automatic Free-Tier Fallback:
+  //   1. gemini-2.5-flash-lite (user key header OR process.env.GEMINI_API_KEY)
+  //   2. Groq llama-3.1-8b-instant (process.env.GROQ_API_KEY)
+  //   3. OpenRouter meta-llama/llama-3.2-3b-instruct:free (process.env.OPENROUTER_API_KEY)
   // -------------------------------------------------------------
-  app.post('/api/cv-assistant-chat', aiRateLimitMiddleware, async (req, res) => {
+  const CHAT_DAILY_LIMIT = 20;
+  const CHAT_MAX_HISTORY_MESSAGES = 8;
+  const chatDailyUsageMap = new Map<string, { date: string; count: number }>();
+
+  function getChatDailyIdentity(req: express.Request): {
+    key: string;
+    isAdmin: boolean;
+    suspended: boolean;
+  } {
+    try {
+      const token = extractTokenFromRequest(req);
+      const payload = token ? verifySessionToken(token) : null;
+      if (payload?.uid) {
+        const record = resolveAuthenticatedUserRecord(payload);
+        if (record) {
+          if (record.status === 'suspended') {
+            return { key: `uid:${record.id || payload.uid}`, isAdmin: false, suspended: true };
+          }
+          const isAdmin =
+            record.role === 'admin' || ADMIN_EMAILS_BACKEND.has(record.email.toLowerCase());
+          return { key: `uid:${record.id || payload.uid}`, isAdmin, suspended: false };
+        }
+        return { key: `uid:${payload.uid}`, isAdmin: false, suspended: false };
+      }
+    } catch {
+      // fall through to anonymous IP key
+    }
+    const rawIp = getClientIp(req);
+    const ipHash = crypto.createHash('sha256').update(`chat-daily:${rawIp}`).digest('hex').slice(0, 24);
+    return { key: `ip:${ipHash}`, isAdmin: false, suspended: false };
+  }
+
+  function getChatDailyCount(key: string, todayYmd: string): number {
+    const entry = chatDailyUsageMap.get(key);
+    if (!entry || entry.date !== todayYmd) return 0;
+    return entry.count;
+  }
+
+  function incrementChatDailyCount(key: string, todayYmd: string): number {
+    if (chatDailyUsageMap.size > 5000) {
+      for (const [k, v] of chatDailyUsageMap.entries()) {
+        if (v.date !== todayYmd) chatDailyUsageMap.delete(k);
+      }
+      if (chatDailyUsageMap.size > 5000) chatDailyUsageMap.clear();
+    }
+    const cur = chatDailyUsageMap.get(key);
+    const next = cur && cur.date === todayYmd ? cur.count + 1 : 1;
+    chatDailyUsageMap.set(key, { date: todayYmd, count: next });
+    return next;
+  }
+
+  function isInvalidApiKeyError(err: any): boolean {
+    const msg = String(err?.message || '').toUpperCase();
+    const status = Number(err?.status || err?.code || 0);
+    return (
+      status === 401 ||
+      status === 403 ||
+      (status === 400 && (msg.includes('API KEY') || msg.includes('API_KEY'))) ||
+      msg.includes('API_KEY_INVALID') ||
+      msg.includes('INVALID API KEY') ||
+      msg.includes('API KEY NOT VALID')
+    );
+  }
+
+  async function callGeminiFlashLite(params: {
+    apiKey: string;
+    prompt: string;
+    responseSchema?: any;
+    wantJson: boolean;
+    timeoutMs?: number;
+  }): Promise<string> {
+    const client = new GoogleGenAI({
+      apiKey: params.apiKey,
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build'
+        }
+      }
+    });
+    const config: Record<string, any> = {};
+    if (params.wantJson) {
+      config.responseMimeType = 'application/json';
+      if (params.responseSchema) {
+        config.responseSchema = params.responseSchema;
+      }
+    }
+    const timeoutMs = params.timeoutMs ?? 15000;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    try {
+      const result = await Promise.race([
+        client.models.generateContent({
+          model: 'gemini-2.5-flash-lite',
+          contents: params.prompt,
+          config: Object.keys(config).length > 0 ? config : undefined
+        }),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error(`Timeout (${timeoutMs}ms) calling gemini-2.5-flash-lite`)), timeoutMs);
+        })
+      ]);
+      const text = typeof result?.text === 'string' ? result.text.trim() : '';
+      if (!text) throw new Error('Resposta vazia do gemini-2.5-flash-lite.');
+      return text;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  async function callOpenAiCompatibleChat(params: {
+    url: string;
+    apiKey: string;
+    model: string;
+    systemPrompt: string;
+    messages: Array<{ role: 'user' | 'assistant'; text: string }>;
+    wantJson: boolean;
+    extraHeaders?: Record<string, string>;
+    allowResponseFormat?: boolean;
+  }): Promise<string> {
+    const payloadMessages = [
+      { role: 'system', content: params.systemPrompt },
+      ...params.messages.map((m) => ({
+        role: m.role,
+        content: m.text
+      }))
+    ];
+
+    const doFetch = async (useJsonFormat: boolean) => {
+      const body: Record<string, any> = {
+        model: params.model,
+        messages: payloadMessages,
+        temperature: 0.5,
+        max_tokens: 1200
+      };
+      if (useJsonFormat) {
+        body.response_format = { type: 'json_object' };
+      }
+      const resp = await fetch(params.url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${params.apiKey}`,
+          ...(params.extraHeaders || {})
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(15000)
+      });
+      if (!resp.ok) {
+        const errBody = await resp.text().catch(() => '');
+        const err: any = new Error(`${params.model} HTTP ${resp.status}: ${errBody.slice(0, 220)}`);
+        err.status = resp.status;
+        throw err;
+      }
+      const json: any = await resp.json();
+      const content = json?.choices?.[0]?.message?.content;
+      if (typeof content !== 'string' || !content.trim()) {
+        throw new Error(`Resposta vazia de ${params.model}.`);
+      }
+      return content.trim();
+    };
+
+    try {
+      return await doFetch(Boolean(params.wantJson && params.allowResponseFormat));
+    } catch (err: any) {
+      // Retry once without strict response_format if the provider rejects JSON mode
+      if (params.wantJson && params.allowResponseFormat && err?.status === 400) {
+        return await doFetch(false);
+      }
+      throw err;
+    }
+  }
+
+  function safeParseChatJson(rawText: string): Record<string, any> | null {
+    const cleaned = String(rawText || '').trim();
+    if (!cleaned) return null;
+    try {
+      const parsed = parseAiJson<Record<string, any>>(cleaned);
+      if (parsed && typeof parsed === 'object') return parsed;
+    } catch {
+      // ignore parse failure and fall back to plain text wrapper
+    }
+    const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      try {
+        const parsed = JSON.parse(jsonMatch[0]);
+        if (parsed && typeof parsed === 'object') return parsed;
+      } catch {
+        // ignore
+      }
+    }
+    return null;
+  }
+
+  async function handleChatRequest(req: express.Request, res: express.Response) {
     try {
       const { messages, cvData, jobDescription, language } = req.body || {};
 
       if (!Array.isArray(messages) || messages.length === 0) {
         return res.status(400).json({ error: 'Envie pelo menos uma mensagem para conversar com o assistente.' });
       }
-      if (!cvData || typeof cvData !== 'object') {
-        return res.status(400).json({ error: 'Dados atuais do currículo não fornecidos.' });
-      }
 
+      // Token optimization: keep ONLY the last 8 messages sent to AI
       const sanitizedMessages = messages
-        .slice(-16)
-        .filter((m: any) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.text === 'string' && m.text.trim())
+        .slice(-CHAT_MAX_HISTORY_MESSAGES)
+        .filter(
+          (m: any) =>
+            m &&
+            (m.role === 'user' || m.role === 'assistant') &&
+            typeof (m.text ?? m.content) === 'string' &&
+            String(m.text ?? m.content).trim()
+        )
         .map((m: any) => ({
           role: m.role as 'user' | 'assistant',
-          text: String(m.text).trim().slice(0, 3000)
+          text: String(m.text ?? m.content).trim().slice(0, 3000)
         }));
 
       const lastUserMessage = [...sanitizedMessages].reverse().find((m) => m.role === 'user');
@@ -2932,30 +3153,38 @@ Respond STRICTLY in valid JSON matching the exact CVData schema at top-level (wi
         return res.status(400).json({ error: 'A mensagem do utilizador está vazia.' });
       }
 
-      if (isAiGloballyPaused()) {
+      // Optional user-supplied Gemini API key (never logged or persisted)
+      const rawUserGeminiKey = req.headers['x-user-gemini-api-key'];
+      const userGeminiKey =
+        typeof rawUserGeminiKey === 'string' && rawUserGeminiKey.trim().length >= 15
+          ? rawUserGeminiKey.trim().slice(0, 200)
+          : '';
+
+      if (!userGeminiKey && isAiGloballyPaused()) {
         return res.status(503).json({
           error: 'Os recursos de Inteligência Artificial estão temporariamente pausados pelo administrador.',
           aiPaused: true
         });
       }
 
-      if (!ai) {
-        return res.status(503).json({
-          error: 'Serviço de IA indisponível no momento (GEMINI_API_KEY não configurada no servidor).'
+      // Abuse protection: max 20 messages/day per session/user (skipped when user supplies own key)
+      const identity = getChatDailyIdentity(req);
+      if (identity.suspended) {
+        return res.status(403).json({ error: 'Conta inválida ou suspensa.' });
+      }
+
+      const todayYmd = new Date().toISOString().slice(0, 10);
+      const currentDailyCount = getChatDailyCount(identity.key, todayYmd);
+      if (!userGeminiKey && !identity.isAdmin && currentDailyCount >= CHAT_DAILY_LIMIT) {
+        return res.status(429).json({
+          error: `Atingiu o limite diário gratuito de ${CHAT_DAILY_LIMIT} mensagens hoje. Aguarde até amanhã ou adicione a sua própria API Key do Gemini nas configurações do chat.`,
+          dailyLimitReached: true,
+          dailyLimit: CHAT_DAILY_LIMIT,
+          remainingToday: 0
         });
       }
 
-      const usageCheck = trackAuthenticatedAiUsage(req);
-      if (usageCheck.featureBlocked || usageCheck.quotaExceeded) {
-        return res.status(usageCheck.featureBlocked ? 403 : 402).json({
-          error:
-            usageCheck.message ||
-            'Os seus créditos de IA esgotaram. Faça upgrade para continuar a usar o assistente.',
-          quotaExceeded: Boolean(usageCheck.quotaExceeded),
-          featureBlocked: Boolean(usageCheck.featureBlocked)
-        });
-      }
-
+      const wantCvStructured = Boolean(cvData && typeof cvData === 'object');
       const langNames: Record<string, string> = {
         pt: 'Português',
         en: 'English',
@@ -2968,193 +3197,309 @@ Respond STRICTLY in valid JSON matching the exact CVData schema at top-level (wi
       const safeJobDescription =
         typeof jobDescription === 'string' ? jobDescription.trim().slice(0, 6000) : '';
 
-      // Compact CV snapshot stripping binary/base64 fields like photoUrl
-      const safePersonal = cvData.personalDetails && typeof cvData.personalDetails === 'object'
-        ? {
-            name: String(cvData.personalDetails.name || '').slice(0, 200),
-            title: String(cvData.personalDetails.title || '').slice(0, 200),
-            location: String(cvData.personalDetails.location || '').slice(0, 200),
-            phone: String(cvData.personalDetails.phone || '').slice(0, 80),
-            email: String(cvData.personalDetails.email || '').slice(0, 160),
-            linkedin: String(cvData.personalDetails.linkedin || '').slice(0, 200),
-            website: String(cvData.personalDetails.website || '').slice(0, 200)
-          }
-        : {};
-
-      const compactCvSnapshot = {
-        personalDetails: safePersonal,
-        summary: typeof cvData.summary === 'string' ? cvData.summary.slice(0, 3000) : '',
-        competencies: Array.isArray(cvData.competencies) ? cvData.competencies.slice(0, 15) : [],
-        experiences: Array.isArray(cvData.experiences) ? cvData.experiences.slice(0, 12) : [],
-        educations: Array.isArray(cvData.educations) ? cvData.educations.slice(0, 10) : [],
-        trainings: Array.isArray(cvData.trainings) ? cvData.trainings.slice(0, 15) : [],
-        languages: Array.isArray(cvData.languages) ? cvData.languages.slice(0, 12) : [],
-        referencesCount: Array.isArray(cvData.references) ? cvData.references.length : 0
-      };
-
       const conversationHistoryText = sanitizedMessages
         .map((m) => `${m.role === 'user' ? 'UTILIZADOR' : 'ASSISTENTE'}: ${m.text}`)
         .join('\n\n');
 
-      const systemPrompt = `
-Você é o Assistente Estratégico de Carreira e Currículos do Resume2Job — um especialista sénior em recrutamento, sistemas ATS e posicionamento profissional, com conversa natural, clara e colaborativa.
+      let systemPrompt = '';
+      let geminiFullPrompt = '';
+      let responseSchema: any = undefined;
+
+      if (wantCvStructured) {
+        const safePersonal =
+          cvData.personalDetails && typeof cvData.personalDetails === 'object'
+            ? {
+                name: String(cvData.personalDetails.name || '').slice(0, 200),
+                title: String(cvData.personalDetails.title || '').slice(0, 200),
+                location: String(cvData.personalDetails.location || '').slice(0, 200),
+                phone: String(cvData.personalDetails.phone || '').slice(0, 80),
+                email: String(cvData.personalDetails.email || '').slice(0, 160),
+                linkedin: String(cvData.personalDetails.linkedin || '').slice(0, 200),
+                website: String(cvData.personalDetails.website || '').slice(0, 200)
+              }
+            : {};
+
+        const compactCvSnapshot = {
+          personalDetails: safePersonal,
+          summary: typeof cvData.summary === 'string' ? cvData.summary.slice(0, 3000) : '',
+          competencies: Array.isArray(cvData.competencies) ? cvData.competencies.slice(0, 15) : [],
+          experiences: Array.isArray(cvData.experiences) ? cvData.experiences.slice(0, 12) : [],
+          educations: Array.isArray(cvData.educations) ? cvData.educations.slice(0, 10) : [],
+          trainings: Array.isArray(cvData.trainings) ? cvData.trainings.slice(0, 15) : [],
+          languages: Array.isArray(cvData.languages) ? cvData.languages.slice(0, 12) : [],
+          referencesCount: Array.isArray(cvData.references) ? cvData.references.length : 0
+        };
+
+        systemPrompt = `
+Você é o Assistente Estratégico de Carreira e Currículos do ResumeSpec — um especialista sénior em recrutamento, sistemas ATS e posicionamento profissional, com conversa natural, clara e colaborativa.
 
 IDIOMA:
 - Responda no mesmo idioma da última mensagem do utilizador (se ambíguo, use ${fallbackLang}).
 
 SUA MISSÃO NA CONVERSA:
 1. Conversar livremente com o utilizador sobre a vaga que deseja candidatar-se, área/função, empresa, objetivos, experiências ou dúvidas de carreira.
-2. Analisar o currículo atual do utilizador e a vaga alvo (se já existir ou tiver sido descrita agora) para:
-   - Sugerir ativamente o que preencher a seguir, qual secção está vazia/fraca ou qual otimizar primeiro para a vaga em discussão.
-   - Fazer 1 ou 2 perguntas diretas e úteis quando faltarem informações reais (ex.: ferramentas que domina, resultados quantificáveis, período de trabalho, idiomas, formação) — SEM inventar factos, datas, empresas ou métricas falsas!
-3. Aplicar alterações reais ao currículo (via \`cvPatch\`) SEMPRE que:
-   - O utilizador fornecer novos dados pessoais, experiências, formação, cursos, idiomas, competências ou descrição de vaga; OU
-   - O utilizador pedir para reescrever, melhorar, resumir ou adaptar o CV (ou alguma secção específica) para a vaga/função em discussão.
-4. Se o utilizador estiver apenas a fazer perguntas exploratórias ou ainda a explicar o contexto sem pedir alteração nem dar novos dados para preencher, defina \`cvPatch.hasChanges = false\` e oriente/pergunte o próximo passo.
+2. Analisar o currículo atual do utilizador e a vaga alvo (se já existir ou tiver sido descrita agora) para sugerir o que preencher/otimizar a seguir e fazer 1 ou 2 perguntas diretas quando faltarem factos reais (SEM inventar datas, empresas ou métricas falsas).
+3. Aplicar alterações reais ao currículo (via \`cvPatch\`) quando o utilizador fornecer novos dados ou pedir para reescrever/melhorar/adaptar o CV.
+4. Se for apenas conversa exploratória sem pedido de alteração, defina \`cvPatch.hasChanges = false\`.
 
-REGRAS PARA \`cvPatch\`:
-- \`hasChanges\`: boolean (\`true\` apenas quando houver alterações concretas para aplicar no CV ou em \`jobDescription\`).
-- \`changeSummary\`: lista curta (1 a 4 itens claros) explicando exatamente o que foi atualizado no CV.
-- \`jobDescription\`: preencha se o utilizador informou ou colou uma nova vaga/função/requisitos alvo nesta conversa (para guardar a vaga no estúdio).
-- \`personalDetails\`: inclua apenas os campos que devem ser atualizados (ex.: \`title\` alinhado à vaga, \`name\`, \`location\`, \`email\`, \`phone\`, \`linkedin\`, \`website\`). Nunca apague dados existentes.
-- \`summary\`: texto completo do novo resumo profissional se for criado/melhorado/adaptado.
-- \`competenciesAction\`: \`'keep'\`, \`'merge'\` (adiciona ou atualiza categorias mantendo as atuais) ou \`'replace'\` (quando reorganizar todas as competências).
-- \`experiencesAction\`:
-  - \`'keep'\` se não mexer nas experiências;
-  - \`'append'\` para adicionar novas experiências fornecidas pelo utilizador;
-  - \`'update'\` para melhorar/atualizar experiências existentes (PRESERVE o \`id\`, \`company\`, \`role\`, \`period\` originais de cada item alterado!);
-  - \`'replace'\` apenas quando o utilizador pedir substituição completa.
-- \`educationsAction\`: \`'keep' | 'append' | 'replace'\`.
-- \`trainingsAction\`: \`'keep' | 'append' | 'replace'\`.
-- \`languagesAction\`: \`'keep' | 'merge' | 'replace'\`.
-- \`suggestedNextSection\`: indique qual secção faz mais sentido trabalhar a seguir (\`'jobTarget' | 'personalDetails' | 'summary' | 'competencies' | 'experiences' | 'educations' | 'trainings' | 'languages' | 'references' | 'none'\`).
-- \`quickReplies\`: 2 ou 3 respostas/pedidos curtos (máx. 45 caracteres cada) que o utilizador pode clicar para continuar a conversa.
+FORMATO DE RESPOSTA:
+Responda EXCLUSIVAMENTE com JSON válido contendo as chaves:
+- \`reply\`: string com a sua resposta ao utilizador.
+- \`suggestedNextSection\`: 'jobTarget' | 'personalDetails' | 'summary' | 'competencies' | 'experiences' | 'educations' | 'trainings' | 'languages' | 'references' | 'none'.
+- \`quickReplies\`: array com 2 ou 3 sugestões curtas (máx. 45 caracteres cada).
+- \`cvPatch\`: objeto com \`hasChanges\` (boolean), \`changeSummary\` (array de strings) e, apenas quando aplicável, \`jobDescription\`, \`personalDetails\`, \`summary\`, \`competenciesAction\` ('keep'|'merge'|'replace'), \`competencies\`, \`experiencesAction\` ('keep'|'append'|'update'|'replace'), \`experiences\`, \`educationsAction\` ('keep'|'append'|'replace'), \`educations\`, \`trainingsAction\` ('keep'|'append'|'replace'), \`trainings\`, \`languagesAction\` ('keep'|'merge'|'replace'), \`languages\`.
 
-ESTADO ATUAL DO CURRÍCULO DO UTILIZADOR (JSON):
+ESTADO ATUAL DO CURRÍCULO (JSON):
 ${JSON.stringify(compactCvSnapshot, null, 2)}
 
-DESCRIÇÃO/OBJETIVO DA VAGA ATUAL NO ESTÚDIO:
-${safeJobDescription || '(Nenhuma vaga específica definida ainda — pergunte ou sugira definir a vaga alvo se fizer sentido)'}
+VAGA ATUAL:
+${safeJobDescription || '(Nenhuma vaga específica definida ainda)'}
+        `.trim();
 
-HISTÓRICO DA CONVERSA:
-${conversationHistoryText}
-      `.trim();
+        geminiFullPrompt = `${systemPrompt}\n\nHISTÓRICO DA CONVERSA:\n${conversationHistoryText}`;
 
-      const responseSchema = {
-        type: Type.OBJECT,
-        properties: {
-          reply: { type: Type.STRING },
-          suggestedNextSection: { type: Type.STRING },
-          quickReplies: {
-            type: Type.ARRAY,
-            items: { type: Type.STRING }
-          },
-          cvPatch: {
-            type: Type.OBJECT,
-            properties: {
-              hasChanges: { type: Type.BOOLEAN },
-              changeSummary: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING }
-              },
-              jobDescription: { type: Type.STRING },
-              personalDetails: {
-                type: Type.OBJECT,
-                properties: {
-                  name: { type: Type.STRING },
-                  title: { type: Type.STRING },
-                  location: { type: Type.STRING },
-                  phone: { type: Type.STRING },
-                  email: { type: Type.STRING },
-                  linkedin: { type: Type.STRING },
-                  website: { type: Type.STRING }
-                }
-              },
-              summary: { type: Type.STRING },
-              competenciesAction: { type: Type.STRING },
-              competencies: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    category: { type: Type.STRING },
-                    description: { type: Type.STRING }
-                  },
-                  required: ['category', 'description']
-                }
-              },
-              experiencesAction: { type: Type.STRING },
-              experiences: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    id: { type: Type.STRING },
-                    company: { type: Type.STRING },
-                    role: { type: Type.STRING },
-                    period: { type: Type.STRING },
-                    location: { type: Type.STRING },
-                    donor: { type: Type.STRING },
-                    highlights: {
-                      type: Type.ARRAY,
-                      items: { type: Type.STRING }
-                    }
-                  },
-                  required: ['company', 'role', 'period', 'highlights']
-                }
-              },
-              educationsAction: { type: Type.STRING },
-              educations: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    degree: { type: Type.STRING },
-                    institution: { type: Type.STRING },
-                    period: { type: Type.STRING },
-                    gpaOrHonors: { type: Type.STRING }
-                  },
-                  required: ['degree', 'institution', 'period']
-                }
-              },
-              trainingsAction: { type: Type.STRING },
-              trainings: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING }
-              },
-              languagesAction: { type: Type.STRING },
-              languages: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    language: { type: Type.STRING },
-                    level: { type: Type.STRING }
-                  },
-                  required: ['language', 'level']
-                }
-              }
+        responseSchema = {
+          type: Type.OBJECT,
+          properties: {
+            reply: { type: Type.STRING },
+            suggestedNextSection: { type: Type.STRING },
+            quickReplies: {
+              type: Type.ARRAY,
+              items: { type: Type.STRING }
             },
-            required: ['hasChanges', 'changeSummary']
+            cvPatch: {
+              type: Type.OBJECT,
+              properties: {
+                hasChanges: { type: Type.BOOLEAN },
+                changeSummary: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING }
+                },
+                jobDescription: { type: Type.STRING },
+                personalDetails: {
+                  type: Type.OBJECT,
+                  properties: {
+                    name: { type: Type.STRING },
+                    title: { type: Type.STRING },
+                    location: { type: Type.STRING },
+                    phone: { type: Type.STRING },
+                    email: { type: Type.STRING },
+                    linkedin: { type: Type.STRING },
+                    website: { type: Type.STRING }
+                  }
+                },
+                summary: { type: Type.STRING },
+                competenciesAction: { type: Type.STRING },
+                competencies: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      category: { type: Type.STRING },
+                      description: { type: Type.STRING }
+                    },
+                    required: ['category', 'description']
+                  }
+                },
+                experiencesAction: { type: Type.STRING },
+                experiences: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      id: { type: Type.STRING },
+                      company: { type: Type.STRING },
+                      role: { type: Type.STRING },
+                      period: { type: Type.STRING },
+                      location: { type: Type.STRING },
+                      donor: { type: Type.STRING },
+                      highlights: {
+                        type: Type.ARRAY,
+                        items: { type: Type.STRING }
+                      }
+                    },
+                    required: ['company', 'role', 'period', 'highlights']
+                  }
+                },
+                educationsAction: { type: Type.STRING },
+                educations: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      degree: { type: Type.STRING },
+                      institution: { type: Type.STRING },
+                      period: { type: Type.STRING },
+                      gpaOrHonors: { type: Type.STRING }
+                    },
+                    required: ['degree', 'institution', 'period']
+                  }
+                },
+                trainingsAction: { type: Type.STRING },
+                trainings: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING }
+                },
+                languagesAction: { type: Type.STRING },
+                languages: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      language: { type: Type.STRING },
+                      level: { type: Type.STRING }
+                    },
+                    required: ['language', 'level']
+                  }
+                }
+              },
+              required: ['hasChanges', 'changeSummary']
+            }
+          },
+          required: ['reply', 'suggestedNextSection', 'quickReplies', 'cvPatch']
+        };
+      } else {
+        systemPrompt = `Você é um assistente de carreira, currículos e recrutamento do ResumeSpec. Responda de forma clara, objetiva e útil no mesmo idioma da última mensagem do utilizador (padrão: ${fallbackLang}).`;
+        geminiFullPrompt = `${systemPrompt}\n\nHISTÓRICO DA CONVERSA:\n${conversationHistoryText}`;
+      }
+
+      let rawOutputText = '';
+      let usedProvider: 'gemini-user' | 'gemini' | 'groq' | 'openrouter' | '' = '';
+      let usedModel = '';
+
+      // 0. Priority: User-supplied Gemini API Key (BYOK from browser header, never logged/saved)
+      if (userGeminiKey) {
+        try {
+          rawOutputText = await callGeminiFlashLite({
+            apiKey: userGeminiKey,
+            prompt: geminiFullPrompt,
+            responseSchema,
+            wantJson: wantCvStructured
+          });
+          usedProvider = 'gemini-user';
+          usedModel = 'gemini-2.5-flash-lite';
+        } catch (err: any) {
+          if (isInvalidApiKeyError(err)) {
+            return res.status(400).json({
+              error:
+                'A sua API Key pessoal do Gemini parece inválida ou sem permissão. Verifique-a nas configurações do chat ou remova-a para usar o serviço gratuito.',
+              invalidUserKey: true
+            });
           }
-        },
-        required: ['reply', 'suggestedNextSection', 'quickReplies', 'cvPatch']
-      };
+          // Transient/429 error on user key -> fall through to server free-tier stack
+          console.warn('[chat] BYOK Gemini failed transiently; falling back to server providers.');
+        }
+      }
 
-      const response = await generateContentWithRetry(
-        systemPrompt,
-        {
-          responseMimeType: 'application/json',
-          responseSchema
-        },
-        { preferredModel: 'gemini-4-hydrogen' }
-      );
+      // 1. Server GEMINI_API_KEY -> gemini-2.5-flash-lite
+      const serverGeminiKey = (process.env.GEMINI_API_KEY || '').trim();
+      if (!rawOutputText && serverGeminiKey) {
+        try {
+          rawOutputText = await callGeminiFlashLite({
+            apiKey: serverGeminiKey,
+            prompt: geminiFullPrompt,
+            responseSchema,
+            wantJson: wantCvStructured
+          });
+          usedProvider = 'gemini';
+          usedModel = 'gemini-2.5-flash-lite';
+        } catch (err: any) {
+          console.warn(
+            `[chat] Gemini fallback triggered (${err?.status || 'err'}):`,
+            String(err?.message || '').slice(0, 140)
+          );
+        }
+      }
 
-      const parsed = parseAiJson<Record<string, any>>(response.text);
+      // 2. Groq -> llama-3.1-8b-instant
+      const groqApiKey = (process.env.GROQ_API_KEY || '').trim();
+      if (!rawOutputText && groqApiKey) {
+        try {
+          rawOutputText = await callOpenAiCompatibleChat({
+            url: 'https://api.groq.com/openai/v1/chat/completions',
+            apiKey: groqApiKey,
+            model: 'llama-3.1-8b-instant',
+            systemPrompt,
+            messages: sanitizedMessages,
+            wantJson: wantCvStructured,
+            allowResponseFormat: true
+          });
+          usedProvider = 'groq';
+          usedModel = 'llama-3.1-8b-instant';
+        } catch (err: any) {
+          console.warn(
+            `[chat] Groq fallback triggered (${err?.status || 'err'}):`,
+            String(err?.message || '').slice(0, 140)
+          );
+        }
+      }
+
+      // 3. OpenRouter -> meta-llama/llama-3.2-3b-instruct:free
+      const openRouterApiKey = (process.env.OPENROUTER_API_KEY || '').trim();
+      if (!rawOutputText && openRouterApiKey) {
+        try {
+          rawOutputText = await callOpenAiCompatibleChat({
+            url: 'https://openrouter.ai/api/v1/chat/completions',
+            apiKey: openRouterApiKey,
+            model: 'meta-llama/llama-3.2-3b-instruct:free',
+            systemPrompt,
+            messages: sanitizedMessages,
+            wantJson: wantCvStructured,
+            allowResponseFormat: false,
+            extraHeaders: {
+              'HTTP-Referer': 'https://www.resumespec.com',
+              'X-Title': 'ResumeSpec'
+            }
+          });
+          usedProvider = 'openrouter';
+          usedModel = 'meta-llama/llama-3.2-3b-instruct:free';
+        } catch (err: any) {
+          console.warn(
+            `[chat] OpenRouter fallback failed (${err?.status || 'err'}):`,
+            String(err?.message || '').slice(0, 140)
+          );
+        }
+      }
+
+      // 4. All providers failed -> return friendly HTTP 429 in Portuguese
+      if (!rawOutputText) {
+        return res.status(429).json({
+          error:
+            'O limite gratuito de IA foi atingido temporariamente em todos os servidores. Por favor, aguarde 1 minuto e tente novamente.',
+          allProvidersFailed: true
+        });
+      }
+
+      // Increment daily usage counter only when using server-provided keys
+      let remainingToday = Math.max(0, CHAT_DAILY_LIMIT - currentDailyCount);
+      if (!userGeminiKey && !identity.isAdmin) {
+        const nextCount = incrementChatDailyCount(identity.key, todayYmd);
+        remainingToday = Math.max(0, CHAT_DAILY_LIMIT - nextCount);
+      }
+
+      recordServerTelemetry({
+        type: 'ai_called',
+        feature: 'aiTailor',
+        tokens: Math.ceil((geminiFullPrompt.length + rawOutputText.length) / 4)
+      });
+
+      if (!wantCvStructured) {
+        return res.json({
+          reply: rawOutputText,
+          provider: usedProvider,
+          model: usedModel,
+          dailyLimit: CHAT_DAILY_LIMIT,
+          remainingToday,
+          usedOwnKey: usedProvider === 'gemini-user'
+        });
+      }
+
+      const parsed = safeParseChatJson(rawOutputText);
       const safeReply =
         typeof parsed?.reply === 'string' && parsed.reply.trim()
           ? parsed.reply.trim()
-          : 'Recebi a sua mensagem. Diga-me qual a vaga ou secção do currículo gostaria de melhorar agora.';
+          : rawOutputText.trim() ||
+            'Recebi a sua mensagem. Diga-me qual a vaga ou secção do currículo gostaria de melhorar agora.';
 
       const rawPatch = parsed?.cvPatch && typeof parsed.cvPatch === 'object' ? parsed.cvPatch : {};
       const normalizedPatch = {
@@ -3193,12 +3538,6 @@ ${conversationHistoryText}
         ...(Array.isArray(rawPatch.languages) ? { languages: rawPatch.languages } : {})
       };
 
-      recordServerTelemetry({
-        type: 'ai_called',
-        feature: 'aiTailor',
-        tokens: Math.ceil((systemPrompt.length + (response.text?.length || 0)) / 4)
-      });
-
       return res.json({
         reply: safeReply,
         suggestedNextSection:
@@ -3207,15 +3546,23 @@ ${conversationHistoryText}
           ? parsed.quickReplies.filter((q: any) => typeof q === 'string' && q.trim()).slice(0, 3)
           : [],
         cvPatch: normalizedPatch,
-        creditsRemaining: usageCheck.creditsRemaining
+        provider: usedProvider,
+        model: usedModel,
+        dailyLimit: CHAT_DAILY_LIMIT,
+        remainingToday,
+        usedOwnKey: usedProvider === 'gemini-user'
       });
     } catch (err: any) {
-      console.error('Erro na rota /api/cv-assistant-chat:', err);
-      return res.status(500).json({
-        error: sanitizeAiErrorMessage(err, 'Não foi possível obter resposta do assistente agora.')
+      console.error('Erro na rota /api/chat:', String(err?.message || err));
+      return res.status(429).json({
+        error:
+          'O limite gratuito de IA foi atingido temporariamente. Por favor, aguarde 1 minuto e tente novamente.'
       });
     }
-  });
+  }
+
+  app.post('/api/chat', aiRateLimitMiddleware, handleChatRequest);
+  app.post('/api/cv-assistant-chat', aiRateLimitMiddleware, handleChatRequest);
 
 
   // -------------------------------------------------------------
@@ -4303,6 +4650,11 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       if (params.customerId) params.user.stripeCustomerId = params.customerId;
       if (params.subscriptionId) params.user.stripeSubscriptionId = params.subscriptionId;
       params.user.stripeStatus = 'active';
+      params.user.cancelAtPeriodEnd = false;
+      params.user.canceledAt = undefined;
+      params.user.syncStatus = 'ok';
+      params.user.syncError = undefined;
+      params.user.lastSyncAt = nowIso;
       params.user.status = 'active';
       params.user.planUpdatedAt = nowMs;
       params.user.updatedAt = nowIso;
@@ -4344,6 +4696,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       record.plan = 'free';
       record.creditsRemaining = Math.min(record.creditsRemaining ?? freeDefault, freeDefault);
       record.stripeStatus = 'canceled';
+      record.cancelAtPeriodEnd = false;
       record.subscriptionExpiresAt = undefined;
       record.monthsPaid = 0;
       record.planUpdatedAt = nowMs;
@@ -4366,8 +4719,8 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
 
     const targetName =
       plan === 'executive'
-        ? 'Resume2Job - Plano Executivo VIP'
-        : 'Resume2Job - Plano Profissional Pro';
+        ? 'ResumeSpec - Plano Executivo VIP'
+        : 'ResumeSpec - Plano Profissional Pro';
 
     const list = await stripeClient.products.list({ active: true, limit: 25 });
     const found = list.data.find((p) => p.metadata?.saasPlanId === plan || p.name === targetName);
@@ -4932,7 +5285,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          from: process.env.NOTIFICATION_FROM_EMAIL || 'Resume2Job <noreply@resume2job.vercel.app>',
+          from: process.env.NOTIFICATION_FROM_EMAIL || 'ResumeSpec <noreply@resumespec.com>',
           to: [adminRecipient],
           subject: `[${methodLabel} Pendente] ${order.orderNumber} · ${amountStr}`,
           text: [
@@ -4954,11 +5307,98 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     }
   }
 
+  async function resolvePaymentUserFromRequest(
+    req: express.Request
+  ): Promise<{
+    payload?: { uid: string; email: string; role: 'admin' | 'user' };
+    userRecord?: BackendUserRecord;
+    errorStatus?: number;
+    errorMessage?: string;
+  }> {
+    const token = extractTokenFromRequest(req);
+    const hmacPayload = token ? verifySessionToken(token) : null;
+    if (hmacPayload?.uid) {
+      const sessionUser = resolveAuthenticatedUserRecord(hmacPayload);
+      if (sessionUser?.status === 'suspended') {
+        return { errorStatus: 403, errorMessage: 'Esta conta encontra-se suspensa.' };
+      }
+      const cleanEmail = String(sessionUser?.email || hmacPayload.email || '').trim().toLowerCase();
+      const role: 'admin' | 'user' =
+        sessionUser?.role === 'admin' || ADMIN_EMAILS_BACKEND.has(cleanEmail) ? 'admin' : 'user';
+      return {
+        payload: {
+          uid: sessionUser?.id || hmacPayload.uid,
+          email: cleanEmail,
+          role
+        },
+        userRecord: sessionUser
+      };
+    }
+
+    const fbHeader = String(req.headers['x-firebase-id-token'] || '').trim();
+    const candidateFbToken =
+      fbHeader && fbHeader.split('.').length === 3
+        ? fbHeader
+        : token && token.split('.').length === 3
+        ? token
+        : '';
+
+    if (candidateFbToken) {
+      const verified = await verifyFirebaseIdToken(candidateFbToken);
+      if (verified?.sub) {
+        let existing =
+          authStore.users[verified.sub] ||
+          Object.values(authStore.users).find((u) => u?.firebaseUid === verified.sub) ||
+          (verified.email_verified && verified.email ? findBackendUserByEmail(verified.email) : undefined);
+
+        if (existing?.status === 'suspended') {
+          return { errorStatus: 403, errorMessage: 'Esta conta encontra-se suspensa.' };
+        }
+
+        const isVerifiedAdmin = Boolean(verified.email_verified && ADMIN_EMAILS_BACKEND.has(verified.email));
+        if (!existing) {
+          const nowIso = new Date().toISOString();
+          existing = {
+            id: verified.sub,
+            firebaseUid: verified.sub,
+            name: verified.name || verified.email.split('@')[0] || 'Cliente',
+            email: verified.email,
+            avatarUrl: verified.picture,
+            role: isVerifiedAdmin ? 'admin' : 'user',
+            status: 'active',
+            plan: 'free',
+            creditsRemaining: 0,
+            creditsUsed: 0,
+            totalCvGenerated: 0,
+            billingCycle: 'monthly',
+            authProviders: ['google'],
+            createdAt: nowIso,
+            updatedAt: nowIso
+          };
+          authStore.users[existing.id] = existing;
+          persistAuthStore();
+        }
+
+        const cleanEmail = String(existing.email || verified.email || '').trim().toLowerCase();
+        return {
+          payload: {
+            uid: existing.id,
+            email: cleanEmail,
+            role: existing.role === 'admin' || isVerifiedAdmin ? 'admin' : 'user'
+          },
+          userRecord: existing
+        };
+      }
+    }
+
+    return {};
+  }
+
   // 1B. Check Personal Pix Payment Status (polls backend approval from Admin Panel)
-  app.get('/api/payments/pix/status/:orderId', (req, res) => {
+  app.get('/api/payments/pix/status/:orderId', async (req, res) => {
     try {
-      const token = extractTokenFromRequest(req);
-      const payload = token ? verifySessionToken(token) : null;
+      const authCtx = await resolvePaymentUserFromRequest(req);
+      const payload = authCtx.payload || null;
       const pollTokenParam = String(req.query.pt || req.headers['x-pix-poll-token'] || '').trim();
       const orderId = String(req.params.orderId || '').trim();
       if (!/^[a-zA-Z0-9_-]{3,80}$/.test(orderId)) {
@@ -4976,7 +5416,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       let order: any = null;
       let sessionUser: BackendUserRecord | undefined;
       if (payload?.uid) {
-        sessionUser = resolveAuthenticatedUserRecord(payload);
+        sessionUser = authCtx.userRecord;
         const userOrders = getCombinedUserOrders(sessionUser || payload.uid);
         order = userOrders.find((o) => o?.id === orderId || o?.orderNumber === orderId) || null;
       } else if (validPollToken) {
@@ -5038,12 +5478,12 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       if (!checkPaymentRateLimit(req)) {
         return res.status(429).json({ error: 'Demasiadas tentativas de pagamento. Aguarde um minuto.' });
       }
-      const token = extractTokenFromRequest(req);
-      const payload = token ? verifySessionToken(token) : null;
-      const sessionUser = payload?.uid ? resolveAuthenticatedUserRecord(payload) : undefined;
-      if (sessionUser?.status === 'suspended') {
-        return res.status(403).json({ error: 'Esta conta encontra-se suspensa.' });
+      const authCtx = await resolvePaymentUserFromRequest(req);
+      if (authCtx.errorStatus) {
+        return res.status(authCtx.errorStatus).json({ error: authCtx.errorMessage });
       }
+      const payload = authCtx.payload || null;
+      const sessionUser = authCtx.userRecord;
 
       const body = req.body || {};
       const rawMethod = String(forcedMethod || body.paymentMethod || 'pix').toLowerCase().trim();
@@ -5258,15 +5698,15 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       if (!checkPaymentRateLimit(req)) {
         return res.status(429).json({ error: 'Demasiadas tentativas de pagamento. Aguarde um minuto.' });
       }
-      const token = extractTokenFromRequest(req);
-      const payload = token ? verifySessionToken(token) : null;
+      const authCtx = await resolvePaymentUserFromRequest(req);
+      if (authCtx.errorStatus) {
+        return res.status(authCtx.errorStatus).json({ error: authCtx.errorMessage });
+      }
+      const payload = authCtx.payload;
       if (!payload?.uid) {
         return res.status(401).json({ error: 'Inicie sessão na sua conta antes de concluir a subscrição.' });
       }
-      const sessionUser = resolveAuthenticatedUserRecord(payload);
-      if (sessionUser?.status === 'suspended') {
-        return res.status(403).json({ error: 'Esta conta encontra-se suspensa.' });
-      }
+      const sessionUser = authCtx.userRecord;
 
       const {
         plan: rawPlan = 'pro',
@@ -5485,12 +5925,15 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       if (!checkPaymentRateLimit(req)) {
         return res.status(429).json({ verified: false, error: 'Demasiadas tentativas. Aguarde um minuto.' });
       }
-      const token = extractTokenFromRequest(req);
-      const payload = token ? verifySessionToken(token) : null;
+      const authCtx = await resolvePaymentUserFromRequest(req);
+      if (authCtx.errorStatus) {
+        return res.status(authCtx.errorStatus).json({ verified: false, error: authCtx.errorMessage });
+      }
+      const payload = authCtx.payload;
       if (!payload?.uid) {
         return res.status(401).json({ verified: false, error: 'Sessão inválida ou expirada.' });
       }
-      const callerUser = resolveAuthenticatedUserRecord(payload);
+      const callerUser = authCtx.userRecord;
 
       const {
         subscriptionId,
@@ -5665,6 +6108,26 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       upsertUserOrder(uidKey, order);
       persistAuthStore();
 
+      let refreshedToken: string | undefined;
+      if (targetUser) {
+        const issuedAt = Date.now();
+        targetUser.lastTokenIat = issuedAt;
+        refreshedToken = signSessionToken({
+          uid: targetUser.id,
+          email: targetUser.email,
+          role: targetUser.role,
+          name: targetUser.name,
+          plan: targetUser.plan,
+          creditsRemaining: targetUser.creditsRemaining,
+          subscriptionExpiresAt: targetUser.subscriptionExpiresAt,
+          stripeStatus: targetUser.stripeStatus,
+          planUpdatedAt: targetUser.planUpdatedAt,
+          iat: issuedAt,
+          exp: issuedAt + 30 * 24 * 60 * 60 * 1000
+        });
+        setSessionCookie(req, res, refreshedToken, true);
+      }
+
       return res.json({
         verified: true,
         subscriptionId: subscription.id,
@@ -5680,7 +6143,8 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         nextBillingDate: activation.subscriptionExpiresAt,
         receiptUrl,
         order,
-        user: targetUser ? sanitizeUser(targetUser) : undefined
+        user: targetUser ? sanitizeUser(targetUser) : undefined,
+        ...(refreshedToken ? { token: refreshedToken } : {})
       });
     } catch (err: any) {
       console.error('Erro ao confirmar assinatura por cartão:', err);
@@ -5697,15 +6161,15 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       if (!checkPaymentRateLimit(req)) {
         return res.status(429).json({ error: 'Demasiadas tentativas de pagamento. Aguarde um minuto.' });
       }
-      const token = extractTokenFromRequest(req);
-      const payload = token ? verifySessionToken(token) : null;
+      const authCtx = await resolvePaymentUserFromRequest(req);
+      if (authCtx.errorStatus) {
+        return res.status(authCtx.errorStatus).json({ error: authCtx.errorMessage });
+      }
+      const payload = authCtx.payload;
       if (!payload?.uid) {
         return res.status(401).json({ error: 'Inicie sessão antes de prosseguir com o pagamento.' });
       }
-      const sessionUser = resolveAuthenticatedUserRecord(payload);
-      if (sessionUser?.status === 'suspended') {
-        return res.status(403).json({ error: 'Esta conta encontra-se suspensa.' });
-      }
+      const sessionUser = authCtx.userRecord;
 
       const {
         plan: rawPlan = 'pro',
@@ -5824,7 +6288,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
             price_data: {
               currency: targetCurrency,
               product_data: {
-                name: `Resume2Job - Plano ${pricing.planLabel} (${pricing.spec.label})`,
+                name: `ResumeSpec - Plano ${pricing.planLabel} (${pricing.spec.label})`,
                 description: `Assinatura recorrente ${pricing.spec.label.toLowerCase()} (a cada ${pricing.spec.months} ${
                   pricing.spec.months === 1 ? 'mês' : 'meses'
                 }). Exportações Word (.docx) e PDF ilimitadas, IA completa e análise ATS.`
@@ -5860,8 +6324,11 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
   // 5. Legacy Direct Process Subscription (Disabled for unconfirmed non-zero card charges)
   app.post('/api/stripe/process-subscription', async (req, res) => {
     try {
-      const token = extractTokenFromRequest(req);
-      const payload = token ? verifySessionToken(token) : null;
+      const authCtx = await resolvePaymentUserFromRequest(req);
+      if (authCtx.errorStatus) {
+        return res.status(authCtx.errorStatus).json({ error: authCtx.errorMessage });
+      }
+      const payload = authCtx.payload;
       if (!payload?.uid) {
         return res.status(401).json({ error: 'Sessão inválida.' });
       }
@@ -5905,12 +6372,15 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       if (!checkPaymentRateLimit(req)) {
         return res.status(429).json({ verified: false, error: 'Demasiadas tentativas. Aguarde um minuto.' });
       }
-      const token = extractTokenFromRequest(req);
-      const payload = token ? verifySessionToken(token) : null;
+      const authCtx = await resolvePaymentUserFromRequest(req);
+      if (authCtx.errorStatus) {
+        return res.status(authCtx.errorStatus).json({ verified: false, error: authCtx.errorMessage });
+      }
+      const payload = authCtx.payload;
       if (!payload?.uid) {
         return res.status(401).json({ verified: false, error: 'Sessão não autenticada.' });
       }
-      const callerUser = resolveAuthenticatedUserRecord(payload);
+      const callerUser = authCtx.userRecord;
 
       const { sessionId } = req.body || {};
       if (!sessionId || typeof sessionId !== 'string') {
@@ -6124,6 +6594,26 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       upsertUserOrder(uidKey, order);
       persistAuthStore();
 
+      let refreshedToken: string | undefined;
+      if (targetUser) {
+        const issuedAt = Date.now();
+        targetUser.lastTokenIat = issuedAt;
+        refreshedToken = signSessionToken({
+          uid: targetUser.id,
+          email: targetUser.email,
+          role: targetUser.role,
+          name: targetUser.name,
+          plan: targetUser.plan,
+          creditsRemaining: targetUser.creditsRemaining,
+          subscriptionExpiresAt: targetUser.subscriptionExpiresAt,
+          stripeStatus: targetUser.stripeStatus,
+          planUpdatedAt: targetUser.planUpdatedAt,
+          iat: issuedAt,
+          exp: issuedAt + 30 * 24 * 60 * 60 * 1000
+        });
+        setSessionCookie(req, res, refreshedToken, true);
+      }
+
       return res.json({
         verified: true,
         mode: 'live',
@@ -6140,7 +6630,8 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         nextBillingDate: activation.subscriptionExpiresAt,
         receiptUrl,
         order,
-        user: targetUser ? sanitizeUser(targetUser) : undefined
+        user: targetUser ? sanitizeUser(targetUser) : undefined,
+        ...(refreshedToken ? { token: refreshedToken } : {})
       });
     } catch (err: any) {
       console.error('Erro ao verificar sessão de pagamento:', err);
@@ -6154,8 +6645,11 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       if (!checkPaymentRateLimit(req)) {
         return res.status(429).json({ error: 'Demasiadas tentativas. Aguarde um minuto.' });
       }
-      const token = extractTokenFromRequest(req);
-      const payload = token ? verifySessionToken(token) : null;
+      const authCtx = await resolvePaymentUserFromRequest(req);
+      if (authCtx.errorStatus) {
+        return res.status(authCtx.errorStatus).json({ error: authCtx.errorMessage });
+      }
+      const payload = authCtx.payload;
       if (!payload?.uid) {
         appendServerAuditLog(req, {
           action: 'unauthorized_access_attempt',
@@ -6169,7 +6663,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         return res.status(401).json({ error: 'Autenticação necessária para aceder ao portal de faturação.' });
       }
 
-      const userRec = authStore.users[payload.uid] || findBackendUserByEmail(payload.email);
+      const userRec = authCtx.userRecord || authStore.users[payload.uid] || findBackendUserByEmail(payload.email);
       const { customerId, returnUrl } = req.body || {};
       const resolvedCustomerId = typeof customerId === 'string' ? customerId.trim() : userRec?.stripeCustomerId || '';
       const isAdmin =
@@ -6216,14 +6710,17 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     }
   });
 
-  // 8. Cancel Subscription Endpoint (Authenticated + ownership verified)
+  // 8. Cancel Auto-Renewal at Period End (Authenticated + ownership verified)
   app.post('/api/stripe/cancel-subscription', async (req, res) => {
     try {
       if (!checkPaymentRateLimit(req)) {
         return res.status(429).json({ error: 'Demasiadas tentativas. Aguarde um minuto.' });
       }
-      const token = extractTokenFromRequest(req);
-      const payload = token ? verifySessionToken(token) : null;
+      const authCtx = await resolvePaymentUserFromRequest(req);
+      if (authCtx.errorStatus) {
+        return res.status(authCtx.errorStatus).json({ error: authCtx.errorMessage });
+      }
+      const payload = authCtx.payload;
       if (!payload?.uid) {
         appendServerAuditLog(req, {
           action: 'unauthorized_access_attempt',
@@ -6237,12 +6734,16 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         return res.status(401).json({ error: 'Autenticação necessária para cancelar subscrição.' });
       }
 
-      const { subscriptionId } = req.body || {};
-      if (!subscriptionId || typeof subscriptionId !== 'string') {
+      const userRec = authCtx.userRecord || authStore.users[payload.uid] || findBackendUserByEmail(payload.email);
+      const subscriptionId =
+        typeof req.body?.subscriptionId === 'string' && req.body.subscriptionId.trim()
+          ? req.body.subscriptionId.trim()
+          : userRec?.stripeSubscriptionId || '';
+
+      if (!subscriptionId) {
         return res.status(400).json({ error: 'Identificador de assinatura obrigatório.' });
       }
 
-      const userRec = resolveAuthenticatedUserRecord(payload);
       const isAdmin =
         userRec?.role === 'admin' || ADMIN_EMAILS_BACKEND.has(String(payload.email || '').toLowerCase());
       const userOrders = getCombinedUserOrders(userRec || payload.uid);
@@ -6266,37 +6767,55 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         return res.status(403).json({ error: 'Não tem permissão para cancelar esta subscrição.' });
       }
 
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+      let periodEndIso = userRec?.subscriptionExpiresAt;
+      let stripeStatusOut = 'canceled';
+      let cancelAtPeriodEndOut = true;
+      let canceledAtIso = nowIso;
+
       if (stripeClient && subscriptionId.startsWith('sub_') && !subscriptionId.startsWith('sub_promo_')) {
-        const canceled = await stripeClient.subscriptions.cancel(subscriptionId);
-        if (userRec && userRec.stripeSubscriptionId === subscriptionId) {
-          userRec.stripeStatus = 'canceled';
-          userRec.updatedAt = new Date().toISOString();
-          syncDuplicateBackendUsers(userRec);
-          persistAuthStore();
-        }
-        appendServerAuditLog(req, {
-          actorUserId: payload.uid,
-          actorEmail: payload.email,
-          actorRole: isAdmin ? 'admin' : 'user',
-          action: 'subscription_canceled',
-          category: 'subscription',
-          severity: 'warning',
-          status: 'success',
-          targetResource: `subscriptions/${subscriptionId.slice(0, 64)}`,
-          details: 'Renovação automática da subscrição cancelada pelo titular.'
+        const updated = await stripeClient.subscriptions.update(subscriptionId, {
+          cancel_at_period_end: true
         });
-        return res.json({
-          success: true,
-          status: canceled.status,
-          message: 'Renovação automática cancelada com sucesso.'
-        });
+        const extractedEnd = extractStripeSubPeriodEndIso(updated);
+        if (extractedEnd) periodEndIso = extractedEnd;
+        cancelAtPeriodEndOut = Boolean(updated.cancel_at_period_end);
+        canceledAtIso = updated.canceled_at
+          ? new Date(updated.canceled_at * 1000).toISOString()
+          : nowIso;
+        stripeStatusOut = updated.status === 'canceled' ? 'canceled' : 'canceled';
       }
 
-      if (userRec && userRec.stripeSubscriptionId === subscriptionId) {
+      let refreshedToken: string | undefined;
+      if (userRec && (userRec.stripeSubscriptionId === subscriptionId || isAdmin)) {
         userRec.stripeStatus = 'canceled';
-        userRec.updatedAt = new Date().toISOString();
+        userRec.cancelAtPeriodEnd = cancelAtPeriodEndOut;
+        userRec.canceledAt = canceledAtIso;
+        if (periodEndIso) userRec.subscriptionExpiresAt = periodEndIso;
+        userRec.syncStatus = 'ok';
+        userRec.syncError = undefined;
+        userRec.lastSyncAt = nowIso;
+        userRec.planUpdatedAt = nowMs;
+        userRec.lastTokenIat = nowMs;
+        userRec.updatedAt = nowIso;
         syncDuplicateBackendUsers(userRec);
         persistAuthStore();
+
+        refreshedToken = signSessionToken({
+          uid: userRec.id,
+          email: userRec.email,
+          role: userRec.role,
+          name: userRec.name,
+          plan: userRec.plan,
+          creditsRemaining: userRec.creditsRemaining,
+          subscriptionExpiresAt: userRec.subscriptionExpiresAt,
+          stripeStatus: userRec.stripeStatus,
+          planUpdatedAt: userRec.planUpdatedAt,
+          iat: nowMs,
+          exp: nowMs + 30 * 24 * 60 * 60 * 1000
+        });
+        setSessionCookie(req, res, refreshedToken, true);
       }
 
       appendServerAuditLog(req, {
@@ -6308,16 +6827,489 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         severity: 'warning',
         status: 'success',
         targetResource: `subscriptions/${subscriptionId.slice(0, 64)}`,
-        details: 'Subscrição cancelada pelo titular.'
+        details: periodEndIso
+          ? `Renovação automática cancelada. Acesso pago mantido até ${periodEndIso.slice(0, 10)}.`
+          : 'Renovação automática da subscrição cancelada pelo titular.'
       });
+
+      const endDateLabel = periodEndIso
+        ? new Date(periodEndIso).toLocaleDateString('pt-PT')
+        : null;
       return res.json({
         success: true,
-        status: 'canceled',
-        message: 'Assinatura cancelada com sucesso.'
+        status: stripeStatusOut,
+        cancelAtPeriodEnd: cancelAtPeriodEndOut,
+        canceledAt: canceledAtIso,
+        subscriptionExpiresAt: periodEndIso,
+        user: userRec ? sanitizeUser(userRec) : undefined,
+        token: refreshedToken,
+        message: endDateLabel
+          ? `Renovação automática cancelada. O seu plano pago continua ativo até ${endDateLabel} sem novas cobranças e os seus CVs permanecem guardados.`
+          : 'Renovação automática cancelada com sucesso. Não haverá novas cobranças e os seus CVs permanecem guardados.'
       });
     } catch (err: any) {
       console.error('Erro ao cancelar assinatura:', err);
-      return res.status(500).json({ error: 'Não foi possível cancelar a assinatura neste momento.' });
+      return res.status(500).json({ error: 'Não foi possível cancelar a renovação automática neste momento.' });
+    }
+  });
+
+  // 8b. Reactivate Auto-Renewal Before Period End (Authenticated + ownership verified)
+  app.post('/api/stripe/reactivate-subscription', async (req, res) => {
+    try {
+      if (!checkPaymentRateLimit(req)) {
+        return res.status(429).json({ error: 'Demasiadas tentativas. Aguarde um minuto.' });
+      }
+      const authCtx = await resolvePaymentUserFromRequest(req);
+      if (authCtx.errorStatus) {
+        return res.status(authCtx.errorStatus).json({ error: authCtx.errorMessage });
+      }
+      const payload = authCtx.payload;
+      if (!payload?.uid) {
+        return res.status(401).json({ error: 'Autenticação necessária para reativar a renovação.' });
+      }
+
+      const userRec = authCtx.userRecord || authStore.users[payload.uid] || findBackendUserByEmail(payload.email);
+      const subscriptionId =
+        typeof req.body?.subscriptionId === 'string' && req.body.subscriptionId.trim()
+          ? req.body.subscriptionId.trim()
+          : userRec?.stripeSubscriptionId || '';
+
+      if (!subscriptionId) {
+        return res.status(400).json({ error: 'Nenhuma subscrição elegível encontrada para reativação.' });
+      }
+
+      const isAdmin =
+        userRec?.role === 'admin' || ADMIN_EMAILS_BACKEND.has(String(payload.email || '').toLowerCase());
+      const userOrders = getCombinedUserOrders(userRec || payload.uid);
+      const ownsSub =
+        userRec?.stripeSubscriptionId === subscriptionId ||
+        userOrders.some((o) => o?.stripeSubscriptionId === subscriptionId);
+
+      if (!isAdmin && !ownsSub) {
+        return res.status(403).json({ error: 'Não tem permissão para reativar esta subscrição.' });
+      }
+
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+      let periodEndIso = userRec?.subscriptionExpiresAt;
+
+      if (stripeClient && subscriptionId.startsWith('sub_') && !subscriptionId.startsWith('sub_promo_')) {
+        const currentSub = await stripeClient.subscriptions.retrieve(subscriptionId);
+        if (currentSub.status === 'canceled' || currentSub.status === 'incomplete_expired') {
+          return res.status(409).json({
+            error: 'Esta subscrição já terminou definitivamente. Escolha um plano para iniciar uma nova subscrição.'
+          });
+        }
+        const updated = await stripeClient.subscriptions.update(subscriptionId, {
+          cancel_at_period_end: false
+        });
+        const extractedEnd = extractStripeSubPeriodEndIso(updated);
+        if (extractedEnd) periodEndIso = extractedEnd;
+      } else if (periodEndIso && Date.parse(periodEndIso) <= nowMs) {
+        return res.status(409).json({
+          error: 'O período contratado já expirou. Escolha um plano para reativar o acesso.'
+        });
+      }
+
+      let refreshedToken: string | undefined;
+      if (userRec) {
+        userRec.stripeStatus = 'active';
+        userRec.cancelAtPeriodEnd = false;
+        userRec.canceledAt = undefined;
+        if (periodEndIso) userRec.subscriptionExpiresAt = periodEndIso;
+        userRec.syncStatus = 'ok';
+        userRec.syncError = undefined;
+        userRec.lastSyncAt = nowIso;
+        userRec.planUpdatedAt = nowMs;
+        userRec.lastTokenIat = nowMs;
+        userRec.updatedAt = nowIso;
+        syncDuplicateBackendUsers(userRec);
+        persistAuthStore();
+
+        refreshedToken = signSessionToken({
+          uid: userRec.id,
+          email: userRec.email,
+          role: userRec.role,
+          name: userRec.name,
+          plan: userRec.plan,
+          creditsRemaining: userRec.creditsRemaining,
+          subscriptionExpiresAt: userRec.subscriptionExpiresAt,
+          stripeStatus: userRec.stripeStatus,
+          planUpdatedAt: userRec.planUpdatedAt,
+          iat: nowMs,
+          exp: nowMs + 30 * 24 * 60 * 60 * 1000
+        });
+        setSessionCookie(req, res, refreshedToken, true);
+      }
+
+      appendServerAuditLog(req, {
+        actorUserId: payload.uid,
+        actorEmail: payload.email,
+        actorRole: isAdmin ? 'admin' : 'user',
+        action: 'subscription_upgraded',
+        category: 'subscription',
+        severity: 'info',
+        status: 'success',
+        targetResource: `subscriptions/${subscriptionId.slice(0, 64)}`,
+        details: 'Renovação automática reativada pelo titular antes do fim do período pago.'
+      });
+
+      return res.json({
+        success: true,
+        status: 'active',
+        cancelAtPeriodEnd: false,
+        subscriptionExpiresAt: periodEndIso,
+        user: userRec ? sanitizeUser(userRec) : undefined,
+        token: refreshedToken,
+        message: 'Renovação automática reativada com sucesso. O seu plano continuará ativo sem interrupções.'
+      });
+    } catch (err: any) {
+      console.error('Erro ao reativar assinatura:', err);
+      return res.status(500).json({ error: 'Não foi possível reativar a renovação automática neste momento.' });
+    }
+  });
+
+  // 8c. Live Stripe Subscription, Cards (masked only) & Invoices Details
+  app.get('/api/stripe/subscription-details', async (req, res) => {
+    try {
+      if (!checkPaymentRateLimit(req)) {
+        return res.status(429).json({ error: 'Demasiadas tentativas. Aguarde um minuto.' });
+      }
+      const authCtx = await resolvePaymentUserFromRequest(req);
+      if (authCtx.errorStatus) {
+        return res.status(authCtx.errorStatus).json({ error: authCtx.errorMessage });
+      }
+      const payload = authCtx.payload;
+      if (!payload?.uid) {
+        return res.status(401).json({ error: 'Autenticação necessária para consultar detalhes da subscrição.' });
+      }
+
+      const userRec = authCtx.userRecord || authStore.users[payload.uid] || findBackendUserByEmail(payload.email);
+      if (!userRec) {
+        return res.status(404).json({ error: 'Utilizador não encontrado.' });
+      }
+
+      const fallbackPricing =
+        userRec.plan === 'free'
+          ? { baseUSD: 0, currency: 'USD' }
+          : { baseUSD: resolveServerPlanPricing(userRec.plan, userRec.billingCycle).baseUSD, currency: 'USD' };
+
+      const responseData: {
+        plan: string;
+        billingCycle: string;
+        priceAmount: number;
+        currency: string;
+        status: string;
+        stripeStatus: string | null;
+        cancelAtPeriodEnd: boolean;
+        canceledAt: string | null;
+        currentPeriodEnd: string | null;
+        nextBillingDate: string | null;
+        hasActiveSubscription: boolean;
+        stripeCustomerId: string | null;
+        stripeSubscriptionId: string | null;
+        paymentMethods: Array<{
+          id: string;
+          brand: string;
+          last4: string;
+          expMonth: number;
+          expYear: number;
+          isDefault: boolean;
+        }>;
+        invoices: Array<{
+          id: string;
+          number: string;
+          amount: number;
+          currency: string;
+          status: string;
+          createdAt: string;
+          hostedInvoiceUrl: string | null;
+          invoicePdfUrl: string | null;
+          plan: string;
+          billingCycle: string;
+        }>;
+        portalAvailable: boolean;
+      } = {
+        plan: userRec.plan,
+        billingCycle: userRec.billingCycle,
+        priceAmount: fallbackPricing.baseUSD,
+        currency: fallbackPricing.currency,
+        status: userRec.cancelAtPeriodEnd ? 'cancel_scheduled' : userRec.stripeStatus || (userRec.plan !== 'free' ? 'active' : 'free'),
+        stripeStatus: userRec.stripeStatus || null,
+        cancelAtPeriodEnd: Boolean(userRec.cancelAtPeriodEnd),
+        canceledAt: userRec.canceledAt || null,
+        currentPeriodEnd: userRec.subscriptionExpiresAt || null,
+        nextBillingDate: userRec.cancelAtPeriodEnd ? null : userRec.subscriptionExpiresAt || null,
+        hasActiveSubscription: Boolean(
+          userRec.plan !== 'free' &&
+            userRec.subscriptionExpiresAt &&
+            Date.parse(userRec.subscriptionExpiresAt) > Date.now()
+        ),
+        stripeCustomerId: userRec.stripeCustomerId || null,
+        stripeSubscriptionId: userRec.stripeSubscriptionId || null,
+        paymentMethods: [],
+        invoices: [],
+        portalAvailable: Boolean(stripeClient && userRec.stripeCustomerId?.startsWith('cus_'))
+      };
+
+      if (stripeClient) {
+        let cusId = userRec.stripeCustomerId?.startsWith('cus_') ? userRec.stripeCustomerId : '';
+        if (!cusId && userRec.email) {
+          const cusList = await stripeClient.customers.list({ email: userRec.email.trim().toLowerCase(), limit: 1 }).catch(() => null);
+          cusId = cusList?.data?.[0]?.id || '';
+          if (cusId) {
+            userRec.stripeCustomerId = cusId;
+            responseData.stripeCustomerId = cusId;
+            responseData.portalAvailable = true;
+          }
+        }
+
+        if (cusId) {
+          const [cusObj, pmList, subsList, invList] = await Promise.all([
+            stripeClient.customers.retrieve(cusId).catch(() => null),
+            stripeClient.paymentMethods.list({ customer: cusId, type: 'card', limit: 20 }).catch(() => null),
+            stripeClient.subscriptions.list({ customer: cusId, status: 'all', limit: 10, expand: ['data.items.data.price'] }).catch(() => null),
+            stripeClient.invoices.list({ customer: cusId, limit: 30 }).catch(() => null)
+          ]);
+
+          const activeSub =
+            subsList?.data?.find((s) => s.id === userRec.stripeSubscriptionId && ['active', 'trialing', 'past_due'].includes(s.status)) ||
+            subsList?.data?.find((s) => ['active', 'trialing', 'past_due'].includes(s.status)) ||
+            subsList?.data?.[0] ||
+            null;
+
+          const cusDefaultPm =
+            cusObj && !('deleted' in cusObj)
+              ? typeof cusObj.invoice_settings?.default_payment_method === 'string'
+                ? cusObj.invoice_settings.default_payment_method
+                : cusObj.invoice_settings?.default_payment_method?.id || ''
+              : '';
+          const subDefaultPm = activeSub
+            ? typeof activeSub.default_payment_method === 'string'
+              ? activeSub.default_payment_method
+              : activeSub.default_payment_method?.id || ''
+            : '';
+          const defaultPmId = subDefaultPm || cusDefaultPm;
+
+          if (pmList?.data) {
+            responseData.paymentMethods = pmList.data
+              .filter((pm) => pm.card)
+              .map((pm) => ({
+                id: pm.id,
+                brand: String(pm.card?.brand || 'card').toUpperCase(),
+                last4: String(pm.card?.last4 || ''),
+                expMonth: Number(pm.card?.exp_month || 0),
+                expYear: Number(pm.card?.exp_year || 0),
+                isDefault: pm.id === defaultPmId || (!defaultPmId && pmList.data.length === 1)
+              }));
+            const defaultCard = responseData.paymentMethods.find((p) => p.isDefault) || responseData.paymentMethods[0];
+            if (defaultCard) {
+              userRec.cardBrand = defaultCard.brand;
+              userRec.cardLast4 = defaultCard.last4;
+              userRec.cardExpMonth = defaultCard.expMonth;
+              userRec.cardExpYear = defaultCard.expYear;
+            }
+          }
+
+          if (activeSub) {
+            const firstPrice = activeSub.items?.data?.[0]?.price;
+            const periodEndIso = extractStripeSubPeriodEndIso(activeSub) || userRec.subscriptionExpiresAt || null;
+            const isCancelScheduled = Boolean(activeSub.cancel_at_period_end);
+            responseData.stripeSubscriptionId = activeSub.id;
+            responseData.stripeStatus = activeSub.status;
+            responseData.cancelAtPeriodEnd = isCancelScheduled;
+            responseData.canceledAt = activeSub.canceled_at
+              ? new Date(activeSub.canceled_at * 1000).toISOString()
+              : userRec.canceledAt || null;
+            responseData.currentPeriodEnd = periodEndIso;
+            responseData.nextBillingDate =
+              isCancelScheduled || ['canceled', 'incomplete_expired'].includes(activeSub.status)
+                ? null
+                : periodEndIso;
+            responseData.hasActiveSubscription = ['active', 'trialing'].includes(activeSub.status);
+            responseData.status = isCancelScheduled
+              ? 'cancel_scheduled'
+              : activeSub.status;
+            if (firstPrice?.unit_amount) {
+              responseData.priceAmount = Math.round((firstPrice.unit_amount / 100) * 100) / 100;
+              responseData.currency = String(firstPrice.currency || 'usd').toUpperCase();
+            }
+
+            userRec.stripeSubscriptionId = activeSub.id;
+            userRec.cancelAtPeriodEnd = isCancelScheduled;
+            if (activeSub.canceled_at) {
+              userRec.canceledAt = new Date(activeSub.canceled_at * 1000).toISOString();
+            }
+            userRec.syncStatus = 'ok';
+            userRec.syncError = undefined;
+            userRec.lastSyncAt = new Date().toISOString();
+            syncDuplicateBackendUsers(userRec);
+            persistAuthStore();
+          }
+
+          if (invList?.data) {
+            responseData.invoices = invList.data.map((inv: any) => ({
+              id: inv.id,
+              number: inv.number || makeDeterministicOrderNumber(inv.id, Number(inv.created || 0) * 1000),
+              amount: Math.round(((Number(inv.amount_paid || inv.total || 0)) / 100) * 100) / 100,
+              currency: String(inv.currency || 'usd').toUpperCase(),
+              status: inv.status === 'paid' ? 'paid' : inv.status === 'open' ? 'pending' : inv.status === 'uncollectible' ? 'failed' : String(inv.status || 'pending'),
+              createdAt: new Date(Number(inv.created || Date.now() / 1000) * 1000).toISOString(),
+              hostedInvoiceUrl: inv.hosted_invoice_url || null,
+              invoicePdfUrl: inv.invoice_pdf || null,
+              plan: userRec.plan,
+              billingCycle: userRec.billingCycle
+            }));
+          }
+        }
+      }
+
+      return res.json(responseData);
+    } catch (err: any) {
+      console.error('Erro em GET /api/stripe/subscription-details:', err);
+      return res.status(500).json({ error: 'Não foi possível carregar os detalhes da subscrição.' });
+    }
+  });
+
+  // 8d. Set Default Payment Method (Authenticated + ownership verified)
+  app.post('/api/stripe/set-default-payment-method', async (req, res) => {
+    try {
+      if (!checkPaymentRateLimit(req)) {
+        return res.status(429).json({ error: 'Demasiadas tentativas. Aguarde um minuto.' });
+      }
+      const authCtx = await resolvePaymentUserFromRequest(req);
+      if (authCtx.errorStatus) {
+        return res.status(authCtx.errorStatus).json({ error: authCtx.errorMessage });
+      }
+      const payload = authCtx.payload;
+      if (!payload?.uid) {
+        return res.status(401).json({ error: 'Autenticação necessária.' });
+      }
+      if (!stripeClient) {
+        return res.status(503).json({ error: 'Gestão de cartões indisponível neste momento.' });
+      }
+      const userRec = authCtx.userRecord || authStore.users[payload.uid] || findBackendUserByEmail(payload.email);
+      const paymentMethodId = typeof req.body?.paymentMethodId === 'string' ? req.body.paymentMethodId.trim() : '';
+      if (!paymentMethodId.startsWith('pm_')) {
+        return res.status(400).json({ error: 'Identificador de cartão inválido.' });
+      }
+      if (!userRec?.stripeCustomerId?.startsWith('cus_')) {
+        return res.status(400).json({ error: 'Nenhuma conta de pagamento associada a este utilizador.' });
+      }
+
+      const pm = await stripeClient.paymentMethods.retrieve(paymentMethodId);
+      const pmCustomer = typeof pm.customer === 'string' ? pm.customer : pm.customer?.id;
+      const isAdmin = userRec.role === 'admin' || ADMIN_EMAILS_BACKEND.has(String(payload.email || '').toLowerCase());
+      if (!isAdmin && pmCustomer !== userRec.stripeCustomerId) {
+        return res.status(403).json({ error: 'Não tem permissão para alterar este cartão.' });
+      }
+
+      await stripeClient.customers.update(userRec.stripeCustomerId, {
+        invoice_settings: { default_payment_method: paymentMethodId }
+      });
+
+      if (userRec.stripeSubscriptionId?.startsWith('sub_') && !userRec.stripeSubscriptionId.startsWith('sub_promo_')) {
+        await stripeClient.subscriptions
+          .update(userRec.stripeSubscriptionId, { default_payment_method: paymentMethodId })
+          .catch(() => null);
+      }
+
+      if (pm.card) {
+        userRec.cardBrand = String(pm.card.brand || 'card').toUpperCase();
+        userRec.cardLast4 = String(pm.card.last4 || '');
+        userRec.cardExpMonth = Number(pm.card.exp_month || 0);
+        userRec.cardExpYear = Number(pm.card.exp_year || 0);
+        userRec.lastSyncAt = new Date().toISOString();
+        syncDuplicateBackendUsers(userRec);
+        persistAuthStore();
+      }
+
+      return res.json({
+        success: true,
+        message: 'Cartão principal atualizado com sucesso.',
+        cardBrand: userRec.cardBrand,
+        cardLast4: userRec.cardLast4
+      });
+    } catch (err: any) {
+      console.error('Erro ao definir cartão principal:', err);
+      return res.status(500).json({ error: 'Não foi possível definir o cartão principal.' });
+    }
+  });
+
+  // 8e. Remove / Detach Payment Method (Authenticated + ownership verified + active sub warning)
+  app.post('/api/stripe/detach-payment-method', async (req, res) => {
+    try {
+      if (!checkPaymentRateLimit(req)) {
+        return res.status(429).json({ error: 'Demasiadas tentativas. Aguarde um minuto.' });
+      }
+      const authCtx = await resolvePaymentUserFromRequest(req);
+      if (authCtx.errorStatus) {
+        return res.status(authCtx.errorStatus).json({ error: authCtx.errorMessage });
+      }
+      const payload = authCtx.payload;
+      if (!payload?.uid) {
+        return res.status(401).json({ error: 'Autenticação necessária.' });
+      }
+      if (!stripeClient) {
+        return res.status(503).json({ error: 'Gestão de cartões indisponível neste momento.' });
+      }
+      const userRec = authCtx.userRecord || authStore.users[payload.uid] || findBackendUserByEmail(payload.email);
+      const paymentMethodId = typeof req.body?.paymentMethodId === 'string' ? req.body.paymentMethodId.trim() : '';
+      const forceRemove = Boolean(req.body?.forceRemove);
+      if (!paymentMethodId.startsWith('pm_')) {
+        return res.status(400).json({ error: 'Identificador de cartão inválido.' });
+      }
+      if (!userRec?.stripeCustomerId?.startsWith('cus_')) {
+        return res.status(400).json({ error: 'Nenhuma conta de pagamento associada a este utilizador.' });
+      }
+
+      const pm = await stripeClient.paymentMethods.retrieve(paymentMethodId);
+      const pmCustomer = typeof pm.customer === 'string' ? pm.customer : pm.customer?.id;
+      const isAdmin = userRec.role === 'admin' || ADMIN_EMAILS_BACKEND.has(String(payload.email || '').toLowerCase());
+      if (!isAdmin && pmCustomer !== userRec.stripeCustomerId) {
+        return res.status(403).json({ error: 'Não tem permissão para remover este cartão.' });
+      }
+
+      const [subsList, allPms] = await Promise.all([
+        stripeClient.subscriptions.list({ customer: userRec.stripeCustomerId, status: 'active', limit: 10 }).catch(() => null),
+        stripeClient.paymentMethods.list({ customer: userRec.stripeCustomerId, type: 'card', limit: 20 }).catch(() => null)
+      ]);
+      const renewingSub = subsList?.data?.find((s) => !s.cancel_at_period_end);
+      const isSubDefault =
+        renewingSub &&
+        ((typeof renewingSub.default_payment_method === 'string'
+          ? renewingSub.default_payment_method
+          : renewingSub.default_payment_method?.id) === paymentMethodId ||
+          (allPms?.data?.length || 0) <= 1);
+
+      if (isSubDefault && !forceRemove) {
+        return res.status(409).json({
+          requiresConfirmation: true,
+          warning:
+            'Este cartão está associado à sua subscrição ativa com renovação automática. Se o remover sem definir outro cartão principal, a próxima renovação poderá falhar e o plano reverterá para Free no final do período pago.'
+        });
+      }
+
+      await stripeClient.paymentMethods.detach(paymentMethodId);
+
+      // Update cached masked card summary
+      const remaining = (allPms?.data || []).filter((p) => p.id !== paymentMethodId && p.card);
+      const nextCard = remaining[0]?.card;
+      userRec.cardBrand = nextCard ? String(nextCard.brand || 'card').toUpperCase() : undefined;
+      userRec.cardLast4 = nextCard ? String(nextCard.last4 || '') : undefined;
+      userRec.cardExpMonth = nextCard ? Number(nextCard.exp_month || 0) : undefined;
+      userRec.cardExpYear = nextCard ? Number(nextCard.exp_year || 0) : undefined;
+      userRec.lastSyncAt = new Date().toISOString();
+      syncDuplicateBackendUsers(userRec);
+      persistAuthStore();
+
+      return res.json({
+        success: true,
+        message: 'Cartão removido com sucesso da sua conta.'
+      });
+    } catch (err: any) {
+      console.error('Erro ao remover cartão:', err);
+      return res.status(500).json({ error: 'Não foi possível remover o cartão neste momento.' });
     }
   });
 
@@ -6342,7 +7334,16 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         return res.status(400).json({ error: 'Assinatura Stripe inválida.' });
       }
 
+      // Strict idempotency: ignore already-processed event IDs
+      const processedList = Array.isArray(authStore.processedWebhookEventIds)
+        ? authStore.processedWebhookEventIds
+        : [];
+      if (event.id && processedList.includes(event.id)) {
+        return res.json({ received: true, duplicate: true });
+      }
+
       const obj = event.data.object as any;
+      const nowIsoWh = new Date().toISOString();
 
       if (event.type === 'checkout.session.completed') {
         const isPaid = obj?.payment_status === 'paid' || obj?.payment_status === 'no_payment_required';
@@ -6381,9 +7382,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
             if (!order) {
               order = {
                 id: `ord-wh-${obj.id}`,
-                orderNumber: `INV-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}-${String(
-                  Math.floor(1000 + Math.random() * 9000)
-                )}`,
+                orderNumber: makeDeterministicOrderNumber(obj.id, now.getTime()),
                 userId: userRec.id,
                 userName: userRec.name || obj?.customer_details?.name || 'Assinante',
                 userEmail: userRec.email,
@@ -6396,6 +7395,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
                 status: 'paid',
                 stripeSubscriptionId: subscriptionId,
                 stripePaymentIntentId: obj.id,
+                syncStatus: 'ok',
                 createdAt: now.toISOString(),
                 notes: `${isPaymentLink ? 'Payment Link' : 'Checkout'} confirmado automaticamente via webhook (${billingCycle} · ${monthsPaid} ${
                   monthsPaid === 1 ? 'mês' : 'meses'
@@ -6443,16 +7443,17 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           const invoiceRef = typeof obj?.id === 'string' ? obj.id : undefined;
           let invoiceOrder = invoiceRef
             ? getCombinedUserOrders(userRec).find(
-                (o) => o?.stripePaymentIntentId === invoiceRef || o?.id === `ord-wh-${invoiceRef}`
+                (o) =>
+                  o?.stripePaymentIntentId === invoiceRef ||
+                  o?.id === `ord-wh-${invoiceRef}` ||
+                  o?.id === `ord-st-inv-${invoiceRef}`
               )
             : undefined;
           if (!invoiceOrder && Number(obj?.amount_paid || 0) >= 0) {
             const now = new Date();
             invoiceOrder = {
               id: `ord-wh-${invoiceRef || Date.now()}`,
-              orderNumber: `INV-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}-${String(
-                Math.floor(1000 + Math.random() * 9000)
-              )}`,
+              orderNumber: obj?.number || makeDeterministicOrderNumber(invoiceRef || String(now.getTime()), now.getTime()),
               userId: userRec.id,
               userName: userRec.name || 'Assinante',
               userEmail: userRec.email,
@@ -6466,11 +7467,20 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
               stripeSubscriptionId: subscriptionId,
               stripePaymentIntentId: invoiceRef,
               receiptUrl: obj?.hosted_invoice_url || obj?.invoice_pdf || undefined,
+              invoicePdfUrl: obj?.invoice_pdf || undefined,
+              cardBrand: userRec.cardBrand,
+              cardLast4: userRec.cardLast4,
+              syncStatus: 'ok',
               createdAt: now.toISOString(),
               notes: `Fatura paga via Cartão (${billingCycle} · ${spec.months} ${
                 spec.months === 1 ? 'mês' : 'meses'
               }).`
             };
+          } else if (invoiceOrder) {
+            invoiceOrder.receiptUrl = invoiceOrder.receiptUrl || obj?.hosted_invoice_url || obj?.invoice_pdf || undefined;
+            invoiceOrder.invoicePdfUrl = invoiceOrder.invoicePdfUrl || obj?.invoice_pdf || undefined;
+            invoiceOrder.syncStatus = 'ok';
+            invoiceOrder.syncError = undefined;
           }
           activateUserSubscriptionForCycle({
             user: userRec,
@@ -6490,7 +7500,10 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         }
       } else if (event.type === 'invoice.payment_failed') {
         const customerId = typeof obj.customer === 'string' ? obj.customer : obj.customer?.id;
-        const subscriptionId = typeof obj.subscription === 'string' ? obj.subscription : obj.subscription?.id;
+        const subscriptionId =
+          typeof obj.subscription === 'string'
+            ? obj.subscription
+            : obj.subscription?.id || obj.parent?.subscription_details?.subscription;
         const userRec = findUserByStripeRefs({
           email: obj?.customer_email,
           customerId,
@@ -6498,9 +7511,86 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         });
         if (userRec) {
           userRec.stripeStatus = 'past_due';
-          userRec.updatedAt = new Date().toISOString();
+          userRec.syncStatus = 'error';
+          userRec.syncError = 'Falha na cobrança automática da fatura.';
+          userRec.lastSyncAt = nowIsoWh;
+          userRec.updatedAt = nowIsoWh;
+          syncDuplicateBackendUsers(userRec);
+          const failedRef = typeof obj?.id === 'string' ? obj.id : `fail-${Date.now()}`;
+          const existingFailed = getCombinedUserOrders(userRec).find(
+            (o) => o?.stripePaymentIntentId === failedRef
+          );
+          if (!existingFailed) {
+            const failedOrder = {
+              id: `ord-wh-fail-${failedRef}`,
+              orderNumber: obj?.number || makeDeterministicOrderNumber(failedRef, Date.now()),
+              userId: userRec.id,
+              userName: userRec.name || 'Cliente',
+              userEmail: userRec.email,
+              plan: userRec.plan !== 'free' ? userRec.plan : 'pro',
+              billingCycle: userRec.billingCycle || 'monthly',
+              amount: Math.round((Number(obj?.amount_due || 0) / 100) * 100) / 100,
+              currency: String(obj?.currency || 'usd').toUpperCase(),
+              paymentMethod: 'card',
+              status: 'failed',
+              stripeSubscriptionId: subscriptionId,
+              stripePaymentIntentId: failedRef,
+              receiptUrl: obj?.hosted_invoice_url || undefined,
+              syncStatus: 'error',
+              syncError: 'Pagamento recusado pela operadora.',
+              createdAt: nowIsoWh,
+              notes: 'Pagamento falhado reportado pela Stripe. Nenhum plano pago foi ativado por esta tentativa.'
+            };
+            upsertUserOrder(userRec.id, failedOrder);
+          }
+          persistAuthStore();
+        }
+      } else if (event.type === 'charge.refunded') {
+        const customerId = typeof obj.customer === 'string' ? obj.customer : obj.customer?.id;
+        const piId = typeof obj.payment_intent === 'string' ? obj.payment_intent : obj.payment_intent?.id;
+        const invId = typeof obj.invoice === 'string' ? obj.invoice : obj.invoice?.id;
+        const userRec = findUserByStripeRefs({
+          email: obj?.billing_details?.email || obj?.receipt_email,
+          customerId
+        });
+        if (userRec) {
+          const userOrders = getCombinedUserOrders(userRec);
+          const matchedOrder = userOrders.find(
+            (o) =>
+              (piId && o?.stripePaymentIntentId === piId) ||
+              (invId && o?.stripePaymentIntentId === invId) ||
+              (obj?.id && o?.stripePaymentIntentId === obj.id)
+          );
+          if (matchedOrder) {
+            matchedOrder.status = 'refunded';
+            matchedOrder.syncStatus = 'ok';
+            matchedOrder.notes = `${matchedOrder.notes ? `${matchedOrder.notes} | ` : ''}Reembolso confirmado via webhook em ${nowIsoWh.slice(0, 10)}.`;
+            upsertUserOrder(userRec.id, matchedOrder);
+          }
+          const isFullRefund = Boolean(obj?.refunded);
+          if (isFullRefund && userRec.plan !== 'free' && !userRec.stripeSubscriptionId) {
+            userRec.plan = 'free';
+            userRec.creditsRemaining = getFreePlanDefaultCredits();
+            userRec.stripeStatus = 'canceled';
+            userRec.cancelAtPeriodEnd = false;
+            userRec.subscriptionExpiresAt = undefined;
+            userRec.monthsPaid = 0;
+          }
+          userRec.lastSyncAt = nowIsoWh;
+          userRec.updatedAt = nowIsoWh;
           syncDuplicateBackendUsers(userRec);
           persistAuthStore();
+          appendServerAuditLog(req, {
+            actorUserId: 'stripe_webhook',
+            actorEmail: 'stripe@webhook',
+            actorRole: 'system',
+            action: 'payment_order_status_changed',
+            category: 'subscription',
+            severity: 'warning',
+            status: 'success',
+            targetResource: `charges/${String(obj?.id || '').slice(0, 64)}`,
+            details: `Reembolso processado para ${userRec.email} (${isFullRefund ? 'total' : 'parcial'}).`
+          });
         }
       } else if (event.type === 'customer.subscription.updated' || event.type === 'customer.subscription.deleted') {
         const customerId = typeof obj.customer === 'string' ? obj.customer : obj.customer?.id;
@@ -6517,16 +7607,27 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
             userRec.plan = 'free';
             userRec.creditsRemaining = getFreePlanDefaultCredits();
             userRec.stripeStatus = 'canceled';
+            userRec.cancelAtPeriodEnd = false;
+            userRec.canceledAt = obj?.canceled_at ? new Date(obj.canceled_at * 1000).toISOString() : nowIsoWh;
             userRec.subscriptionExpiresAt = undefined;
             userRec.monthsPaid = 0;
           } else {
+            const isCancelScheduled = Boolean(obj?.cancel_at_period_end);
             const stripeState =
               obj?.status === 'past_due'
                 ? 'past_due'
+                : isCancelScheduled
+                ? 'canceled'
                 : obj?.status === 'trialing'
                 ? 'trialing'
                 : 'active';
             userRec.stripeStatus = stripeState;
+            userRec.cancelAtPeriodEnd = isCancelScheduled;
+            userRec.canceledAt = isCancelScheduled
+              ? obj?.canceled_at
+                ? new Date(obj.canceled_at * 1000).toISOString()
+                : userRec.canceledAt || nowIsoWh
+              : undefined;
             if (obj?.metadata?.plan === 'pro' || obj?.metadata?.plan === 'executive') {
               userRec.plan = obj.metadata.plan;
               userRec.creditsRemaining = 9999;
@@ -6541,6 +7642,9 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
               userRec.subscriptionExpiresAt = new Date(periodEndSec * 1000).toISOString();
             }
           }
+          userRec.syncStatus = 'ok';
+          userRec.syncError = undefined;
+          userRec.lastSyncAt = nowIsoWh;
           userRec.planUpdatedAt = nowMs;
           userRec.updatedAt = new Date(nowMs).toISOString();
           syncDuplicateBackendUsers(userRec);
@@ -6548,10 +7652,925 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         }
       }
 
+      // Record event.id AFTER successful processing (bounded FIFO, last 500 events)
+      if (event.id) {
+        if (!Array.isArray(authStore.processedWebhookEventIds)) {
+          authStore.processedWebhookEventIds = [];
+        }
+        authStore.processedWebhookEventIds.push(event.id);
+        if (authStore.processedWebhookEventIds.length > 500) {
+          authStore.processedWebhookEventIds = authStore.processedWebhookEventIds.slice(-500);
+        }
+        persistAuthStore();
+      }
+
       return res.json({ received: true });
     } catch (err: any) {
       console.error('Erro ao processar webhook Stripe:', err);
       return res.status(500).json({ error: 'Falha ao processar evento Stripe.' });
+    }
+  });
+
+  // 10. Authoritative Live Stripe Reconciliation (Self-Healing + Admin CRM Bulk Recovery)
+  const stripeUserReconcileCooldown = new Map<string, number>();
+
+  function inferPlanAndCycleFromStripeSubOrInvoice(input: {
+    sub?: Stripe.Subscription | null;
+    invoice?: any;
+  }): {
+    plan: 'pro' | 'executive';
+    billingCycle: 'monthly' | 'quarterly' | 'semiannual' | 'yearly';
+    monthsPaid: number;
+  } {
+    const sub = input.sub || null;
+    const inv = input.invoice || null;
+    const firstItem = sub?.items?.data?.[0];
+    const subPrice = firstItem?.price;
+    const subProduct =
+      subPrice?.product && typeof subPrice.product === 'object' ? (subPrice.product as Stripe.Product) : null;
+    const invLine = inv?.lines?.data?.[0];
+    const invPrice = invLine?.price;
+    const invProduct =
+      invPrice?.product && typeof invPrice.product === 'object' ? (invPrice.product as Stripe.Product) : null;
+    const product = subProduct || invProduct;
+    const price = subPrice || invPrice;
+    const qty = Math.max(1, Number(firstItem?.quantity || invLine?.quantity || 1));
+
+    const metaPlan = String(sub?.metadata?.plan || inv?.subscription_details?.metadata?.plan || inv?.metadata?.plan || product?.metadata?.saasPlanId || '').toLowerCase();
+    const textHint = `${product?.name || ''} ${invLine?.description || ''} ${price?.nickname || ''}`.toLowerCase();
+    const amountTotal = Number(inv?.amount_paid ?? inv?.total ?? price?.unit_amount ?? 0) / 100;
+
+    let plan: 'pro' | 'executive' = 'pro';
+    if (metaPlan === 'executive' || /executivo|executive|\bvip\b/i.test(textHint)) {
+      plan = 'executive';
+    } else if (metaPlan === 'pro' || /professional|profissional|\bpro\b/i.test(textHint)) {
+      plan = 'pro';
+    } else if (amountTotal >= 11 && amountTotal <= 18) {
+      plan = 'executive';
+    }
+
+    const metaCycle = String(sub?.metadata?.billingCycle || inv?.subscription_details?.metadata?.billingCycle || inv?.metadata?.billingCycle || '').toLowerCase();
+    let billingCycle: 'monthly' | 'quarterly' | 'semiannual' | 'yearly' = 'monthly';
+    if (['monthly', 'quarterly', 'semiannual', 'yearly'].includes(metaCycle)) {
+      billingCycle = normalizeServerCycle(metaCycle);
+    } else if (price?.recurring?.interval === 'year') {
+      billingCycle = 'yearly';
+    } else if (price?.recurring?.interval === 'month') {
+      const count = Number(price.recurring.interval_count) || 1;
+      if (count >= 12) billingCycle = 'yearly';
+      else if (count >= 6) billingCycle = 'semiannual';
+      else if (count >= 3) billingCycle = 'quarterly';
+      else billingCycle = 'monthly';
+    } else if (/anual|yearly|annual|12\s*(meses|months)/i.test(textHint)) {
+      billingCycle = 'yearly';
+    } else if (/semestral|semiannual|semi-annual|6\s*(meses|months)/i.test(textHint)) {
+      billingCycle = 'semiannual';
+    } else if (/trimestral|quarterly|3\s*(meses|months)/i.test(textHint)) {
+      billingCycle = 'quarterly';
+    }
+
+    const spec = getServerCycleSpec(billingCycle);
+    const explicitMonths = Number(sub?.metadata?.monthsPaid || product?.metadata?.months || price?.metadata?.months || 0);
+    const monthsPaid = (explicitMonths > 0 ? Math.max(1, Math.round(explicitMonths)) : spec.months) * qty;
+    return { plan, billingCycle, monthsPaid };
+  }
+
+  function makeDeterministicOrderNumber(refId: string, createdMs: number): string {
+    const dt = new Date(Number.isFinite(createdMs) && createdMs > 0 ? createdMs : Date.now());
+    const ym = `${dt.getUTCFullYear()}${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
+    const suffix = refId.replace(/[^a-zA-Z0-9]/g, '').slice(-6).toUpperCase() || '000000';
+    return `INV-${ym}-${suffix}`;
+  }
+
+  function findExistingOrderByStripeIds(
+    ordersList: any[],
+    refs: { invoiceId?: string; sessionId?: string; paymentIntentId?: string; subscriptionId?: string }
+  ): any | undefined {
+    return ordersList.find((o) => {
+      if (!o) return false;
+      if (refs.invoiceId && (o.id === `ord-st-inv-${refs.invoiceId}` || o.id === `ord-wh-${refs.invoiceId}` || o.stripePaymentIntentId === refs.invoiceId)) {
+        return true;
+      }
+      if (refs.sessionId && (o.id === `ord-st-cs-${refs.sessionId}` || o.id === `ord-wh-${refs.sessionId}` || o.stripePaymentIntentId === refs.sessionId)) {
+        return true;
+      }
+      if (refs.paymentIntentId && o.stripePaymentIntentId === refs.paymentIntentId) {
+        return true;
+      }
+      if (!refs.invoiceId && refs.subscriptionId && o.stripeSubscriptionId === refs.subscriptionId && o.status === 'paid') {
+        return true;
+      }
+      return false;
+    });
+  }
+
+  function getAllStoreOrdersFlat(): any[] {
+    const map = new Map<string, any>();
+    Object.values(authStore.ordersByUser || {}).forEach((arr) => {
+      if (Array.isArray(arr)) {
+        arr.forEach((o) => {
+          if (o?.id) map.set(o.id, o);
+        });
+      }
+    });
+    return Array.from(map.values());
+  }
+
+  function ensureBackendUserForEmail(params: {
+    email: string;
+    name?: string;
+    userId?: string;
+    customerId?: string;
+  }): BackendUserRecord {
+    const cleanEmail = params.email.trim().toLowerCase();
+    const existing = findUserByStripeRefs({
+      userId: params.userId,
+      email: cleanEmail,
+      customerId: params.customerId
+    });
+    if (existing) {
+      if (params.customerId && !existing.stripeCustomerId) {
+        existing.stripeCustomerId = params.customerId;
+      }
+      if (params.name && (!existing.name || existing.name === 'Utilizador' || existing.name === 'Assinante')) {
+        existing.name = params.name.trim().slice(0, 120);
+      }
+      return existing;
+    }
+
+    const nowIso = new Date().toISOString();
+    const uid = (params.userId && !params.userId.startsWith('pending_') && !params.userId.startsWith('guest'))
+      ? params.userId.trim().slice(0, 128)
+      : `usr-st-${crypto.createHash('sha1').update(cleanEmail).digest('hex').slice(0, 14)}`;
+    const isAdmin = ADMIN_EMAILS_BACKEND.has(cleanEmail);
+    const created: BackendUserRecord = {
+      id: uid,
+      email: cleanEmail,
+      name: (params.name || cleanEmail.split('@')[0] || 'Assinante').trim().slice(0, 120),
+      role: isAdmin ? 'admin' : 'user',
+      status: 'active',
+      plan: isAdmin ? 'executive' : 'free',
+      creditsRemaining: isAdmin ? 9999 : getFreePlanDefaultCredits(),
+      creditsUsed: 0,
+      totalCvGenerated: 0,
+      billingCycle: 'monthly',
+      monthsPaid: 0,
+      stripeCustomerId: params.customerId,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      authProviders: []
+    };
+    authStore.users[uid] = created;
+    return created;
+  }
+
+  function applyStrongestActiveSubscription(params: {
+    user: BackendUserRecord;
+    plan: 'pro' | 'executive';
+    billingCycle: 'monthly' | 'quarterly' | 'semiannual' | 'yearly';
+    monthsPaid: number;
+    expiresAtIso: string;
+    customerId?: string;
+    subscriptionId?: string;
+    status?: 'active' | 'trialing';
+  }): boolean {
+    const expMs = Date.parse(params.expiresAtIso);
+    if (!Number.isFinite(expMs) || expMs <= Date.now()) return false;
+
+    const currentExpMs = params.user.subscriptionExpiresAt ? Date.parse(params.user.subscriptionExpiresAt) : 0;
+    const currentIsActivePaid =
+      params.user.plan !== 'free' &&
+      (params.user.stripeStatus === 'active' || params.user.stripeStatus === 'trialing') &&
+      Number.isFinite(currentExpMs) &&
+      currentExpMs > Date.now();
+
+    const rank = (p: string) => (p === 'executive' ? 2 : p === 'pro' ? 1 : 0);
+    const shouldReplace =
+      !currentIsActivePaid ||
+      rank(params.plan) > rank(params.user.plan) ||
+      (rank(params.plan) === rank(params.user.plan) && expMs > currentExpMs);
+
+    if (!shouldReplace) {
+      if (params.customerId && !params.user.stripeCustomerId) params.user.stripeCustomerId = params.customerId;
+      if (params.subscriptionId && !params.user.stripeSubscriptionId) params.user.stripeSubscriptionId = params.subscriptionId;
+      return false;
+    }
+
+    const nowMs = Date.now();
+    params.user.plan = params.plan;
+    params.user.billingCycle = params.billingCycle;
+    params.user.monthsPaid = Math.max(1, params.monthsPaid);
+    params.user.creditsRemaining = 9999;
+    params.user.subscriptionExpiresAt = new Date(expMs).toISOString();
+    params.user.stripeStatus = params.status || 'active';
+    params.user.status = 'active';
+    if (params.customerId) params.user.stripeCustomerId = params.customerId;
+    if (params.subscriptionId) params.user.stripeSubscriptionId = params.subscriptionId;
+    params.user.planUpdatedAt = nowMs;
+    params.user.updatedAt = new Date(nowMs).toISOString();
+    syncDuplicateBackendUsers(params.user);
+    return true;
+  }
+
+  async function reconcileStripeForUserRecord(
+    userRec: BackendUserRecord,
+    options?: { force?: boolean }
+  ): Promise<{ activePlanFound: boolean; upgraded: boolean; orders: any[] }> {
+    const cleanEmail = String(userRec.email || '').trim().toLowerCase();
+    const existingOrders = getCombinedUserOrders(userRec);
+    if (!stripeClient || !cleanEmail) {
+      return { activePlanFound: userRec.plan !== 'free', upgraded: false, orders: existingOrders };
+    }
+
+    const lastRun = stripeUserReconcileCooldown.get(cleanEmail) || 0;
+    if (!options?.force && Date.now() - lastRun < 25_000) {
+      return { activePlanFound: userRec.plan !== 'free', upgraded: false, orders: existingOrders };
+    }
+    stripeUserReconcileCooldown.set(cleanEmail, Date.now());
+
+    let upgraded = false;
+    let activePlanFound = false;
+    const customerIds = new Set<string>();
+    if (userRec.stripeCustomerId && userRec.stripeCustomerId.startsWith('cus_')) {
+      customerIds.add(userRec.stripeCustomerId);
+    }
+
+    try {
+      const cusList = await stripeClient.customers.list({ email: cleanEmail, limit: 10 }).catch(() => null);
+      if (cusList?.data) {
+        cusList.data.forEach((c) => {
+          if (c?.id) customerIds.add(c.id);
+        });
+      }
+      // Also try case-insensitive search if exact match returned none
+      if (customerIds.size === 0 && userRec.email !== cleanEmail) {
+        const cusList2 = await stripeClient.customers.list({ email: userRec.email, limit: 5 }).catch(() => null);
+        cusList2?.data?.forEach((c) => {
+          if (c?.id) customerIds.add(c.id);
+        });
+      }
+
+      const candidateSubs: Stripe.Subscription[] = [];
+      const candidateInvoices: any[] = [];
+      const candidateSessions: Stripe.Checkout.Session[] = [];
+
+      for (const cusId of Array.from(customerIds)) {
+        const [subsRes, invsRes, sessRes] = await Promise.all([
+          stripeClient.subscriptions
+            .list({
+              customer: cusId,
+              status: 'all',
+              limit: 20,
+              expand: ['data.latest_invoice', 'data.items.data.price.product']
+            })
+            .catch(() => null),
+          stripeClient.invoices
+            .list({ customer: cusId, status: 'paid', limit: 30 })
+            .catch(() => null),
+          stripeClient.checkout.sessions
+            .list({ customer: cusId, limit: 25, expand: ['data.subscription', 'data.line_items.data.price.product'] })
+            .catch(() => null)
+        ]);
+        if (subsRes?.data) candidateSubs.push(...subsRes.data);
+        if (invsRes?.data) candidateInvoices.push(...invsRes.data);
+        if (sessRes?.data) candidateSessions.push(...sessRes.data);
+      }
+
+      // Catch Payment Link or guest Checkout sessions whose customer ID wasn't linked yet
+      const recentSessions = await stripeClient.checkout.sessions
+        .list({ limit: 50, expand: ['data.subscription', 'data.line_items.data.price.product'] })
+        .catch(() => null);
+      if (recentSessions?.data) {
+        for (const s of recentSessions.data) {
+          const sEmail = String(s.customer_details?.email || s.customer_email || s.metadata?.userEmail || '').trim().toLowerCase();
+          const refMatches =
+            s.client_reference_id === userRec.id ||
+            (userRec.firebaseUid && s.client_reference_id === userRec.firebaseUid) ||
+            s.metadata?.userId === userRec.id ||
+            (userRec.firebaseUid && s.metadata?.userId === userRec.firebaseUid);
+          if ((sEmail && sEmail === cleanEmail) || refMatches) {
+            if (!candidateSessions.some((cs) => cs.id === s.id)) {
+              candidateSessions.push(s);
+            }
+          }
+        }
+      }
+
+      const workingOrders = [...getCombinedUserOrders(userRec)];
+
+      for (const sub of candidateSubs) {
+        const subCusId = typeof sub.customer === 'string' ? sub.customer : (sub.customer as any)?.id;
+        const { plan, billingCycle, monthsPaid } = inferPlanAndCycleFromStripeSubOrInvoice({ sub });
+        const periodEndIso =
+          extractStripeSubPeriodEndIso(sub) ||
+          addServerCalendarMonths(Number(sub.start_date || sub.created || Date.now() / 1000) * 1000, monthsPaid);
+
+        if (sub.status === 'active' || sub.status === 'trialing') {
+          activePlanFound = true;
+          const changed = applyStrongestActiveSubscription({
+            user: userRec,
+            plan,
+            billingCycle,
+            monthsPaid,
+            expiresAtIso: periodEndIso,
+            customerId: subCusId,
+            subscriptionId: sub.id,
+            status: sub.status === 'trialing' ? 'trialing' : 'active'
+          });
+          if (sub.cancel_at_period_end) {
+            userRec.cancelAtPeriodEnd = true;
+            userRec.stripeStatus = 'canceled';
+            userRec.canceledAt = sub.canceled_at
+              ? new Date(sub.canceled_at * 1000).toISOString()
+              : userRec.canceledAt || new Date().toISOString();
+          } else {
+            userRec.cancelAtPeriodEnd = false;
+            userRec.canceledAt = undefined;
+          }
+          userRec.syncStatus = 'ok';
+          userRec.syncError = undefined;
+          userRec.lastSyncAt = new Date().toISOString();
+          syncDuplicateBackendUsers(userRec);
+          if (changed) upgraded = true;
+        }
+      }
+
+      for (const inv of candidateInvoices) {
+        if (inv.status !== 'paid') continue;
+        const rawInvSub = inv.subscription ?? inv.parent?.subscription_details?.subscription;
+        const subId = typeof rawInvSub === 'string' ? rawInvSub : rawInvSub?.id;
+        const subObj =
+          (rawInvSub && typeof rawInvSub === 'object' ? (rawInvSub as Stripe.Subscription) : null) ||
+          (subId ? candidateSubs.find((s) => s.id === subId) || null : null);
+        const cusId = typeof inv.customer === 'string' ? inv.customer : inv.customer?.id;
+        const piId = typeof inv.payment_intent === 'string' ? inv.payment_intent : inv.payment_intent?.id;
+        const { plan, billingCycle, monthsPaid } = inferPlanAndCycleFromStripeSubOrInvoice({ sub: subObj, invoice: inv });
+        const paidAtMs = Number(inv.status_transitions?.paid_at || inv.created || Date.now() / 1000) * 1000;
+        const periodEndSec = Number(inv.lines?.data?.[0]?.period?.end || 0);
+        const expiresAtIso =
+          Number.isFinite(periodEndSec) && periodEndSec * 1000 > paidAtMs
+            ? new Date(periodEndSec * 1000).toISOString()
+            : addServerCalendarMonths(paidAtMs, monthsPaid);
+
+        const existing = findExistingOrderByStripeIds(workingOrders, {
+          invoiceId: inv.id,
+          paymentIntentId: piId,
+          subscriptionId: subId
+        });
+
+        const amountPaid = Math.round((Number(inv.amount_paid || 0) / 100) * 100) / 100;
+        const orderObj = existing
+          ? {
+              ...existing,
+              status: 'paid',
+              amount: existing.amount > 0 ? existing.amount : amountPaid,
+              currency: existing.currency || String(inv.currency || 'usd').toUpperCase(),
+              stripeSubscriptionId: existing.stripeSubscriptionId || subId,
+              stripePaymentIntentId: existing.stripePaymentIntentId || inv.id,
+              receiptUrl: existing.receiptUrl || inv.hosted_invoice_url || inv.invoice_pdf || undefined,
+              invoicePdfUrl: existing.invoicePdfUrl || inv.invoice_pdf || undefined,
+              syncStatus: 'ok',
+              syncError: undefined,
+              monthsPaid: existing.monthsPaid || monthsPaid,
+              subscriptionExpiresAt: existing.subscriptionExpiresAt || expiresAtIso
+            }
+          : {
+              id: `ord-st-inv-${inv.id}`,
+              orderNumber: inv.number || makeDeterministicOrderNumber(inv.id, paidAtMs),
+              userId: userRec.id,
+              userName: inv.customer_name || userRec.name || cleanEmail,
+              userEmail: cleanEmail,
+              plan,
+              billingCycle,
+              monthsPaid,
+              amount: amountPaid,
+              currency: String(inv.currency || 'usd').toUpperCase(),
+              paymentMethod: 'card',
+              status: 'paid',
+              stripeSubscriptionId: subId,
+              stripePaymentIntentId: inv.id,
+              receiptUrl: inv.hosted_invoice_url || inv.invoice_pdf || undefined,
+              invoicePdfUrl: inv.invoice_pdf || undefined,
+              cardBrand: userRec.cardBrand,
+              cardLast4: userRec.cardLast4,
+              syncStatus: 'ok',
+              createdAt: new Date(paidAtMs).toISOString(),
+              activatedAt: new Date(paidAtMs).toISOString(),
+              subscriptionExpiresAt: expiresAtIso,
+              notes: `Fatura sincronizada automaticamente via Cartão (${getServerCycleSpec(billingCycle).label} · ${monthsPaid} ${monthsPaid === 1 ? 'mês' : 'meses'}). Vigência até: ${expiresAtIso.slice(0, 10)}.`
+            };
+
+        upsertUserOrder(userRec.id, orderObj);
+        const idx = workingOrders.findIndex((o) => o.id === orderObj.id);
+        if (idx >= 0) workingOrders[idx] = orderObj;
+        else workingOrders.unshift(orderObj);
+
+        if (Date.parse(expiresAtIso) > Date.now() && (!subObj || ['active', 'trialing'].includes(subObj.status))) {
+          activePlanFound = true;
+          const changed = applyStrongestActiveSubscription({
+            user: userRec,
+            plan,
+            billingCycle,
+            monthsPaid,
+            expiresAtIso,
+            customerId: cusId,
+            subscriptionId: subId,
+            status: 'active'
+          });
+          if (changed) upgraded = true;
+        }
+      }
+
+      for (const session of candidateSessions) {
+        const isPaid =
+          session.status === 'complete' &&
+          (session.payment_status === 'paid' || session.payment_status === 'no_payment_required');
+        if (!isPaid) continue;
+        const subObj = session.subscription && typeof session.subscription === 'object' ? (session.subscription as Stripe.Subscription) : null;
+        const subId = typeof session.subscription === 'string' ? session.subscription : subObj?.id;
+        const cusId = typeof session.customer === 'string' ? session.customer : (session.customer as any)?.id;
+        const piId = typeof session.payment_intent === 'string' ? session.payment_intent : (session.payment_intent as any)?.id;
+        const { plan, billingCycle, monthsPaid } = await inferPlanAndCycleFromStripeSession(session, subObj);
+        const paidAtMs = Number(session.created || Date.now() / 1000) * 1000;
+        const expiresAtIso =
+          extractStripeSubPeriodEndIso(subObj) || addServerCalendarMonths(paidAtMs, monthsPaid);
+
+        const existing = findExistingOrderByStripeIds(workingOrders, {
+          sessionId: session.id,
+          paymentIntentId: piId,
+          subscriptionId: subId
+        });
+
+        if (!existing) {
+          const orderObj = {
+            id: `ord-st-cs-${session.id}`,
+            orderNumber: makeDeterministicOrderNumber(session.id, paidAtMs),
+            userId: userRec.id,
+            userName: session.customer_details?.name || session.metadata?.userName || userRec.name || cleanEmail,
+            userEmail: cleanEmail,
+            plan,
+            billingCycle,
+            monthsPaid,
+            amount: session.amount_total ? Math.round((session.amount_total / 100) * 100) / 100 : resolveServerPlanPricing(plan, billingCycle).baseUSD,
+            currency: String(session.currency || 'usd').toUpperCase(),
+            paymentMethod: 'card',
+            status: 'paid',
+            stripeSubscriptionId: subId,
+            stripePaymentIntentId: session.id,
+            createdAt: new Date(paidAtMs).toISOString(),
+            activatedAt: new Date(paidAtMs).toISOString(),
+            subscriptionExpiresAt: expiresAtIso,
+            notes: `Checkout sincronizado automaticamente via Cartão (${getServerCycleSpec(billingCycle).label} · ${monthsPaid} ${monthsPaid === 1 ? 'mês' : 'meses'}). Vigência até: ${expiresAtIso.slice(0, 10)}.`
+          };
+          upsertUserOrder(userRec.id, orderObj);
+          workingOrders.unshift(orderObj);
+        }
+
+        if (Date.parse(expiresAtIso) > Date.now() && (!subObj || ['active', 'trialing'].includes(subObj.status))) {
+          activePlanFound = true;
+          const changed = applyStrongestActiveSubscription({
+            user: userRec,
+            plan,
+            billingCycle,
+            monthsPaid,
+            expiresAtIso,
+            customerId: cusId,
+            subscriptionId: subId,
+            status: 'active'
+          });
+          if (changed) upgraded = true;
+        }
+      }
+
+      persistAuthStore();
+      return {
+        activePlanFound,
+        upgraded,
+        orders: getCombinedUserOrders(userRec)
+      };
+    } catch (err: any) {
+      userRec.syncStatus = 'error';
+      userRec.syncError = String(err?.message || 'Erro ao sincronizar com a Stripe').slice(0, 200);
+      userRec.lastSyncAt = new Date().toISOString();
+      persistAuthStore();
+      console.warn('Aviso ao reconciliar pagamentos Stripe do utilizador:', err);
+      return {
+        activePlanFound: userRec.plan !== 'free',
+        upgraded: false,
+        orders: getCombinedUserOrders(userRec)
+      };
+    }
+  }
+
+  async function reconcileAllStripeRecords(): Promise<{
+    stripeConfigured: boolean;
+    reconciledAt: string;
+    summary: {
+      stripeSubscriptionsFound: number;
+      stripeSessionsFound: number;
+      stripeInvoicesFound: number;
+      paidUsersCount: number;
+      ordersCount: number;
+      upgradedUsersCount: number;
+    };
+    users: any[];
+    orders: any[];
+  }> {
+    const reconciledAt = new Date().toISOString();
+    const touchedUsers = new Map<string, BackendUserRecord>();
+    const upgradedEmails = new Set<string>();
+    const allOrdersFlat = getAllStoreOrdersFlat();
+    let subsFound = 0;
+    let sessionsFound = 0;
+    let invoicesFound = 0;
+
+    if (stripeClient) {
+      const [subsRes, sessRes, invsRes] = await Promise.all([
+        stripeClient.subscriptions
+          .list({
+            status: 'all',
+            limit: 100,
+            expand: ['data.customer', 'data.latest_invoice', 'data.items.data.price.product']
+          })
+          .catch(() => null),
+        stripeClient.checkout.sessions
+          .list({
+            limit: 100,
+            expand: ['data.customer', 'data.subscription', 'data.line_items.data.price.product']
+          })
+          .catch(() => null),
+        stripeClient.invoices
+          .list({
+            status: 'paid',
+            limit: 100,
+            expand: ['data.customer']
+          })
+          .catch(() => null)
+      ]);
+
+      const subs = subsRes?.data || [];
+      const sessions = sessRes?.data || [];
+      const invoices: any[] = invsRes?.data || [];
+      subsFound = subs.length;
+      sessionsFound = sessions.length;
+      invoicesFound = invoices.length;
+
+      for (const sub of subs) {
+        const cusObj = sub.customer && typeof sub.customer === 'object' ? (sub.customer as any) : null;
+        const cusId = typeof sub.customer === 'string' ? sub.customer : cusObj?.id;
+        const email = String(cusObj?.email || sub.metadata?.userEmail || '').trim().toLowerCase();
+        if (!email) continue;
+
+        const userRec = ensureBackendUserForEmail({
+          email,
+          name: cusObj?.name || sub.metadata?.userName,
+          userId: sub.metadata?.userId,
+          customerId: cusId
+        });
+        touchedUsers.set(email, userRec);
+
+        const { plan, billingCycle, monthsPaid } = inferPlanAndCycleFromStripeSubOrInvoice({ sub });
+        const periodEndIso =
+          extractStripeSubPeriodEndIso(sub) ||
+          addServerCalendarMonths(Number(sub.start_date || sub.created || Date.now() / 1000) * 1000, monthsPaid);
+
+        if (sub.status === 'active' || sub.status === 'trialing') {
+          const changed = applyStrongestActiveSubscription({
+            user: userRec,
+            plan,
+            billingCycle,
+            monthsPaid,
+            expiresAtIso: periodEndIso,
+            customerId: cusId,
+            subscriptionId: sub.id,
+            status: sub.status === 'trialing' ? 'trialing' : 'active'
+          });
+          if (sub.cancel_at_period_end) {
+            userRec.cancelAtPeriodEnd = true;
+            userRec.stripeStatus = 'canceled';
+            userRec.canceledAt = sub.canceled_at
+              ? new Date(sub.canceled_at * 1000).toISOString()
+              : userRec.canceledAt || reconciledAt;
+          } else {
+            userRec.cancelAtPeriodEnd = false;
+            userRec.canceledAt = undefined;
+          }
+          userRec.syncStatus = 'ok';
+          userRec.syncError = undefined;
+          userRec.lastSyncAt = reconciledAt;
+          syncDuplicateBackendUsers(userRec);
+          if (changed) upgradedEmails.add(email);
+        }
+      }
+
+      for (const inv of invoices) {
+        if (inv.status !== 'paid') continue;
+        const cusObj = inv.customer && typeof inv.customer === 'object' ? (inv.customer as any) : null;
+        const cusId = typeof inv.customer === 'string' ? inv.customer : cusObj?.id;
+        const rawInvSub = inv.subscription ?? inv.parent?.subscription_details?.subscription;
+        const subId = typeof rawInvSub === 'string' ? rawInvSub : rawInvSub?.id;
+        const subObj =
+          (rawInvSub && typeof rawInvSub === 'object' ? (rawInvSub as Stripe.Subscription) : null) ||
+          (subId ? subs.find((s) => s.id === subId) || null : null);
+        const email = String(inv.customer_email || cusObj?.email || subObj?.metadata?.userEmail || '').trim().toLowerCase();
+        if (!email) continue;
+
+        const userRec = ensureBackendUserForEmail({
+          email,
+          name: inv.customer_name || cusObj?.name || subObj?.metadata?.userName,
+          userId: subObj?.metadata?.userId,
+          customerId: cusId
+        });
+        touchedUsers.set(email, userRec);
+
+        const { plan, billingCycle, monthsPaid } = inferPlanAndCycleFromStripeSubOrInvoice({ sub: subObj, invoice: inv });
+        const paidAtMs = Number(inv.status_transitions?.paid_at || inv.created || Date.now() / 1000) * 1000;
+        const periodEndSec = Number(inv.lines?.data?.[0]?.period?.end || 0);
+        const expiresAtIso =
+          Number.isFinite(periodEndSec) && periodEndSec * 1000 > paidAtMs
+            ? new Date(periodEndSec * 1000).toISOString()
+            : addServerCalendarMonths(paidAtMs, monthsPaid);
+
+        const piId = typeof inv.payment_intent === 'string' ? inv.payment_intent : inv.payment_intent?.id;
+        const existing = findExistingOrderByStripeIds(allOrdersFlat, {
+          invoiceId: inv.id,
+          paymentIntentId: piId,
+          subscriptionId: subId
+        });
+        const amountPaid = Math.round((Number(inv.amount_paid || 0) / 100) * 100) / 100;
+        const orderObj = existing
+          ? {
+              ...existing,
+              userId: userRec.id,
+              userEmail: email,
+              status: 'paid',
+              amount: existing.amount > 0 ? existing.amount : amountPaid,
+              currency: existing.currency || String(inv.currency || 'usd').toUpperCase(),
+              stripeSubscriptionId: existing.stripeSubscriptionId || subId,
+              stripePaymentIntentId: existing.stripePaymentIntentId || inv.id,
+              receiptUrl: existing.receiptUrl || inv.hosted_invoice_url || inv.invoice_pdf || undefined,
+              invoicePdfUrl: existing.invoicePdfUrl || inv.invoice_pdf || undefined,
+              syncStatus: 'ok',
+              syncError: undefined,
+              monthsPaid: existing.monthsPaid || monthsPaid,
+              subscriptionExpiresAt: existing.subscriptionExpiresAt || expiresAtIso
+            }
+          : {
+              id: `ord-st-inv-${inv.id}`,
+              orderNumber: inv.number || makeDeterministicOrderNumber(inv.id, paidAtMs),
+              userId: userRec.id,
+              userName: inv.customer_name || cusObj?.name || userRec.name || email,
+              userEmail: email,
+              plan,
+              billingCycle,
+              monthsPaid,
+              amount: amountPaid,
+              currency: String(inv.currency || 'usd').toUpperCase(),
+              paymentMethod: 'card',
+              status: 'paid',
+              stripeSubscriptionId: subId,
+              stripePaymentIntentId: inv.id,
+              receiptUrl: inv.hosted_invoice_url || inv.invoice_pdf || undefined,
+              invoicePdfUrl: inv.invoice_pdf || undefined,
+              cardBrand: userRec.cardBrand,
+              cardLast4: userRec.cardLast4,
+              syncStatus: 'ok',
+              createdAt: new Date(paidAtMs).toISOString(),
+              activatedAt: new Date(paidAtMs).toISOString(),
+              subscriptionExpiresAt: expiresAtIso,
+              notes: `Fatura sincronizada automaticamente via Cartão (${getServerCycleSpec(billingCycle).label} · ${monthsPaid} ${monthsPaid === 1 ? 'mês' : 'meses'}). Vigência até: ${expiresAtIso.slice(0, 10)}.`
+            };
+
+        upsertUserOrder(userRec.id, orderObj);
+        const existingIdx = allOrdersFlat.findIndex((o) => o.id === orderObj.id);
+        if (existingIdx >= 0) allOrdersFlat[existingIdx] = orderObj;
+        else allOrdersFlat.unshift(orderObj);
+
+        if (Date.parse(expiresAtIso) > Date.now() && (!subObj || ['active', 'trialing'].includes(subObj.status))) {
+          const changed = applyStrongestActiveSubscription({
+            user: userRec,
+            plan,
+            billingCycle,
+            monthsPaid,
+            expiresAtIso,
+            customerId: cusId,
+            subscriptionId: subId,
+            status: 'active'
+          });
+          if (changed) upgradedEmails.add(email);
+        }
+      }
+
+      for (const session of sessions) {
+        const isPaid =
+          session.status === 'complete' &&
+          (session.payment_status === 'paid' || session.payment_status === 'no_payment_required');
+        if (!isPaid) continue;
+        const cusObj = session.customer && typeof session.customer === 'object' ? (session.customer as any) : null;
+        const cusId = typeof session.customer === 'string' ? session.customer : cusObj?.id;
+        const subObj = session.subscription && typeof session.subscription === 'object' ? (session.subscription as Stripe.Subscription) : null;
+        const subId = typeof session.subscription === 'string' ? session.subscription : subObj?.id;
+        const email = String(
+          session.customer_details?.email ||
+            session.customer_email ||
+            cusObj?.email ||
+            session.metadata?.userEmail ||
+            ''
+        )
+          .trim()
+          .toLowerCase();
+        if (!email) continue;
+
+        const userRec = ensureBackendUserForEmail({
+          email,
+          name: session.customer_details?.name || session.metadata?.userName || cusObj?.name,
+          userId: session.metadata?.userId || session.client_reference_id || undefined,
+          customerId: cusId
+        });
+        touchedUsers.set(email, userRec);
+
+        const { plan, billingCycle, monthsPaid } = await inferPlanAndCycleFromStripeSession(session, subObj);
+        const paidAtMs = Number(session.created || Date.now() / 1000) * 1000;
+        const expiresAtIso =
+          extractStripeSubPeriodEndIso(subObj) || addServerCalendarMonths(paidAtMs, monthsPaid);
+
+        const piId = typeof session.payment_intent === 'string' ? session.payment_intent : (session.payment_intent as any)?.id;
+        const existing = findExistingOrderByStripeIds(allOrdersFlat, {
+          sessionId: session.id,
+          paymentIntentId: piId,
+          subscriptionId: subId
+        });
+        if (!existing) {
+          const orderObj = {
+            id: `ord-st-cs-${session.id}`,
+            orderNumber: makeDeterministicOrderNumber(session.id, paidAtMs),
+            userId: userRec.id,
+            userName: session.customer_details?.name || session.metadata?.userName || userRec.name || email,
+            userEmail: email,
+            plan,
+            billingCycle,
+            monthsPaid,
+            amount: session.amount_total ? Math.round((session.amount_total / 100) * 100) / 100 : resolveServerPlanPricing(plan, billingCycle).baseUSD,
+            currency: String(session.currency || 'usd').toUpperCase(),
+            paymentMethod: 'card',
+            status: 'paid',
+            stripeSubscriptionId: subId,
+            stripePaymentIntentId: session.id,
+            createdAt: new Date(paidAtMs).toISOString(),
+            activatedAt: new Date(paidAtMs).toISOString(),
+            subscriptionExpiresAt: expiresAtIso,
+            notes: `Checkout sincronizado automaticamente via Cartão (${getServerCycleSpec(billingCycle).label} · ${monthsPaid} ${monthsPaid === 1 ? 'mês' : 'meses'}). Vigência até: ${expiresAtIso.slice(0, 10)}.`
+          };
+          upsertUserOrder(userRec.id, orderObj);
+          allOrdersFlat.unshift(orderObj);
+        }
+
+        if (Date.parse(expiresAtIso) > Date.now() && (!subObj || ['active', 'trialing'].includes(subObj.status))) {
+          const changed = applyStrongestActiveSubscription({
+            user: userRec,
+            plan,
+            billingCycle,
+            monthsPaid,
+            expiresAtIso,
+            customerId: cusId,
+            subscriptionId: subId,
+            status: 'active'
+          });
+          if (changed) upgradedEmails.add(email);
+        }
+      }
+    }
+
+    // Also reconcile any existing paid orders in authStore so everyone with a paid order has their active plan
+    for (const order of getAllStoreOrdersFlat()) {
+      if (order?.status !== 'paid' || !['pro', 'executive'].includes(order?.plan)) continue;
+      const email = String(order.userEmail || '').trim().toLowerCase();
+      if (!email) continue;
+      const userRec = ensureBackendUserForEmail({ email, name: order.userName, userId: order.userId });
+      touchedUsers.set(email, userRec);
+      const cycle = normalizeServerCycle(order.billingCycle);
+      const monthsPaid = Math.max(1, Number(order.monthsPaid) || getServerCycleSpec(cycle).months);
+      const orderCreatedMs = Date.parse(order.activatedAt || order.createdAt || '') || Date.now();
+      const expiresAtIso =
+        order.subscriptionExpiresAt && Number.isFinite(Date.parse(order.subscriptionExpiresAt))
+          ? order.subscriptionExpiresAt
+          : addServerCalendarMonths(orderCreatedMs, monthsPaid);
+      if (Date.parse(expiresAtIso) > Date.now()) {
+        const changed = applyStrongestActiveSubscription({
+          user: userRec,
+          plan: order.plan,
+          billingCycle: cycle,
+          monthsPaid,
+          expiresAtIso,
+          subscriptionId: order.stripeSubscriptionId,
+          status: 'active'
+        });
+        if (changed) upgradedEmails.add(email);
+      }
+    }
+
+    persistAuthStore();
+    const finalOrders = getAllStoreOrdersFlat().sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+    const paidUsers = Array.from(touchedUsers.values()).map((u) => sanitizeUser(u));
+
+    return {
+      stripeConfigured: Boolean(stripeClient),
+      reconciledAt,
+      summary: {
+        stripeSubscriptionsFound: subsFound,
+        stripeSessionsFound: sessionsFound,
+        stripeInvoicesFound: invoicesFound,
+        paidUsersCount: paidUsers.length,
+        ordersCount: finalOrders.length,
+        upgradedUsersCount: upgradedEmails.size
+      },
+      users: paidUsers,
+      orders: finalOrders
+    };
+  }
+
+  app.post('/api/stripe/reconcile-my-plan', async (req, res) => {
+    try {
+      const authCtx = await resolvePaymentUserFromRequest(req);
+      if (authCtx.errorStatus) {
+        return res.status(authCtx.errorStatus).json({ error: authCtx.errorMessage });
+      }
+      const payload = authCtx.payload;
+      if (!payload?.uid || !payload?.email) {
+        return res.status(401).json({ error: 'Sessão não autenticada.' });
+      }
+      const userRec =
+        authCtx.userRecord ||
+        ensureBackendUserForEmail({
+          email: payload.email,
+          name: payload.email.split('@')[0],
+          userId: payload.uid
+        });
+      const force = Boolean(req.body?.force);
+      const result = await reconcileStripeForUserRecord(userRec, { force });
+
+      const issuedAt = Date.now();
+      userRec.lastTokenIat = issuedAt;
+      syncDuplicateBackendUsers(userRec);
+      persistAuthStore();
+      const refreshedToken = signSessionToken({
+        uid: userRec.id,
+        email: userRec.email,
+        role: userRec.role,
+        name: userRec.name,
+        plan: userRec.plan,
+        creditsRemaining: userRec.creditsRemaining,
+        subscriptionExpiresAt: userRec.subscriptionExpiresAt,
+        stripeStatus: userRec.stripeStatus,
+        planUpdatedAt: userRec.planUpdatedAt,
+        iat: issuedAt,
+        exp: issuedAt + 30 * 24 * 60 * 60 * 1000
+      });
+      setSessionCookie(req, res, refreshedToken, true);
+
+      return res.json({
+        success: true,
+        activePlanFound: result.activePlanFound,
+        upgraded: result.upgraded,
+        user: sanitizeUser(userRec),
+        orders: result.orders,
+        token: refreshedToken
+      });
+    } catch (err: any) {
+      console.error('Erro em POST /api/stripe/reconcile-my-plan:', err);
+      return res.status(500).json({ error: 'Não foi possível verificar pagamentos da conta.' });
+    }
+  });
+
+  app.post('/api/admin/stripe/reconcile-all', async (req, res) => {
+    try {
+      const authCtx = await resolvePaymentUserFromRequest(req);
+      const cleanEmail = String(authCtx.payload?.email || authCtx.userRecord?.email || '').trim().toLowerCase();
+      const isRootAdmin = Boolean(cleanEmail && ADMIN_EMAILS_BACKEND.has(cleanEmail));
+      const isAdmin =
+        isRootAdmin ||
+        (authCtx.userRecord ? authCtx.userRecord.role === 'admin' : authCtx.payload?.role === 'admin');
+      if (!authCtx.payload?.uid || !isAdmin || authCtx.userRecord?.status === 'suspended') {
+        return res.status(403).json({ error: 'Acesso restrito a administradores.' });
+      }
+      const report = await reconcileAllStripeRecords();
+      appendServerAuditLog(req, {
+        actorUserId: authCtx.payload.uid,
+        actorEmail: cleanEmail,
+        actorRole: 'admin',
+        action: 'admin_user_modified',
+        category: 'admin',
+        severity: 'info',
+        status: 'success',
+        targetResource: 'stripe/reconcile-all',
+        details: `Reconciliação de pagamentos: ${report.summary.paidUsersCount} utilizadores pagos e ${report.summary.ordersCount} faturas verificadas.`
+      });
+      return res.json({ success: true, ...report });
+    } catch (err: any) {
+      console.error('Erro em POST /api/admin/stripe/reconcile-all:', err);
+      return res.status(500).json({ error: err?.message || 'Falha ao reconciliar pagamentos.' });
     }
   });
 
@@ -6651,6 +8670,15 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     stripeCustomerId?: string;
     stripeSubscriptionId?: string;
     stripeStatus?: 'active' | 'trialing' | 'past_due' | 'canceled' | 'incomplete';
+    cancelAtPeriodEnd?: boolean;
+    canceledAt?: string;
+    cardBrand?: string;
+    cardLast4?: string;
+    cardExpMonth?: number;
+    cardExpYear?: number;
+    syncStatus?: 'ok' | 'pending' | 'error';
+    syncError?: string;
+    lastSyncAt?: string;
     authProviders: Array<'password' | 'google'>;
     firebaseUid?: string;
     lastTokenIat?: number;
@@ -6718,6 +8746,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     promoSessions?: Record<string, any>;
     telemetry?: ServerTelemetryData;
     telemetryVisitorIds?: string[];
+    processedWebhookEventIds?: string[];
   }
 
   const FIREBASE_PROJECT_ID =
@@ -7109,7 +9138,10 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
               parsed.telemetry && typeof parsed.telemetry === 'object'
                 ? parsed.telemetry
                 : createEmptyTelemetry(),
-            telemetryVisitorIds: Array.isArray(parsed.telemetryVisitorIds) ? parsed.telemetryVisitorIds : []
+            telemetryVisitorIds: Array.isArray(parsed.telemetryVisitorIds) ? parsed.telemetryVisitorIds : [],
+            processedWebhookEventIds: Array.isArray(parsed.processedWebhookEventIds)
+              ? parsed.processedWebhookEventIds.slice(-500)
+              : []
           };
         }
       }
@@ -7132,7 +9164,8 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       supportChats: {},
       promoSessions: {},
       telemetry: createEmptyTelemetry(),
-      telemetryVisitorIds: []
+      telemetryVisitorIds: [],
+      processedWebhookEventIds: []
     };
   }
 
@@ -7151,6 +9184,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
   if (!authStore.promoSessions) authStore.promoSessions = {};
   if (!authStore.telemetry) authStore.telemetry = createEmptyTelemetry();
   if (!Array.isArray(authStore.telemetryVisitorIds)) authStore.telemetryVisitorIds = [];
+  if (!Array.isArray(authStore.processedWebhookEventIds)) authStore.processedWebhookEventIds = [];
 
   function persistAuthStore() {
     try {
@@ -7434,6 +9468,15 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       stripeCustomerId: record.stripeCustomerId,
       stripeSubscriptionId: record.stripeSubscriptionId,
       stripeStatus: record.stripeStatus,
+      cancelAtPeriodEnd: record.cancelAtPeriodEnd,
+      canceledAt: record.canceledAt,
+      cardBrand: record.cardBrand,
+      cardLast4: record.cardLast4,
+      cardExpMonth: record.cardExpMonth,
+      cardExpYear: record.cardExpYear,
+      syncStatus: record.syncStatus,
+      syncError: record.syncError,
+      lastSyncAt: record.lastSyncAt,
       createdAt: record.createdAt,
       updatedAt: record.updatedAt,
       planUpdatedAt: record.planUpdatedAt
@@ -7481,6 +9524,15 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       rec.monthsPaid = source.monthsPaid;
       rec.subscriptionExpiresAt = source.subscriptionExpiresAt;
       rec.stripeStatus = source.stripeStatus;
+      rec.cancelAtPeriodEnd = source.cancelAtPeriodEnd;
+      rec.canceledAt = source.canceledAt;
+      if (source.cardBrand) rec.cardBrand = source.cardBrand;
+      if (source.cardLast4) rec.cardLast4 = source.cardLast4;
+      if (source.cardExpMonth) rec.cardExpMonth = source.cardExpMonth;
+      if (source.cardExpYear) rec.cardExpYear = source.cardExpYear;
+      if (source.syncStatus) rec.syncStatus = source.syncStatus;
+      rec.syncError = source.syncError;
+      if (source.lastSyncAt) rec.lastSyncAt = source.lastSyncAt;
       if (source.stripeCustomerId) rec.stripeCustomerId = source.stripeCustomerId;
       if (source.stripeSubscriptionId) rec.stripeSubscriptionId = source.stripeSubscriptionId;
       if (source.planUpdatedAt) rec.planUpdatedAt = source.planUpdatedAt;
@@ -8584,14 +10636,24 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           record.role = isVerifiedAdmin ? 'admin' : fsRole || 'user';
           if (fsStatus) record.status = fsStatus;
 
-          if (backendPlanIsNewer && candidatePlan) {
+          const backendHasUnexpiredPaidPlan = Boolean(
+            candidatePlan &&
+              candidatePlan !== 'free' &&
+              (candidateStripeStatus === 'active' || candidateStripeStatus === 'trialing') &&
+              candidateExpires &&
+              Date.parse(candidateExpires) > Date.now() &&
+              fsPlan === 'free' &&
+              firestoreUser.stripeStatus !== 'canceled'
+          );
+
+          if ((backendPlanIsNewer || backendHasUnexpiredPaidPlan) && candidatePlan) {
             record.plan = candidatePlan;
             if (typeof candidateCredits === 'number' && Number.isFinite(candidateCredits)) {
               record.creditsRemaining = candidateCredits;
             }
             record.subscriptionExpiresAt = candidateExpires;
             record.stripeStatus = candidateStripeStatus as BackendUserRecord['stripeStatus'];
-            record.planUpdatedAt = backendPlanMs;
+            record.planUpdatedAt = Math.max(backendPlanMs, Date.now());
           } else {
             if (fsPlan) record.plan = fsPlan;
             if (fsCredits !== undefined) record.creditsRemaining = fsCredits;
@@ -8747,10 +10809,20 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
             }
 
             // Plan/credits follow Firestore unless backend has a strictly newer verified checkout/cancellation
+            // OR backend holds an active unexpired paid subscription while Firestore is still 'free' (not canceled)
+            const backendHasUnexpiredPaid = Boolean(
+              userRecord.plan !== 'free' &&
+                (userRecord.stripeStatus === 'active' || userRecord.stripeStatus === 'trialing') &&
+                userRecord.subscriptionExpiresAt &&
+                Date.parse(userRecord.subscriptionExpiresAt) > Date.now() &&
+                fsUser.plan === 'free' &&
+                fsUser.stripeStatus !== 'canceled'
+            );
             const backendPlanIsNewer = Boolean(
-              (userRecord.planUpdatedAt || 0) > fsUpdatedMs &&
-                ((userRecord.plan !== 'free' && userRecord.stripeStatus === 'active') ||
-                  (userRecord.plan === 'free' && userRecord.stripeStatus === 'canceled'))
+              backendHasUnexpiredPaid ||
+                ((userRecord.planUpdatedAt || 0) > fsUpdatedMs &&
+                  ((userRecord.plan !== 'free' && (userRecord.stripeStatus === 'active' || userRecord.stripeStatus === 'trialing')) ||
+                    (userRecord.plan === 'free' && userRecord.stripeStatus === 'canceled')))
             );
             if (!backendPlanIsNewer) {
               if (fsUser.plan && ['free', 'pro', 'executive'].includes(fsUser.plan)) {
@@ -9127,7 +11199,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
               'Content-Type': 'application/json'
             },
             body: JSON.stringify({
-              from: process.env.NOTIFICATION_FROM_EMAIL || 'Resume2Job <noreply@resume2job.vercel.app>',
+              from: process.env.NOTIFICATION_FROM_EMAIL || 'ResumeSpec <noreply@resumespec.com>',
               to: [userRecord.email],
               subject: safeTitle,
               text: `${safeTitle}\n\n${safeMessage}\n\nGerido nas suas Preferências de Notificações.`
@@ -9269,10 +11341,13 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       // Self-downgrade or cancellation is always permitted for the account owner
       if (stripeStatus === 'canceled' && !plan) {
         const issuedAt = Date.now();
+        const nowIso = new Date(issuedAt).toISOString();
         userRecord.stripeStatus = 'canceled';
+        userRecord.cancelAtPeriodEnd = true;
+        if (!userRecord.canceledAt) userRecord.canceledAt = nowIso;
         userRecord.planUpdatedAt = issuedAt;
         userRecord.lastTokenIat = issuedAt;
-        userRecord.updatedAt = new Date(issuedAt).toISOString();
+        userRecord.updatedAt = nowIso;
         syncDuplicateBackendUsers(userRecord);
         persistAuthStore();
         const refreshedToken = signSessionToken({
@@ -9906,18 +11981,25 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
   });
 
   // Orders Persistence API for Backend-Authenticated users
-  app.get('/api/orders', (req, res) => {
+  app.get('/api/orders', async (req, res) => {
     try {
-      const token = extractTokenFromRequest(req);
-      const payload = token ? verifySessionToken(token) : null;
+      const authCtx = await resolvePaymentUserFromRequest(req);
+      if (authCtx.errorStatus) {
+        return res.status(authCtx.errorStatus).json({ error: authCtx.errorMessage });
+      }
+      const payload = authCtx.payload;
       if (!payload?.uid) {
         return res.status(401).json({ error: 'Sessão não autenticada.' });
       }
-      const userRec = resolveAuthenticatedUserRecord(payload);
+      const userRec = authCtx.userRecord || authStore.users[payload.uid] || findBackendUserByEmail(payload.email);
       if (userRec?.status === 'suspended') {
         return res.status(403).json({ error: 'Esta conta encontra-se suspensa.' });
       }
-      const list = getCombinedUserOrders(userRec || payload.uid);
+      let list = getCombinedUserOrders(userRec || payload.uid);
+      if (userRec && stripeClient && (req.query.sync === '1' || list.length === 0)) {
+        const reconciled = await reconcileStripeForUserRecord(userRec, { force: req.query.sync === '1' });
+        list = reconciled.orders;
+      }
       return res.json({ orders: list });
     } catch (err: any) {
       console.error('Erro em GET /api/orders:', err);
@@ -9930,12 +12012,15 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       if (!checkPaymentRateLimit(req)) {
         return res.status(429).json({ error: 'Demasiadas requisições de pedido. Aguarde um minuto.' });
       }
-      const token = extractTokenFromRequest(req);
-      const payload = token ? verifySessionToken(token) : null;
+      const authCtx = await resolvePaymentUserFromRequest(req);
+      if (authCtx.errorStatus) {
+        return res.status(authCtx.errorStatus).json({ error: authCtx.errorMessage });
+      }
+      const payload = authCtx.payload;
       if (!payload?.uid) {
         return res.status(401).json({ error: 'Sessão não autenticada.' });
       }
-      const userRec = resolveAuthenticatedUserRecord(payload);
+      const userRec = authCtx.userRecord || authStore.users[payload.uid] || findBackendUserByEmail(payload.email);
       if (userRec?.status === 'suspended') {
         return res.status(403).json({ error: 'Esta conta encontra-se suspensa.' });
       }
@@ -11743,19 +13828,80 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     };
   }
 
-  // Registered User: Fetch own support chat thread & messages
-  app.get('/api/support-chat/thread', (req, res) => {
-    try {
-      const token = extractTokenFromRequest(req);
-      const payload = token ? verifySessionToken(token) : null;
-      if (!payload?.uid) {
-        return res.status(401).json({ error: 'Apenas utilizadores registados podem aceder ao chat de suporte.' });
-      }
+  async function resolveSupportUserFromRequest(
+    req: express.Request,
+    unauthMessage: string
+  ): Promise<{ userRec?: BackendUserRecord; uid?: string; email?: string; status?: number; error?: string }> {
+    const token = extractTokenFromRequest(req);
+    const payload = token ? verifySessionToken(token) : null;
+    if (payload?.uid) {
       const userRec = resolveAuthenticatedUserRecord(payload);
       if (!userRec || userRec.status === 'suspended') {
-        return res.status(403).json({ error: 'Conta indisponível ou suspensa.' });
+        return { status: 403, error: 'Conta indisponível ou suspensa.' };
       }
-      const thread = getOrBuildThreadForUser(userRec);
+      return { userRec, uid: payload.uid, email: payload.email || userRec.email };
+    }
+
+    const fbHeader = String(req.headers['x-firebase-id-token'] || '').trim();
+    const candidateFbToken =
+      fbHeader && fbHeader.split('.').length === 3
+        ? fbHeader
+        : token && token.split('.').length === 3
+        ? token
+        : '';
+
+    if (candidateFbToken) {
+      const verified = await verifyFirebaseIdToken(candidateFbToken);
+      if (verified?.sub) {
+        const existing =
+          authStore.users[verified.sub] ||
+          Object.values(authStore.users).find((u) => u?.firebaseUid === verified.sub) ||
+          (verified.email_verified && verified.email ? findBackendUserByEmail(verified.email) : undefined);
+
+        if (existing) {
+          if (existing.status === 'suspended') {
+            return { status: 403, error: 'Conta indisponível ou suspensa.' };
+          }
+          return { userRec: existing, uid: existing.id, email: existing.email || verified.email };
+        }
+
+        const isAdmin = Boolean(verified.email_verified && ADMIN_EMAILS_BACKEND.has(verified.email));
+        const nowIso = new Date().toISOString();
+        const ephemeralUser: BackendUserRecord = {
+          id: verified.sub,
+          firebaseUid: verified.sub,
+          name: verified.name || verified.email.split('@')[0] || 'Utilizador',
+          email: verified.email,
+          avatarUrl: verified.picture,
+          role: isAdmin ? 'admin' : 'user',
+          status: 'active',
+          plan: 'free',
+          creditsRemaining: 0,
+          creditsUsed: 0,
+          totalCvGenerated: 0,
+          billingCycle: 'monthly',
+          authProviders: ['google'],
+          createdAt: nowIso,
+          updatedAt: nowIso
+        };
+        return { userRec: ephemeralUser, uid: ephemeralUser.id, email: ephemeralUser.email };
+      }
+    }
+
+    return { status: 401, error: unauthMessage };
+  }
+
+  // Registered User: Fetch own support chat thread & messages
+  app.get('/api/support-chat/thread', async (req, res) => {
+    try {
+      const authRes = await resolveSupportUserFromRequest(
+        req,
+        'Apenas utilizadores registados podem aceder ao chat de suporte.'
+      );
+      if (!authRes.userRec) {
+        return res.status(authRes.status || 401).json({ error: authRes.error });
+      }
+      const thread = getOrBuildThreadForUser(authRes.userRec);
       return res.json({ thread: sanitizeSupportThreadSummary(thread, true) });
     } catch {
       return res.status(500).json({ error: 'Erro ao carregar conversa de suporte.' });
@@ -11862,20 +14008,19 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
   }
 
   // Registered User: Send message (and optional PDF/photo comprovativo < 2MB) to Admin / Moderator
-  app.post('/api/support-chat/messages', (req, res) => {
+  app.post('/api/support-chat/messages', async (req, res) => {
     try {
       if (!checkTelemetryRateLimit(req)) {
         return res.status(429).json({ error: 'Muitas mensagens seguidas. Aguarde um momento.' });
       }
-      const token = extractTokenFromRequest(req);
-      const payload = token ? verifySessionToken(token) : null;
-      if (!payload?.uid) {
-        return res.status(401).json({ error: 'Apenas utilizadores registados podem enviar mensagens ao suporte.' });
+      const authRes = await resolveSupportUserFromRequest(
+        req,
+        'Apenas utilizadores registados podem enviar mensagens ao suporte.'
+      );
+      if (!authRes.userRec) {
+        return res.status(authRes.status || 401).json({ error: authRes.error });
       }
-      const userRec = resolveAuthenticatedUserRecord(payload);
-      if (!userRec || userRec.status === 'suspended') {
-        return res.status(403).json({ error: 'Conta indisponível ou suspensa.' });
-      }
+      const userRec = authRes.userRec;
       const hasAttachment = Boolean(req.body?.attachment?.base64Data);
       if (hasAttachment && !checkUploadRateLimit(req)) {
         return res.status(429).json({ error: 'Demasiados uploads de comprovativo. Aguarde um minuto.' });
@@ -11897,31 +14042,31 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
   });
 
   // Authenticated User (thread owner) OR Admin: Download or preview support chat comprovativo attachment
-  app.get('/api/support-chat/attachments/:attachmentId', (req, res) => {
+  app.get('/api/support-chat/attachments/:attachmentId', async (req, res) => {
     try {
-      const token = extractTokenFromRequest(req);
-      const payload = token ? verifySessionToken(token) : null;
-      if (!payload?.uid) {
-        return res.status(401).json({ error: 'Sessão não autenticada.' });
+      const authRes = await resolveSupportUserFromRequest(req, 'Sessão não autenticada.');
+      if (!authRes.userRec || !authRes.uid) {
+        return res.status(authRes.status || 401).json({ error: authRes.error });
       }
       const attachmentId = String(req.params.attachmentId || '').trim();
       if (!/^[a-zA-Z0-9_-]{3,80}$/.test(attachmentId)) {
         return res.status(400).json({ error: 'Identificador de anexo inválido.' });
       }
 
-      const callerRec = resolveAuthenticatedUserRecord(payload);
-      const isAdmin =
-        callerRec?.role === 'admin' || ADMIN_EMAILS_BACKEND.has(String(payload.email || '').toLowerCase());
+      const callerRec = authRes.userRec;
+      const callerUid = authRes.uid;
+      const callerEmail = String(callerRec.email || authRes.email || '').trim().toLowerCase();
+      const isAdmin = callerRec.role === 'admin' || ADMIN_EMAILS_BACKEND.has(callerEmail);
 
       const targetPath = `/api/support-chat/attachments/${attachmentId}`;
-      const callerEmail = String(callerRec?.email || payload.email || '').trim().toLowerCase();
       const ownsAttachment = Object.values(authStore.supportChats || {}).some((th) => {
         if (!th || !Array.isArray(th.messages)) return false;
         const belongsToCaller =
-          th.userId === payload.uid ||
-          th.id === payload.uid ||
-          (callerRec && (th.userId === callerRec.id || th.id === callerRec.id)) ||
-          (callerRec?.firebaseUid &&
+          th.userId === callerUid ||
+          th.id === callerUid ||
+          th.userId === callerRec.id ||
+          th.id === callerRec.id ||
+          (callerRec.firebaseUid &&
             (th.userId === callerRec.firebaseUid || th.firebaseUid === callerRec.firebaseUid || th.id === callerRec.firebaseUid)) ||
           (callerEmail && String(th.userEmail || '').trim().toLowerCase() === callerEmail);
         if (!belongsToCaller) return false;
@@ -11968,17 +14113,13 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
   });
 
   // Registered User: Mark admin replies as read
-  app.post('/api/support-chat/read', (req, res) => {
+  app.post('/api/support-chat/read', async (req, res) => {
     try {
-      const token = extractTokenFromRequest(req);
-      const payload = token ? verifySessionToken(token) : null;
-      if (!payload?.uid) {
-        return res.status(401).json({ error: 'Sessão não autenticada.' });
+      const authRes = await resolveSupportUserFromRequest(req, 'Sessão não autenticada.');
+      if (!authRes.userRec) {
+        return res.status(authRes.status || 401).json({ error: authRes.error });
       }
-      const userRec = resolveAuthenticatedUserRecord(payload);
-      if (!userRec) {
-        return res.status(404).json({ error: 'Utilizador não encontrado.' });
-      }
+      const userRec = authRes.userRec;
       const thread = getOrBuildThreadForUser(userRec);
       if (authStore.supportChats?.[thread.id]) {
         authStore.supportChats[thread.id].unreadByUser = 0;
@@ -12230,11 +14371,42 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     'para', 'como', 'sobre', 'entre', 'com', 'sem', 'por', 'dos', 'das', 'nos', 'nas', 'uma', 'uns', 'umas',
     'que', 'mais', 'muito', 'alta', 'alto', 'nivel', 'area', 'setor', 'experiencia', 'profissional', 'anos',
     'gestao', 'equipa', 'equipe', 'atendimento', 'trabalho', 'atuacao', 'foco', 'resultados', 'empresa',
-    'empresas', 'processos', 'projetos', 'controle', 'desenvolvimento', 'planejamento', 'coordenacao',
+    'empresas', 'processos', 'processo', 'projetos', 'controle', 'desenvolvimento', 'planejamento', 'coordenacao',
+    'operacao', 'operacoes', 'estrategia', 'estrategico', 'crescimento', 'negocios', 'negocio', 'solucoes',
+    'solucao', 'sistemas', 'sistema', 'servico', 'servicos', 'cliente', 'clientes', 'global', 'remoto',
     'with', 'from', 'that', 'this', 'have', 'will', 'your', 'about', 'into', 'over', 'year', 'years',
     'work', 'working', 'team', 'experience', 'role', 'skills', 'using', 'based', 'strong', 'proven',
     'senior', 'junior', 'pleno', 'lead', 'specialist', 'especialista', 'analista', 'assistente', 'auxiliar',
-    'and', 'the', 'for', 'are', 'los', 'las', 'con', 'del', 'una', 'por', 'sus', 'esta', 'como'
+    'coordenador', 'coordinator', 'manager', 'gerente', 'director', 'diretor', 'executive', 'associate',
+    'officer', 'staff', 'head', 'chief', 'assistant', 'member', 'principal', 'intern', 'trainee',
+    'business', 'real', 'ops', 'operations', 'operation', 'operational', 'general', 'remote', 'hybrid',
+    'onsite', 'full', 'time', 'part', 'contract', 'worldwide', 'international', 'anywhere', 'company',
+    'corporate', 'strategy', 'strategic', 'growth', 'process', 'processes', 'solution', 'solutions',
+    'system', 'systems', 'platform', 'service', 'services', 'people', 'english', 'portuguese', 'spanish',
+    'french', 'german', 'italian', 'daily', 'weekly', 'monthly', 'new', 'best', 'good', 'high', 'low',
+    'key', 'end', 'use', 'help', 'drive', 'build', 'make', 'run', 'day', 'level', 'support', 'client',
+    'clients', 'customer', 'customers', 'management', 'reporting', 'planning', 'leadership', 'communication',
+    'negotiation', 'analysis', 'digital', 'estate', 'home', 'office', 'self', 'fast', 'paced', 'able',
+    'licenciatura', 'bacharelato', 'mestrado', 'doutorado', 'graduacao', 'pos', 'universidade', 'faculdade',
+    'instituto', 'escola', 'curso', 'formacao', 'diploma', 'certificado', 'certificacao', 'bachelor', 'master',
+    'phd', 'degree', 'university', 'college', 'school', 'honors', 'gpa', 'institute', 'academy', 'training',
+    'de', 'da', 'do', 'em', 'no', 'na', 'ao', 'ou', 'os', 'as', 'in', 'to', 'of', 'at', 'on', 'by', 'or',
+    'is', 'an', 'be', 'el', 'la', 'en', 'un', 'et', 'du', 'au',
+    'and', 'the', 'for', 'are', 'los', 'las', 'con', 'del', 'una', 'sus', 'esta', 'como'
+  ]);
+
+  const GENERIC_MATCH_DISPLAY_BLOCKLIST = new Set([
+    'business', 'real', 'ops', 'operations', 'operation', 'operational', 'general', 'global', 'remote',
+    'full', 'time', 'part', 'worldwide', 'international', 'company', 'corporate', 'strategy', 'strategic',
+    'growth', 'process', 'processes', 'solution', 'solutions', 'service', 'services', 'client', 'clients',
+    'customer', 'customers', 'management', 'support', 'coordinator', 'manager', 'director', 'executive',
+    'associate', 'officer', 'assistant', 'specialist', 'analyst', 'lead', 'senior', 'junior', 'team',
+    'work', 'role', 'level', 'data', 'digital', 'system', 'systems', 'platform', 'people', 'reporting',
+    'planning', 'leadership', 'communication', 'analysis', 'estate', 'licenciatura', 'bacharelato', 'mestrado',
+    'doutorado', 'graduacao', 'universidade', 'faculdade', 'instituto', 'curso', 'formacao', 'bachelor',
+    'master', 'degree', 'university', 'college', 'school', 'diploma', 'training',
+    'de', 'da', 'do', 'em', 'no', 'na', 'ao', 'ou', 'os', 'as', 'in', 'to', 'of', 'at', 'on', 'by', 'or',
+    'el', 'la', 'en', 'un', 'et', 'du', 'au'
   ]);
 
   const PT_EN_SYNONYM_MAP: Record<string, string[]> = {
@@ -12292,6 +14464,23 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     medico: ['medical', 'doctor', 'physician', 'clinical'],
     construcao: ['construction', 'civil', 'architecture', 'engineering'],
     turismo: ['hospitality', 'travel', 'hotel', 'tourism'],
+    informatica: ['software', 'computer science', 'it', 'developer'],
+    computacao: ['computer science', 'software', 'engineering'],
+    administracao: ['administration', 'management', 'operations'],
+    economia: ['economics', 'finance', 'financial', 'analyst'],
+    psicologia: ['psychology', 'hr', 'people', 'recruiting'],
+    pedagogia: ['education', 'teacher', 'pedagogy', 'training'],
+    arquitetura: ['architecture', 'architect', 'design'],
+    comunicacao: ['communications', 'marketing', 'public relations', 'media'],
+    farmacia: ['pharmacy', 'pharmacist', 'pharma', 'healthcare'],
+    nutricao: ['nutrition', 'nutritionist', 'dietitian', 'healthcare'],
+    fisioterapia: ['physiotherapy', 'physical therapist', 'healthcare'],
+    biologia: ['biology', 'biotech', 'healthcare'],
+    quimica: ['chemistry', 'chemical', 'pharma'],
+    mecanica: ['mechanical', 'engineering'],
+    civil: ['civil', 'construction', 'engineering'],
+    eletrica: ['electrical', 'engineering'],
+    eletronica: ['electronics', 'electrical', 'engineering'],
     remoto: ['remote']
   };
 
@@ -12361,7 +14550,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       },
       {
         sector: 'finance',
-        pattern: /\b(finance|financial|accountant|accounting|cpa|controller|audit|auditor|bookkeeper|tax|treasury|payroll|accounts payable|accounts receivable|fintech|banking|investment|billing|fp&a|financeiro|contabilidade|contabil|faturacao|auditoria|tesouraria)\b/i
+        pattern: /\b(finance|financial|accountant|accounting|cpa|controller|audit|auditor|bookkeeper|tax|treasury|payroll|accounts payable|accounts receivable|fintech|banking|banker|investment|billing|fp&a|loan|loans|mortgage|lending|underwriter|underwriting|credit analyst|credit risk|collections|financeiro|contabilidade|contabil|faturacao|auditoria|tesouraria|credito|emprestimo|hipoteca)\b/i
       },
       {
         sector: 'admin_hr',
@@ -12404,6 +14593,61 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       if (rule.pattern.test(primaryText)) return rule.sector;
     }
     return 'operations';
+  }
+
+  function inferCandidateSectors(input: {
+    prefRoles: string[];
+    personalTitle: string;
+    experienceRoles: string;
+    experienceHighlights?: string;
+    educationDegrees?: string;
+    trainingsText?: string;
+    competenciesText: string;
+  }): Set<JobSectorId> {
+    const scores = new Map<JobSectorId, number>();
+    const addScore = (text: string, weight: number) => {
+      const clean = normalizeTextToken(text);
+      if (!clean) return;
+      const sectorPatterns: Array<{ sector: JobSectorId; pattern: RegExp }> = [
+        { sector: 'tech', pattern: /\b(software|developer|programmer|frontend|backend|fullstack|full-stack|devops|sre|cloud|data engineer|data scientist|data analyst|machine learning|ai engineer|qa|tester|cybersecurity|sysadmin|react|typescript|javascript|python|node|java|golang|kubernetes|docker|aws|azure|gcp|sql|api|desenvolvedor|programador|engenheiro de software|engenharia informatica|informatica|ciencia da computacao|ciencias da computacao|computer science|sistemas de informacao|engenharia de dados|ti\b|it support|scrum)\b/gi },
+        { sector: 'health', pattern: /\b(healthcare|medical|nurse|nursing|clinical|doctor|physician|pharma|pharmacist|therapist|patient|hospital|dental|biotech|saude|medico|medicina|enfermagem|clinico|farmacia|psicolog|nutricion|nutricao|fisioterap|biologia|biomedic)\b/gi },
+        { sector: 'legal', pattern: /\b(legal|lawyer|attorney|counsel|paralegal|compliance|regulatory|contract law|juridico|direito|advogado|advocacia|solicitadoria|ciencias juridicas)\b/gi },
+        { sector: 'finance', pattern: /\b(finance|financial|accountant|accounting|cpa|controller|audit|auditor|bookkeeper|tax|treasury|payroll|fintech|banking|investment|billing|fp&a|loan|mortgage|lending|underwriting|financeiro|financas|economia|contabilidade|contabil|faturacao|auditoria|tesouraria|credito|orcamento|gestao financeira|banca)\b/gi },
+        { sector: 'admin_hr', pattern: /\b(human resources|hr\b|recruiter|recruiting|talent acquisition|people ops|executive assistant|office manager|administrative|administration|business administration|recursos humanos|recrutamento|administrativo|administracao|gestao de empresas|secretaria|dp\b)\b/gi },
+        { sector: 'education', pattern: /\b(teacher|tutor|instructor|professor|educator|education|curriculum|e-learning|instructional|academic|school|university|educacao|docente|formador|ensino|pedagog|pedagogia|letras|ensino basico)\b/gi },
+        { sector: 'sales_marketing', pattern: /\b(sales|account executive|account manager|business development|sdr|bdr|marketing|growth|seo|sem|paid media|social media|brand|copywriter|e-commerce|retail|vendas|comercial|publicidade|relacoes publicas|crm)\b/gi },
+        { sector: 'support', pattern: /\b(customer support|customer success|customer service|help desk|service desk|hospitality|hotel|travel|tourism|atendimento|suporte ao cliente|turismo|hotelaria)\b/gi },
+        { sector: 'creative', pattern: /\b(ui\/ux|ux|ui design|product design|graphic design|creative director|illustrator|video editor|multimedia|journalist|writer|communications|public relations|figma|design grafico|comunicacao social|comunicacao|jornalismo|audiovisual)\b/gi },
+        { sector: 'engineering', pattern: /\b(civil engineer|mechanical engineer|electrical engineer|industrial engineer|manufacturing|structural|construction|hvac|solar|autocad|engenheiro civil|engenharia civil|engenheiro mecanico|engenharia mecanica|engenheiro eletrico|engenharia eletrica|engenharia industrial|eletrotecnica|arquitetura|construcao|agronomia)\b/gi },
+        { sector: 'operations', pattern: /\b(supply chain|logistics|procurement|warehouse|inventory|freight|fleet|project manager|program manager|logistica|compras|suprimentos|armazem|frota|gestor de projetos|gestao de operacoes|comercio internacional)\b/gi }
+      ];
+      for (const sp of sectorPatterns) {
+        const matches = clean.match(sp.pattern);
+        if (matches && matches.length > 0) {
+          scores.set(sp.sector, (scores.get(sp.sector) || 0) + matches.length * weight);
+        }
+      }
+    };
+
+    addScore(input.prefRoles.join(' '), 4.0);
+    addScore(input.experienceRoles, 3.8);
+    addScore(input.educationDegrees || '', 3.4);
+    addScore(input.personalTitle, 3.0);
+    addScore(input.trainingsText || '', 2.2);
+    addScore(input.experienceHighlights || '', 1.8);
+    addScore(input.competenciesText, 1.5);
+
+    const ranked = Array.from(scores.entries()).sort((a, b) => b[1] - a[1]);
+    const result = new Set<JobSectorId>();
+    if (ranked.length === 0) return result;
+    const topScore = ranked[0][1];
+    result.add(ranked[0][0]);
+    for (let i = 1; i < ranked.length; i++) {
+      if (ranked[i][1] >= Math.max(3.4, topScore * 0.35) && result.size < 3) {
+        result.add(ranked[i][0]);
+      }
+    }
+    return result;
   }
 
   function interleaveJobsBySector(jobs: any[], limit: number = 80): any[] {
@@ -12527,8 +14771,8 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     cacheKey: string,
     url: string,
     mode: 'json' | 'text' = 'json',
-    ttlMs: number = 3 * 60 * 1000,
-    timeoutMs: number = 6000
+    ttlMs: number = 10 * 60 * 1000,
+    timeoutMs: number = 6500
   ): Promise<any> {
     const cached = radarCache.get(cacheKey);
     if (cached && cached.expiresAt > Date.now()) {
@@ -12546,25 +14790,142 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         }
       });
       if (!resp.ok) {
-        throw new Error(`${url} respondeu HTTP ${resp.status}`);
+        const err: any = new Error(`${url} respondeu HTTP ${resp.status}`);
+        err.status = resp.status;
+        err.retryAfter = Number(resp.headers.get('retry-after') || 0);
+        throw err;
       }
       const payload = mode === 'json' ? await resp.json() : await resp.text();
       radarCache.set(cacheKey, {
         expiresAt: Date.now() + ttlMs,
         payload
       });
-      if (radarCache.size > 120) {
+      if (radarCache.size > 450) {
         const oldestKey = radarCache.keys().next().value;
         if (oldestKey) radarCache.delete(oldestKey);
       }
       return payload;
+    } catch (err) {
+      if (cached) {
+        return cached.payload;
+      }
+      throw err;
     } finally {
       clearTimeout(timer);
     }
   }
 
   function fetchRadarApiJson(pathWithQuery: string): Promise<any> {
-    return fetchCachedExternal(`radar:${pathWithQuery}`, `${RADAR_BASE_URL}${pathWithQuery}`, 'json', 2 * 60 * 1000, 6500);
+    return fetchCachedExternal(`radar:${pathWithQuery}`, `${RADAR_BASE_URL}${pathWithQuery}`, 'json', 12 * 60 * 1000, 6500);
+  }
+
+  const radarCatalogJobs = new Map<string, any>();
+  let radarCatalogNextPage = 1;
+  let radarCatalogKnownTotal = 0;
+  let radarRateLimitUntil = 0;
+  let radarWarmupRunning = false;
+
+  function normalizeRadarJobItem(job: any): any | null {
+    if (!job?.id) return null;
+    const applyUrl = job.applyUrl || job.url || `${RADAR_BASE_URL}/jobs/${encodeURIComponent(job.id)}`;
+    return {
+      id: String(job.id),
+      title: String(job.title || ''),
+      company: String(job.company || ''),
+      workplace: String(job.workplace || 'remote'),
+      locations: Array.isArray(job.locations) ? job.locations.map((l: any) => String(l)) : [],
+      allowedCountries: Array.isArray(job.allowedCountries)
+        ? job.allowedCountries.map((c: any) => String(c))
+        : [],
+      category: job.category ? String(job.category) : null,
+      seniority: job.seniority ? String(job.seniority) : null,
+      employmentType: detectNormalizedContractType([job.employmentType], job.title),
+      salary: formatSalaryField(job.salary),
+      skills: Array.isArray(job.skills) ? job.skills.map((s: any) => String(s)) : [],
+      tags: Array.isArray(job.tags) ? job.tags.map((t: any) => String(t)) : [],
+      descriptionSnippet: '',
+      sourcePortal: 'radar',
+      sourceName: 'Radar de Vagas',
+      postedAt: job.postedAt || job.firstSeenAt || null,
+      applyUrl: String(applyUrl),
+      portalUrl: `${RADAR_BASE_URL}/jobs/${encodeURIComponent(job.id)}`
+    };
+  }
+
+  function ingestRadarResponse(resp: any): number {
+    if (!resp || typeof resp !== 'object') return 0;
+    if (typeof resp.total === 'number' && resp.total > radarCatalogKnownTotal) {
+      radarCatalogKnownTotal = resp.total;
+    }
+    let added = 0;
+    if (Array.isArray(resp.jobs)) {
+      for (const raw of resp.jobs) {
+        const norm = normalizeRadarJobItem(raw);
+        if (norm && !radarCatalogJobs.has(norm.id)) {
+          radarCatalogJobs.set(norm.id, norm);
+          added += 1;
+        }
+      }
+    }
+    return added;
+  }
+
+  async function fetchSingleRadarPageSafe(pathWithQuery: string): Promise<any | null> {
+    const cacheKey = `radar:${pathWithQuery}`;
+    const cached = radarCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      ingestRadarResponse(cached.payload);
+      return cached.payload;
+    }
+    if (Date.now() < radarRateLimitUntil) {
+      if (cached) ingestRadarResponse(cached.payload);
+      return cached?.payload || null;
+    }
+    try {
+      const data = await fetchRadarApiJson(pathWithQuery);
+      ingestRadarResponse(data);
+      return data;
+    } catch (err: any) {
+      if (err?.status === 429 || String(err?.message || '').includes('429')) {
+        const waitSec = Number(err?.retryAfter || 25);
+        radarRateLimitUntil = Date.now() + Math.max(15, Math.min(90, waitSec)) * 1000;
+      }
+      if (cached) {
+        ingestRadarResponse(cached.payload);
+        return cached.payload;
+      }
+      return null;
+    }
+  }
+
+  function scheduleRadarBackgroundWarmup() {
+    if (process.env.VERCEL || radarWarmupRunning) return;
+    const totalPages = radarCatalogKnownTotal > 0 ? Math.ceil(radarCatalogKnownTotal / 50) : 180;
+    if (radarCatalogNextPage > totalPages) return;
+    radarWarmupRunning = true;
+    const step = async () => {
+      try {
+        const maxPages = radarCatalogKnownTotal > 0 ? Math.ceil(radarCatalogKnownTotal / 50) : 180;
+        if (radarCatalogNextPage > maxPages || radarCatalogJobs.size >= 10000) {
+          radarWarmupRunning = false;
+          return;
+        }
+        if (Date.now() >= radarRateLimitUntil) {
+          const p = radarCatalogNextPage;
+          const res = await fetchSingleRadarPageSafe(`/api/jobs?page=${p}&pageSize=50`);
+          if (res && Array.isArray(res.jobs) && res.jobs.length > 0) {
+            radarCatalogNextPage = p + 1;
+          } else if (res && Array.isArray(res.jobs) && res.jobs.length === 0) {
+            radarWarmupRunning = false;
+            return;
+          }
+        }
+      } catch {
+        // ignore transient background error
+      }
+      setTimeout(step, 1800);
+    };
+    setTimeout(step, 1800);
   }
 
   async function fetchLinkedInGuestJobs(keywords: string, location?: string): Promise<any[]> {
@@ -12703,15 +15064,20 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     return { jobs, total };
   }
 
-  async function fetchArbeitnowJobs(): Promise<any[]> {
-    const [p1, p2] = await Promise.all([
-      fetchCachedExternal('arbeitnow:p1', 'https://www.arbeitnow.com/api/job-board-api?page=1', 'json', 8 * 60 * 1000, 6500).catch(() => null),
-      fetchCachedExternal('arbeitnow:p2', 'https://www.arbeitnow.com/api/job-board-api?page=2', 'json', 8 * 60 * 1000, 6500).catch(() => null)
-    ]);
-    const list = [
-      ...(Array.isArray(p1?.data) ? p1.data : []),
-      ...(Array.isArray(p2?.data) ? p2.data : [])
-    ];
+  async function fetchArbeitnowJobs(maxPages: number = 12): Promise<any[]> {
+    const pageNums = Array.from({ length: Math.max(1, Math.min(18, maxPages)) }, (_, i) => i + 1);
+    const pages = await Promise.all(
+      pageNums.map((p) =>
+        fetchCachedExternal(
+          `arbeitnow:p${p}`,
+          `https://www.arbeitnow.com/api/job-board-api?page=${p}`,
+          'json',
+          15 * 60 * 1000,
+          7000
+        ).catch(() => null)
+      )
+    );
+    const list = pages.flatMap((p) => (Array.isArray(p?.data) ? p.data : []));
     return list.map((j: any) => {
       const desc = stripHtmlTags(String(j.description || '')).slice(0, 2600);
       const types = Array.isArray(j.job_types) ? j.job_types.map((t: any) => String(t)) : [];
@@ -12817,7 +15183,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
 
   async function fetchRemoteOkJobs(): Promise<any[]> {
     const data = await fetchCachedExternal('remoteok:all', 'https://remoteok.com/api', 'json', 8 * 60 * 1000, 6000);
-    const list = Array.isArray(data) ? data.slice(1, 100) : [];
+    const list = Array.isArray(data) ? data.slice(1) : [];
     return list
       .filter((j: any) => j && j.position && j.company)
       .map((j: any) => {
@@ -12849,7 +15215,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
   async function fetchReliefWebJobs(searchTerm?: string, countryNameEn?: string): Promise<any[]> {
     const queryParts = [searchTerm, countryNameEn].filter((v) => v && v.trim()).join(' ').trim();
     const qParam = queryParts ? `&query[value]=${encodeURIComponent(queryParts)}` : '';
-    const url = `https://api.reliefweb.int/v2/jobs?appname=cv-studio&limit=40&preset=latest${qParam}`;
+    const url = `https://api.reliefweb.int/v2/jobs?appname=cv-studio&limit=100&preset=latest${qParam}`;
     const data = await fetchCachedExternal(`reliefweb:${queryParts}`, url, 'json', 10 * 60 * 1000, 4500);
     const list = Array.isArray(data?.data) ? data.data : [];
     return list.map((item: any) => {
@@ -12886,15 +15252,20 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     });
   }
 
-  async function fetchHimalayasJobs(): Promise<any[]> {
-    const [p1, p2] = await Promise.all([
-      fetchCachedExternal('himalayas:p1', 'https://himalayas.app/jobs/api?limit=100', 'json', 8 * 60 * 1000, 6000).catch(() => null),
-      fetchCachedExternal('himalayas:p2', 'https://himalayas.app/jobs/api?limit=100&offset=100', 'json', 8 * 60 * 1000, 6000).catch(() => null)
-    ]);
-    const list = [
-      ...(Array.isArray(p1?.jobs) ? p1.jobs : []),
-      ...(Array.isArray(p2?.jobs) ? p2.jobs : [])
-    ];
+  async function fetchHimalayasJobs(batches: number = 6): Promise<any[]> {
+    const offsets = Array.from({ length: Math.max(1, Math.min(10, batches)) }, (_, i) => i * 100);
+    const pages = await Promise.all(
+      offsets.map((offset) =>
+        fetchCachedExternal(
+          `himalayas:off:${offset}`,
+          `https://himalayas.app/jobs/api?limit=100&offset=${offset}`,
+          'json',
+          15 * 60 * 1000,
+          6500
+        ).catch(() => null)
+      )
+    );
+    const list = pages.flatMap((p) => (Array.isArray(p?.jobs) ? p.jobs : []));
     return list.map((j: any) => {
       const desc = stripHtmlTags(String(j.description || j.excerpt || '')).slice(0, 2400);
       const cats = Array.isArray(j.categories) ? j.categories.map((c: any) => String(c)) : [];
@@ -13002,6 +15373,11 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         source = 'all',
         area = 'all',
         diversifyAreas = false,
+        viewAllJobs = false,
+        ignorePreferences = false,
+        page = 1,
+        pageSize = 200,
+        radarBatch = 1,
         preferences
       } = (req.body || {}) as {
         cv?: any;
@@ -13010,6 +15386,11 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         source?: string;
         area?: string;
         diversifyAreas?: boolean;
+        viewAllJobs?: boolean;
+        ignorePreferences?: boolean;
+        page?: number;
+        pageSize?: number;
+        radarBatch?: number;
         preferences?: {
           countries?: string[];
           provinces?: string[];
@@ -13018,23 +15399,32 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         };
       };
 
+      const safePage = Math.max(1, Math.min(200, Number(page) || 1));
+      const safePageSize = Math.max(20, Math.min(250, Number(pageSize) || 200));
+      const isExploreAllRequested = Boolean(viewAllJobs || diversifyAreas);
+      const safeRadarBatch = Math.max(1, Math.min(30, Number(radarBatch) || 1));
+      const bypassPrefFilters = Boolean(ignorePreferences);
+
       const normalizedArea = String(area || 'all').trim().toLowerCase();
       const areaKey = ALL_JOB_SECTORS.includes(normalizedArea as JobSectorId)
         ? (normalizedArea as JobSectorId)
         : 'all';
 
-      const prefCountries = Array.isArray(preferences?.countries)
-        ? preferences!.countries.map((c) => String(c).trim()).filter(Boolean)
-        : [];
-      const prefProvinces = Array.isArray(preferences?.provinces)
-        ? preferences!.provinces.map((p) => String(p).trim()).filter(Boolean)
-        : [];
+      const prefCountries =
+        !bypassPrefFilters && Array.isArray(preferences?.countries)
+          ? preferences!.countries.map((c) => String(c).trim()).filter(Boolean)
+          : [];
+      const prefProvinces =
+        !bypassPrefFilters && Array.isArray(preferences?.provinces)
+          ? preferences!.provinces.map((p) => String(p).trim()).filter(Boolean)
+          : [];
       const prefRoles = Array.isArray(preferences?.targetRoles)
         ? preferences!.targetRoles.map((r) => String(r).trim()).filter(Boolean)
         : [];
-      const prefContracts = Array.isArray(preferences?.contractTypes)
-        ? preferences!.contractTypes.map((t) => String(t).trim()).filter(Boolean)
-        : [];
+      const prefContracts =
+        !bypassPrefFilters && Array.isArray(preferences?.contractTypes)
+          ? preferences!.contractTypes.map((t) => String(t).trim()).filter(Boolean)
+          : [];
 
       const personalTitle = String(cv?.personalDetails?.title || '');
       const personalLocation = String(cv?.personalDetails?.location || '');
@@ -13043,17 +15433,28 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         ? cv.competencies.map((c: any) => `${c?.category || ''} ${c?.description || ''}`).join(' ')
         : '';
       const experienceRoles = Array.isArray(cv?.experiences)
-        ? cv.experiences.slice(0, 4).map((e: any) => String(e?.role || '')).join(' ')
+        ? cv.experiences.slice(0, 10).map((e: any) => String(e?.role || '')).join(' ')
         : '';
       const experienceHighlights = Array.isArray(cv?.experiences)
         ? cv.experiences
-            .slice(0, 4)
-            .flatMap((e: any) => (Array.isArray(e?.highlights) ? e.highlights.slice(0, 4) : []))
+            .slice(0, 8)
+            .flatMap((e: any) => (Array.isArray(e?.highlights) ? e.highlights.slice(0, 6) : []))
             .join(' ')
+        : '';
+      const educationDegrees = Array.isArray(cv?.educations)
+        ? cv.educations
+            .slice(0, 8)
+            .map((ed: any) => `${ed?.degree || ''} ${ed?.gpaOrHonors || ''}`)
+            .join(' ')
+        : '';
+      const trainingsText = Array.isArray(cv?.trainings)
+        ? cv.trainings.slice(0, 15).map((t: any) => String(t || '')).join(' ')
         : '';
 
       const prefRoleTokens = tokenizeMeaningful(prefRoles.join(' '));
-      const titleTokensRaw = tokenizeMeaningful(`${personalTitle} ${experienceRoles}`);
+      const experienceRoleTokens = tokenizeMeaningful(experienceRoles);
+      const personalTitleTokens = tokenizeMeaningful(personalTitle);
+      const educationTokens = tokenizeMeaningful(`${educationDegrees} ${trainingsText}`);
       const skillTokensRaw = tokenizeMeaningful(`${competenciesText} ${summary} ${experienceHighlights}`);
 
       const weightedTerms = new Map<string, { label: string; weight: number; isRole: boolean }>();
@@ -13090,8 +15491,11 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         }
       });
 
-      titleTokensRaw.forEach((tok, idx) => addTerm(tok, idx < 4 ? 3.2 : 2.5, true));
-      skillTokensRaw.forEach((tok, idx) => addTerm(tok, idx < 18 ? 2.0 : 1.35, false));
+      // Work experience roles and highlights + Education & Training area
+      experienceRoleTokens.forEach((tok, idx) => addTerm(tok, idx < 8 ? 3.6 : 2.8, true));
+      personalTitleTokens.forEach((tok, idx) => addTerm(tok, idx < 4 ? 3.2 : 2.5, true));
+      educationTokens.forEach((tok, idx) => addTerm(tok, idx < 10 ? 3.1 : 2.4, false));
+      skillTokensRaw.forEach((tok, idx) => addTerm(tok, idx < 22 ? 2.1 : 1.4, false));
 
       const exactCompTerms: string[] = Array.isArray(cv?.competencies)
         ? cv.competencies
@@ -13121,11 +15525,11 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         if (searchQueries.length >= 4) break;
       }
 
-      for (const tok of [...prefRoleTokens, ...titleTokensRaw]) {
+      for (const tok of [...prefRoleTokens, ...experienceRoleTokens, ...personalTitleTokens, ...educationTokens]) {
         const syns = PT_EN_SYNONYM_MAP[tok];
         if (syns && syns[0]) pushQuery(syns[0]);
         else pushQuery(tok);
-        if (searchQueries.length >= 5) break;
+        if (searchQueries.length >= 6) break;
       }
 
       for (const comp of Array.isArray(cv?.competencies) ? cv.competencies : []) {
@@ -13133,9 +15537,9 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         for (const t of catTokens) {
           const syns = PT_EN_SYNONYM_MAP[t];
           pushQuery(syns?.[0] || t);
-          if (searchQueries.length >= 6) break;
+          if (searchQueries.length >= 7) break;
         }
-        if (searchQueries.length >= 6) break;
+        if (searchQueries.length >= 7) break;
       }
 
       const wpParam =
@@ -13220,13 +15624,37 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           ? selectedSpecificEntries[0].nameEn
           : undefined;
 
-      const radarTasks: Promise<any>[] = [
-        fetchRadarApiJson(`/api/jobs?page=1&pageSize=50${wpParam}`).catch(() => null),
-        fetchRadarApiJson(`/api/jobs?page=2&pageSize=50${wpParam}`).catch(() => null),
-        ...searchQueries.slice(0, 4).map((q) =>
-          fetchRadarApiJson(`/api/jobs?q=${encodeURIComponent(q)}&pageSize=50${wpParam}`).catch(() => null)
-        )
-      ];
+      // Fetch up to 4 Radar pages gently per request (to never trip Radar's 429 rate limiter),
+      // ingest into the shared radarCatalogJobs store, and reuse the entire accumulated catalog!
+      const targetRadarPagesWanted = isExploreAllRequested ? Math.min(180, safeRadarBatch * 6) : 6;
+      const radarFetchTask = async () => {
+        const fetched: any[] = [];
+        let fetchedNow = 0;
+        const maxLiveCallsThisReq = 4;
+        while (radarCatalogNextPage <= targetRadarPagesWanted && fetchedNow < maxLiveCallsThisReq) {
+          const p = radarCatalogNextPage;
+          const path = `/api/jobs?page=${p}&pageSize=50${wpParam}`;
+          const cachedRadar = radarCache.get(`radar:${path}`);
+          const wasCached = Boolean(cachedRadar && cachedRadar.expiresAt > Date.now());
+          const resp = await fetchSingleRadarPageSafe(path);
+          if (resp) {
+            fetched.push(resp);
+            radarCatalogNextPage = p + 1;
+          } else {
+            break;
+          }
+          if (!wasCached) fetchedNow += 1;
+        }
+        if (!isExploreAllRequested && Date.now() >= radarRateLimitUntil) {
+          for (const q of searchQueries.slice(0, 2)) {
+            const path = `/api/jobs?q=${encodeURIComponent(q)}&pageSize=50${wpParam}`;
+            const resp = await fetchSingleRadarPageSafe(path);
+            if (resp) fetched.push(resp);
+          }
+        }
+        scheduleRadarBackgroundWarmup();
+        return fetched;
+      };
 
       const [
         radarResponses,
@@ -13244,7 +15672,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         theMuseJobs,
         workingNomadsJobs
       ] = await Promise.all([
-        Promise.all(radarTasks),
+        radarFetchTask().catch(() => []),
         fetchLinkedInGuestJobs(linkedInKeywordPrimary, linkedInLocation).catch(() => []),
         secondaryLinkedInLocation
           ? fetchLinkedInGuestJobs(linkedInKeywordEn, secondaryLinkedInLocation).catch(() => [])
@@ -13257,48 +15685,24 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           ? fetchRemotiveJobs(searchQueries[0]).catch(() => ({ jobs: [], total: 0 }))
           : Promise.resolve({ jobs: [], total: 0 }),
         fetchRemotiveMultiSector(areaKey).catch(() => ({ jobs: [], total: 0 })),
-        fetchArbeitnowJobs().catch(() => []),
+        fetchArbeitnowJobs(isExploreAllRequested ? 14 : 6).catch(() => []),
         fetchJobicyJobs(searchQueries[0], areaKey).catch(() => []),
         fetchRemoteOkJobs().catch(() => []),
         fetchReliefWebJobs(areaKey === 'all' ? '' : SECTOR_QUERY_KEYWORDS[areaKey], primaryCountryNameEn).catch(() => []),
-        fetchHimalayasJobs().catch(() => []),
+        fetchHimalayasJobs(isExploreAllRequested ? 8 : 3).catch(() => []),
         fetchTheMuseJobs().catch(() => []),
         fetchWorkingNomadsJobs().catch(() => [])
       ]);
 
-      const radarTotal = Number(
-        radarResponses.find((r) => r && typeof r.total === 'number')?.total || 0
+      const radarTotal = Math.max(
+        radarCatalogKnownTotal,
+        Number(radarResponses.find((r: any) => r && typeof r.total === 'number')?.total || 0)
       );
 
       const unifiedPool: any[] = [];
-      for (const resp of radarResponses) {
-        if (resp && Array.isArray(resp.jobs)) {
-          for (const job of resp.jobs) {
-            if (!job?.id) continue;
-            const applyUrl = job.applyUrl || job.url || `${RADAR_BASE_URL}/jobs/${encodeURIComponent(job.id)}`;
-            unifiedPool.push({
-              id: String(job.id),
-              title: String(job.title || ''),
-              company: String(job.company || ''),
-              workplace: String(job.workplace || 'remote'),
-              locations: Array.isArray(job.locations) ? job.locations.map((l: any) => String(l)) : [],
-              allowedCountries: Array.isArray(job.allowedCountries)
-                ? job.allowedCountries.map((c: any) => String(c))
-                : [],
-              category: job.category ? String(job.category) : null,
-              seniority: job.seniority ? String(job.seniority) : null,
-              employmentType: detectNormalizedContractType([job.employmentType], job.title),
-              salary: formatSalaryField(job.salary),
-              skills: Array.isArray(job.skills) ? job.skills.map((s: any) => String(s)) : [],
-              tags: Array.isArray(job.tags) ? job.tags.map((t: any) => String(t)) : [],
-              descriptionSnippet: '',
-              sourcePortal: 'radar',
-              sourceName: 'Radar de Vagas',
-              postedAt: job.postedAt || job.firstSeenAt || null,
-              applyUrl: String(applyUrl),
-              portalUrl: `${RADAR_BASE_URL}/jobs/${encodeURIComponent(job.id)}`
-            });
-          }
+      for (const job of radarCatalogJobs.values()) {
+        if (!workplace || workplace === 'all' || !job.workplace || job.workplace === workplace) {
+          unifiedPool.push(job);
         }
       }
 
@@ -13358,7 +15762,17 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         ALL_JOB_SECTORS.map((s) => [s, 0])
       );
       const allCompatibleJobs: any[] = [];
-      const isGenericBrowseMode = Boolean(diversifyAreas) || (areaKey === 'all' && !userSearchNorm && prefRoles.length === 0);
+      const candidateSectors = inferCandidateSectors({
+        prefRoles,
+        personalTitle,
+        experienceRoles,
+        experienceHighlights,
+        educationDegrees,
+        trainingsText,
+        competenciesText
+      });
+      const isGenericBrowseMode = Boolean(viewAllJobs || diversifyAreas);
+      let adaptedCount = 0;
 
       for (const job of deduped.values()) {
         const jobSector = classifyJobSector(job);
@@ -13448,11 +15862,12 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
 
         for (const [term, meta] of weightedTerms.entries()) {
           if (term.length < 2) continue;
+          if (!userSearchNorm && GENERIC_MATCH_DISPLAY_BLOCKLIST.has(term)) continue;
           const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
           const regex =
-            term.length <= 3
+            term.length <= 4
               ? new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`, 'i')
-              : new RegExp(`(?:^|[^a-z0-9])${escaped}`, 'i');
+              : new RegExp(`(?:^|[^a-z0-9])${escaped}(?:s|es|ed|ing)?(?:$|[^a-z0-9])`, 'i');
 
           const inTitle = regex.test(jobTitleNorm);
           const inSkillsOrTags = regex.test(`${jobSkillsNorm} ${jobTagsNorm}`);
@@ -13462,42 +15877,80 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
             const hitScore = inTitle
               ? meta.weight * 8.5
               : inSkillsOrTags
-              ? meta.weight * 5.5
-              : meta.weight * 2.8;
+              ? meta.weight * 5.0
+              : meta.weight * 1.8;
             rawPoints += hitScore;
             if (inTitle) titleHits += 1;
             else skillHits += 1;
 
             const displayKw = meta.label.length <= 2 ? meta.label.toUpperCase() : meta.label;
-            if (!matchedKeywords.some((k) => k.toLowerCase() === displayKw.toLowerCase())) {
+            const normDisplay = normalizeTextToken(displayKw);
+            if (
+              !GENERIC_MATCH_DISPLAY_BLOCKLIST.has(normDisplay) &&
+              !matchedKeywords.some((k) => k.toLowerCase() === displayKw.toLowerCase())
+            ) {
               matchedKeywords.push(displayKw);
             }
           }
         }
 
-        if (
-          !userSearchNorm &&
-          areaKey === 'all' &&
-          !isGenericBrowseMode &&
-          rawPoints < 6 &&
-          matchedKeywords.length === 0 &&
-          !(userProvinceHints.length > 0 && matchesConfiguredProvince)
-        ) {
+        const inCandidateSector =
+          candidateSectors.size === 0 || candidateSectors.has(jobSector);
+        const isAdaptedToProfile =
+          inCandidateSector && (titleHits > 0 || skillHits > 0 || rawPoints >= 6) ||
+          (!inCandidateSector && titleHits >= 1 && skillHits >= 2);
+
+        if (isAdaptedToProfile) {
+          adaptedCount += 1;
+        }
+
+        // Enforce strict CV relevance (work experience + education area) unless browsing ALL jobs
+        if (!userSearchNorm && areaKey === 'all' && !isGenericBrowseMode) {
+          if (!inCandidateSector && titleHits === 0) {
+            continue;
+          }
+          if (!inCandidateSector && titleHits === 1 && skillHits < 2) {
+            continue;
+          }
+          if (titleHits === 0 && skillHits < 2 && rawPoints < 12 && !inCandidateSector) {
+            continue;
+          }
+          if (titleHits === 0 && skillHits === 0 && candidateSectors.size > 0 && !inCandidateSector) {
+            continue;
+          }
+          if (titleHits === 0 && skillHits === 0 && rawPoints < 6) {
+            continue;
+          }
+        }
+
+        // Track sector distribution counts across returned scope
+        sectorCountsAll[jobSector] = (sectorCountsAll[jobSector] || 0) + 1;
+
+        if (areaKey !== 'all' && jobSector !== areaKey) {
           continue;
+        }
+
+        // Sector alignment bonus / mismatch penalty
+        if (candidateSectors.size > 0) {
+          if (inCandidateSector) {
+            rawPoints += 14;
+          } else if (!isGenericBrowseMode && areaKey === 'all') {
+            rawPoints -= 18;
+          }
         }
 
         let locationMatched = false;
         if (userProvinceHints.length > 0 && matchesConfiguredProvince && !isGlobalRemoteJob) {
-          rawPoints += 20;
+          rawPoints += 16;
           locationMatched = true;
         } else if (matchesConfiguredCountry) {
-          rawPoints += prefCountries.length > 0 ? 14 : 9;
+          rawPoints += prefCountries.length > 0 ? 12 : 7;
           locationMatched = true;
         } else if (job.workplace === 'remote' && allowedList.length === 0) {
-          rawPoints += 6;
+          rawPoints += 4;
           locationMatched = true;
         } else if (isGlobalRemoteJob) {
-          rawPoints += 7;
+          rawPoints += 5;
           locationMatched = true;
         }
 
@@ -13514,14 +15967,19 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         }
 
         const matchScore =
-          (userSearchNorm || areaKey !== 'all' || isGenericBrowseMode) && rawPoints < 14
-            ? Math.min(82, Math.max(54, Math.round(52 + rawPoints * 1.4)))
-            : Math.min(98, Math.max(38, Math.round(34 + rawPoints * 1.15)));
+          titleHits === 0 && skillHits === 0 && !inCandidateSector
+            ? Math.min(42, Math.max(18, Math.round(20 + Math.max(0, rawPoints))))
+            : userSearchNorm || areaKey !== 'all' || isGenericBrowseMode
+            ? Math.min(96, Math.max(35, Math.round(38 + rawPoints * 1.1)))
+            : Math.min(98, Math.max(32, Math.round(30 + Math.max(0, rawPoints) * 1.12)));
 
         const topKeywords = matchedKeywords.slice(0, 6);
         const fitParts: string[] = [];
-        if (titleHits > 0) fitParts.push('Alinhamento direto com o cargo');
-        if (skillHits > 0) fitParts.push(`${skillHits} competência(s) compatível(eis)`);
+        if (titleHits > 0) fitParts.push('Alinhamento com experiência e cargo');
+        if (skillHits > 0) fitParts.push(`${skillHits} competência(s) / formação compatível`);
+        if (inCandidateSector && candidateSectors.size > 0) {
+          fitParts.push('Área de experiência/formação compatível');
+        }
         if (locationMatched) {
           fitParts.push(
             userProvinceHints.length > 0 && matchesConfiguredProvince && !isGlobalRemoteJob
@@ -13530,12 +15988,6 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
               ? 'Remoto compatível'
               : 'País compatível'
           );
-        }
-
-        sectorCountsAll[jobSector] = (sectorCountsAll[jobSector] || 0) + 1;
-
-        if (areaKey !== 'all' && jobSector !== areaKey) {
-          continue;
         }
 
         if (typeof sourceCountsAll[job.sourcePortal] === 'number') {
@@ -13563,8 +16015,11 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           applyUrl: job.applyUrl,
           radarUrl: job.portalUrl,
           matchScore,
+          isAdaptedToProfile,
           matchedKeywords: topKeywords,
-          fitReason: fitParts.join(' · ') || 'Vaga aberta nesta área profissional'
+          fitReason:
+            fitParts.join(' · ') ||
+            (isGenericBrowseMode ? 'Vaga aberta noutra área profissional' : 'Vaga aberta nesta área profissional')
         });
       }
 
@@ -13580,10 +16035,20 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           ? allCompatibleJobs.filter((j) => j.sourcePortal === source)
           : allCompatibleJobs;
 
-      const balancedJobs =
-        diversifyAreas || (areaKey === 'all' && !userSearchNorm && source === 'all')
-          ? interleaveJobsBySector(filteredBySource, 90)
-          : filteredBySource.slice(0, 90);
+      const orderedJobs =
+        isGenericBrowseMode && areaKey === 'all'
+          ? interleaveJobsBySector(filteredBySource, filteredBySource.length)
+          : filteredBySource;
+
+      const startIndex = (safePage - 1) * safePageSize;
+      const pagedJobs = orderedJobs.slice(startIndex, startIndex + safePageSize);
+      const hasMoreInCurrentPool = startIndex + pagedJobs.length < orderedJobs.length;
+      const canFetchMoreRadarPages =
+        isExploreAllRequested &&
+        radarTotal > radarCatalogJobs.size &&
+        radarCatalogNextPage <= Math.ceil(radarTotal / 50) &&
+        (source === 'all' || source === 'radar');
+      const hasMore = hasMoreInCurrentPool || canFetchMoreRadarPages;
 
       const roleQueryForExternal =
         (typeof search === 'string' && search.trim()) ||
@@ -13604,7 +16069,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       const access = hasRequestActivePaidPlan(req);
       const canSeeJobLinks = access.paid;
 
-      const sanitizedJobs = balancedJobs.map((job) =>
+      const sanitizedJobs = pagedJobs.map((job) =>
         canSeeJobLinks
           ? job
           : {
@@ -13628,13 +16093,20 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         totalPlatformJobs: radarTotal + Number(remotiveMain.total || 0) + Number(remotiveMulti.total || 0) + arbeitnowJobs.length + jobicyJobs.length + reliefWebJobs.length + himalayasJobs.length + theMuseJobs.length + workingNomadsJobs.length,
         scannedPoolCount: deduped.size,
         compatibleCount: filteredBySource.length,
+        adaptedCount,
+        viewAllJobs: isGenericBrowseMode,
+        page: safePage,
+        pageSize: safePageSize,
+        radarBatch: safeRadarBatch,
+        hasMore,
+        needsNextRadarBatch: !hasMoreInCurrentPool && canFetchMoreRadarPages,
         totalCompatibleAllSources: allCompatibleJobs.length,
         sourceCounts: sourceCountsAll,
         sectorCounts: sectorCountsAll,
         matchedJobs: sanitizedJobs,
         externalPortals: sanitizedPortals,
         linksLocked: !canSeeJobLinks,
-        profileQueriesUsed: searchQueries.slice(0, 5),
+        profileQueriesUsed: searchQueries.slice(0, 6),
         syncedAt: new Date().toISOString()
       });
     } catch (error: any) {
@@ -13714,7 +16186,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     if (hostHeader) {
       return `${protoHeader}://${hostHeader}`;
     }
-    return 'https://resume2job.vercel.app';
+    return 'https://www.resumespec.com';
   }
 
   app.get('/robots.txt', (req, res) => {
@@ -13759,7 +16231,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         const loc = `${origin}${route.path}`;
         const alternates = [
           ...langs.map((lng) => {
-            const href = lng === 'pt' ? loc : `${loc}?lang=${lng}`;
+            const href = lng === 'en' ? loc : `${loc}?lang=${lng}`;
             return `    <xhtml:link rel="alternate" hreflang="${lng}" href="${href}" />`;
           }),
           `    <xhtml:link rel="alternate" hreflang="x-default" href="${loc}" />`

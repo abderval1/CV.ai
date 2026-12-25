@@ -56,12 +56,36 @@ export type TemplateStyle =
   | 'sales_professional'
   | 'marketing_professional'
   | 'creative_resume'
-  | 'freelancer_consultant';
+  | 'freelancer_consultant'
+  | 'editorial_monochrome'
+  | 'editorial_gold';
 
 export interface Competency {
   id: string;
   category: string;
   description: string;
+  level?: number; // 1 to 6 proficiency dots
+  group?: 'technical' | 'personal';
+}
+
+export interface ProjectAchievement {
+  id: string;
+  title: string;
+  period?: string;
+  description: string;
+  metric?: string;
+  metricLabel?: string;
+  iconKey?: string;
+}
+
+export interface InterestItem {
+  label: string;
+  iconKey?: string;
+}
+
+export interface ToolItem {
+  name: string;
+  iconKey?: string;
 }
 
 export interface Experience {
@@ -106,12 +130,17 @@ export interface LanguageItem {
 export interface CVData {
   personalDetails: PersonalDetails;
   summary: string;
+  aboutMe?: string;
   competencies: Competency[];
   experiences: Experience[];
   educations: Education[];
   trainings: string[];
   languages: LanguageItem[];
   references: Reference[];
+  projects?: ProjectAchievement[];
+  tools?: ToolItem[];
+  interests?: InterestItem[];
+  quote?: string;
   templateStyle: TemplateStyle;
   accentColor?: string;
   headerColor?: string;
@@ -188,10 +217,22 @@ export interface User {
   stripeSubscriptionId?: string;
   stripeStatus?: 'active' | 'trialing' | 'past_due' | 'canceled' | 'incomplete';
   stripeCurrentPeriodEnd?: string;
+  cancelAtPeriodEnd?: boolean;
+  canceledAt?: string;
+  cardBrand?: string;
+  cardLast4?: string;
+  cardExpMonth?: number;
+  cardExpYear?: number;
+  syncStatus?: 'ok' | 'pending' | 'error';
+  syncError?: string;
+  lastSyncAt?: string;
   createdAt: string;
   updatedAt?: string;
   planUpdatedAt?: number;
   notes?: string;
+  preferredLanguage?: string;
+  preferredCurrency?: string;
+  preferredCountry?: string;
 }
 
 export interface SavedResume {
@@ -239,6 +280,11 @@ export interface SaaSOrder {
   stripeSubscriptionId?: string;
   stripePaymentIntentId?: string;
   receiptUrl?: string;
+  invoicePdfUrl?: string;
+  cardBrand?: string;
+  cardLast4?: string;
+  syncStatus?: 'ok' | 'pending' | 'error';
+  syncError?: string;
   createdAt: string;
   notes?: string;
 }

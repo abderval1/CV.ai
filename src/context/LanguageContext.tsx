@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import {
   SiteLanguageCode,
   SiteLanguageInfo,
@@ -7,6 +7,16 @@ import {
   SITE_DICTIONARIES
 } from '../i18n/siteTranslations';
 import { StudioTexts, STUDIO_TRANSLATIONS } from '../i18n/studioTranslations';
+import { useAuth } from './AuthContext';
+import {
+  LOCALE_MANUAL_LANG_KEY,
+  LOCALE_EVENT_COUNTRY_SELECTED,
+  detectLocaleFromBrowser,
+  fetchServerGeoHint,
+  isValidSiteLanguage,
+  normalizeBaseLanguage,
+  resolveLocaleFromCountry
+} from '../utils/localeDetection';
 
 export type { SiteLanguageCode, SiteLanguageInfo, SiteDictionary, StudioTexts };
 export { SITE_LANGUAGES };
@@ -621,22 +631,48 @@ interface LanguageContextType {
 
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 
-export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [siteLanguage, setSiteLanguageState] = useState<SiteLanguageCode>(() => {
-    try {
-      const urlLang = new URLSearchParams(window.location.search).get('lang') as SiteLanguageCode;
-      if (urlLang && SITE_LANGUAGES.some((l) => l.code === urlLang)) {
-        return urlLang;
-      }
-      const saved = localStorage.getItem('site_ui_language') as SiteLanguageCode;
-      if (saved && SITE_LANGUAGES.some((l) => l.code === saved)) {
-        return saved;
-      }
-    } catch {
-      // ignore storage errors
+function readInitialSiteLanguage(): { lang: SiteLanguageCode; isManual: boolean; browserMatched: boolean } {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const urlLang = params.get('lang');
+    if (isValidSiteLanguage(urlLang)) {
+      return { lang: urlLang.toLowerCase() as SiteLanguageCode, isManual: true, browserMatched: true };
     }
-    return 'en';
-  });
+    const urlCountry = params.get('country');
+    const countryLocale = resolveLocaleFromCountry(urlCountry);
+    if (countryLocale) {
+      return { lang: countryLocale.language, isManual: false, browserMatched: true };
+    }
+
+    const saved = localStorage.getItem('site_ui_language');
+    const manualFlag = localStorage.getItem(LOCALE_MANUAL_LANG_KEY) === '1';
+    if (isValidSiteLanguage(saved) && manualFlag) {
+      return { lang: saved.toLowerCase() as SiteLanguageCode, isManual: true, browserMatched: true };
+    }
+    if (isValidSiteLanguage(saved)) {
+      return { lang: saved.toLowerCase() as SiteLanguageCode, isManual: false, browserMatched: true };
+    }
+  } catch {
+    // ignore storage errors
+  }
+
+  let browserMatched = false;
+  try {
+    const firstNav =
+      (Array.isArray(navigator.languages) && navigator.languages[0]) || navigator.language || '';
+    browserMatched = Boolean(normalizeBaseLanguage(firstNav));
+  } catch {
+    // ignore
+  }
+  const detected = detectLocaleFromBrowser();
+  return { lang: detected.language, isManual: false, browserMatched };
+}
+
+export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user } = useAuth();
+  const [initial] = useState(readInitialSiteLanguage);
+  const [siteLanguage, setSiteLanguageState] = useState<SiteLanguageCode>(initial.lang);
+  const [isManualLang, setIsManualLang] = useState<boolean>(initial.isManual);
 
   useEffect(() => {
     try {
@@ -646,14 +682,71 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
   }, [siteLanguage]);
 
-  const setSiteLanguage = (lang: SiteLanguageCode) => {
-    setSiteLanguageState(lang);
+  const setSiteLanguage = useCallback(
+    (lang: SiteLanguageCode, options?: { countryCode?: string }) => {
+      setSiteLanguageState(lang);
+      setIsManualLang(true);
+      try {
+        localStorage.setItem('site_ui_language', lang);
+        localStorage.setItem(LOCALE_MANUAL_LANG_KEY, '1');
+        if (user?.id) {
+          localStorage.setItem(`pref_lang_${user.id}`, lang);
+        }
+      } catch {
+        // ignore storage errors
+      }
+      try {
+        window.dispatchEvent(
+          new CustomEvent(LOCALE_EVENT_COUNTRY_SELECTED, {
+            detail: { language: lang, countryCode: options?.countryCode }
+          })
+        );
+      } catch {
+        // ignore event dispatch errors
+      }
+    },
+    [user?.id]
+  );
+
+  // Apply saved account language preference on sign-in if the user has not explicitly overridden in this browser
+  useEffect(() => {
+    if (!user?.id || isManualLang) return;
     try {
-      localStorage.setItem('site_ui_language', lang);
+      const userPref = user.preferredLanguage || localStorage.getItem(`pref_lang_${user.id}`);
+      if (isValidSiteLanguage(userPref)) {
+        const next = userPref.toLowerCase() as SiteLanguageCode;
+        setSiteLanguageState(next);
+        localStorage.setItem('site_ui_language', next);
+      }
     } catch {
-      // ignore storage errors
+      // ignore
     }
-  };
+  }, [user?.id, user?.preferredLanguage, isManualLang]);
+
+  // Refine with edge geo header when browser locale didn't match any supported site language
+  useEffect(() => {
+    if (isManualLang || initial.browserMatched) return;
+    let active = true;
+    fetchServerGeoHint().then((hint) => {
+      if (!active || !hint) return;
+      try {
+        if (localStorage.getItem(LOCALE_MANUAL_LANG_KEY) === '1') return;
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('lang') || params.get('country')) return;
+      } catch {
+        // ignore
+      }
+      setSiteLanguageState(hint.language);
+      try {
+        localStorage.setItem('site_ui_language', hint.language);
+      } catch {
+        // ignore
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [isManualLang, initial.browserMatched]);
 
   const currentSiteLanguage =
     SITE_LANGUAGES.find((l) => l.code === siteLanguage) ||

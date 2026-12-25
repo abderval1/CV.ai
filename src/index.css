@@ -520,6 +520,61 @@ html.dark .page-break-line span {
   padding: 34px 30px !important;
 }
 
+.pdf-capture-sheet.cv-editorial-showcase {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  padding: 0 !important;
+}
+
+.pdf-capture-sheet.cv-editorial-showcase .cv-editorial-showcase-header {
+  padding: 20px 40px 16px 40px !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+}
+
+.pdf-capture-sheet.cv-editorial-showcase .cv-editorial-showcase-header h1 {
+  font-size: 34px !important;
+}
+
+.pdf-capture-sheet.cv-editorial-showcase .cv-editorial-diamond-line {
+  width: 96px !important;
+}
+
+.pdf-capture-sheet.cv-editorial-showcase .cv-editorial-role-line {
+  width: 80px !important;
+}
+
+.pdf-capture-sheet.cv-editorial-showcase .cv-editorial-showcase-body {
+  display: flex !important;
+  flex-direction: row !important;
+  flex: 1 1 auto !important;
+}
+
+.pdf-capture-sheet.cv-editorial-showcase .cv-editorial-showcase-aside {
+  width: 33% !important;
+  min-width: 33% !important;
+  max-width: 33% !important;
+  padding: 24px !important;
+  border-bottom: none !important;
+  border-right: 1px solid rgba(226, 232, 240, 0.9) !important;
+}
+
+.pdf-capture-sheet.cv-editorial-showcase .cv-editorial-portrait {
+  width: 128px !important;
+  height: 128px !important;
+}
+
+.pdf-capture-sheet.cv-editorial-showcase .cv-editorial-showcase-main {
+  width: 67% !important;
+  min-width: 67% !important;
+  max-width: 67% !important;
+  padding: 24px 28px !important;
+}
+
+.pdf-capture-sheet.cv-editorial-showcase .cv-editorial-showcase-footer {
+  padding: 14px 40px !important;
+}
+
 .pdf-capture-sheet.cv-europass-classic .cv-europass-grid {
   display: grid !important;
   grid-template-columns: 150px 1fr !important;
@@ -575,8 +630,7 @@ html.dark .page-break-line span {
   html,
   body,
   #root,
-  main,
-  section,
+  #root > main,
   .cv-print-section,
   .cv-preview-container,
   .cover-preview-container {
@@ -590,6 +644,11 @@ html.dark .page-break-line span {
     background: #ffffff !important;
     color: #000000 !important;
     display: block !important;
+  }
+
+  /* Ensure editor side panels never bleed into printed document, while CV preview always shows even from mobile editor view */
+  #root section:not(.cv-print-section):not(.cv-section) {
+    display: none !important;
   }
 
   [contenteditable] {
@@ -738,6 +797,71 @@ html.dark .page-break-line span {
     min-width: 68% !important;
     max-width: 68% !important;
     padding: 11mm 10mm !important;
+  }
+
+  /* Full-bleed Editorial Monochrome & Gold Showcase */
+  .cv-editorial-showcase {
+    page: creative;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    width: 210mm !important;
+    min-height: 297mm !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .cv-editorial-showcase-header {
+    padding: 5mm 10mm 4mm 10mm !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+  }
+
+  .cv-editorial-showcase-header h1 {
+    font-size: 34px !important;
+  }
+
+  .cv-editorial-diamond-line {
+    width: 96px !important;
+  }
+
+  .cv-editorial-role-line {
+    width: 80px !important;
+  }
+
+  .cv-editorial-showcase-body {
+    display: flex !important;
+    flex-direction: row !important;
+    flex: 1 1 auto !important;
+  }
+
+  .cv-editorial-showcase-aside {
+    width: 33% !important;
+    min-width: 33% !important;
+    max-width: 33% !important;
+    padding: 6mm 6mm !important;
+    border-bottom: none !important;
+    border-right: 1px solid rgba(226, 232, 240, 0.9) !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .cv-editorial-portrait {
+    width: 34mm !important;
+    height: 34mm !important;
+  }
+
+  .cv-editorial-showcase-main {
+    width: 67% !important;
+    min-width: 67% !important;
+    max-width: 67% !important;
+    padding: 6mm 8mm !important;
+    background-color: #ffffff !important;
+  }
+
+  .cv-editorial-showcase-footer {
+    padding: 3.5mm 10mm !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   /* Full-bleed Europass Banner & Editorial / Custom Header */

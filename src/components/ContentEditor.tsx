@@ -6,7 +6,10 @@ import {
   Education,
   Reference,
   LanguageItem,
-  CVSectionKey
+  CVSectionKey,
+  ProjectAchievement,
+  ToolItem,
+  InterestItem
 } from '../types/cv';
 import {
   Plus,
@@ -72,6 +75,18 @@ import { auditCVAgainstJob } from '../utils/atsAnalyzer';
 import { authorizedFetch } from '../utils/authHeaders';
 import { OnboardingGoalId, getGoalPreset, getSavedOnboardingGoal } from '../utils/onboardingGoals';
 import { getTemplateById } from '../data/templateCatalog';
+import { resolveTemplateStyleProfile } from '../utils/cvDocumentLabels';
+import {
+  PROFESSION_PACK_PRESETS,
+  ProfessionPackId,
+  TOOL_ICON_CATALOG,
+  PROJECT_ICON_CHOICES,
+  INTEREST_ICON_CHOICES,
+  deriveEditorialCVExtras,
+  renderToolBadgeIcon,
+  renderProjectIcon,
+  renderInterestIcon
+} from '../utils/cvIconRegistry';
 import {
   getStoredSnippetsSync,
   trackFrontendTelemetry,
@@ -553,6 +568,10 @@ export const ContentEditor: React.FC<ContentEditorProps> = ({
   const [showReferencesBlock, setShowReferencesBlock] = useState<boolean>(false);
   const [advancedDesignOpen, setAdvancedDesignOpen] = useState<boolean>(false);
   const [sectionsOrderOpen, setSectionsOrderOpen] = useState<boolean>(false);
+  const [editorialIconsOpen, setEditorialIconsOpen] = useState<boolean>(() =>
+    resolveTemplateStyleProfile(cv.templateStyle).isEditorialShowcase
+  );
+  const [newToolKey, setNewToolKey] = useState<string>(TOOL_ICON_CATALOG[0].key);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const editorRootRef = useRef<HTMLDivElement>(null);
   const hasMountedEditorRef = useRef<boolean>(false);
@@ -2764,6 +2783,77 @@ export const ContentEditor: React.FC<ContentEditorProps> = ({
                             placeholder={ui.stage3.compDescPh}
                             className="w-full text-xs p-2.5 bg-slate-50/70 border border-slate-200 rounded-lg text-slate-800 focus:outline-hidden focus:bg-white focus:border-slate-700 focus:ring-2 focus:ring-slate-900/10 resize-none"
                           />
+
+                          {/* Group (Técnica/Pessoal) & Visual Dot Proficiency Level */}
+                          {(() => {
+                            const tplProfile = resolveTemplateStyleProfile(cv.templateStyle);
+                            const maxDots = tplProfile.isEditorialGold ? 5 : 6;
+                            const activeGroup = comp.group || 'technical';
+                            const activeLevel = Math.min(maxDots, Math.max(1, comp.level || (tplProfile.isEditorialGold ? 4 : 5)));
+                            return (
+                              <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[11px]">
+                                <div className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 p-0.5">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleUpdateCompetency(compIdx, { ...comp, group: 'technical' })
+                                    }
+                                    className={`px-2 py-0.5 rounded text-[10.5px] font-semibold transition-colors ${
+                                      activeGroup === 'technical'
+                                        ? 'bg-white text-slate-900 shadow-2xs'
+                                        : 'text-slate-500 hover:text-slate-800'
+                                    }`}
+                                  >
+                                    Técnica
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleUpdateCompetency(compIdx, { ...comp, group: 'personal' })
+                                    }
+                                    className={`px-2 py-0.5 rounded text-[10.5px] font-semibold transition-colors ${
+                                      activeGroup === 'personal'
+                                        ? 'bg-white text-slate-900 shadow-2xs'
+                                        : 'text-slate-500 hover:text-slate-800'
+                                    }`}
+                                  >
+                                    Pessoal
+                                  </button>
+                                </div>
+
+                                <div className="flex items-center gap-1.5">
+                                  <span className="text-[10.5px] font-medium text-slate-500">Nível:</span>
+                                  <div className="flex items-center gap-1">
+                                    {Array.from({ length: maxDots }).map((_, dIdx) => {
+                                      const dotVal = dIdx + 1;
+                                      const filled = dotVal <= activeLevel;
+                                      return (
+                                        <button
+                                          key={dotVal}
+                                          type="button"
+                                          onClick={() =>
+                                            handleUpdateCompetency(compIdx, { ...comp, level: dotVal })
+                                          }
+                                          className="p-0.5 rounded hover:scale-110 transition-transform"
+                                          title={`Definir nível ${dotVal}/${maxDots}`}
+                                        >
+                                          <span
+                                            className={`w-2.5 h-2.5 rounded-full block transition-colors ${
+                                              filled
+                                                ? tplProfile.isEditorialGold
+                                                  ? 'bg-amber-600'
+                                                  : 'bg-slate-900'
+                                                : 'bg-slate-200'
+                                            }`}
+                                          />
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })()}
                         </div>
                       ))}
                     </div>
@@ -2836,6 +2926,412 @@ export const ContentEditor: React.FC<ContentEditorProps> = ({
                     </div>
                   )}
                 </div>
+
+                {/* Profession-Adapted Icons: Tools, Projects & Achievements, Interests, Bio & Signature Quote */}
+                {(() => {
+                  const tplProfile = resolveTemplateStyleProfile(cv.templateStyle);
+                  const extras = deriveEditorialCVExtras(cv);
+                  const toolsList: ToolItem[] =
+                    Array.isArray(cv.tools) && cv.tools.length > 0 ? cv.tools : extras.tools;
+                  const projectsList: ProjectAchievement[] =
+                    Array.isArray(cv.projects) && cv.projects.length > 0 ? cv.projects : extras.projects;
+                  const interestsList: InterestItem[] =
+                    Array.isArray(cv.interests) && cv.interests.length > 0 ? cv.interests : extras.interests;
+
+                  const applyProfessionPack = (packId: ProfessionPackId) => {
+                    const pack = PROFESSION_PACK_PRESETS[packId];
+                    const updatedProjects = projectsList.map((proj, pIdx) => ({
+                      ...proj,
+                      iconKey: pack.defaultProjectIcons[pIdx] || proj.iconKey || 'briefcase'
+                    }));
+                    commitChange(
+                      {
+                        ...cv,
+                        tools: pack.tools.map((t) => ({ ...t })),
+                        interests: pack.interests.map((i) => ({ ...i })),
+                        projects: updatedProjects,
+                        quote: pack.quote
+                      },
+                      true
+                    );
+                    showSuccess(
+                      'Ícones Aplicados!',
+                      `Pacote "${pack.label}" aplicado ao seu currículo.`
+                    );
+                  };
+
+                  return (
+                    <div className="p-4 sm:p-5 space-y-3">
+                      <button
+                        type="button"
+                        onClick={() => setEditorialIconsOpen((prev) => !prev)}
+                        className="w-full flex items-center justify-between gap-2 text-left"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Sparkles className="w-4 h-4 text-amber-600 shrink-0" />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">
+                                Ícones por Profissão, Ferramentas, Projetos & Interesses
+                              </h3>
+                              {tplProfile.isEditorialShowcase && (
+                                <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-amber-100 text-amber-800 border border-amber-200 whitespace-nowrap">
+                                  Ativo neste modelo
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-slate-500 mt-0.5">
+                              Personalize ferramentas, conquistas com KPIs, interesses e frase de assinatura por profissão.
+                            </p>
+                          </div>
+                        </div>
+                        {editorialIconsOpen ? (
+                          <ChevronUp className="w-4 h-4 text-slate-500 shrink-0" />
+                        ) : (
+                          <ChevronDown className="w-4 h-4 text-slate-500 shrink-0" />
+                        )}
+                      </button>
+
+                      {editorialIconsOpen && (
+                        <div className="pt-2 space-y-5 border-t border-slate-100">
+                          {/* 1-Click Profession Icon Pack Picker */}
+                          <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
+                              Aplicar Pacote de Ícones por Profissão (1 Clique)
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
+                              {(Object.keys(PROFESSION_PACK_PRESETS) as ProfessionPackId[]).map((pid) => {
+                                const pack = PROFESSION_PACK_PRESETS[pid];
+                                const active = extras.packId === pid && !cv.tools?.length;
+                                return (
+                                  <button
+                                    key={pid}
+                                    type="button"
+                                    onClick={() => applyProfessionPack(pid)}
+                                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors whitespace-nowrap ${
+                                      active
+                                        ? 'bg-slate-900 text-white border-slate-900'
+                                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-900 hover:text-white'
+                                    }`}
+                                  >
+                                    {pack.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          {/* Sobre Mim + Quote */}
+                          <div className="grid grid-cols-1 gap-3">
+                            <div className="space-y-1">
+                              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
+                                Sobre Mim (Coluna Lateral — Modelo Dourado)
+                              </label>
+                              <textarea
+                                rows={2}
+                                value={cv.aboutMe ?? ''}
+                                onChange={(e) => commitChange({ ...cv, aboutMe: e.target.value })}
+                                placeholder="Breve nota pessoal para a coluna lateral (se vazio, usa o Resumo Profissional)."
+                                className="w-full text-xs p-2.5 bg-slate-50/70 border border-slate-200 rounded-lg text-slate-800 focus:outline-hidden focus:bg-white focus:border-slate-700 resize-none"
+                              />
+                            </div>
+                            <div className="space-y-1">
+                              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
+                                Frase de Assinatura (Rodapé Editorial)
+                              </label>
+                              <input
+                                type="text"
+                                value={cv.quote ?? extras.quote}
+                                onChange={(e) => commitChange({ ...cv, quote: e.target.value })}
+                                placeholder="Ex: A tecnologia move o mundo, mas são as pessoas que transformam ideias..."
+                                className={INPUT_CLASS}
+                              />
+                            </div>
+                          </div>
+
+                          {/* Ferramentas / Software Grid Editor */}
+                          <div className="space-y-2.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-800">
+                                Ferramentas & Software ({toolsList.length})
+                              </span>
+                              <div className="flex items-center gap-1.5">
+                                <select
+                                  value={newToolKey}
+                                  onChange={(e) => setNewToolKey(e.target.value)}
+                                  className="text-xs px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-800 max-w-[180px]"
+                                >
+                                  {TOOL_ICON_CATALOG.map((entry) => (
+                                    <option key={entry.key} value={entry.key}>
+                                      {entry.label}
+                                    </option>
+                                  ))}
+                                </select>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const entry = TOOL_ICON_CATALOG.find((t) => t.key === newToolKey);
+                                    if (!entry) return;
+                                    const next = [...toolsList, { name: entry.label, iconKey: entry.key }];
+                                    commitChange({ ...cv, tools: next }, true);
+                                  }}
+                                  className="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-900 text-white hover:bg-slate-800 flex items-center gap-1 whitespace-nowrap"
+                                >
+                                  <Plus className="w-3.5 h-3.5" />
+                                  <span>Adicionar</span>
+                                </button>
+                              </div>
+                            </div>
+
+                            <div className="flex flex-wrap gap-2">
+                              {toolsList.map((tool, tIdx) => (
+                                <div
+                                  key={`${tool.name}-${tIdx}`}
+                                  className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg border border-slate-200 bg-white"
+                                >
+                                  {renderToolBadgeIcon(tool, 20)}
+                                  <input
+                                    type="text"
+                                    value={tool.name}
+                                    onChange={(e) => {
+                                      const next = toolsList.map((item, idx) =>
+                                        idx === tIdx ? { ...item, name: e.target.value } : item
+                                      );
+                                      commitChange({ ...cv, tools: next });
+                                    }}
+                                    className="text-[11px] font-semibold text-slate-800 bg-transparent border-none focus:outline-hidden w-24"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const next = toolsList.filter((_, idx) => idx !== tIdx);
+                                      commitChange({ ...cv, tools: next }, true);
+                                    }}
+                                    className="text-slate-400 hover:text-rose-600 p-0.5"
+                                    title="Remover ferramenta"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+
+                          {/* Projetos & Realizações Editor */}
+                          <div className="space-y-2.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-800">
+                                Projetos & Realizações ({projectsList.length})
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const next: ProjectAchievement[] = [
+                                    ...projectsList,
+                                    {
+                                      id: `proj-${Date.now()}`,
+                                      title: 'Novo Projeto ou Conquista',
+                                      period: String(new Date().getFullYear()),
+                                      description: 'Descreva o resultado, tecnologia ou impacto alcançado.',
+                                      metric: '+25%',
+                                      metricLabel: 'Impacto direto',
+                                      iconKey: 'rocket'
+                                    }
+                                  ];
+                                  commitChange({ ...cv, projects: next }, true);
+                                }}
+                                className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 flex items-center gap-1 whitespace-nowrap"
+                              >
+                                <Plus className="w-3.5 h-3.5" />
+                                <span>Adicionar Projeto</span>
+                              </button>
+                            </div>
+
+                            <div className="space-y-2.5">
+                              {projectsList.map((proj, pIdx) => (
+                                <div
+                                  key={proj.id || pIdx}
+                                  className="p-3 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2"
+                                >
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <div className="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+                                      {renderProjectIcon(proj.iconKey, 'w-4 h-4')}
+                                    </div>
+                                    <select
+                                      value={proj.iconKey || 'briefcase'}
+                                      onChange={(e) => {
+                                        const next = projectsList.map((p, idx) =>
+                                          idx === pIdx ? { ...p, iconKey: e.target.value } : p
+                                        );
+                                        commitChange({ ...cv, projects: next }, true);
+                                      }}
+                                      className="text-xs px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-800"
+                                    >
+                                      {PROJECT_ICON_CHOICES.map((ch) => (
+                                        <option key={ch.key} value={ch.key}>
+                                          {ch.label}
+                                        </option>
+                                      ))}
+                                    </select>
+                                    <input
+                                      type="text"
+                                      value={proj.title}
+                                      onChange={(e) => {
+                                        const next = projectsList.map((p, idx) =>
+                                          idx === pIdx ? { ...p, title: e.target.value } : p
+                                        );
+                                        commitChange({ ...cv, projects: next });
+                                      }}
+                                      placeholder="Título do Projeto"
+                                      className="flex-1 min-w-[140px] text-xs font-bold px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-900"
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const next = projectsList.filter((_, idx) => idx !== pIdx);
+                                        commitChange({ ...cv, projects: next }, true);
+                                      }}
+                                      className="p-1.5 text-slate-400 hover:text-rose-600 rounded"
+                                      title="Remover projeto"
+                                    >
+                                      <Trash2 className="w-4 h-4" />
+                                    </button>
+                                  </div>
+
+                                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                    <input
+                                      type="text"
+                                      value={proj.period || ''}
+                                      onChange={(e) => {
+                                        const next = projectsList.map((p, idx) =>
+                                          idx === pIdx ? { ...p, period: e.target.value } : p
+                                        );
+                                        commitChange({ ...cv, projects: next });
+                                      }}
+                                      placeholder="Ano (ex: 2024)"
+                                      className="text-xs px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-800"
+                                    />
+                                    <input
+                                      type="text"
+                                      value={proj.metric || ''}
+                                      onChange={(e) => {
+                                        const next = projectsList.map((p, idx) =>
+                                          idx === pIdx ? { ...p, metric: e.target.value } : p
+                                        );
+                                        commitChange({ ...cv, projects: next });
+                                      }}
+                                      placeholder="KPI (ex: +150%)"
+                                      className="text-xs px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-800"
+                                    />
+                                    <input
+                                      type="text"
+                                      value={proj.metricLabel || ''}
+                                      onChange={(e) => {
+                                        const next = projectsList.map((p, idx) =>
+                                          idx === pIdx ? { ...p, metricLabel: e.target.value } : p
+                                        );
+                                        commitChange({ ...cv, projects: next });
+                                      }}
+                                      placeholder="Legenda KPI (ex: Aumento nas vendas)"
+                                      className="text-xs px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-800"
+                                    />
+                                  </div>
+
+                                  <textarea
+                                    rows={2}
+                                    value={proj.description}
+                                    onChange={(e) => {
+                                      const next = projectsList.map((p, idx) =>
+                                        idx === pIdx ? { ...p, description: e.target.value } : p
+                                      );
+                                      commitChange({ ...cv, projects: next });
+                                    }}
+                                    placeholder="Descrição do projeto ou realização..."
+                                    className="w-full text-xs p-2 bg-white border border-slate-200 rounded-lg text-slate-800 resize-none"
+                                  />
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+
+                          {/* Interesses Editor */}
+                          <div className="space-y-2.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-800">
+                                Interesses & Hobbies ({interestsList.length})
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const next: InterestItem[] = [
+                                    ...interestsList,
+                                    { label: 'Leitura', iconKey: 'leitura' }
+                                  ];
+                                  commitChange({ ...cv, interests: next }, true);
+                                }}
+                                className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 flex items-center gap-1 whitespace-nowrap"
+                              >
+                                <Plus className="w-3.5 h-3.5" />
+                                <span>Adicionar Interesse</span>
+                              </button>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                              {interestsList.map((item, iIdx) => (
+                                <div
+                                  key={`${item.label}-${iIdx}`}
+                                  className="flex items-center gap-1.5 p-2 rounded-lg border border-slate-200 bg-white"
+                                >
+                                  <span className="text-slate-800 shrink-0">
+                                    {renderInterestIcon(item.iconKey || item.label, 'w-4 h-4')}
+                                  </span>
+                                  <select
+                                    value={item.iconKey || 'tecnologia'}
+                                    onChange={(e) => {
+                                      const next = interestsList.map((it, idx) =>
+                                        idx === iIdx ? { ...it, iconKey: e.target.value } : it
+                                      );
+                                      commitChange({ ...cv, interests: next }, true);
+                                    }}
+                                    className="text-[11px] px-1.5 py-1 bg-slate-50 border border-slate-200 rounded text-slate-700 max-w-[115px]"
+                                  >
+                                    {INTEREST_ICON_CHOICES.map((ch) => (
+                                      <option key={ch.key} value={ch.key}>
+                                        {ch.label}
+                                      </option>
+                                    ))}
+                                  </select>
+                                  <input
+                                    type="text"
+                                    value={item.label}
+                                    onChange={(e) => {
+                                      const next = interestsList.map((it, idx) =>
+                                        idx === iIdx ? { ...it, label: e.target.value } : it
+                                      );
+                                      commitChange({ ...cv, interests: next });
+                                    }}
+                                    className="flex-1 min-w-0 text-xs font-medium text-slate-900 bg-transparent focus:outline-hidden"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const next = interestsList.filter((_, idx) => idx !== iIdx);
+                                      commitChange({ ...cv, interests: next }, true);
+                                    }}
+                                    className="p-1 text-slate-400 hover:text-rose-600 rounded shrink-0"
+                                    title="Remover interesse"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             )}
           </div>

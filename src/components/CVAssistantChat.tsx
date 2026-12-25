@@ -13,7 +13,9 @@ import {
   AlertCircle,
   MessageSquarePlus,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Settings,
+  KeyRound
 } from 'lucide-react';
 import { CVData, Competency, Education, Experience, LanguageItem } from '../types/cv';
 import { useLanguage, SiteLanguageCode } from '../context/LanguageContext';
@@ -81,6 +83,47 @@ interface CVAssistantChatProps {
 
 const SESSION_STORAGE_KEY = 'resume2job_cv_assistant_v1';
 const DOCK_STORAGE_KEY = 'resume2job_cv_assistant_docked_v1';
+const DAILY_USAGE_KEY = 'resume2job_chat_daily_usage_v1';
+const USER_GEMINI_KEY_STORAGE = 'resume2job_user_gemini_key_v1';
+const MAX_DAILY_MESSAGES = 20;
+
+function getTodayYmd(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function readDailyChatCount(): number {
+  try {
+    const raw = localStorage.getItem(DAILY_USAGE_KEY);
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.date === getTodayYmd() && typeof parsed.count === 'number') {
+      return Math.max(0, parsed.count);
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return 0;
+}
+
+function saveDailyChatCount(count: number): void {
+  try {
+    localStorage.setItem(
+      DAILY_USAGE_KEY,
+      JSON.stringify({ date: getTodayYmd(), count: Math.max(0, count) })
+    );
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function readUserGeminiKey(): string {
+  try {
+    const val = localStorage.getItem(USER_GEMINI_KEY_STORAGE);
+    return typeof val === 'string' ? val.trim() : '';
+  } catch {
+    return '';
+  }
+}
 
 const COPY: Record<
   SiteLanguageCode,
@@ -658,6 +701,10 @@ export const CVAssistantChat: React.FC<CVAssistantChatProps> = ({
   const [dragOffsetX, setDragOffsetX] = useState<number>(0);
   const [isDraggingLauncher, setIsDraggingLauncher] = useState<boolean>(false);
   const [autoApply, setAutoApply] = useState<boolean>(true);
+  const [showSettings, setShowSettings] = useState<boolean>(false);
+  const [userGeminiKey, setUserGeminiKey] = useState<string>(() => readUserGeminiKey());
+  const [keyDraft, setKeyDraft] = useState<string>(() => readUserGeminiKey());
+  const [dailyCount, setDailyCount] = useState<number>(() => readDailyChatCount());
   const [draft, setDraft] = useState<string>('');
   const [isSending, setIsSending] = useState<boolean>(false);
   const [errorState, setErrorState] = useState<{
@@ -675,6 +722,36 @@ export const CVAssistantChat: React.FC<CVAssistantChatProps> = ({
       return [];
     }
   });
+
+  const handleSaveUserGeminiKey = () => {
+    const trimmed = keyDraft.trim();
+    try {
+      if (trimmed) {
+        localStorage.setItem(USER_GEMINI_KEY_STORAGE, trimmed);
+      } else {
+        localStorage.removeItem(USER_GEMINI_KEY_STORAGE);
+      }
+    } catch {
+      // ignore storage errors
+    }
+    setUserGeminiKey(trimmed);
+    setShowSettings(false);
+    setErrorState(null);
+    if (trimmed) {
+      showSuccess('API Key guardada', 'A sua chave Gemini será usada apenas neste navegador.');
+    }
+  };
+
+  const handleClearUserGeminiKey = () => {
+    try {
+      localStorage.removeItem(USER_GEMINI_KEY_STORAGE);
+    } catch {
+      // ignore storage errors
+    }
+    setUserGeminiKey('');
+    setKeyDraft('');
+    setErrorState(null);
+  };
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -819,6 +896,17 @@ export const CVAssistantChat: React.FC<CVAssistantChatProps> = ({
     const text = (textOverride ?? draft).trim();
     if (!text || isSending) return;
 
+    const currentTodayCount = readDailyChatCount();
+    setDailyCount(currentTodayCount);
+    const hasPersonalKey = userGeminiKey.trim().length >= 15;
+    if (!hasPersonalKey && currentTodayCount >= MAX_DAILY_MESSAGES) {
+      setErrorState({
+        message: `Atingiu o limite diário gratuito de ${MAX_DAILY_MESSAGES} mensagens hoje. Aguarde até amanhã ou adicione a sua própria API Key do Gemini nas configurações.`,
+        type: 'quota'
+      });
+      return;
+    }
+
     const userMsg: ChatMessageItem = {
       id: `user-${Date.now()}`,
       role: 'user',
@@ -833,10 +921,16 @@ export const CVAssistantChat: React.FC<CVAssistantChatProps> = ({
     setIsSending(true);
 
     try {
-      const response = await authorizedFetch('/api/cv-assistant-chat', {
+      const headers: Record<string, string> = {};
+      if (hasPersonalKey) {
+        headers['x-user-gemini-api-key'] = userGeminiKey.trim();
+      }
+
+      const response = await authorizedFetch('/api/chat', {
         method: 'POST',
+        headers,
         body: JSON.stringify({
-          messages: nextHistory.slice(-14).map((m) => ({ role: m.role, text: m.text })),
+          messages: nextHistory.slice(-8).map((m) => ({ role: m.role, text: m.text })),
           cvData: cv,
           jobDescription,
           language: contentLanguage || siteLanguage
@@ -846,10 +940,21 @@ export const CVAssistantChat: React.FC<CVAssistantChatProps> = ({
       const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        if (response.status === 402 || data?.quotaExceeded) {
+        if (response.status === 429 && data?.dailyLimitReached) {
+          saveDailyChatCount(MAX_DAILY_MESSAGES);
+          setDailyCount(MAX_DAILY_MESSAGES);
           setErrorState({
-            message: data?.error || 'Limite de créditos atingido.',
+            message:
+              data?.error ||
+              `Atingiu o limite diário gratuito de ${MAX_DAILY_MESSAGES} mensagens hoje.`,
             type: 'quota'
+          });
+        } else if (response.status === 429 || response.status === 402 || data?.quotaExceeded) {
+          setErrorState({
+            message:
+              data?.error ||
+              'O limite gratuito de IA foi atingido temporariamente. Aguarde 1 minuto e tente novamente.',
+            type: response.status === 402 ? 'quota' : 'generic'
           });
         } else if (response.status === 401) {
           setErrorState({
@@ -864,6 +969,16 @@ export const CVAssistantChat: React.FC<CVAssistantChatProps> = ({
         }
         setIsSending(false);
         return;
+      }
+
+      if (typeof data?.remainingToday === 'number' && !data?.usedOwnKey) {
+        const synced = Math.max(0, MAX_DAILY_MESSAGES - data.remainingToday);
+        saveDailyChatCount(synced);
+        setDailyCount(synced);
+      } else if (!hasPersonalKey && !data?.usedOwnKey) {
+        const nextCount = currentTodayCount + 1;
+        saveDailyChatCount(nextCount);
+        setDailyCount(nextCount);
       }
 
       const patch: CVAssistantPatch | undefined =
@@ -1033,6 +1148,22 @@ export const CVAssistantChat: React.FC<CVAssistantChatProps> = ({
             </div>
 
             <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setKeyDraft(userGeminiKey);
+                  setShowSettings((v) => !v);
+                }}
+                title="Configurações da API Key"
+                aria-label="Configurações da API Key"
+                className={`p-1.5 rounded-lg transition-colors ${
+                  showSettings || userGeminiKey
+                    ? 'text-blue-300 bg-slate-800 hover:bg-slate-700'
+                    : 'text-slate-300 hover:text-white hover:bg-slate-800'
+                }`}
+              >
+                <Settings className="w-3.5 h-3.5" />
+              </button>
               {messages.length > 0 && (
                 <button
                   type="button"
@@ -1056,6 +1187,45 @@ export const CVAssistantChat: React.FC<CVAssistantChatProps> = ({
             </div>
           </div>
 
+          {/* Collapsible Optional Personal Gemini API Key Settings */}
+          {showSettings && (
+            <div className="px-3.5 py-2.5 bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 space-y-2 shrink-0">
+              <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-800 dark:text-slate-100">
+                <KeyRound className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                <span>Usar minha própria API Key do Gemini (Opcional)</span>
+              </label>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="password"
+                  value={keyDraft}
+                  onChange={(e) => setKeyDraft(e.target.value)}
+                  placeholder="AIza..."
+                  autoComplete="off"
+                  className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg text-[11px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-600"
+                />
+                <button
+                  type="button"
+                  onClick={handleSaveUserGeminiKey}
+                  className="px-2.5 py-1.5 rounded-lg bg-slate-900 dark:bg-blue-600 text-white text-[10px] font-bold hover:opacity-90 shrink-0"
+                >
+                  Guardar
+                </button>
+                {userGeminiKey && (
+                  <button
+                    type="button"
+                    onClick={handleClearUserGeminiKey}
+                    className="px-2 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-rose-600 dark:text-rose-400 text-[10px] font-bold hover:bg-rose-50 dark:hover:bg-rose-950/30 shrink-0"
+                  >
+                    Remover
+                  </button>
+                )}
+              </div>
+              <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                Salva apenas no armazenamento local deste navegador (localStorage) e usada com prioridade sobre o limite gratuito.
+              </p>
+            </div>
+          )}
+
           {/* Context & Auto-apply Control Strip */}
           <div className="px-3.5 py-2 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0 text-[11px]">
             <div className="flex items-center gap-1.5 min-w-0 text-slate-600 dark:text-slate-300">
@@ -1069,23 +1239,35 @@ export const CVAssistantChat: React.FC<CVAssistantChatProps> = ({
               </span>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setAutoApply((v) => !v)}
-              title={autoApply ? copy.autoApplyHintOn : copy.autoApplyHintOff}
-              className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[10px] font-bold transition-colors shrink-0 ${
-                autoApply
-                  ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-                  : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-              }`}
-            >
+            <div className="flex items-center gap-1.5 shrink-0">
               <span
-                className={`w-2 h-2 rounded-full ${
-                  autoApply ? 'bg-emerald-500' : 'bg-slate-400'
+                className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap"
+                title={
+                  userGeminiKey
+                    ? 'A usar a sua API Key pessoal do Gemini'
+                    : `Limite diário gratuito: ${MAX_DAILY_MESSAGES} mensagens`
+                }
+              >
+                {userGeminiKey ? 'Key própria' : `${dailyCount}/${MAX_DAILY_MESSAGES} hoje`}
+              </span>
+              <button
+                type="button"
+                onClick={() => setAutoApply((v) => !v)}
+                title={autoApply ? copy.autoApplyHintOn : copy.autoApplyHintOff}
+                className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[10px] font-bold transition-colors shrink-0 ${
+                  autoApply
+                    ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                    : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
                 }`}
-              />
-              <span>{copy.autoApplyLabel}</span>
-            </button>
+              >
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    autoApply ? 'bg-emerald-500' : 'bg-slate-400'
+                  }`}
+                />
+                <span>{copy.autoApplyLabel}</span>
+              </button>
+            </div>
           </div>
 
           {/* Messages Area */}
