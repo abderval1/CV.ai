@@ -444,7 +444,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
     },
     landing: {
       heroKicker: '',
-      heroTitle: 'Não lhe falta experiência. Falta o currículo certo para essa vaga.',
+      heroTitle: 'Não lhe falta experiência. Falta-lhe apenas o currículo certo para a vaga certa.',
       heroSubtitle:
         'Você cola o link da vaga (ou escolhe entre as vagas já dentro do sistema) e recebe um currículo reescrito com as palavras que o recrutador dela procura — com nota de compatibilidade antes de enviar.',
       ctaBuild: 'Adaptar Currículo em 1 Clique',
@@ -1027,7 +1027,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
     },
     landing: {
       heroKicker: '',
-      heroTitle: 'You don’t lack experience. You lack the resume built for that job.',
+      heroTitle: 'You do not lack experience. You just lack the right resume for the right job.',
       heroSubtitle:
         'Paste the job link (or pick from the openings already inside the platform) and receive a rewritten resume with the exact words the recruiter looks for — plus your compatibility score before you send.',
       ctaBuild: 'Tailor My Resume in 1 Click',
@@ -1609,7 +1609,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
     },
     landing: {
       heroKicker: '',
-      heroTitle: 'No te falta experiencia. Te falta el currículum exacto para esa vacante.',
+      heroTitle: 'No te falta experiencia. Solo te falta el currículum adecuado para el puesto adecuado.',
       heroSubtitle:
         'Pega el enlace de la oferta (o elige entre las vacantes ya dentro del sistema) y recibe un currículum reescrito con las palabras que su reclutador busca — con nota de compatibilidad antes de enviar.',
       ctaBuild: 'Adaptar Currículum en 1 Clic',
@@ -2187,7 +2187,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
     },
     landing: {
       heroKicker: '',
-      heroTitle: 'Vous ne manquez pas d’expérience. Il vous manque le CV pensé pour ce poste.',
+      heroTitle: 'Vous ne manquez pas d’expérience. Il vous manque simplement le bon CV pour le bon poste.',
       heroSubtitle:
         'Collez le lien de l’offre (ou choisissez parmi les offres déjà intégrées) et recevez un curriculum réécrit avec les mots attendus par le recruteur — avec votre score de compatibilité avant d’envoyer.',
       ctaBuild: 'Adapter mon Curriculum en 1 Clic',
@@ -2765,7 +2765,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
     },
     landing: {
       heroKicker: '',
-      heroTitle: 'Ihnen fehlt keine Erfahrung. Ihnen fehlt der Lebenslauf für genau diese Stelle.',
+      heroTitle: 'Ihnen fehlt keine Erfahrung. Ihnen fehlt nur der richtige Lebenslauf für die richtige Stelle.',
       heroSubtitle:
         'Stellenlink einfügen (oder aus den integrierten Jobs wählen) und einen umgeschriebenen Lebenslauf mit genau den Wörtern erhalten, die der Recruiter sucht — inklusive Match-Score vor dem Absenden.',
       ctaBuild: 'Lebenslauf per 1-Klick anpassen',
@@ -3343,7 +3343,7 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
     },
     landing: {
       heroKicker: '',
-      heroTitle: 'Non ti manca esperienza. Ti manca il curriculum costruito per quell’offerta.',
+      heroTitle: 'Non ti manca esperienza. Ti manca solo il curriculum giusto per il lavoro giusto.',
       heroSubtitle:
         'Incolla il link dell’annuncio (o scegli tra le offerte già nel sistema) e ricevi un curriculum riscritto con le parole che il recruiter cerca — con punteggio di compatibilità prima di inviare.',
       ctaBuild: 'Adatta Curriculum in 1 Clic',

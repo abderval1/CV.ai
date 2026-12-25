@@ -209,6 +209,7 @@ export interface User {
   creditsUsed?: number;
   dailyAiCallsDate?: string;
   dailyAiCallsCount?: number;
+  dailyAiLimit?: number | null;
   totalCvGenerated?: number;
   billingCycle?: BillingCycle;
   monthsPaid?: number;

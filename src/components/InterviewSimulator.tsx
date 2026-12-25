@@ -138,7 +138,10 @@ export const InterviewSimulator: React.FC<InterviewSimulatorProps> = ({
         })
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 429 || res.ok) {
+        window.dispatchEvent(new CustomEvent('resumespec:ai-usage-updated'));
+      }
       if (!res.ok) {
         throw new Error(data?.error || ui.errGenDefault);
       }
@@ -206,7 +209,10 @@ export const InterviewSimulator: React.FC<InterviewSimulatorProps> = ({
         })
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 429 || res.ok) {
+        window.dispatchEvent(new CustomEvent('resumespec:ai-usage-updated'));
+      }
       if (!res.ok) {
         throw new Error(data?.error || ui.errEvalDefault);
       }
@@ -224,7 +230,7 @@ export const InterviewSimulator: React.FC<InterviewSimulatorProps> = ({
       trackFrontendTelemetry({ type: 'ai_called', feature: 'interviewSim', tokens: 1100 });
     } catch (err: any) {
       console.error('Falha ao avaliar resposta:', err);
-      setErrorMessage(ui.errEvalDefault);
+      setErrorMessage(err?.message || ui.errEvalDefault);
       logGenerationError({
         timestamp: new Date().toISOString(),
         userEmail: currentCV.personalDetails.email || 'anonymous',

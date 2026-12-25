@@ -1632,8 +1632,18 @@ export function getCountrySpecificPortals(params: {
   // Country & region specific portals
   if (code === 'ao') {
     portals.push(
-      { id: 'jobartis', name: 'Jobartis (Angola)', url: `https://www.jobartis.com/vagas?q=${encRole}&l=${encLoc}`, liveCount: null },
-      { id: 'angoemprego', name: 'AngoEmprego', url: `https://www.angoemprego.com/?s=${encRole}`, liveCount: null }
+      {
+        id: 'jobartis',
+        name: 'Jobartis (Angola)',
+        url: `https://www.jobartis.com/vagas-emprego?q%5Bsearch%5D=${encRole}`,
+        liveCount: sourceCounts.jobartis ?? null
+      },
+      {
+        id: 'angoemprego',
+        name: 'AngoEmprego',
+        url: `https://www.angoemprego.com/?s=${encRole}`,
+        liveCount: sourceCounts.angoemprego ?? null
+      }
     );
   } else if (code === 'mz') {
     portals.push(

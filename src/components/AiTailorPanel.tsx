@@ -128,8 +128,18 @@ export const AiTailorPanel: React.FC<AiTailorPanelProps> = ({
 
       if (!response.ok) {
         const errData = await response.json().catch(() => ({}));
-        if (response.status === 402 && errData?.quotaExceeded) {
-          setErrorMsg(errData.error || ui.quotaErr);
+        if (
+          response.status === 401 ||
+          response.status === 402 ||
+          response.status === 403 ||
+          response.status === 429 ||
+          errData?.quotaExceeded ||
+          errData?.dailyLimitReached ||
+          errData?.authRequired ||
+          errData?.planRequired
+        ) {
+          window.dispatchEvent(new CustomEvent('resumespec:ai-usage-updated'));
+          setErrorMsg(errData?.error || ui.quotaErr);
           setIsLoading(false);
           return;
         }
@@ -138,6 +148,7 @@ export const AiTailorPanel: React.FC<AiTailorPanelProps> = ({
 
       const data = await response.json();
       setTailoredResult(data);
+      window.dispatchEvent(new CustomEvent('resumespec:ai-usage-updated'));
       trackFrontendTelemetry({ type: 'ai_called', feature: 'aiTailor', tokens: 1650 });
       void incrementCvGenerated(1, { skipServerIncrement: true, eventType: 'resume_started', templateStyle: cv.templateStyle });
     } catch (err: any) {

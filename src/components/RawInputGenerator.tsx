@@ -700,7 +700,10 @@ IFRS, Controladoria, Modelagem Financeira, SAP ERP, Auditoria, Governação Corp
         })
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 429 || res.ok) {
+        window.dispatchEvent(new CustomEvent('resumespec:ai-usage-updated'));
+      }
       if (!res.ok && !data.extractedCV) {
         throw new Error(data.error || ui.msgErrExtract);
       }
@@ -947,10 +950,27 @@ IFRS, Controladoria, Modelagem Financeira, SAP ERP, Auditoria, Governação Corp
       });
 
       if (!response.ok) {
-        throw new Error(`Erro do servidor (${response.status})`);
+        const errData = await response.json().catch(() => ({}));
+        if (
+          response.status === 401 ||
+          response.status === 402 ||
+          response.status === 403 ||
+          response.status === 429 ||
+          errData?.quotaExceeded ||
+          errData?.dailyLimitReached ||
+          errData?.authRequired ||
+          errData?.planRequired
+        ) {
+          window.dispatchEvent(new CustomEvent('resumespec:ai-usage-updated'));
+          const gateErr: any = new Error(errData?.error || `Erro do servidor (${response.status})`);
+          gateErr.isQuotaOrAuthBlocked = true;
+          throw gateErr;
+        }
+        throw new Error(errData?.error || `Erro do servidor (${response.status})`);
       }
 
       const generatedData = await response.json();
+      window.dispatchEvent(new CustomEvent('resumespec:ai-usage-updated'));
       trackFrontendTelemetry({ type: 'ai_called', feature: 'rawImport', tokens: 2100 });
 
       if (generatedData && generatedData.personalDetails) {
@@ -1015,6 +1035,10 @@ IFRS, Controladoria, Modelagem Financeira, SAP ERP, Auditoria, Governação Corp
         throw new Error('Formato retornado inválido.');
       }
     } catch (err: any) {
+      if (err?.isQuotaOrAuthBlocked) {
+        setErrorMessage(err.message);
+        return;
+      }
       console.warn('API indisponível ou em fallback, acionando gerador estruturado inteligente:', err);
       logGenerationError({
         timestamp: new Date().toISOString(),

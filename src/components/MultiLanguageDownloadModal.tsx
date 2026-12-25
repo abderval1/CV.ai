@@ -77,6 +77,10 @@ export const MultiLanguageDownloadModal: React.FC<MultiLanguageDownloadModalProp
         })
       });
 
+      if (response.status === 429 || response.ok) {
+        window.dispatchEvent(new CustomEvent('resumespec:ai-usage-updated'));
+      }
+
       if (!response.ok) {
         const errData = await response.json().catch(() => ({}));
         throw new Error(errData?.error || `HTTP ${response.status}`);

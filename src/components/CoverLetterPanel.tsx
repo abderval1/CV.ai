@@ -164,6 +164,7 @@ export const CoverLetterPanel: React.FC<CoverLetterPanelProps> = ({
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [copied, setCopied] = useState<boolean>(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [statusIsError, setStatusIsError] = useState<boolean>(false);
   const [platformSettings, setPlatformSettings] = useState(() => getStoredPlatformSettingsSync());
 
   useEffect(() => {
@@ -320,11 +321,13 @@ ${[candPhone, candEmail].filter(Boolean).join(' | ')}`;
   // Generate Letter with AI
   const handleGenerateWithAI = async () => {
     if (platformSettings.enableAiFeaturesGlobally === false) {
+      setStatusIsError(true);
       setStatusMessage(coverUi.aiPaused);
       return;
     }
 
     setIsGenerating(true);
+    setStatusIsError(false);
     setStatusMessage(null);
 
     const topExpName = cv.experiences[0]?.company;
@@ -363,13 +366,30 @@ ${[candPhone, candEmail].filter(Boolean).join(' | ')}`;
 
       if (!response.ok) {
         const errData = await response.json().catch(() => ({}));
+        if (
+          response.status === 401 ||
+          response.status === 402 ||
+          response.status === 403 ||
+          response.status === 429 ||
+          errData?.quotaExceeded ||
+          errData?.dailyLimitReached ||
+          errData?.authRequired ||
+          errData?.planRequired
+        ) {
+          window.dispatchEvent(new CustomEvent('resumespec:ai-usage-updated'));
+          setStatusIsError(true);
+          setStatusMessage(errData?.error || coverUi.serverErr);
+          return;
+        }
         throw new Error(errData?.error || coverUi.serverErr);
       }
 
       const data = await response.json();
       if (data && data.letterBody) {
         setLetterBody(data.letterBody);
+        setStatusIsError(false);
         setStatusMessage(coverUi.generatedAi);
+        window.dispatchEvent(new CustomEvent('resumespec:ai-usage-updated'));
         trackFrontendTelemetry({ type: 'ai_called', feature: 'coverLetter', tokens: 1200 });
         void incrementCvGenerated(1, { skipServerIncrement: true });
       } else {
@@ -399,11 +419,12 @@ ${[candPhone, candEmail].filter(Boolean).join(' | ')}`;
         topExpName
       );
       setLetterBody(generated);
+      setStatusIsError(false);
       setStatusMessage(coverUi.generatedFallback);
       void incrementCvGenerated(1, { skipServerIncrement: false });
     } finally {
       setIsGenerating(false);
-      setTimeout(() => setStatusMessage(null), 3500);
+      setTimeout(() => setStatusMessage(null), 5000);
     }
   };
 
@@ -569,8 +590,18 @@ ${[candPhone, candEmail].filter(Boolean).join(' | ')}`;
         </div>
 
         {statusMessage && (
-          <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg text-emerald-800 text-xs font-semibold flex items-center gap-2">
-            <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+          <div
+            className={`p-2.5 rounded-lg text-xs font-semibold flex items-center gap-2 border ${
+              statusIsError
+                ? 'bg-rose-50 border-rose-200 text-rose-800'
+                : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+            }`}
+          >
+            {statusIsError ? (
+              <Lock className="w-4 h-4 text-rose-600 shrink-0" />
+            ) : (
+              <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+            )}
             <span>{statusMessage}</span>
           </div>
         )}

@@ -479,7 +479,7 @@ export interface ToolsUiDictionary {
     contractsLabel: string;
     contracts: Record<string, string>;
     workplaces: Record<'all' | 'remote' | 'hybrid' | 'onsite', string>;
-    sources: Record<'all' | 'linkedin' | 'radar' | 'reliefweb' | 'remotive' | 'arbeitnow' | 'jobicy' | 'remoteok' | 'himalayas' | 'themuse' | 'workingnomads', string>;
+    sources: Record<'all' | 'jobartis' | 'angoemprego' | 'linkedin' | 'radar' | 'reliefweb' | 'remotive' | 'arbeitnow' | 'jobicy' | 'remoteok' | 'himalayas' | 'themuse' | 'workingnomads', string>;
     externalPortalsTitle: string;
     searchPlaceholder: string;
     filterBtn: string;
@@ -1069,6 +1069,8 @@ COMPETÊNCIAS:
       },
       sources: {
         all: 'Todos os Portais',
+        jobartis: 'Jobartis (Angola)',
+        angoemprego: 'AngoEmprego',
         linkedin: 'LinkedIn',
         radar: 'Radar de Vagas',
         reliefweb: 'ReliefWeb (ONU)',
@@ -1655,6 +1657,8 @@ SKILLS:
       },
       sources: {
         all: 'All Portals',
+        jobartis: 'Jobartis (Angola)',
+        angoemprego: 'AngoEmprego',
         linkedin: 'LinkedIn',
         radar: 'Job Radar',
         reliefweb: 'ReliefWeb (UN)',
@@ -2240,6 +2244,8 @@ COMPETENCIAS:
       },
       sources: {
         all: 'Todos los Portales',
+        jobartis: 'Jobartis (Angola)',
+        angoemprego: 'AngoEmprego',
         linkedin: 'LinkedIn',
         radar: 'Radar de Empleo',
         reliefweb: 'ReliefWeb (ONU)',
@@ -2825,6 +2831,8 @@ COMPÉTENCES :
       },
       sources: {
         all: 'Tous les Portails',
+        jobartis: 'Jobartis (Angola)',
+        angoemprego: 'AngoEmprego',
         linkedin: 'LinkedIn',
         radar: 'Radar d’Offres',
         reliefweb: 'ReliefWeb (ONU)',
@@ -3409,6 +3417,8 @@ KOMPETENZEN:
       },
       sources: {
         all: 'Alle Portale',
+        jobartis: 'Jobartis (Angola)',
+        angoemprego: 'AngoEmprego',
         linkedin: 'LinkedIn',
         radar: 'Job-Radar',
         reliefweb: 'ReliefWeb (UN)',
@@ -3994,6 +4004,8 @@ COMPETENZE:
       },
       sources: {
         all: 'Tutti i Portali',
+        jobartis: 'Jobartis (Angola)',
+        angoemprego: 'AngoEmprego',
         linkedin: 'LinkedIn',
         radar: 'Radar Offerte',
         reliefweb: 'ReliefWeb (ONU)',

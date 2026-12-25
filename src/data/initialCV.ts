@@ -477,7 +477,7 @@ export const SAAS_PLANS: PricingPlan[] = [
       'Instant Clean Download Unlock (PDF & Word .docx)',
       '100% Watermark-Free Executive Documents',
       'Unlimited Resumes, Tailored Versions & Cover Letters',
-      'Unlimited AI Impact & XYZ Optimization',
+      '5 AI Uses / Day (AI Chat + AI Resume & Cover Letter Tools)',
       '95%+ ATS Radar with Semantic Job Matching',
       'Profile-Matched Live Job Radar & Direct Apply Links',
       'Full 5-Language Translation (EN, PT, ES, FR, DE)',
@@ -500,6 +500,7 @@ export const SAAS_PLANS: PricingPlan[] = [
     creditsMonthly: 9999,
     features: [
       'Everything included in Professional Pro',
+      '50 AI Uses / Day (AI Chat + All AI Career Tools)',
       'Unlimited Official PDF & Word (.docx) Exports',
       'Voice/Text STAR Interview Simulator & Scoring',
       'All C-Level, Harvard, Wall Street, UN & Big Tech Layouts',

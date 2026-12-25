@@ -423,7 +423,7 @@ export const STUDIO_TRANSLATIONS: Record<SiteLanguageCode, StudioTexts> = {
         subtitle:
           'Unlock precision rewrites calibrated for senior leadership roles with strong action verbs and measurable ROI.',
         benefits: [
-          'Unlimited AI bullet optimizations',
+          '5 AI uses/day in Pro · 50 AI uses/day in VIP',
           'Job-description-aware keyword alignment',
           'Financial impact framing (P&L, EBITDA, OPEX)',
           'Unrestricted Word (.docx) downloads'
@@ -651,7 +651,7 @@ export const STUDIO_TRANSLATIONS: Record<SiteLanguageCode, StudioTexts> = {
         subtitle:
           'Desbloquea reescrituras de alta precisión calibradas para puestos sénior con métricas de negocio medibles.',
         benefits: [
-          'Optimizaciones ilimitadas de experiencia profesional',
+          '5 usos de IA/día en Pro · 50 usos/día en VIP',
           'Alineación automática con el puesto objetivo',
           'Enfoque en impacto financiero (P&L, EBITDA, OPEX)',
           'Exportación en Word (.docx) sin restricciones'
@@ -877,7 +877,7 @@ export const STUDIO_TRANSLATIONS: Record<SiteLanguageCode, StudioTexts> = {
         title: 'Optimiseur IA d’Impact Exécutif',
         subtitle: 'Débloquez des réécritures de haute précision orientées P&L, EBITDA et KPI.',
         benefits: [
-          'Optimisations IA illimitées',
+          '5 utilisations IA/jour en Pro · 50/jour en VIP',
           'Alignement sur le descriptif du poste',
           'Mise en valeur de l’impact financier',
           'Téléchargements Word (.docx) illimités'
@@ -1100,7 +1100,7 @@ export const STUDIO_TRANSLATIONS: Record<SiteLanguageCode, StudioTexts> = {
         title: 'KI-Optimierer für Executive-Erfolge',
         subtitle: 'Präzise Formulierungen mit messbarer P&L-, EBITDA- und OPEX-Wirkung.',
         benefits: [
-          'Unbegrenzte KI-Optimierungen',
+          '5 KI-Nutzungen/Tag in Pro · 50/Tag in VIP',
           'Abstimmung auf jede Zielposition',
           'Uneingeschränkter Word-Export (.docx)'
         ]
@@ -1323,7 +1323,7 @@ export const STUDIO_TRANSLATIONS: Record<SiteLanguageCode, StudioTexts> = {
         title: 'Ottimizzatore IA Impatto Executive',
         subtitle: 'Riscritture ad alta precisione focalizzate su P&L, EBITDA e KPI.',
         benefits: [
-          'Ottimizzazioni IA illimitate',
+          '5 utilizzi IA/giorno in Pro · 50/giorno in VIP',
           'Allineamento diretto all’offerta target',
           'Esportazione illimitata in Word (.docx)'
         ]

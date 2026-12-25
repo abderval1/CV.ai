@@ -1215,6 +1215,19 @@ export function createApiApp() {
 
   type QuotaFeatureKey = 'aiTailor' | 'atsRadar' | 'coverLetter' | 'interviewSim';
 
+  const DAILY_AI_LIMIT_BY_PLAN: Record<'free' | 'pro' | 'executive', number> = {
+    free: 0,
+    pro: 5,
+    executive: 50
+  };
+
+  function getPlanDailyAiLimit(plan: 'free' | 'pro' | 'executive' | string, isAdmin: boolean): number | null {
+    if (isAdmin) return null;
+    if (plan === 'executive') return DAILY_AI_LIMIT_BY_PLAN.executive;
+    if (plan === 'pro') return DAILY_AI_LIMIT_BY_PLAN.pro;
+    return DAILY_AI_LIMIT_BY_PLAN.free;
+  }
+
   function hasRequestActivePaidPlan(req: express.Request): {
     authenticated: boolean;
     paid: boolean;
@@ -1247,31 +1260,75 @@ export function createApiApp() {
     }
   }
 
-  function trackAuthenticatedAiUsage(
-    req: express.Request,
-    featureKey?: QuotaFeatureKey
-  ): {
+  interface AiUsageCheckResult {
+    authRequired?: boolean;
+    suspended?: boolean;
+    planRequired?: boolean;
     quotaExceeded?: boolean;
     dailyLimitReached?: boolean;
     featureBlocked?: boolean;
+    dailyLimit?: number | null;
+    dailyUsed?: number;
+    dailyRemaining?: number | null;
+    plan?: 'free' | 'pro' | 'executive';
+    isAdmin?: boolean;
     creditsRemaining?: number;
     message?: string;
-  } {
+  }
+
+  function trackAuthenticatedAiUsage(
+    req: express.Request,
+    featureKey?: QuotaFeatureKey,
+    options?: { dryRun?: boolean }
+  ): AiUsageCheckResult {
     try {
       const token = extractTokenFromRequest(req);
       const payload = token ? verifySessionToken(token) : null;
-      if (!payload?.uid) return {};
+      if (!payload?.uid) {
+        return {
+          authRequired: true,
+          quotaExceeded: true,
+          dailyLimit: 0,
+          dailyUsed: 0,
+          dailyRemaining: 0,
+          message: 'Inicie sessão e ative um plano pago para utilizar os recursos de IA.'
+        };
+      }
       const record = resolveAuthenticatedUserRecord(payload);
       if (!record || record.status === 'suspended') {
         return {
+          suspended: true,
           quotaExceeded: true,
+          dailyLimit: 0,
+          dailyUsed: 0,
+          dailyRemaining: 0,
           message: 'Conta inválida ou suspensa.'
         };
       }
 
+      applySyncSubscriptionExpiration(record);
       const isAdmin = record.role === 'admin' || ADMIN_EMAILS_BACKEND.has(record.email.toLowerCase());
       const planQuota = getServerPlanQuota(record.plan || 'free');
-      const gov = (authStore.adminConfig?.platformGovernance || {}) as Record<string, any>;
+      const isPaidTier = record.plan === 'pro' || record.plan === 'executive';
+      const isSubscriptionTimeValid = Boolean(
+        !record.subscriptionExpiresAt ||
+          (Number.isFinite(Date.parse(record.subscriptionExpiresAt)) &&
+            Date.parse(record.subscriptionExpiresAt) > Date.now())
+      );
+
+      if (!isAdmin && (!isPaidTier || !isSubscriptionTimeValid)) {
+        return {
+          planRequired: true,
+          featureBlocked: true,
+          quotaExceeded: true,
+          dailyLimit: 0,
+          dailyUsed: 0,
+          dailyRemaining: 0,
+          plan: 'free',
+          creditsRemaining: record.creditsRemaining,
+          message: 'Os recursos de IA estão disponíveis apenas para assinantes (Plano Pro: 5 usos/dia · Executivo VIP: 50 usos/dia).'
+        };
+      }
 
       if (!isAdmin && featureKey) {
         const featureMap: Record<QuotaFeatureKey, boolean> = {
@@ -1281,16 +1338,18 @@ export function createApiApp() {
           interviewSim: Boolean(planQuota?.allowInterviewSim)
         };
         if (featureMap[featureKey] === false) {
+          const fallbackDailyLimit = getPlanDailyAiLimit(record.plan, false);
           return {
             featureBlocked: true,
+            dailyLimit: fallbackDailyLimit,
+            dailyUsed: record.dailyAiCallsCount || 0,
+            dailyRemaining: fallbackDailyLimit !== null ? Math.max(0, fallbackDailyLimit - (record.dailyAiCallsCount || 0)) : null,
+            plan: record.plan,
             creditsRemaining: record.creditsRemaining,
             message: `Este recurso de IA não está incluído no plano atual (${planQuota?.planName || record.plan}). Faça upgrade para desbloquear.`
           };
         }
       }
-
-      const isPaid = record.plan === 'pro' || record.plan === 'executive';
-      const isUnlimited = isAdmin || Boolean(planQuota?.unlimited) || (isPaid && Number(planQuota?.monthlyCredits) >= 9999);
 
       const todayYmd = new Date().toISOString().slice(0, 10);
       if (record.dailyAiCallsDate !== todayYmd) {
@@ -1298,39 +1357,105 @@ export function createApiApp() {
         record.dailyAiCallsCount = 0;
       }
 
-      if (!isUnlimited) {
-        if (record.plan === 'free' && typeof gov.maxDailyFreeAiCalls === 'number' && gov.maxDailyFreeAiCalls >= 0) {
-          if ((record.dailyAiCallsCount || 0) >= gov.maxDailyFreeAiCalls) {
-            return {
-              quotaExceeded: true,
-              dailyLimitReached: true,
-              creditsRemaining: record.creditsRemaining ?? 0,
-              message: `O limite diário gratuito de ${gov.maxDailyFreeAiCalls} chamadas de IA foi atingido. Volte amanhã ou faça upgrade.`
-            };
-          }
-        }
+      const dailyLimit = getPlanDailyAiLimit(record.plan, isAdmin);
+      const currentUsed = Math.max(0, record.dailyAiCallsCount || 0);
 
-        const defaultCredits = getFreePlanDefaultCredits();
-        const remaining = typeof record.creditsRemaining === 'number' ? record.creditsRemaining : defaultCredits;
-        if (remaining <= 0) {
-          return {
-            quotaExceeded: true,
-            creditsRemaining: 0,
-            message: 'Os seus créditos de IA esgotaram. Faça upgrade para Pro ou Executivo VIP para uso ilimitado.'
-          };
-        }
-        record.creditsRemaining = remaining - 1;
+      if (!isAdmin && dailyLimit !== null && currentUsed >= dailyLimit) {
+        return {
+          quotaExceeded: true,
+          dailyLimitReached: true,
+          dailyLimit,
+          dailyUsed: currentUsed,
+          dailyRemaining: 0,
+          plan: record.plan,
+          creditsRemaining: record.creditsRemaining,
+          message:
+            record.plan === 'pro'
+              ? 'Atingiu o limite diário do Plano Pro (5 utilizações de IA por dia, entre chat e ferramentas). Volte amanhã ou faça upgrade para o Executivo VIP (50/dia).'
+              : `Atingiu o limite diário do Plano Executivo VIP (${dailyLimit} utilizações de IA por dia). O limite renova amanhã.`
+        };
       }
 
-      record.dailyAiCallsCount = (record.dailyAiCallsCount || 0) + 1;
+      if (options?.dryRun) {
+        return {
+          dailyLimit,
+          dailyUsed: currentUsed,
+          dailyRemaining: dailyLimit === null ? null : Math.max(0, dailyLimit - currentUsed),
+          plan: record.plan,
+          isAdmin,
+          creditsRemaining: record.creditsRemaining
+        };
+      }
+
+      const nextUsed = currentUsed + 1;
+      record.dailyAiCallsCount = nextUsed;
       record.creditsUsed = (record.creditsUsed || 0) + 1;
       record.updatedAt = new Date().toISOString();
       persistAuthStore();
-      return { creditsRemaining: record.creditsRemaining };
+
+      return {
+        dailyLimit,
+        dailyUsed: nextUsed,
+        dailyRemaining: dailyLimit === null ? null : Math.max(0, dailyLimit - nextUsed),
+        plan: record.plan,
+        isAdmin,
+        creditsRemaining: record.creditsRemaining
+      };
     } catch {
-      return {};
+      return {
+        authRequired: true,
+        quotaExceeded: true,
+        message: 'Não foi possível validar a sua sessão para utilizar os recursos de IA.'
+      };
     }
   }
+
+  function sendAiUsageBlockedResponse(res: express.Response, usage: AiUsageCheckResult) {
+    const status = usage.authRequired
+      ? 401
+      : usage.suspended || usage.featureBlocked
+      ? 403
+      : usage.dailyLimitReached
+      ? 429
+      : 402;
+    return res.status(status).json({
+      error: usage.message || 'Inicie sessão e ative um plano pago para utilizar os recursos de IA.',
+      authRequired: Boolean(usage.authRequired),
+      planRequired: Boolean(usage.planRequired),
+      featureBlocked: Boolean(usage.featureBlocked),
+      quotaExceeded: Boolean(usage.quotaExceeded),
+      dailyLimitReached: Boolean(usage.dailyLimitReached),
+      dailyLimit: usage.dailyLimit ?? 0,
+      dailyUsed: usage.dailyUsed ?? 0,
+      dailyRemaining: usage.dailyRemaining ?? 0,
+      plan: usage.plan || 'free',
+      fallback: false
+    });
+  }
+
+  app.get('/api/ai/usage', (req, res) => {
+    const status = trackAuthenticatedAiUsage(req, undefined, { dryRun: true });
+    if (status.authRequired) {
+      return res.status(200).json({
+        authenticated: false,
+        hasActivePlan: false,
+        plan: 'free',
+        isAdmin: false,
+        dailyLimit: 0,
+        dailyUsed: 0,
+        dailyRemaining: 0
+      });
+    }
+    return res.status(200).json({
+      authenticated: true,
+      hasActivePlan: !status.planRequired && !status.suspended,
+      plan: status.plan || 'free',
+      isAdmin: Boolean(status.isAdmin),
+      dailyLimit: status.dailyLimit ?? null,
+      dailyUsed: status.dailyUsed ?? 0,
+      dailyRemaining: status.dailyRemaining ?? null
+    });
+  });
 
   // Initialize Gemini API client if key is available
   const apiKey = process.env.GEMINI_API_KEY;
@@ -1704,23 +1829,26 @@ export function createApiApp() {
           console.warn('Aviso pdf-parse:', pdfErr);
         }
 
-        // Fallback to Gemini multimodal OCR if PDF is scanned/image-only
+        // Fallback to Gemini multimodal OCR if PDF is scanned/image-only (requires active paid plan & daily AI quota)
         if (extractedText.length < 30 && ai) {
-          try {
-            const geminiResp = await generateContentWithRetry([
-              {
-                inlineData: {
-                  data: cleanBase64,
-                  mimeType: 'application/pdf'
-                }
-              },
-              'Extraia todo o texto deste documento PDF de forma fiel, preservando parágrafos, listas e secções, sem adicionar comentários.'
-            ]);
-            if (geminiResp.text) {
-              extractedText = geminiResp.text.trim();
+          const ocrUsage = trackAuthenticatedAiUsage(req);
+          if (!ocrUsage.authRequired && !ocrUsage.planRequired && !ocrUsage.featureBlocked && !ocrUsage.quotaExceeded) {
+            try {
+              const geminiResp = await generateContentWithRetry([
+                {
+                  inlineData: {
+                    data: cleanBase64,
+                    mimeType: 'application/pdf'
+                  }
+                },
+                'Extraia todo o texto deste documento PDF de forma fiel, preservando parágrafos, listas e secções, sem adicionar comentários.'
+              ]);
+              if (geminiResp.text) {
+                extractedText = geminiResp.text.trim();
+              }
+            } catch (ocrErr) {
+              console.warn('Fallback OCR Gemini falhou:', ocrErr);
             }
-          } catch (ocrErr) {
-            console.warn('Fallback OCR Gemini falhou:', ocrErr);
           }
         }
       } else if (ext === '.docx') {
@@ -1876,13 +2004,8 @@ export function createApiApp() {
       }
 
       const usageCheck = trackAuthenticatedAiUsage(req, 'aiTailor');
-      if (usageCheck.featureBlocked || usageCheck.quotaExceeded) {
-        return res.status(usageCheck.featureBlocked ? 403 : 402).json({
-          error: usageCheck.message || 'Os seus créditos gratuitos de avaliação esgotaram. Faça upgrade para Pro ou Executivo VIP para uso ilimitado.',
-          quotaExceeded: Boolean(usageCheck.quotaExceeded),
-          featureBlocked: Boolean(usageCheck.featureBlocked),
-          fallback: true
-        });
+      if (usageCheck.authRequired || usageCheck.suspended || usageCheck.featureBlocked || usageCheck.quotaExceeded) {
+        return sendAiUsageBlockedResponse(res, usageCheck);
       }
 
       const resolvedPromptConfig = resolveServerPromptConfig('experienceOptimizer', adminPromptConfig);
@@ -1984,12 +2107,8 @@ Responda ESTRITAMENTE em formato JSON válido com esta estrutura:
         return res.status(503).json({ error: 'Chave GEMINI_API_KEY não configurada no servidor.' });
       }
       const usageCheck = trackAuthenticatedAiUsage(req, 'aiTailor');
-      if (usageCheck.featureBlocked || usageCheck.quotaExceeded) {
-        return res.status(usageCheck.featureBlocked ? 403 : 402).json({
-          error: usageCheck.message || 'Limite de IA atingido. Faça upgrade para continuar.',
-          quotaExceeded: Boolean(usageCheck.quotaExceeded),
-          featureBlocked: Boolean(usageCheck.featureBlocked)
-        });
+      if (usageCheck.authRequired || usageCheck.suspended || usageCheck.featureBlocked || usageCheck.quotaExceeded) {
+        return sendAiUsageBlockedResponse(res, usageCheck);
       }
 
       const langNames: Record<string, string> = {
@@ -2071,6 +2190,10 @@ Responda APENAS JSON válido: { "competencies": [{ "category": "Nome da Categori
           error: 'A análise de vagas e adaptação de CV está disponível apenas no plano pago.',
           featureBlocked: true
         });
+      }
+      const preQuota = trackAuthenticatedAiUsage(req, 'aiTailor', { dryRun: true });
+      if (preQuota.authRequired || preQuota.suspended || preQuota.featureBlocked || preQuota.quotaExceeded) {
+        return sendAiUsageBlockedResponse(res, preQuota);
       }
 
       const { jobUrl, pastedJobText, cvData, language, adaptCv } = req.body || {};
@@ -2212,12 +2335,8 @@ Responda APENAS JSON válido: { "competencies": [{ "category": "Nome da Categori
         return res.status(503).json({ error: 'Chave GEMINI_API_KEY não configurada no servidor.' });
       }
       const usageCheck = trackAuthenticatedAiUsage(req, 'aiTailor');
-      if (usageCheck.featureBlocked || usageCheck.quotaExceeded) {
-        return res.status(usageCheck.featureBlocked ? 403 : 402).json({
-          error: usageCheck.message || 'Limite de IA atingido. Faça upgrade para continuar.',
-          quotaExceeded: Boolean(usageCheck.quotaExceeded),
-          featureBlocked: Boolean(usageCheck.featureBlocked)
-        });
+      if (usageCheck.authRequired || usageCheck.suspended || usageCheck.featureBlocked || usageCheck.quotaExceeded) {
+        return sendAiUsageBlockedResponse(res, usageCheck);
       }
 
       const langNames: Record<string, string> = {
@@ -2326,12 +2445,8 @@ Responda APENAS JSON válido com esta estrutura:
       }
 
       const usageCheck = trackAuthenticatedAiUsage(req);
-      if (usageCheck.quotaExceeded) {
-        return res.status(402).json({
-          error: usageCheck.message || 'Os seus créditos gratuitos esgotaram. Faça upgrade para gerar novos currículos com IA ilimitada.',
-          quotaExceeded: true,
-          fallback: true
-        });
+      if (usageCheck.authRequired || usageCheck.suspended || usageCheck.featureBlocked || usageCheck.quotaExceeded) {
+        return sendAiUsageBlockedResponse(res, usageCheck);
       }
 
       const cleanJobDesc = typeof jobDescription === 'string' ? jobDescription.trim().slice(0, 12000) : '';
@@ -2576,13 +2691,8 @@ Responda ESTRITAMENTE em formato JSON com esta estrutura exata:
         });
       }
       const usageCheck = trackAuthenticatedAiUsage(req, 'coverLetter');
-      if (usageCheck.featureBlocked || usageCheck.quotaExceeded) {
-        return res.status(usageCheck.featureBlocked ? 403 : 402).json({
-          error: usageCheck.message || 'Os seus créditos gratuitos esgotaram. Faça upgrade para continuar.',
-          quotaExceeded: Boolean(usageCheck.quotaExceeded),
-          featureBlocked: Boolean(usageCheck.featureBlocked),
-          fallback: true
-        });
+      if (usageCheck.authRequired || usageCheck.suspended || usageCheck.featureBlocked || usageCheck.quotaExceeded) {
+        return sendAiUsageBlockedResponse(res, usageCheck);
       }
 
       const resolvedCoverPrompt = resolveServerPromptConfig('coverLetter', adminPromptConfig);
@@ -2685,13 +2795,8 @@ Responda ESTRITAMENTE em JSON:
         });
       }
       const usageCheck = trackAuthenticatedAiUsage(req, 'coverLetter');
-      if (usageCheck.featureBlocked || usageCheck.quotaExceeded) {
-        return res.status(usageCheck.featureBlocked ? 403 : 402).json({
-          error: usageCheck.message || 'Os seus créditos gratuitos esgotaram. Faça upgrade para continuar.',
-          quotaExceeded: Boolean(usageCheck.quotaExceeded),
-          featureBlocked: Boolean(usageCheck.featureBlocked),
-          fallback: true
-        });
+      if (usageCheck.authRequired || usageCheck.suspended || usageCheck.featureBlocked || usageCheck.quotaExceeded) {
+        return sendAiUsageBlockedResponse(res, usageCheck);
       }
 
       const resolvedTranslatePrompt = resolveServerPromptConfig('translateDoc', adminPromptConfig);
@@ -2793,12 +2898,8 @@ Respond STRICTLY in valid JSON:
         });
       }
       const usageCheck = trackAuthenticatedAiUsage(req);
-      if (usageCheck.quotaExceeded) {
-        return res.status(402).json({
-          error: usageCheck.message || 'Os seus créditos gratuitos esgotaram. Faça upgrade para continuar.',
-          quotaExceeded: true,
-          fallback: true
-        });
+      if (usageCheck.authRequired || usageCheck.suspended || usageCheck.featureBlocked || usageCheck.quotaExceeded) {
+        return sendAiUsageBlockedResponse(res, usageCheck);
       }
 
       const resolvedTranslatePrompt = resolveServerPromptConfig('translateDoc', adminPromptConfig);
@@ -2929,61 +3030,9 @@ Respond STRICTLY in valid JSON matching the exact CVData schema at top-level (wi
 
   // -------------------------------------------------------------
   // AI CHAT SERVERLESS ROUTE (/api/chat) & CV ASSISTANT COPILOT
-  // Automatic Free-Tier Fallback:
-  //   1. gemini-2.5-flash-lite (user key header OR process.env.GEMINI_API_KEY)
-  //   2. Groq llama-3.1-8b-instant (process.env.GROQ_API_KEY)
-  //   3. OpenRouter meta-llama/llama-3.2-3b-instruct:free (process.env.OPENROUTER_API_KEY)
+  // Strictly gated to authenticated paid subscribers (5/day Pro, 50/day Executive VIP)
   // -------------------------------------------------------------
-  const CHAT_DAILY_LIMIT = 20;
   const CHAT_MAX_HISTORY_MESSAGES = 8;
-  const chatDailyUsageMap = new Map<string, { date: string; count: number }>();
-
-  function getChatDailyIdentity(req: express.Request): {
-    key: string;
-    isAdmin: boolean;
-    suspended: boolean;
-  } {
-    try {
-      const token = extractTokenFromRequest(req);
-      const payload = token ? verifySessionToken(token) : null;
-      if (payload?.uid) {
-        const record = resolveAuthenticatedUserRecord(payload);
-        if (record) {
-          if (record.status === 'suspended') {
-            return { key: `uid:${record.id || payload.uid}`, isAdmin: false, suspended: true };
-          }
-          const isAdmin =
-            record.role === 'admin' || ADMIN_EMAILS_BACKEND.has(record.email.toLowerCase());
-          return { key: `uid:${record.id || payload.uid}`, isAdmin, suspended: false };
-        }
-        return { key: `uid:${payload.uid}`, isAdmin: false, suspended: false };
-      }
-    } catch {
-      // fall through to anonymous IP key
-    }
-    const rawIp = getClientIp(req);
-    const ipHash = crypto.createHash('sha256').update(`chat-daily:${rawIp}`).digest('hex').slice(0, 24);
-    return { key: `ip:${ipHash}`, isAdmin: false, suspended: false };
-  }
-
-  function getChatDailyCount(key: string, todayYmd: string): number {
-    const entry = chatDailyUsageMap.get(key);
-    if (!entry || entry.date !== todayYmd) return 0;
-    return entry.count;
-  }
-
-  function incrementChatDailyCount(key: string, todayYmd: string): number {
-    if (chatDailyUsageMap.size > 5000) {
-      for (const [k, v] of chatDailyUsageMap.entries()) {
-        if (v.date !== todayYmd) chatDailyUsageMap.delete(k);
-      }
-      if (chatDailyUsageMap.size > 5000) chatDailyUsageMap.clear();
-    }
-    const cur = chatDailyUsageMap.get(key);
-    const next = cur && cur.date === todayYmd ? cur.count + 1 : 1;
-    chatDailyUsageMap.set(key, { date: todayYmd, count: next });
-    return next;
-  }
 
   function isInvalidApiKeyError(err: any): boolean {
     const msg = String(err?.message || '').toUpperCase();
@@ -3153,36 +3202,25 @@ Respond STRICTLY in valid JSON matching the exact CVData schema at top-level (wi
         return res.status(400).json({ error: 'A mensagem do utilizador está vazia.' });
       }
 
-      // Optional user-supplied Gemini API key (never logged or persisted)
-      const rawUserGeminiKey = req.headers['x-user-gemini-api-key'];
-      const userGeminiKey =
-        typeof rawUserGeminiKey === 'string' && rawUserGeminiKey.trim().length >= 15
-          ? rawUserGeminiKey.trim().slice(0, 200)
-          : '';
+      // Strict login + active paid plan + shared daily AI quota (Pro: 5/day, Executive: 50/day)
+      const preUsageCheck = trackAuthenticatedAiUsage(req, undefined, { dryRun: true });
+      if (preUsageCheck.authRequired || preUsageCheck.suspended || preUsageCheck.featureBlocked || preUsageCheck.quotaExceeded) {
+        return sendAiUsageBlockedResponse(res, preUsageCheck);
+      }
 
-      if (!userGeminiKey && isAiGloballyPaused()) {
+      if (isAiGloballyPaused()) {
         return res.status(503).json({
           error: 'Os recursos de Inteligência Artificial estão temporariamente pausados pelo administrador.',
           aiPaused: true
         });
       }
 
-      // Abuse protection: max 20 messages/day per session/user (skipped when user supplies own key)
-      const identity = getChatDailyIdentity(req);
-      if (identity.suspended) {
-        return res.status(403).json({ error: 'Conta inválida ou suspensa.' });
-      }
-
-      const todayYmd = new Date().toISOString().slice(0, 10);
-      const currentDailyCount = getChatDailyCount(identity.key, todayYmd);
-      if (!userGeminiKey && !identity.isAdmin && currentDailyCount >= CHAT_DAILY_LIMIT) {
-        return res.status(429).json({
-          error: `Atingiu o limite diário gratuito de ${CHAT_DAILY_LIMIT} mensagens hoje. Aguarde até amanhã ou adicione a sua própria API Key do Gemini nas configurações do chat.`,
-          dailyLimitReached: true,
-          dailyLimit: CHAT_DAILY_LIMIT,
-          remainingToday: 0
-        });
-      }
+      // Optional user-supplied Gemini API key (only used as LLM transport after login/plan/daily quota pass)
+      const rawUserGeminiKey = req.headers['x-user-gemini-api-key'];
+      const userGeminiKey =
+        typeof rawUserGeminiKey === 'string' && rawUserGeminiKey.trim().length >= 15
+          ? rawUserGeminiKey.trim().slice(0, 200)
+          : '';
 
       const wantCvStructured = Boolean(cvData && typeof cvData === 'object');
       const langNames: Record<string, string> = {
@@ -3470,12 +3508,11 @@ ${safeJobDescription || '(Nenhuma vaga específica definida ainda)'}
         });
       }
 
-      // Increment daily usage counter only when using server-provided keys
-      let remainingToday = Math.max(0, CHAT_DAILY_LIMIT - currentDailyCount);
-      if (!userGeminiKey && !identity.isAdmin) {
-        const nextCount = incrementChatDailyCount(identity.key, todayYmd);
-        remainingToday = Math.max(0, CHAT_DAILY_LIMIT - nextCount);
-      }
+      // Commit 1 call to the shared daily AI quota (chat + all AI tools combined)
+      const committedUsage = trackAuthenticatedAiUsage(req);
+      const effectiveDailyLimit = committedUsage.dailyLimit ?? preUsageCheck.dailyLimit ?? null;
+      const effectiveDailyUsed = committedUsage.dailyUsed ?? (preUsageCheck.dailyUsed || 0) + 1;
+      const remainingToday = committedUsage.dailyRemaining ?? null;
 
       recordServerTelemetry({
         type: 'ai_called',
@@ -3488,7 +3525,8 @@ ${safeJobDescription || '(Nenhuma vaga específica definida ainda)'}
           reply: rawOutputText,
           provider: usedProvider,
           model: usedModel,
-          dailyLimit: CHAT_DAILY_LIMIT,
+          dailyLimit: effectiveDailyLimit,
+          dailyUsed: effectiveDailyUsed,
           remainingToday,
           usedOwnKey: usedProvider === 'gemini-user'
         });
@@ -3548,7 +3586,8 @@ ${safeJobDescription || '(Nenhuma vaga específica definida ainda)'}
         cvPatch: normalizedPatch,
         provider: usedProvider,
         model: usedModel,
-        dailyLimit: CHAT_DAILY_LIMIT,
+        dailyLimit: effectiveDailyLimit,
+        dailyUsed: effectiveDailyUsed,
         remainingToday,
         usedOwnKey: usedProvider === 'gemini-user'
       });
@@ -3805,6 +3844,11 @@ ${safeJobDescription || '(Nenhuma vaga específica definida ainda)'}
         return res.status(400).json({ error: 'URL do perfil do LinkedIn ou texto/PDF do perfil não fornecido.' });
       }
 
+      const lkPreUsage = trackAuthenticatedAiUsage(req, undefined, { dryRun: true });
+      if (lkPreUsage.authRequired || lkPreUsage.suspended || lkPreUsage.featureBlocked || lkPreUsage.quotaExceeded) {
+        return sendAiUsageBlockedResponse(res, lkPreUsage);
+      }
+
       const { normalizedUrl, slug } = normalizeLinkedInUrl(String(url || ''));
       const usernameSlug = slug || 'perfil-profissional';
       const cleanUrl = normalizedUrl || String(url || '').trim().slice(0, 500);
@@ -3949,12 +3993,8 @@ REGRAS ESTRITAS:
       if (ai && !isAiGloballyPaused()) {
         try {
           const lkUsage = trackAuthenticatedAiUsage(req);
-          if (lkUsage.quotaExceeded) {
-            return res.status(402).json({
-              error: lkUsage.message || 'Os seus créditos gratuitos esgotaram. Faça upgrade para importar perfis com IA.',
-              quotaExceeded: true,
-              fallback: true
-            });
+          if (lkUsage.authRequired || lkUsage.suspended || lkUsage.featureBlocked || lkUsage.quotaExceeded) {
+            return sendAiUsageBlockedResponse(res, lkUsage);
           }
           const outLangHint =
             language === 'en'
@@ -4252,13 +4292,8 @@ Retorne ESTRITAMENTE JSON válido com esta estrutura exata:
       const { jobDescription, cvData, adminPromptConfig } = req.body;
 
       const interviewUsage = trackAuthenticatedAiUsage(req, 'interviewSim');
-      if (interviewUsage.featureBlocked || interviewUsage.quotaExceeded) {
-        return res.status(interviewUsage.featureBlocked ? 403 : 402).json({
-          error: interviewUsage.message || 'O Simulador de Entrevista STAR requer um plano habilitado ou créditos disponíveis.',
-          quotaExceeded: Boolean(interviewUsage.quotaExceeded),
-          featureBlocked: Boolean(interviewUsage.featureBlocked),
-          fallback: true
-        });
+      if (interviewUsage.authRequired || interviewUsage.suspended || interviewUsage.featureBlocked || interviewUsage.quotaExceeded) {
+        return sendAiUsageBlockedResponse(res, interviewUsage);
       }
 
       if (!ai || isAiGloballyPaused()) {
@@ -4382,13 +4417,8 @@ Gere 5 perguntas com a seguinte estrutura em formato JSON:
       }
 
       const scoreUsage = trackAuthenticatedAiUsage(req, 'interviewSim');
-      if (scoreUsage.featureBlocked || scoreUsage.quotaExceeded) {
-        return res.status(scoreUsage.featureBlocked ? 403 : 402).json({
-          error: scoreUsage.message || 'O Simulador de Entrevista STAR requer um plano habilitado ou créditos disponíveis.',
-          quotaExceeded: Boolean(scoreUsage.quotaExceeded),
-          featureBlocked: Boolean(scoreUsage.featureBlocked),
-          fallback: true
-        });
+      if (scoreUsage.authRequired || scoreUsage.suspended || scoreUsage.featureBlocked || scoreUsage.quotaExceeded) {
+        return sendAiUsageBlockedResponse(res, scoreUsage);
       }
 
       if (!ai || isAiGloballyPaused()) {
@@ -9447,6 +9477,9 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
 
   function sanitizeUser(record: BackendUserRecord) {
     const resumesCount = getCombinedUserResumes(record).length;
+    const todayYmd = new Date().toISOString().slice(0, 10);
+    const isAdmin = record.role === 'admin' || ADMIN_EMAILS_BACKEND.has(record.email.toLowerCase());
+    const dailyUsedToday = record.dailyAiCallsDate === todayYmd ? Math.max(0, record.dailyAiCallsCount || 0) : 0;
     return {
       id: record.id,
       name: record.name,
@@ -9461,6 +9494,9 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       avatarUrl: record.avatarUrl,
       creditsRemaining: record.creditsRemaining,
       creditsUsed: record.creditsUsed,
+      dailyAiCallsDate: todayYmd,
+      dailyAiCallsCount: dailyUsedToday,
+      dailyAiLimit: getPlanDailyAiLimit(record.plan, isAdmin),
       totalCvGenerated: Math.max(record.totalCvGenerated || 0, resumesCount),
       billingCycle: record.billingCycle,
       monthsPaid: record.monthsPaid,
@@ -14898,24 +14934,52 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     }
   }
 
+  const linkedInCatalogJobs = new Map<string, any>();
+  const jobartisCatalogJobs = new Map<string, any>();
+  const angoEmpregoCatalogJobs = new Map<string, any>();
+
   function scheduleRadarBackgroundWarmup() {
     if (process.env.VERCEL || radarWarmupRunning) return;
-    const totalPages = radarCatalogKnownTotal > 0 ? Math.ceil(radarCatalogKnownTotal / 50) : 180;
+    const totalPages = radarCatalogKnownTotal > 0 ? Math.ceil(radarCatalogKnownTotal / 50) : 250;
     if (radarCatalogNextPage > totalPages) return;
     radarWarmupRunning = true;
     const step = async () => {
       try {
-        const maxPages = radarCatalogKnownTotal > 0 ? Math.ceil(radarCatalogKnownTotal / 50) : 180;
-        if (radarCatalogNextPage > maxPages || radarCatalogJobs.size >= 10000) {
+        const maxPages = radarCatalogKnownTotal > 0 ? Math.ceil(radarCatalogKnownTotal / 50) : 250;
+        if (radarCatalogNextPage > maxPages) {
           radarWarmupRunning = false;
           return;
         }
         if (Date.now() >= radarRateLimitUntil) {
-          const p = radarCatalogNextPage;
-          const res = await fetchSingleRadarPageSafe(`/api/jobs?page=${p}&pageSize=50`);
-          if (res && Array.isArray(res.jobs) && res.jobs.length > 0) {
-            radarCatalogNextPage = p + 1;
-          } else if (res && Array.isArray(res.jobs) && res.jobs.length === 0) {
+          const batchSize = 8;
+          const pagesToFetch: number[] = [];
+          for (let i = 0; i < batchSize && radarCatalogNextPage + i <= maxPages; i++) {
+            pagesToFetch.push(radarCatalogNextPage + i);
+          }
+          if (pagesToFetch.length === 0) {
+            radarWarmupRunning = false;
+            return;
+          }
+          const results = await Promise.all(
+            pagesToFetch.map((p) => fetchSingleRadarPageSafe(`/api/jobs?page=${p}&pageSize=50`))
+          );
+          let advanced = 0;
+          let hitEmpty = false;
+          for (const res of results) {
+            if (res && Array.isArray(res.jobs)) {
+              if (res.jobs.length === 0) {
+                hitEmpty = true;
+                break;
+              }
+              advanced += 1;
+            } else {
+              break;
+            }
+          }
+          if (advanced > 0) {
+            radarCatalogNextPage += advanced;
+          }
+          if (hitEmpty) {
             radarWarmupRunning = false;
             return;
           }
@@ -14923,19 +14987,32 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       } catch {
         // ignore transient background error
       }
-      setTimeout(step, 1800);
+      setTimeout(step, 450);
     };
-    setTimeout(step, 1800);
+    setTimeout(step, 250);
   }
 
-  async function fetchLinkedInGuestJobs(keywords: string, location?: string): Promise<any[]> {
-    if (!keywords || !keywords.trim()) return [];
-    const params = new URLSearchParams({ keywords: keywords.trim(), start: '0' });
-    if (location && location.trim()) {
-      params.set('location', location.trim());
-    }
+  function warmAllPortalsOnBoot() {
+    if (process.env.VERCEL) return;
+    setTimeout(() => {
+      scheduleRadarBackgroundWarmup();
+      void fetchJobartisJobs(12).catch(() => []);
+      void fetchAngoEmpregoJobs(8).catch(() => []);
+      void fetchHimalayasJobs(18).catch(() => []);
+      void fetchArbeitnowJobs(22).catch(() => []);
+      void fetchLinkedInGuestJobsMulti('', 'Angola', [0, 10, 20, 30, 40]).catch(() => []);
+    }, 1500);
+  }
+
+  async function fetchLinkedInGuestJobsPage(keywords: string, location?: string, start: number = 0): Promise<any[]> {
+    const cleanKeywords = (keywords || '').trim();
+    const cleanLocation = (location || '').trim();
+    if (!cleanKeywords && !cleanLocation) return [];
+    const params = new URLSearchParams({ start: String(Math.max(0, start)) });
+    if (cleanKeywords) params.set('keywords', cleanKeywords);
+    if (cleanLocation) params.set('location', cleanLocation);
     const url = `https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?${params.toString()}`;
-    const html: string = await fetchCachedExternal(`linkedin:${params.toString()}`, url, 'text', 4 * 60 * 1000, 5500);
+    const html: string = await fetchCachedExternal(`linkedin:${params.toString()}`, url, 'text', 10 * 60 * 1000, 6000);
     const items: any[] = [];
     const liMatches = html.match(/<li>[\s\S]*?<\/li>/gi) || [];
     for (const block of liMatches) {
@@ -14950,21 +15027,27 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       const title = stripHtmlTags(titleMatch?.[1] || '');
       const company = stripHtmlTags(companyMatch?.[1] || '');
       const applyHref = decodeHtmlEntities(hrefMatch?.[1] || '');
-      if (!title || !company || !applyHref) continue;
+      if (!title || !company || !applyHref || !/^https?:\/\//i.test(applyHref)) continue;
 
       const locText = stripHtmlTags(locMatch?.[1] || '');
       const isRemote = /remote|remoto|teletrabalho|anywhere/i.test(`${title} ${locText}`);
       const isHybrid = /hybrid|hibrido|híbrido/i.test(`${title} ${locText}`);
+      const locHintLower = cleanLocation.toLowerCase();
+      const allowedCountries: string[] = [];
+      if (locHintLower && /angola/i.test(`${locText} ${locHintLower}`)) {
+        allowedCountries.push('angola', 'ao');
+      }
 
-      items.push({
+      const item = {
         id: `linkedin:${jobId || encodeURIComponent(applyHref.slice(0, 80))}`,
         title,
         company,
         workplace: isRemote ? 'remote' : isHybrid ? 'hybrid' : 'onsite',
-        locations: locText ? [locText] : [],
-        allowedCountries: [],
+        locations: locText ? [locText] : cleanLocation ? [cleanLocation] : [],
+        allowedCountries,
         category: null,
         seniority: null,
+        employmentType: detectNormalizedContractType([], title),
         salary: null,
         skills: [],
         tags: [],
@@ -14974,9 +15057,49 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         postedAt: timeMatch?.[1] ? `${timeMatch[1]}T12:00:00.000Z` : new Date().toISOString(),
         applyUrl: applyHref,
         portalUrl: applyHref
-      });
+      };
+      items.push(item);
+      if (linkedInCatalogJobs.size > 4000) {
+        const firstKey = linkedInCatalogJobs.keys().next().value;
+        if (firstKey) linkedInCatalogJobs.delete(firstKey);
+      }
+      linkedInCatalogJobs.set(item.id, item);
     }
     return items;
+  }
+
+  async function fetchLinkedInGuestJobsMulti(
+    keywords: string,
+    location?: string,
+    starts: number[] = [0, 10, 20]
+  ): Promise<any[]> {
+    const out: any[] = [];
+    const seen = new Set<string>();
+    for (let i = 0; i < starts.length; i += 2) {
+      const pair = starts.slice(i, i + 2);
+      const batchRes = await Promise.all(
+        pair.map((s) => fetchLinkedInGuestJobsPage(keywords, location, s).catch(() => []))
+      );
+      let anyAdded = false;
+      for (const arr of batchRes) {
+        for (const item of arr) {
+          if (!seen.has(item.id)) {
+            seen.add(item.id);
+            out.push(item);
+            anyAdded = true;
+          }
+        }
+      }
+      if (!anyAdded && i > 0) break;
+      if (i + 2 < starts.length) {
+        await new Promise((r) => setTimeout(r, 180));
+      }
+    }
+    return out;
+  }
+
+  async function fetchLinkedInGuestJobs(keywords: string, location?: string): Promise<any[]> {
+    return fetchLinkedInGuestJobsMulti(keywords, location, [0, 10]);
   }
 
   function detectNormalizedContractType(rawList: any[], title?: string, snippet?: string): string | null {
@@ -15064,8 +15187,8 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     return { jobs, total };
   }
 
-  async function fetchArbeitnowJobs(maxPages: number = 12): Promise<any[]> {
-    const pageNums = Array.from({ length: Math.max(1, Math.min(18, maxPages)) }, (_, i) => i + 1);
+  async function fetchArbeitnowJobs(maxPages: number = 22): Promise<any[]> {
+    const pageNums = Array.from({ length: Math.max(1, Math.min(28, maxPages)) }, (_, i) => i + 1);
     const pages = await Promise.all(
       pageNums.map((p) =>
         fetchCachedExternal(
@@ -15152,15 +15275,15 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         ? industryMap[requestedArea]
         : ['healthcare', 'accounting-finance', 'hr', 'marketing', 'sales', 'legal', 'education', 'supporting', 'design'];
 
-    const q = tag ? `?count=40&tag=${encodeURIComponent(tag)}` : '?count=60';
+    const q = tag ? `?count=100&tag=${encodeURIComponent(tag)}` : '?count=100';
     const requests: Promise<any>[] = [
-      fetchCachedExternal(`jobicy:${q}`, `https://jobicy.com/api/v2/remote-jobs${q}`, 'json', 8 * 60 * 1000, 6000).catch(() => null),
+      fetchCachedExternal(`jobicy:${q}`, `https://jobicy.com/api/v2/remote-jobs${q}`, 'json', 10 * 60 * 1000, 6000).catch(() => null),
       ...industriesToFetch.map((ind) =>
         fetchCachedExternal(
           `jobicy:ind:${ind}`,
-          `https://jobicy.com/api/v2/remote-jobs?count=35&industry=${encodeURIComponent(ind)}`,
+          `https://jobicy.com/api/v2/remote-jobs?count=50&industry=${encodeURIComponent(ind)}`,
           'json',
-          10 * 60 * 1000,
+          12 * 60 * 1000,
           6000
         ).catch(() => null)
       )
@@ -15252,8 +15375,8 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     });
   }
 
-  async function fetchHimalayasJobs(batches: number = 6): Promise<any[]> {
-    const offsets = Array.from({ length: Math.max(1, Math.min(10, batches)) }, (_, i) => i * 100);
+  async function fetchHimalayasJobs(batches: number = 18): Promise<any[]> {
+    const offsets = Array.from({ length: Math.max(1, Math.min(22, batches)) }, (_, i) => i * 100);
     const pages = await Promise.all(
       offsets.map((offset) =>
         fetchCachedExternal(
@@ -15328,8 +15451,8 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
   }
 
   async function fetchWorkingNomadsJobs(): Promise<any[]> {
-    const data = await fetchCachedExternal('workingnomads:all', 'https://www.workingnomads.com/api/exposed_jobs/', 'json', 5 * 60 * 1000, 6000);
-    const list = Array.isArray(data) ? data.slice(0, 80) : [];
+    const data = await fetchCachedExternal('workingnomads:all', 'https://www.workingnomads.com/api/exposed_jobs/', 'json', 8 * 60 * 1000, 6000);
+    const list = Array.isArray(data) ? data : [];
     return list.map((j: any) => {
       const desc = stripHtmlTags(String(j.description || '')).slice(0, 2400);
       const tags = String(j.tags || '')
@@ -15359,6 +15482,174 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         portalUrl: String(j.url || 'https://www.workingnomads.com/jobs')
       };
     });
+  }
+
+  async function fetchJobartisJobs(maxPages: number = 12): Promise<any[]> {
+    const results: any[] = [];
+    const seen = new Set<string>();
+    const pages = Array.from({ length: Math.max(1, Math.min(18, maxPages)) }, (_, i) => i + 1);
+    for (let i = 0; i < pages.length; i += 4) {
+      const chunk = pages.slice(i, i + 4);
+      const htmlPages = await Promise.all(
+        chunk.map((p) =>
+          fetchCachedExternal(
+            `jobartis:p${p}`,
+            `https://www.jobartis.com/vagas-emprego?page=${p}`,
+            'text',
+            15 * 60 * 1000,
+            7500
+          ).catch(() => '')
+        )
+      );
+      let chunkFoundAny = false;
+      for (const html of htmlPages) {
+        if (!html || typeof html !== 'string') continue;
+        const blocks = html.split(/<div class="job">/g).slice(1);
+        if (blocks.length > 0) chunkFoundAny = true;
+        for (const block of blocks) {
+          const hrefMatch = block.match(/<a[^>]+class="job-link"[^>]+href="([^"]+)"/i);
+          const titleMatch = block.match(/<h2[^>]+class="job__title"[^>]*>([\s\S]*?)<\/h2>/i);
+          const companyMatch = block.match(/<h5[^>]+class="job__company[^"]*"[^>]*>([\s\S]*?)<\/h5>/i);
+          const detailsMatches = [...block.matchAll(/<li>([\s\S]*?)<\/li>/gi)].map((m) => stripHtmlTags(m[1]));
+          const descMatch = block.match(/<div[^>]+class="job__description"[^>]*>([\s\S]*?)<\/div>/i);
+          const catMatch = block.match(/<div class="panel-footer">[\s\S]*?<a[^>]*>([\s\S]*?)<\/a>/i);
+          const daysMatch = block.match(/<strong>(\d+)<\/strong>\s*dias/i);
+
+          const rawHref = decodeHtmlEntities(hrefMatch?.[1] || '');
+          const applyHref = rawHref.startsWith('http')
+            ? rawHref
+            : rawHref.startsWith('/')
+            ? `https://www.jobartis.com${rawHref}`
+            : '';
+          const title = stripHtmlTags(titleMatch?.[1] || '');
+          const company = stripHtmlTags(companyMatch?.[1] || '') || 'Empresa em Angola';
+          if (!title || !applyHref || !/^https?:\/\//i.test(applyHref)) continue;
+
+          const locRaw = detailsMatches[0] || 'Luanda, Angola';
+          const locClean = /angola/i.test(locRaw) ? locRaw : `${locRaw}, Angola`;
+          const contractRaw = detailsMatches[1] || '';
+          const desc = stripHtmlTags(descMatch?.[1] || '').slice(0, 2200);
+          const cat = stripHtmlTags(catMatch?.[1] || '');
+          const isRem = /remoto|remote|teletrabalho/i.test(`${title} ${locRaw} ${desc.slice(0, 250)}`);
+          const isHybrid = /hibrido|híbrido|hybrid/i.test(`${title} ${locRaw}`);
+          const slugId = applyHref.split('/').pop() || encodeURIComponent(title.slice(0, 50));
+          const daysLeft = daysMatch ? Number(daysMatch[1]) : 30;
+          const approxPostedMs = Date.now() - Math.max(0, 32 - Math.min(32, daysLeft)) * 24 * 60 * 60 * 1000;
+
+          const item = {
+            id: `jobartis:${slugId}`,
+            title,
+            company,
+            workplace: isRem ? 'remote' : isHybrid ? 'hybrid' : 'onsite',
+            locations: [locClean],
+            allowedCountries: ['angola', 'ao'],
+            category: cat || null,
+            seniority: null,
+            employmentType: detectNormalizedContractType([contractRaw], title, desc),
+            salary: null,
+            skills: cat ? [cat] : [],
+            tags: [contractRaw, cat].filter(Boolean),
+            descriptionSnippet: desc,
+            sourcePortal: 'jobartis',
+            sourceName: 'Jobartis',
+            postedAt: new Date(approxPostedMs).toISOString(),
+            applyUrl: applyHref,
+            portalUrl: applyHref
+          };
+          if (!seen.has(item.id)) {
+            seen.add(item.id);
+            results.push(item);
+            jobartisCatalogJobs.set(item.id, item);
+          }
+        }
+      }
+      if (!chunkFoundAny) break;
+    }
+    return results;
+  }
+
+  function inferAngolaLocationFromText(text: string): string {
+    const provinces = [
+      'Luanda', 'Benguela', 'Cabinda', 'Huambo', 'Huíla', 'Lubango', 'Namibe',
+      'Moçâmedes', 'Lobito', 'Soyo', 'Malanje', 'Uíge', 'Cuanza Sul', 'Cuanza Norte',
+      'Lunda Sul', 'Lunda Norte', 'Moxico', 'Bié', 'Bengo', 'Cunene', 'Zaire'
+    ];
+    const lower = (text || '').toLowerCase();
+    for (const p of provinces) {
+      if (lower.includes(p.toLowerCase())) {
+        return `${p}, Angola`;
+      }
+    }
+    return 'Angola';
+  }
+
+  async function fetchAngoEmpregoJobs(maxPages: number = 8): Promise<any[]> {
+    const results: any[] = [];
+    const seen = new Set<string>();
+    const pages = Array.from({ length: Math.max(1, Math.min(12, maxPages)) }, (_, i) => i + 1);
+    for (let i = 0; i < pages.length; i += 4) {
+      const chunk = pages.slice(i, i + 4);
+      const responses = await Promise.all(
+        chunk.map((p) =>
+          fetchCachedExternal(
+            `angoemprego:p${p}`,
+            `https://www.angoemprego.com/wp-json/wp/v2/posts?per_page=100&page=${p}&_fields=id,date,link,title,excerpt`,
+            'json',
+            15 * 60 * 1000,
+            8000
+          ).catch(() => null)
+        )
+      );
+      let chunkAdded = false;
+      for (const list of responses) {
+        if (!Array.isArray(list) || list.length === 0) continue;
+        chunkAdded = true;
+        for (const post of list) {
+          let title = stripHtmlTags(decodeHtmlEntities(String(post?.title?.rendered || '')));
+          title = title.replace(/\)\s*0$/, ')').replace(/\s+0$/, '').trim();
+          const link = String(post?.link || '').trim();
+          if (!title || !link || !/^https?:\/\//i.test(link)) continue;
+          if (/vagas de emprego em angola hoje|radar de oportunidades|vagas do dia|vagas da semana|\d+\s+vagas\s+de\s+emprego/i.test(title)) {
+            continue;
+          }
+          const excerpt = stripHtmlTags(decodeHtmlEntities(String(post?.excerpt?.rendered || ''))).slice(0, 1800);
+          const companyMatch =
+            excerpt.match(/(?:A empresa|O Grupo|Grupo|A organização|A instituição|Empresa)\s+([A-ZÀ-Ú][A-Za-zÀ-ÿ0-9&.,\- ]{2,45})(?=\s+(?:procura|está|recruta|abre|anuncia|pretende|,|\.))/i) ||
+            title.match(/:\s*([^:]{3,55})\s+anuncia/i);
+          const company = companyMatch?.[1]?.trim() || 'Recrutamento Angola (AngoEmprego)';
+          const loc = inferAngolaLocationFromText(`${title} ${excerpt}`);
+          const isRem = /remoto|remote|teletrabalho/i.test(`${title} ${excerpt.slice(0, 300)}`);
+
+          const item = {
+            id: `angoemprego:${post.id}`,
+            title,
+            company,
+            workplace: isRem ? 'remote' : 'onsite',
+            locations: [loc],
+            allowedCountries: ['angola', 'ao'],
+            category: null,
+            seniority: null,
+            employmentType: detectNormalizedContractType([], title, excerpt),
+            salary: null,
+            skills: [],
+            tags: ['Angola'],
+            descriptionSnippet: excerpt,
+            sourcePortal: 'angoemprego',
+            sourceName: 'AngoEmprego',
+            postedAt: post.date ? new Date(post.date).toISOString() : null,
+            applyUrl: link,
+            portalUrl: link
+          };
+          if (!seen.has(item.id)) {
+            seen.add(item.id);
+            results.push(item);
+            angoEmpregoCatalogJobs.set(item.id, item);
+          }
+        }
+      }
+      if (!chunkAdded) break;
+    }
+    return results;
   }
 
   app.post('/api/jobs/match', async (req, res) => {
@@ -15399,10 +15690,10 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         };
       };
 
-      const safePage = Math.max(1, Math.min(200, Number(page) || 1));
-      const safePageSize = Math.max(20, Math.min(250, Number(pageSize) || 200));
+      const safePage = Math.max(1, Math.min(500, Number(page) || 1));
+      const safePageSize = Math.max(20, Math.min(500, Number(pageSize) || 200));
       const isExploreAllRequested = Boolean(viewAllJobs || diversifyAreas);
-      const safeRadarBatch = Math.max(1, Math.min(30, Number(radarBatch) || 1));
+      const safeRadarBatch = Math.max(1, Math.min(500, Number(radarBatch) || 1));
       const bypassPrefFilters = Boolean(ignorePreferences);
 
       const normalizedArea = String(area || 'all').trim().toLowerCase();
@@ -15624,26 +15915,49 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           ? selectedSpecificEntries[0].nameEn
           : undefined;
 
-      // Fetch up to 4 Radar pages gently per request (to never trip Radar's 429 rate limiter),
-      // ingest into the shared radarCatalogJobs store, and reuse the entire accumulated catalog!
-      const targetRadarPagesWanted = isExploreAllRequested ? Math.min(180, safeRadarBatch * 6) : 6;
+      // Fetch missing Radar pages in fast parallel batches so the full 9,000+ catalog is available immediately
+      const maxRadarPagesTotal = radarCatalogKnownTotal > 0 ? Math.ceil(radarCatalogKnownTotal / 50) : 250;
+      const targetRadarPagesWanted = isExploreAllRequested
+        ? maxRadarPagesTotal
+        : Math.max(10, radarCatalogNextPage);
       const radarFetchTask = async () => {
         const fetched: any[] = [];
-        let fetchedNow = 0;
-        const maxLiveCallsThisReq = 4;
-        while (radarCatalogNextPage <= targetRadarPagesWanted && fetchedNow < maxLiveCallsThisReq) {
-          const p = radarCatalogNextPage;
-          const path = `/api/jobs?page=${p}&pageSize=50${wpParam}`;
-          const cachedRadar = radarCache.get(`radar:${path}`);
-          const wasCached = Boolean(cachedRadar && cachedRadar.expiresAt > Date.now());
-          const resp = await fetchSingleRadarPageSafe(path);
-          if (resp) {
-            fetched.push(resp);
-            radarCatalogNextPage = p + 1;
-          } else {
-            break;
+        let liveFetchedNow = 0;
+        const maxLivePagesThisReq = isExploreAllRequested ? 32 : 8;
+        while (radarCatalogNextPage <= targetRadarPagesWanted && liveFetchedNow < maxLivePagesThisReq) {
+          if (Date.now() < radarRateLimitUntil) break;
+          const batchPages: number[] = [];
+          for (
+            let i = 0;
+            i < 8 &&
+            radarCatalogNextPage + i <= targetRadarPagesWanted &&
+            liveFetchedNow + batchPages.length < maxLivePagesThisReq;
+            i++
+          ) {
+            batchPages.push(radarCatalogNextPage + i);
           }
-          if (!wasCached) fetchedNow += 1;
+          if (batchPages.length === 0) break;
+          const batchResponses = await Promise.all(
+            batchPages.map((p) => fetchSingleRadarPageSafe(`/api/jobs?page=${p}&pageSize=50`))
+          );
+          let advanced = 0;
+          let hitEnd = false;
+          for (const resp of batchResponses) {
+            if (resp && Array.isArray(resp.jobs)) {
+              fetched.push(resp);
+              advanced += 1;
+              liveFetchedNow += 1;
+              if (resp.jobs.length === 0) {
+                hitEnd = true;
+                break;
+              }
+            } else {
+              break;
+            }
+          }
+          if (advanced === 0) break;
+          radarCatalogNextPage += advanced;
+          if (hitEnd) break;
         }
         if (!isExploreAllRequested && Date.now() >= radarRateLimitUntil) {
           for (const q of searchQueries.slice(0, 2)) {
@@ -15656,11 +15970,31 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         return fetched;
       };
 
+      const shouldIncludeAngolaSources =
+        primaryCountryCode === 'ao' ||
+        isExploreAllRequested ||
+        userCountryHints.includes('angola') ||
+        normalizeTextToken(personalLocation).includes('angola') ||
+        normalizeTextToken(personalLocation).includes('luanda');
+
+      const linkedInAngolaBroadTask = async (): Promise<any[]> => {
+        if (!shouldIncludeAngolaSources) return [];
+        const batches = await Promise.all([
+          fetchLinkedInGuestJobsMulti('', 'Angola', [0, 10, 20, 30, 40]).catch(() => []),
+          fetchLinkedInGuestJobsMulti('Engenheiro Financeiro Comercial', 'Angola', [0, 10, 20]).catch(() => []),
+          fetchLinkedInGuestJobsMulti('Gestão Operações TI Recursos Humanos', 'Angola', [0, 10, 20]).catch(() => [])
+        ]);
+        return batches.flat();
+      };
+
       const [
         radarResponses,
         liLocal,
         liSecondary,
         liGlobal,
+        liAngolaBroad,
+        jobartisJobs,
+        angoEmpregoJobs,
         remotiveMain,
         remotiveFiltered,
         remotiveMulti,
@@ -15673,23 +16007,26 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         workingNomadsJobs
       ] = await Promise.all([
         radarFetchTask().catch(() => []),
-        fetchLinkedInGuestJobs(linkedInKeywordPrimary, linkedInLocation).catch(() => []),
+        fetchLinkedInGuestJobsMulti(linkedInKeywordPrimary, linkedInLocation, [0, 10, 20]).catch(() => []),
         secondaryLinkedInLocation
-          ? fetchLinkedInGuestJobs(linkedInKeywordEn, secondaryLinkedInLocation).catch(() => [])
+          ? fetchLinkedInGuestJobsMulti(linkedInKeywordEn, secondaryLinkedInLocation, [0, 10]).catch(() => [])
           : Promise.resolve([]),
         linkedInKeywordEn !== linkedInKeywordPrimary || linkedInLocation
-          ? fetchLinkedInGuestJobs(linkedInKeywordEn, '').catch(() => [])
+          ? fetchLinkedInGuestJobsMulti(linkedInKeywordEn, '', [0, 10]).catch(() => [])
           : Promise.resolve([]),
+        linkedInAngolaBroadTask().catch(() => []),
+        shouldIncludeAngolaSources ? fetchJobartisJobs(isExploreAllRequested ? 14 : 10).catch(() => []) : Promise.resolve([]),
+        shouldIncludeAngolaSources ? fetchAngoEmpregoJobs(isExploreAllRequested ? 10 : 6).catch(() => []) : Promise.resolve([]),
         fetchRemotiveJobs().catch(() => ({ jobs: [], total: 0 })),
         searchQueries[0]
           ? fetchRemotiveJobs(searchQueries[0]).catch(() => ({ jobs: [], total: 0 }))
           : Promise.resolve({ jobs: [], total: 0 }),
         fetchRemotiveMultiSector(areaKey).catch(() => ({ jobs: [], total: 0 })),
-        fetchArbeitnowJobs(isExploreAllRequested ? 14 : 6).catch(() => []),
+        fetchArbeitnowJobs(isExploreAllRequested ? 22 : 10).catch(() => []),
         fetchJobicyJobs(searchQueries[0], areaKey).catch(() => []),
         fetchRemoteOkJobs().catch(() => []),
         fetchReliefWebJobs(areaKey === 'all' ? '' : SECTOR_QUERY_KEYWORDS[areaKey], primaryCountryNameEn).catch(() => []),
-        fetchHimalayasJobs(isExploreAllRequested ? 8 : 3).catch(() => []),
+        fetchHimalayasJobs(isExploreAllRequested ? 18 : 6).catch(() => []),
         fetchTheMuseJobs().catch(() => []),
         fetchWorkingNomadsJobs().catch(() => [])
       ]);
@@ -15705,15 +16042,24 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           unifiedPool.push(job);
         }
       }
+      if (shouldIncludeAngolaSources) {
+        for (const job of jobartisCatalogJobs.values()) unifiedPool.push(job);
+        for (const job of angoEmpregoCatalogJobs.values()) unifiedPool.push(job);
+      }
+      for (const job of linkedInCatalogJobs.values()) {
+        unifiedPool.push(job);
+      }
 
       // Normalize LinkedIn employmentType from title too
-      const liCombined = [...liLocal, ...liSecondary, ...liGlobal].map((j) => ({
+      const liCombined = [...liLocal, ...liSecondary, ...liGlobal, ...liAngolaBroad].map((j) => ({
         ...j,
         employmentType: j.employmentType || detectNormalizedContractType([], j.title)
       }));
 
       unifiedPool.push(
         ...liCombined,
+        ...jobartisJobs,
+        ...angoEmpregoJobs,
         ...remotiveMulti.jobs,
         ...remotiveMain.jobs,
         ...remotiveFiltered.jobs,
@@ -15729,7 +16075,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       const deduped = new Map<string, any>();
       for (const job of unifiedPool) {
         if (!job?.title || !job?.company) continue;
-        const key = `${normalizeTextToken(job.title)}::${normalizeTextToken(job.company)}`;
+        const key = `${normalizeTextToken(job.title)}::${normalizeTextToken(job.company)}::${String(job.sourcePortal || '')}`;
         if (!deduped.has(key)) {
           deduped.set(key, job);
         }
@@ -15748,6 +16094,8 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       const userSearchNorm = normalizeTextToken(String(search || ''));
       const sourceCountsAll: Record<string, number> = {
         radar: 0,
+        jobartis: 0,
+        angoemprego: 0,
         linkedin: 0,
         remotive: 0,
         arbeitnow: 0,
@@ -16090,8 +16438,11 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
 
       return res.json({
         sourceUrl: RADAR_BASE_URL,
-        totalPlatformJobs: radarTotal + Number(remotiveMain.total || 0) + Number(remotiveMulti.total || 0) + arbeitnowJobs.length + jobicyJobs.length + reliefWebJobs.length + himalayasJobs.length + theMuseJobs.length + workingNomadsJobs.length,
+        totalPlatformJobs: deduped.size + Math.max(0, radarTotal - radarCatalogJobs.size),
         scannedPoolCount: deduped.size,
+        radarCatalogCount: radarCatalogJobs.size,
+        radarKnownTotal: radarTotal,
+        isWarmingUpCatalog: radarWarmupRunning && radarTotal > radarCatalogJobs.size,
         compatibleCount: filteredBySource.length,
         adaptedCount,
         viewAllJobs: isGenericBrowseMode,
@@ -16294,6 +16645,8 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     }
   });
 
+  (app as any).__warmAllPortalsOnBoot = warmAllPortalsOnBoot;
+
   return app;
 }
 
@@ -16374,6 +16727,9 @@ export async function startServer() {
 
   httpServer.listen(PORT, HOST, () => {
     console.log(`🚀 CV Studio Server running on http://${HOST}:${PORT}`);
+    if (typeof (app as any).__warmAllPortalsOnBoot === 'function') {
+      (app as any).__warmAllPortalsOnBoot();
+    }
   });
 }
 

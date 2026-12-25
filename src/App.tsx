@@ -791,6 +791,9 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
               adminPromptConfig: adminTranslateConfig
             })
           }).then(async (res) => {
+            if (res.status === 429 || res.ok) {
+              window.dispatchEvent(new CustomEvent('resumespec:ai-usage-updated'));
+            }
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
               throw new Error(data.error || `Erro ${res.status} ao traduzir o currículo.`);
@@ -815,6 +818,9 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
               adminPromptConfig: adminTranslateConfig
             })
           }).then(async (res) => {
+            if (res.status === 429 || res.ok) {
+              window.dispatchEvent(new CustomEvent('resumespec:ai-usage-updated'));
+            }
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
               throw new Error(data.error || `Erro ${res.status} ao traduzir a carta.`);

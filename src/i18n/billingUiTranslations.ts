@@ -462,28 +462,28 @@ export const BILLING_UI_TRANSLATIONS: Record<SiteLanguageCode, BillingUiDictiona
         ctaText: 'Continuar Grátis',
         features: [
           'Visualização ao vivo de todos os modelos no ecrã',
-          '5 créditos gratuitos de teste com Inteligência Artificial',
-          'Edição e download Word/PDF bloqueados no modo gratuito'
+          'Chat IA, geração por IA e download Word/PDF bloqueados no modo gratuito'
         ]
       },
       pro: {
         name: 'Profissional Pro',
-        tagline: 'Exportação Word e PDF limpos, Radar ATS e IA ilimitada.',
+        tagline: 'Exportação Word e PDF limpos, Radar ATS e 5 utilizações de IA por dia.',
         ctaText: 'Escolher Plano Pro',
         features: [
           'Edição completa em tempo real e guarda na nuvem',
           'Downloads ilimitados em Microsoft Word (.docx) e PDF sem marcas de água',
-          'Otimização com Inteligência Artificial (Google XYZ) ilimitada',
+          '5 utilizações de IA por dia (Chat IA + ferramentas de currículo e carta)',
           'Radar ATS em tempo real & Carta de Apresentação com IA',
           'Tradução automática para 5 idiomas internacionais'
         ]
       },
       executive: {
         name: 'Executivo VIP (C-Level & Global)',
-        tagline: 'Suite executiva completa com Simulador de Entrevistas e Templates Harvard.',
+        tagline: 'Suite executiva completa com 50 utilizações de IA/dia, Simulador e Templates Harvard.',
         ctaText: 'Escolher Executivo VIP',
         features: [
-          'Tudo do Plano Profissional Pro incluído sem limites',
+          'Tudo do Plano Profissional Pro incluído',
+          '50 utilizações de IA por dia (Chat IA + todas as ferramentas)',
           'Simulador de Entrevista STAR com Pontuação por IA & Voz',
           'Templates exclusivos C-Level Harvard & Executive Global',
           'Scripts de compilação profissional Python & LaTeX',
@@ -679,11 +679,11 @@ export const BILLING_UI_TRANSLATIONS: Record<SiteLanguageCode, BillingUiDictiona
       subAccessLabel: 'Assinatura & Acesso',
       unlockedTitle: 'Acesso Completo & Downloads Desbloqueados',
       lockedTitle: 'Edição e Downloads Requerem Assinatura',
-      unlockedDesc: 'Edição passo a passo, otimização com IA e exportações oficiais 100% limpas em Microsoft Word (.docx) e PDF de Alta Resolução.',
+      unlockedDesc: 'Edição passo a passo, otimização com IA dentro da quota diária do plano e exportações oficiais 100% limpas em Microsoft Word (.docx) e PDF de Alta Resolução.',
       lockedDesc: 'No plano gratuito, o currículo está em modo de pré-visualização. Para editar campos, salvar na nuvem e exportar Word/PDF, ative o plano Pro ou Executivo VIP.',
       billingCycleLabel: 'Ciclo de Cobrança:',
-      aiCreditsLabel: 'Créditos de IA Mensais:',
-      aiCreditsUnlimited: 'Ilimitados (Sem Limite)',
+      aiCreditsLabel: 'Limite Diário de IA:',
+      aiCreditsUnlimited: '5/dia (Pro) · 50/dia (VIP)',
       aiCreditsBasic: 'Plano Básico',
       renewMethodCard: 'Método de Renovação: Cartão Recorrente',
       paymentConfigured: 'Pagamento Configurado',
@@ -793,7 +793,7 @@ export const BILLING_UI_TRANSLATIONS: Record<SiteLanguageCode, BillingUiDictiona
       statusActive: 'Assinatura Ativa',
       statusPreview: 'Modo Pré-visualização',
       aiCreditsLabel: 'Créditos de IA Restantes',
-      aiCreditsUnlimited: 'Ilimitados (Sem Limite)',
+      aiCreditsUnlimited: '5/dia (Pro) · 50/dia (VIP)',
       creditsSuffix: ' créditos',
       fullAccessLabel: 'Acesso total liberado',
       starterPlanLabel: 'Plano inicial',
@@ -945,28 +945,28 @@ export const BILLING_UI_TRANSLATIONS: Record<SiteLanguageCode, BillingUiDictiona
         ctaText: 'Continue Free',
         features: [
           'Live preview of all executive layouts on screen',
-          '5 free starter credits for AI testing',
-          'Editing and Word/PDF exports locked on the free tier'
+          'AI Chat, AI generation, and Word/PDF exports locked on the free tier'
         ]
       },
       pro: {
         name: 'Professional Pro',
-        tagline: 'Clean Word & PDF downloads, ATS Radar, and unlimited AI.',
+        tagline: 'Clean Word & PDF downloads, ATS Radar, and 5 AI uses per day.',
         ctaText: 'Choose Pro Plan',
         features: [
           'Full real-time editing and cloud library sync',
           'Unlimited watermark-free Microsoft Word (.docx) & PDF downloads',
-          'Unlimited AI career optimization (Google XYZ formula)',
+          '5 AI uses per day total (AI Chat + resume & cover letter tools)',
           'Real-time ATS Radar & AI Cover Letter Writer',
           'Automatic translation across 5 global languages'
         ]
       },
       executive: {
         name: 'Executive VIP (C-Level & Global)',
-        tagline: 'Complete career suite with Voice Interview Simulator & Harvard templates.',
+        tagline: 'Complete career suite with 50 AI uses/day, Voice Interview Simulator & Harvard templates.',
         ctaText: 'Choose Executive VIP',
         features: [
-          'Everything in Professional Pro with zero limits',
+          'Everything in Professional Pro included',
+          '50 AI uses per day total (AI Chat + all AI career tools)',
           'STAR Voice Interview Simulator with AI scoring',
           'Exclusive Harvard C-Level & Executive Global templates',
           'Professional Python & LaTeX export scripts',
@@ -1162,11 +1162,11 @@ export const BILLING_UI_TRANSLATIONS: Record<SiteLanguageCode, BillingUiDictiona
       subAccessLabel: 'Subscription & Access',
       unlockedTitle: 'Full Access & Downloads Unlocked',
       lockedTitle: 'Editing & Downloads Require a Plan',
-      unlockedDesc: 'Step-by-step editing, unlimited AI tailoring, and clean official exports in Microsoft Word (.docx) and high-res PDF.',
+      unlockedDesc: 'Step-by-step editing, daily AI allowance (5/day Pro · 50/day VIP), and clean official exports in Microsoft Word (.docx) and high-res PDF.',
       lockedDesc: 'On the free tier, your resume is preview-only. Upgrade to Pro or Executive VIP to edit fields, sync to cloud, and export Word/PDF.',
       billingCycleLabel: 'Billing Cycle:',
-      aiCreditsLabel: 'Monthly AI Credits:',
-      aiCreditsUnlimited: 'Unlimited',
+      aiCreditsLabel: 'Daily AI Allowance:',
+      aiCreditsUnlimited: '5/day (Pro) · 50/day (VIP)',
       aiCreditsBasic: 'Starter Plan',
       renewMethodCard: 'Renewal Method: Recurring Card',
       paymentConfigured: 'Payment Configured',
@@ -1276,7 +1276,7 @@ export const BILLING_UI_TRANSLATIONS: Record<SiteLanguageCode, BillingUiDictiona
       statusActive: 'Active Subscription',
       statusPreview: 'Preview Mode',
       aiCreditsLabel: 'Remaining AI Credits',
-      aiCreditsUnlimited: 'Unlimited',
+      aiCreditsUnlimited: '5/day (Pro) · 50/day (VIP)',
       creditsSuffix: ' credits',
       fullAccessLabel: 'Full access unlocked',
       starterPlanLabel: 'Starter tier',
@@ -1428,28 +1428,28 @@ export const BILLING_UI_TRANSLATIONS: Record<SiteLanguageCode, BillingUiDictiona
         ctaText: 'Continuar Gratis',
         features: [
           'Vista previa en tiempo real de todas las plantillas',
-          '5 créditos gratuitos de prueba con Inteligencia Artificial',
-          'Edición y descargas Word/PDF bloqueadas en modo gratuito'
+          'Chat IA, generación con IA y descargas Word/PDF bloqueadas en modo gratuito'
         ]
       },
       pro: {
         name: 'Profesional Pro',
-        tagline: 'Descargas limpias en Word y PDF, Radar ATS e IA ilimitada.',
+        tagline: 'Descargas limpias en Word y PDF, Radar ATS y 5 usos de IA al día.',
         ctaText: 'Elegir Plan Pro',
         features: [
           'Edición completa en tiempo real y guardado en la nube',
           'Descargas ilimitadas en Word (.docx) y PDF sin marcas de agua',
-          'Optimización con IA (fórmula Google XYZ) sin límites',
+          '5 usos de IA al día en total (Chat IA + herramientas)',
           'Radar ATS en vivo y Carta de Presentación con IA',
           'Traducción automática a 5 idiomas internacionales'
         ]
       },
       executive: {
         name: 'Ejecutivo VIP (C-Level & Global)',
-        tagline: 'Suite ejecutiva con Simulador de Entrevistas por Voz y plantillas Harvard.',
+        tagline: 'Suite ejecutiva con 50 usos de IA al día, Simulador por Voz y plantillas Harvard.',
         ctaText: 'Elegir Ejecutivo VIP',
         features: [
-          'Todo lo incluido en Profesional Pro sin límites',
+          'Todo lo incluido en Profesional Pro',
+          '50 usos de IA al día en total (Chat IA + todas las herramientas)',
           'Simulador de Entrevista STAR con puntuación IA y voz',
           'Plantillas exclusivas C-Level Harvard & Global',
           'Scripts de compilación profesional Python y LaTeX',
@@ -1645,11 +1645,11 @@ export const BILLING_UI_TRANSLATIONS: Record<SiteLanguageCode, BillingUiDictiona
       subAccessLabel: 'Suscripción y Acceso',
       unlockedTitle: 'Acceso Completo y Descargas Desbloqueadas',
       lockedTitle: 'Edición y Descargas Requieren Plan',
-      unlockedDesc: 'Edición paso a paso, optimización IA y exportaciones limpias en Word (.docx) y PDF de alta resolución.',
+      unlockedDesc: 'Edición paso a paso, cuota diaria de IA (5/día Pro · 50/día VIP) y exportaciones limpias en Word (.docx) y PDF de alta resolución.',
       lockedDesc: 'En el plan gratuito, tu currículum es solo de vista previa. Activa Pro o Ejecutivo VIP para editar y descargar en Word/PDF.',
       billingCycleLabel: 'Ciclo de Cobro:',
-      aiCreditsLabel: 'Créditos de IA Mensuales:',
-      aiCreditsUnlimited: 'Ilimitados',
+      aiCreditsLabel: 'Límite Diario IA:',
+      aiCreditsUnlimited: '5/día (Pro) · 50/día (VIP)',
       aiCreditsBasic: 'Plan Básico',
       renewMethodCard: 'Método de Renovación: Tarjeta Recurrente',
       paymentConfigured: 'Pago Configurado',
@@ -1759,7 +1759,7 @@ export const BILLING_UI_TRANSLATIONS: Record<SiteLanguageCode, BillingUiDictiona
       statusActive: 'Suscripción Activa',
       statusPreview: 'Modo Vista Previa',
       aiCreditsLabel: 'Créditos de IA Restantes',
-      aiCreditsUnlimited: 'Ilimitados',
+      aiCreditsUnlimited: '5/día (Pro) · 50/día (VIP)',
       creditsSuffix: ' créditos',
       fullAccessLabel: 'Acceso total liberado',
       starterPlanLabel: 'Plan inicial',
@@ -1911,28 +1911,28 @@ export const BILLING_UI_TRANSLATIONS: Record<SiteLanguageCode, BillingUiDictiona
         ctaText: 'Continuer Gratuitement',
         features: [
           'Aperçu en temps réel de tous les modèles à l’écran',
-          '5 crédits gratuits pour tester l’IA',
-          'Édition et exports Word/PDF verrouillés en version gratuite'
+          'Chat IA, génération IA et exports Word/PDF verrouillés en version gratuite'
         ]
       },
       pro: {
         name: 'Professionnel Pro',
-        tagline: 'Exports Word & PDF sans filigrane, Radar ATS et IA illimitée.',
+        tagline: 'Exports Word & PDF sans filigrane, Radar ATS et 5 utilisations IA/jour.',
         ctaText: 'Choisir l’Offre Pro',
         features: [
           'Édition complète en temps réel et sauvegarde cloud',
           'Téléchargements illimités en Word (.docx) et PDF sans filigrane',
-          'Optimisation IA (formule Google XYZ) illimitée',
+          '5 utilisations IA par jour au total (Chat IA + outils)',
           'Radar ATS en direct et Lettre de Motivation IA',
           'Traduction automatique en 5 langues internationales'
         ]
       },
       executive: {
         name: 'Exécutif VIP (C-Level & Global)',
-        tagline: 'Suite complète avec Simulateur d’Entretien Vocal et modèles Harvard.',
+        tagline: 'Suite complète avec 50 utilisations IA/jour, Simulateur Vocal et modèles Harvard.',
         ctaText: 'Choisir Exécutif VIP',
         features: [
-          'Tout le plan Professionnel Pro sans aucune limite',
+          'Tout le plan Professionnel Pro inclus',
+          '50 utilisations IA par jour au total (Chat IA + tous les outils)',
           'Simulateur d’Entretien STAR par IA & Voix',
           'Modèles exclusifs Harvard C-Level & Global',
           'Scripts professionnels de compilation Python & LaTeX',
@@ -2128,11 +2128,11 @@ export const BILLING_UI_TRANSLATIONS: Record<SiteLanguageCode, BillingUiDictiona
       subAccessLabel: 'Abonnement & Accès',
       unlockedTitle: 'Accès Complet & Exports Débloqués',
       lockedTitle: 'Édition et Exports Réservés aux Abonnés',
-      unlockedDesc: 'Édition guidée, optimisation IA illimitée et exports sans filigrane en Word (.docx) et PDF haute résolution.',
+      unlockedDesc: 'Édition guidée, quota IA quotidien (5/jour Pro · 50/jour VIP) et exports sans filigrane en Word (.docx) et PDF haute résolution.',
       lockedDesc: 'En mode gratuit, le CV est en lecture seule. Passez à Pro ou Exécutif VIP pour modifier, synchroniser et exporter en Word/PDF.',
       billingCycleLabel: 'Cycle de Facturation :',
-      aiCreditsLabel: 'Crédits IA Mensuels :',
-      aiCreditsUnlimited: 'Illimités',
+      aiCreditsLabel: 'Limite IA Quotidienne :',
+      aiCreditsUnlimited: '5/jour (Pro) · 50/jour (VIP)',
       aiCreditsBasic: 'Offre Découverte',
       renewMethodCard: 'Renouvellement : Carte Récurrente',
       paymentConfigured: 'Paiement Configuré',
@@ -2242,7 +2242,7 @@ export const BILLING_UI_TRANSLATIONS: Record<SiteLanguageCode, BillingUiDictiona
       statusActive: 'Abonnement Actif',
       statusPreview: 'Mode Aperçu',
       aiCreditsLabel: 'Crédits IA Restants',
-      aiCreditsUnlimited: 'Illimités',
+      aiCreditsUnlimited: '5/jour (Pro) · 50/jour (VIP)',
       creditsSuffix: ' crédits',
       fullAccessLabel: 'Accès complet débloqué',
       starterPlanLabel: 'Offre de départ',
@@ -2394,28 +2394,28 @@ export const BILLING_UI_TRANSLATIONS: Record<SiteLanguageCode, BillingUiDictiona
         ctaText: 'Kostenlos fortfahren',
         features: [
           'Live-Vorschau aller Vorlagen direkt im Browser',
-          '5 kostenlose KI-Testguthaben',
-          'Bearbeitung und Word/PDF-Export im Gratis-Tarif gesperrt'
+          'KI-Chat, KI-Generierung und Word/PDF-Export im Gratis-Tarif gesperrt'
         ]
       },
       pro: {
         name: 'Professional Pro',
-        tagline: 'Saubere Word- & PDF-Exports, ATS-Radar und unbegrenzte KI.',
+        tagline: 'Saubere Word- & PDF-Exports, ATS-Radar und 5 KI-Nutzungen pro Tag.',
         ctaText: 'Pro-Tarif wählen',
         features: [
           'Vollständige Live-Bearbeitung & Cloud-Speicherung',
           'Unbegrenzte Word (.docx) & PDF Downloads ohne Wasserzeichen',
-          'Unbegrenzte KI-Optimierung (Google XYZ Methode)',
+          '5 KI-Nutzungen pro Tag gesamt (KI-Chat + alle KI-Tools)',
           'Echtzeit ATS-Radar & KI-Anschreiben',
           'Automatische Übersetzung in 5 Weltsprachen'
         ]
       },
       executive: {
         name: 'Executive VIP (C-Level & Global)',
-        tagline: 'Komplett-Suite mit Sprach-Interview-Simulator & Harvard-Vorlagen.',
+        tagline: 'Komplett-Suite mit 50 KI-Nutzungen/Tag, Interview-Simulator & Harvard-Vorlagen.',
         ctaText: 'Executive VIP wählen',
         features: [
-          'Alle Pro-Funktionen ohne Begrenzung inklusive',
+          'Alle Pro-Funktionen inklusive',
+          '50 KI-Nutzungen pro Tag gesamt (KI-Chat + alle KI-Tools)',
           'STAR-Interview-Simulator mit KI-Bewertung & Spracheingabe',
           'Exklusive Harvard C-Level & Executive Global Vorlagen',
           'Professionelle Python- & LaTeX-Exportskripte',
@@ -2611,11 +2611,11 @@ export const BILLING_UI_TRANSLATIONS: Record<SiteLanguageCode, BillingUiDictiona
       subAccessLabel: 'Abo & Zugang',
       unlockedTitle: 'Voller Zugriff & Downloads freigeschaltet',
       lockedTitle: 'Bearbeitung & Downloads erfordern ein Abo',
-      unlockedDesc: 'Schritt-für-Schritt-Editor, KI-Optimierung und saubere Exports in Word (.docx) und hochauflösendem PDF.',
+      unlockedDesc: 'Schritt-für-Schritt-Editor, tägliches KI-Kontingent (5/Tag Pro · 50/Tag VIP) und saubere Exports in Word (.docx) und hochauflösendem PDF.',
       lockedDesc: 'Im Gratis-Tarif ist nur die Vorschau aktiv. Wählen Sie Pro oder Executive VIP zum Bearbeiten und Exportieren.',
       billingCycleLabel: 'Abrechnungszyklus:',
-      aiCreditsLabel: 'Monatliche KI-Credits:',
-      aiCreditsUnlimited: 'Unbegrenzt',
+      aiCreditsLabel: 'Tägliches KI-Limit:',
+      aiCreditsUnlimited: '5/Tag (Pro) · 50/Tag (VIP)',
       aiCreditsBasic: 'Basis-Tarif',
       renewMethodCard: 'Verlängerung: Wiederkehrende Karte',
       paymentConfigured: 'Zahlung eingerichtet',
@@ -2725,7 +2725,7 @@ export const BILLING_UI_TRANSLATIONS: Record<SiteLanguageCode, BillingUiDictiona
       statusActive: 'Aktives Abo',
       statusPreview: 'Vorschau-Modus',
       aiCreditsLabel: 'Verbleibende KI-Credits',
-      aiCreditsUnlimited: 'Unbegrenzt',
+      aiCreditsUnlimited: '5/Tag (Pro) · 50/Tag (VIP)',
       creditsSuffix: ' Credits',
       fullAccessLabel: 'Voller Zugriff aktiv',
       starterPlanLabel: 'Starter-Tarif',
@@ -2877,28 +2877,28 @@ export const BILLING_UI_TRANSLATIONS: Record<SiteLanguageCode, BillingUiDictiona
         ctaText: 'Continua Gratis',
         features: [
           'Anteprima in tempo reale di tutti i modelli sullo schermo',
-          '5 crediti gratuiti per testare l’Intelligenza Artificiale',
-          'Modifica ed esportazioni Word/PDF bloccate nel piano gratuito'
+          'Chat IA, generazione IA ed esportazioni Word/PDF bloccate nel piano gratuito'
         ]
       },
       pro: {
         name: 'Professionale Pro',
-        tagline: 'Esportazioni Word e PDF pulite, Radar ATS e IA illimitata.',
+        tagline: 'Esportazioni Word e PDF pulite, Radar ATS e 5 utilizzi IA al giorno.',
         ctaText: 'Scegli Piano Pro',
         features: [
           'Modifica completa in tempo reale e salvataggio in cloud',
           'Download illimitati in Word (.docx) e PDF senza filigrana',
-          'Ottimizzazione IA (formula Google XYZ) senza limiti',
+          '5 utilizzi IA al giorno in totale (Chat IA + strumenti)',
           'Radar ATS dal vivo e Lettera di Presentazione IA',
           'Traduzione automatica in 5 lingue internazionali'
         ]
       },
       executive: {
         name: 'Executive VIP (C-Level & Global)',
-        tagline: 'Suite completa con Simulatore Colloquio Vocale e modelli Harvard.',
+        tagline: 'Suite completa con 50 utilizzi IA/giorno, Simulatore Vocale e modelli Harvard.',
         ctaText: 'Scegli Executive VIP',
         features: [
-          'Tutto ciò che è incluso in Professionale Pro senza limiti',
+          'Tutto ciò che è incluso in Professionale Pro',
+          '50 utilizzi IA al giorno in totale (Chat IA + tutti gli strumenti)',
           'Simulatore Colloquio STAR con punteggio IA e dettatura vocale',
           'Modelli esclusivi Harvard C-Level & Executive Global',
           'Script professionali di compilazione Python & LaTeX',
@@ -3094,11 +3094,11 @@ export const BILLING_UI_TRANSLATIONS: Record<SiteLanguageCode, BillingUiDictiona
       subAccessLabel: 'Abbonamento & Accesso',
       unlockedTitle: 'Accesso Completo & Download Sbloccati',
       lockedTitle: 'Modifica e Download Richiedono un Piano',
-      unlockedDesc: 'Modifica guidata, ottimizzazione IA illimitata ed esportazioni pulite in Microsoft Word (.docx) e PDF ad alta risoluzione.',
+      unlockedDesc: 'Modifica guidata, quota IA giornaliera (5/giorno Pro · 50/giorno VIP) ed esportazioni pulite in Microsoft Word (.docx) e PDF ad alta risoluzione.',
       lockedDesc: 'Nel piano gratuito il CV è solo in anteprima. Attiva Pro o Executive VIP per modificare, salvare in cloud ed esportare Word/PDF.',
       billingCycleLabel: 'Ciclo di Fatturazione:',
-      aiCreditsLabel: 'Crediti IA Mensili:',
-      aiCreditsUnlimited: 'Illimitati',
+      aiCreditsLabel: 'Limite IA Giornaliero:',
+      aiCreditsUnlimited: '5/giorno (Pro) · 50/giorno (VIP)',
       aiCreditsBasic: 'Piano Base',
       renewMethodCard: 'Rinnovo: Carta Ricorrente',
       paymentConfigured: 'Pagamento Configurato',
@@ -3208,7 +3208,7 @@ export const BILLING_UI_TRANSLATIONS: Record<SiteLanguageCode, BillingUiDictiona
       statusActive: 'Abbonamento Attivo',
       statusPreview: 'Modalità Anteprima',
       aiCreditsLabel: 'Crediti IA Residui',
-      aiCreditsUnlimited: 'Illimitati',
+      aiCreditsUnlimited: '5/giorno (Pro) · 50/giorno (VIP)',
       creditsSuffix: ' crediti',
       fullAccessLabel: 'Accesso completo attivo',
       starterPlanLabel: 'Piano base',

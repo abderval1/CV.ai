@@ -94,6 +94,9 @@ interface JobMatchResponse {
   totalCompatibleAllSources?: number;
   sourceCounts?: Record<string, number>;
   sectorCounts?: Record<string, number>;
+  radarCatalogCount?: number;
+  radarKnownTotal?: number;
+  isWarmingUpCatalog?: boolean;
   matchedJobs: MatchedRadarJob[];
   externalPortals?: ExternalPortalLink[];
   profileQueriesUsed: string[];
@@ -549,6 +552,8 @@ const CONTRACT_TYPE_IDS = ['full_time', 'contract', 'part_time', 'internship'] a
 const SOURCE_IDS: Array<
   | 'all'
   | 'linkedin'
+  | 'jobartis'
+  | 'angoemprego'
   | 'radar'
   | 'reliefweb'
   | 'remotive'
@@ -561,6 +566,8 @@ const SOURCE_IDS: Array<
 > = [
   'all',
   'linkedin',
+  'jobartis',
+  'angoemprego',
   'radar',
   'reliefweb',
   'remotive',
@@ -974,7 +981,7 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
       const effectiveViewAll = viewAllOverride !== undefined ? viewAllOverride : showAllJobs;
       const effectiveApplyPrefs =
         applyPrefsOverride !== undefined ? applyPrefsOverride : applyPrefsInAllMode;
-      const pageSizeToUse = effectiveViewAll ? 200 : 60;
+      const pageSizeToUse = effectiveViewAll ? 500 : 60;
       try {
         const res = await authorizedFetch('/api/jobs/match', {
           method: 'POST',
@@ -1020,7 +1027,7 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
     if (isLoading || isLoadingMore || !data?.hasMore) return;
     const nextPage = currentPage + 1;
     const nextBatch = data.needsNextRadarBatch ? radarBatch + 1 : radarBatch;
-    const pageSizeToUse = showAllJobs ? 200 : 60;
+    const pageSizeToUse = showAllJobs ? 500 : 60;
     setIsLoadingMore(true);
     try {
       const res = await authorizedFetch('/api/jobs/match', {
@@ -1092,6 +1099,57 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
     showAllJobs,
     applyPrefsInAllMode,
     hasPaidPlan
+  ]);
+
+  // Silent refresh while initial server catalog warmup completes so View All & Angola counts catch up seamlessly
+  useEffect(() => {
+    if (!data?.isWarmingUpCatalog || currentPage !== 1 || isLoading || isLoadingMore) {
+      return;
+    }
+    const timer = setTimeout(async () => {
+      try {
+        const res = await authorizedFetch('/api/jobs/match', {
+          method: 'POST',
+          body: JSON.stringify({
+            cv,
+            search: activeSearch,
+            workplace: workplaceFilter,
+            source: sourceFilter,
+            area: areaFilter,
+            viewAllJobs: showAllJobs,
+            ignorePreferences: showAllJobs && !applyPrefsInAllMode,
+            page: 1,
+            pageSize: showAllJobs ? 500 : 60,
+            radarBatch: 1,
+            preferences
+          })
+        });
+        if (res.ok) {
+          const json = (await res.json()) as JobMatchResponse;
+          setData((prev) => {
+            if (!prev || currentPage !== 1) return prev;
+            return json;
+          });
+        }
+      } catch {
+        // Ignore silent warmup poll errors
+      }
+    }, 4500);
+    return () => clearTimeout(timer);
+  }, [
+    data?.isWarmingUpCatalog,
+    data?.compatibleCount,
+    currentPage,
+    isLoading,
+    isLoadingMore,
+    cv,
+    activeSearch,
+    workplaceFilter,
+    sourceFilter,
+    areaFilter,
+    showAllJobs,
+    applyPrefsInAllMode,
+    preferences
   ]);
 
   // Continuous infinite scroll pagination when viewing all jobs
@@ -1335,6 +1393,11 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
         }
         return;
       }
+      if (res.status === 429) {
+        window.dispatchEvent(new CustomEvent('resumespec:ai-usage-updated'));
+        setUrlAnalysisError(json?.error || analyzerUi.errGeneric);
+        return;
+      }
       if (json?.needsManualPaste) {
         setShowPasteField(true);
         setUrlAnalysisError(json?.reason || json?.error || analyzerUi.errGeneric);
@@ -1344,6 +1407,7 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
         throw new Error(json?.error || analyzerUi.errGeneric);
       }
 
+      window.dispatchEvent(new CustomEvent('resumespec:ai-usage-updated'));
       const result = json as UrlJobAnalysisResult;
       setUrlAnalysisResult(result);
       if (result.cleanedJobDescription && onSetJobDescription) {
@@ -1720,7 +1784,7 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
             <p className="text-xs text-slate-600 mt-1">
               {ui.subtitlePrefix}{' '}
               <span className="font-semibold text-slate-800">
-                LinkedIn, ReliefWeb (ONU), {ui.sources.radar}, Remotive, Himalayas, The Muse, Arbeitnow, Jobicy &amp; RemoteOK
+                LinkedIn, Jobartis, AngoEmprego, {ui.sources.radar}, Remotive, Himalayas, Arbeitnow, Jobicy, RemoteOK &amp; Working Nomads
               </span>{' '}
               {ui.subtitleMiddle}{' '}
               <span className="font-semibold text-slate-900">
@@ -1755,7 +1819,7 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
               {ui.compatibleJobs}
             </span>
             <span className="text-xl font-extrabold text-slate-950 tabular-nums">
-              {isLoading && !data ? '—' : compatibleCount}
+              {isLoading && !data ? '—' : compatibleCount.toLocaleString(intlLocale)}
             </span>
           </div>
 
@@ -1766,6 +1830,11 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
             <span className="text-xl font-bold text-slate-800 tabular-nums">
               {totalPlatformJobs > 0 ? totalPlatformJobs.toLocaleString(intlLocale) : '—'}
             </span>
+            {data?.isWarmingUpCatalog && (
+              <span className="block text-[10px] text-blue-600 font-medium mt-0.5">
+                A indexar portais em tempo real...
+              </span>
+            )}
           </div>
 
           <div className="col-span-2 sm:col-span-1">
@@ -2559,7 +2628,7 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
                   {isLoadingMore
                     ? 'A carregar mais vagas...'
                     : showAllJobs
-                    ? 'Carregar próximo lote (+200 vagas)'
+                    ? 'Carregar próximo lote (+500 vagas)'
                     : 'Carregar mais vagas'}
                 </span>
               </button>

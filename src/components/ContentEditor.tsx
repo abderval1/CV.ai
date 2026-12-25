@@ -852,6 +852,11 @@ export const ContentEditor: React.FC<ContentEditorProps> = ({
         }
         return;
       }
+      if (res.status === 429) {
+        window.dispatchEvent(new CustomEvent('resumespec:ai-usage-updated'));
+        showError(v2.aiErrorTitle, data?.error || ui.toasts.planRequiredMsg);
+        return;
+      }
       if (!res.ok) {
         throw new Error(data?.error || v2.aiErrorTitle);
       }
@@ -887,6 +892,7 @@ export const ContentEditor: React.FC<ContentEditorProps> = ({
         }
       }
 
+      window.dispatchEvent(new CustomEvent('resumespec:ai-usage-updated'));
       showSuccess(v2.aiUpdatedTitle, v2.aiUpdatedMsg);
     } catch (err: any) {
       showError(v2.aiErrorTitle, err?.message || ui.toasts.saveGenericError);

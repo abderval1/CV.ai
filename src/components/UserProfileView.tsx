@@ -649,7 +649,9 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({
                     {ui.aiCreditsLabel}
                   </span>
                   <span className="text-sm font-black text-slate-900 mt-1 block tabular-nums">
-                    {hasActivePlan ? ui.aiCreditsUnlimited : `${user.creditsRemaining ?? 5}${ui.creditsSuffix}`}
+                    {hasActivePlan
+                      ? `${user.dailyAiCallsCount ?? 0} / ${user.plan === 'executive' ? 50 : 5}`
+                      : '0 / 0'}
                   </span>
                   <span className="text-[11px] text-slate-500 mt-1 block">
                     {hasActivePlan ? ui.fullAccessLabel : ui.starterPlanLabel} · {Math.max(user.totalCvGenerated || 0, savedResumes.length)} CVs

@@ -14,12 +14,13 @@ import {
   MessageSquarePlus,
   ChevronLeft,
   ChevronRight,
-  Settings,
-  KeyRound
+  Lock
 } from 'lucide-react';
 import { CVData, Competency, Education, Experience, LanguageItem } from '../types/cv';
+import { useAuth } from '../context/AuthContext';
 import { useLanguage, SiteLanguageCode } from '../context/LanguageContext';
 import { useToast } from '../context/ToastContext';
+import { isUserAdmin } from '../services/saasDbService';
 import { authorizedFetch } from '../utils/authHeaders';
 import { trackFrontendTelemetry } from '../services/adminModulesService';
 
@@ -83,47 +84,95 @@ interface CVAssistantChatProps {
 
 const SESSION_STORAGE_KEY = 'resume2job_cv_assistant_v1';
 const DOCK_STORAGE_KEY = 'resume2job_cv_assistant_docked_v1';
-const DAILY_USAGE_KEY = 'resume2job_chat_daily_usage_v1';
-const USER_GEMINI_KEY_STORAGE = 'resume2job_user_gemini_key_v1';
-const MAX_DAILY_MESSAGES = 20;
 
-function getTodayYmd(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
-function readDailyChatCount(): number {
-  try {
-    const raw = localStorage.getItem(DAILY_USAGE_KEY);
-    if (!raw) return 0;
-    const parsed = JSON.parse(raw);
-    if (parsed && parsed.date === getTodayYmd() && typeof parsed.count === 'number') {
-      return Math.max(0, parsed.count);
-    }
-  } catch {
-    // ignore storage errors
+const GATE_COPY: Record<
+  SiteLanguageCode,
+  {
+    authTitle: string;
+    authDesc: string;
+    planTitle: string;
+    planDesc: string;
+    quotaReachedTitle: string;
+    quotaReachedDescPro: string;
+    quotaReachedDescExec: string;
+    todayUnit: string;
+    unlimitedLabel: string;
+    lockedBadge: string;
   }
-  return 0;
-}
-
-function saveDailyChatCount(count: number): void {
-  try {
-    localStorage.setItem(
-      DAILY_USAGE_KEY,
-      JSON.stringify({ date: getTodayYmd(), count: Math.max(0, count) })
-    );
-  } catch {
-    // ignore storage errors
+> = {
+  pt: {
+    authTitle: 'Assistente IA exclusivo para assinantes',
+    authDesc: 'Inicie sessão e ative um plano pago para conversar com a IA sobre a vaga e otimizar o seu CV (Pro: 5 usos/dia · Executivo VIP: 50 usos/dia).',
+    planTitle: 'Ative um plano para usar o Chat IA',
+    planDesc: 'O Assistente IA requer um plano ativo. Plano Pro inclui 5 utilizações de IA por dia (no chat e ferramentas) e o Executivo VIP inclui 50 por dia.',
+    quotaReachedTitle: 'Limite diário de IA atingido',
+    quotaReachedDescPro: 'Atingiu o limite diário do Plano Pro (5 utilizações de IA hoje entre chat e ferramentas). Volte amanhã ou faça upgrade para o Executivo VIP (50/dia).',
+    quotaReachedDescExec: 'Atingiu o limite diário de 50 utilizações de IA hoje do Executivo VIP. O contador renova amanhã.',
+    todayUnit: 'hoje',
+    unlimitedLabel: 'Ilimitado',
+    lockedBadge: 'Bloqueado'
+  },
+  en: {
+    authTitle: 'AI Assistant for subscribers only',
+    authDesc: 'Sign in and activate a paid plan to chat with AI about your target job and tailor your resume (Pro: 5 AI uses/day · Executive VIP: 50/day).',
+    planTitle: 'Activate a plan to unlock AI Chat',
+    planDesc: 'AI Career Chat requires an active subscription. Pro includes 5 total AI uses/day across chat and AI tools, and Executive VIP includes 50/day.',
+    quotaReachedTitle: 'Daily AI limit reached',
+    quotaReachedDescPro: 'You reached your Pro daily quota (5 total AI uses today across chat & AI tools). Come back tomorrow or upgrade to Executive VIP (50/day).',
+    quotaReachedDescExec: 'You reached your Executive VIP daily quota (50 AI uses today). Your quota resets tomorrow.',
+    todayUnit: 'today',
+    unlimitedLabel: 'Unlimited',
+    lockedBadge: 'Locked'
+  },
+  es: {
+    authTitle: 'Asistente IA exclusivo para suscriptores',
+    authDesc: 'Inicia sesión y activa un plan de pago para usar el chat IA (Pro: 5 usos de IA/día · Ejecutivo VIP: 50 usos/día).',
+    planTitle: 'Activa un plan para usar el Chat IA',
+    planDesc: 'El Asistente IA requiere suscripción activa. Pro incluye 5 usos diarios totales (chat y herramientas IA) y Ejecutivo VIP incluye 50/día.',
+    quotaReachedTitle: 'Límite diario de IA alcanzado',
+    quotaReachedDescPro: 'Alcanzaste el límite diario del Plan Pro (5 usos de IA hoy entre chat y herramientas). Vuelve mañana o sube a Ejecutivo VIP (50/día).',
+    quotaReachedDescExec: 'Alcanzaste el límite diario de 50 usos de IA hoy en Ejecutivo VIP. Se renueva mañana.',
+    todayUnit: 'hoy',
+    unlimitedLabel: 'Ilimitado',
+    lockedBadge: 'Bloqueado'
+  },
+  fr: {
+    authTitle: 'Assistant IA réservé aux abonnés',
+    authDesc: 'Connectez-vous et activez un forfait payant pour utiliser le chat IA (Pro : 5 utilisations/jour · Exécutif VIP : 50/jour).',
+    planTitle: 'Activez un forfait pour débloquer le Chat IA',
+    planDesc: 'L’Assistant IA nécessite un abonnement actif. Pro inclut 5 usages IA/jour au total et Exécutif VIP en inclut 50/jour.',
+    quotaReachedTitle: 'Limite quotidienne d’IA atteinte',
+    quotaReachedDescPro: 'Vous avez atteint votre limite Pro (5 usages IA aujourd’hui). Revenez demain ou passez à Exécutif VIP (50/jour).',
+    quotaReachedDescExec: 'Vous avez atteint la limite de 50 usages IA aujourd’hui. Compteur réinitialisé demain.',
+    todayUnit: 'auj.',
+    unlimitedLabel: 'Illimité',
+    lockedBadge: 'Verrouillé'
+  },
+  de: {
+    authTitle: 'KI-Assistent nur für Abonnenten',
+    authDesc: 'Melden Sie sich an und aktivieren Sie einen kostenpflichtigen Tarif (Pro: 5 KI-Nutzungen/Tag · Executive VIP: 50/Tag).',
+    planTitle: 'Tarif aktivieren für KI-Chat',
+    planDesc: 'Der KI-Chat erfordert ein aktives Abo. Pro umfasst 5 KI-Nutzungen/Tag gesamt, Executive VIP 50/Tag.',
+    quotaReachedTitle: 'Tägliches KI-Limit erreicht',
+    quotaReachedDescPro: 'Sie haben Ihr Pro-Tageslimit (5 KI-Nutzungen heute) erreicht. Morgen erneut verfügbar oder Upgrade auf Executive VIP (50/Tag).',
+    quotaReachedDescExec: 'Tageslimit von 50 KI-Nutzungen erreicht. Morgen wird das Kontingent zurückgesetzt.',
+    todayUnit: 'heute',
+    unlimitedLabel: 'Unbegrenzt',
+    lockedBadge: 'Gesperrt'
+  },
+  it: {
+    authTitle: 'Assistente IA riservato agli abbonati',
+    authDesc: 'Accedi e attiva un piano a pagamento per usare la chat IA (Pro: 5 utilizzi/giorno · Executive VIP: 50/giorno).',
+    planTitle: 'Attiva un piano per sbloccare la Chat IA',
+    planDesc: 'La Chat IA richiede un abbonamento attivo. Pro include 5 utilizzi IA/giorno totali ed Executive VIP 50/giorno.',
+    quotaReachedTitle: 'Limite giornaliero IA raggiunto',
+    quotaReachedDescPro: 'Hai raggiunto il limite giornaliero Pro (5 utilizzi IA oggi tra chat e strumenti). Torna domani o passa a Executive VIP (50/giorno).',
+    quotaReachedDescExec: 'Hai raggiunto il limite di 50 utilizzi IA oggi. Il contatore si aggiorna domani.',
+    todayUnit: 'oggi',
+    unlimitedLabel: 'Illimitato',
+    lockedBadge: 'Bloccato'
   }
-}
-
-function readUserGeminiKey(): string {
-  try {
-    const val = localStorage.getItem(USER_GEMINI_KEY_STORAGE);
-    return typeof val === 'string' ? val.trim() : '';
-  } catch {
-    return '';
-  }
-}
+};
 
 const COPY: Record<
   SiteLanguageCode,
@@ -683,9 +732,21 @@ export const CVAssistantChat: React.FC<CVAssistantChatProps> = ({
   onOpenAuthModal,
   hideLauncher = false
 }) => {
+  const { user, isAuthenticated, hasActivePlan } = useAuth();
   const { siteLanguage } = useLanguage();
   const { showSuccess } = useToast();
   const copy = COPY[siteLanguage] || COPY.pt;
+  const gateCopy = GATE_COPY[siteLanguage] || GATE_COPY.pt;
+
+  const isAdmin = isUserAdmin(user?.email, user?.role);
+  const canUseChat = isAdmin || (isAuthenticated && hasActivePlan);
+  const defaultLimitForPlan: number | null = isAdmin
+    ? null
+    : user?.plan === 'executive'
+    ? 50
+    : user?.plan === 'pro'
+    ? 5
+    : 0;
 
   const [isOpen, setIsOpen] = useState<boolean>(false);
   const [isEdgeDocked, setIsEdgeDocked] = useState<boolean>(() => {
@@ -701,10 +762,13 @@ export const CVAssistantChat: React.FC<CVAssistantChatProps> = ({
   const [dragOffsetX, setDragOffsetX] = useState<number>(0);
   const [isDraggingLauncher, setIsDraggingLauncher] = useState<boolean>(false);
   const [autoApply, setAutoApply] = useState<boolean>(true);
-  const [showSettings, setShowSettings] = useState<boolean>(false);
-  const [userGeminiKey, setUserGeminiKey] = useState<string>(() => readUserGeminiKey());
-  const [keyDraft, setKeyDraft] = useState<string>(() => readUserGeminiKey());
-  const [dailyCount, setDailyCount] = useState<number>(() => readDailyChatCount());
+  const [dailyUsed, setDailyUsed] = useState<number>(() => {
+    const today = new Date().toISOString().slice(0, 10);
+    return user?.dailyAiCallsDate === today ? Math.max(0, user?.dailyAiCallsCount || 0) : 0;
+  });
+  const [dailyLimit, setDailyLimit] = useState<number | null>(() =>
+    user?.dailyAiLimit !== undefined ? user.dailyAiLimit : defaultLimitForPlan
+  );
   const [draft, setDraft] = useState<string>('');
   const [isSending, setIsSending] = useState<boolean>(false);
   const [errorState, setErrorState] = useState<{
@@ -723,35 +787,53 @@ export const CVAssistantChat: React.FC<CVAssistantChatProps> = ({
     }
   });
 
-  const handleSaveUserGeminiKey = () => {
-    const trimmed = keyDraft.trim();
-    try {
-      if (trimmed) {
-        localStorage.setItem(USER_GEMINI_KEY_STORAGE, trimmed);
-      } else {
-        localStorage.removeItem(USER_GEMINI_KEY_STORAGE);
-      }
-    } catch {
-      // ignore storage errors
+  useEffect(() => {
+    const today = new Date().toISOString().slice(0, 10);
+    setDailyLimit(user?.dailyAiLimit !== undefined ? user.dailyAiLimit : defaultLimitForPlan);
+    if (user?.dailyAiCallsDate === today && typeof user.dailyAiCallsCount === 'number') {
+      setDailyUsed(Math.max(0, user.dailyAiCallsCount));
+    } else if (!canUseChat) {
+      setDailyUsed(0);
     }
-    setUserGeminiKey(trimmed);
-    setShowSettings(false);
-    setErrorState(null);
-    if (trimmed) {
-      showSuccess('API Key guardada', 'A sua chave Gemini será usada apenas neste navegador.');
-    }
-  };
+  }, [user?.id, user?.plan, user?.dailyAiCallsDate, user?.dailyAiCallsCount, user?.dailyAiLimit, defaultLimitForPlan, canUseChat]);
 
-  const handleClearUserGeminiKey = () => {
-    try {
-      localStorage.removeItem(USER_GEMINI_KEY_STORAGE);
-    } catch {
-      // ignore storage errors
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let active = true;
+    const syncQuota = async () => {
+      try {
+        const resp = await authorizedFetch('/api/ai/usage', { method: 'GET' });
+        if (!resp.ok || !active) return;
+        const json = await resp.json().catch(() => null);
+        if (!json || !active) return;
+        if (typeof json.dailyUsed === 'number') setDailyUsed(Math.max(0, json.dailyUsed));
+        if (json.dailyLimit === null || typeof json.dailyLimit === 'number') {
+          setDailyLimit(json.dailyLimit);
+        }
+      } catch {
+        // ignore network error
+      }
+    };
+    if (isOpen) {
+      void syncQuota();
     }
-    setUserGeminiKey('');
-    setKeyDraft('');
-    setErrorState(null);
-  };
+    const onUsageUpdated = (ev: Event) => {
+      const detail = (ev as CustomEvent)?.detail;
+      if (detail && typeof detail.dailyUsed === 'number') {
+        setDailyUsed(Math.max(0, detail.dailyUsed));
+        if (detail.dailyLimit === null || typeof detail.dailyLimit === 'number') {
+          setDailyLimit(detail.dailyLimit);
+        }
+      } else {
+        void syncQuota();
+      }
+    };
+    window.addEventListener('resumespec:ai-usage-updated', onUsageUpdated);
+    return () => {
+      active = false;
+      window.removeEventListener('resumespec:ai-usage-updated', onUsageUpdated);
+    };
+  }, [isOpen, isAuthenticated, user?.id, user?.plan]);
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -892,18 +974,27 @@ export const CVAssistantChat: React.FC<CVAssistantChatProps> = ({
     );
   };
 
+  const isQuotaExhausted = !isAdmin && dailyLimit !== null && dailyLimit > 0 && dailyUsed >= dailyLimit;
+
   const sendMessage = async (textOverride?: string) => {
     const text = (textOverride ?? draft).trim();
     if (!text || isSending) return;
 
-    const currentTodayCount = readDailyChatCount();
-    setDailyCount(currentTodayCount);
-    const hasPersonalKey = userGeminiKey.trim().length >= 15;
-    if (!hasPersonalKey && currentTodayCount >= MAX_DAILY_MESSAGES) {
-      setErrorState({
-        message: `Atingiu o limite diário gratuito de ${MAX_DAILY_MESSAGES} mensagens hoje. Aguarde até amanhã ou adicione a sua própria API Key do Gemini nas configurações.`,
-        type: 'quota'
-      });
+    if (!isAuthenticated) {
+      setErrorState({ message: gateCopy.authDesc, type: 'auth' });
+      onOpenAuthModal?.(gateCopy.authDesc);
+      return;
+    }
+
+    if (!canUseChat) {
+      setErrorState({ message: gateCopy.planDesc, type: 'quota' });
+      onOpenPricingModal?.(gateCopy.planDesc);
+      return;
+    }
+
+    if (isQuotaExhausted) {
+      const quotaMsg = user?.plan === 'pro' ? gateCopy.quotaReachedDescPro : gateCopy.quotaReachedDescExec;
+      setErrorState({ message: quotaMsg, type: 'quota' });
       return;
     }
 
@@ -921,14 +1012,8 @@ export const CVAssistantChat: React.FC<CVAssistantChatProps> = ({
     setIsSending(true);
 
     try {
-      const headers: Record<string, string> = {};
-      if (hasPersonalKey) {
-        headers['x-user-gemini-api-key'] = userGeminiKey.trim();
-      }
-
       const response = await authorizedFetch('/api/chat', {
         method: 'POST',
-        headers,
         body: JSON.stringify({
           messages: nextHistory.slice(-8).map((m) => ({ role: m.role, text: m.text })),
           cvData: cv,
@@ -940,26 +1025,36 @@ export const CVAssistantChat: React.FC<CVAssistantChatProps> = ({
       const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        if (response.status === 429 && data?.dailyLimitReached) {
-          saveDailyChatCount(MAX_DAILY_MESSAGES);
-          setDailyCount(MAX_DAILY_MESSAGES);
+        if (response.status === 401 || data?.authRequired) {
+          setErrorState({
+            message: data?.error || gateCopy.authDesc,
+            type: 'auth'
+          });
+        } else if (response.status === 429 && data?.dailyLimitReached) {
+          if (typeof data?.dailyLimit === 'number') setDailyLimit(data.dailyLimit);
+          if (typeof data?.dailyUsed === 'number') setDailyUsed(data.dailyUsed);
+          window.dispatchEvent(
+            new CustomEvent('resumespec:ai-usage-updated', {
+              detail: { dailyUsed: data?.dailyUsed, dailyLimit: data?.dailyLimit }
+            })
+          );
           setErrorState({
             message:
               data?.error ||
-              `Atingiu o limite diário gratuito de ${MAX_DAILY_MESSAGES} mensagens hoje.`,
+              (user?.plan === 'pro' ? gateCopy.quotaReachedDescPro : gateCopy.quotaReachedDescExec),
             type: 'quota'
           });
-        } else if (response.status === 429 || response.status === 402 || data?.quotaExceeded) {
+        } else if (response.status === 402 || response.status === 403 || data?.quotaExceeded || data?.planRequired) {
+          setErrorState({
+            message: data?.error || gateCopy.planDesc,
+            type: 'quota'
+          });
+        } else if (response.status === 429) {
           setErrorState({
             message:
               data?.error ||
-              'O limite gratuito de IA foi atingido temporariamente. Aguarde 1 minuto e tente novamente.',
-            type: response.status === 402 ? 'quota' : 'generic'
-          });
-        } else if (response.status === 401) {
-          setErrorState({
-            message: data?.error || 'Inicie sessão para continuar.',
-            type: 'auth'
+              'O limite temporário de pedidos foi atingido. Aguarde 1 minuto e tente novamente.',
+            type: 'generic'
           });
         } else {
           setErrorState({
@@ -971,15 +1066,19 @@ export const CVAssistantChat: React.FC<CVAssistantChatProps> = ({
         return;
       }
 
-      if (typeof data?.remainingToday === 'number' && !data?.usedOwnKey) {
-        const synced = Math.max(0, MAX_DAILY_MESSAGES - data.remainingToday);
-        saveDailyChatCount(synced);
-        setDailyCount(synced);
-      } else if (!hasPersonalKey && !data?.usedOwnKey) {
-        const nextCount = currentTodayCount + 1;
-        saveDailyChatCount(nextCount);
-        setDailyCount(nextCount);
+      if (typeof data?.dailyUsed === 'number') {
+        setDailyUsed(data.dailyUsed);
+      } else {
+        setDailyUsed((prev) => prev + 1);
       }
+      if (data?.dailyLimit === null || typeof data?.dailyLimit === 'number') {
+        setDailyLimit(data.dailyLimit);
+      }
+      window.dispatchEvent(
+        new CustomEvent('resumespec:ai-usage-updated', {
+          detail: { dailyUsed: data?.dailyUsed, dailyLimit: data?.dailyLimit }
+        })
+      );
 
       const patch: CVAssistantPatch | undefined =
         data?.cvPatch && typeof data.cvPatch === 'object' ? data.cvPatch : undefined;
@@ -1148,23 +1247,7 @@ export const CVAssistantChat: React.FC<CVAssistantChatProps> = ({
             </div>
 
             <div className="flex items-center gap-1 shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  setKeyDraft(userGeminiKey);
-                  setShowSettings((v) => !v);
-                }}
-                title="Configurações da API Key"
-                aria-label="Configurações da API Key"
-                className={`p-1.5 rounded-lg transition-colors ${
-                  showSettings || userGeminiKey
-                    ? 'text-blue-300 bg-slate-800 hover:bg-slate-700'
-                    : 'text-slate-300 hover:text-white hover:bg-slate-800'
-                }`}
-              >
-                <Settings className="w-3.5 h-3.5" />
-              </button>
-              {messages.length > 0 && (
+              {messages.length > 0 && canUseChat && (
                 <button
                   type="button"
                   onClick={handleClearChat}
@@ -1187,45 +1270,6 @@ export const CVAssistantChat: React.FC<CVAssistantChatProps> = ({
             </div>
           </div>
 
-          {/* Collapsible Optional Personal Gemini API Key Settings */}
-          {showSettings && (
-            <div className="px-3.5 py-2.5 bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 space-y-2 shrink-0">
-              <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-800 dark:text-slate-100">
-                <KeyRound className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
-                <span>Usar minha própria API Key do Gemini (Opcional)</span>
-              </label>
-              <div className="flex items-center gap-1.5">
-                <input
-                  type="password"
-                  value={keyDraft}
-                  onChange={(e) => setKeyDraft(e.target.value)}
-                  placeholder="AIza..."
-                  autoComplete="off"
-                  className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg text-[11px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-600"
-                />
-                <button
-                  type="button"
-                  onClick={handleSaveUserGeminiKey}
-                  className="px-2.5 py-1.5 rounded-lg bg-slate-900 dark:bg-blue-600 text-white text-[10px] font-bold hover:opacity-90 shrink-0"
-                >
-                  Guardar
-                </button>
-                {userGeminiKey && (
-                  <button
-                    type="button"
-                    onClick={handleClearUserGeminiKey}
-                    className="px-2 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-rose-600 dark:text-rose-400 text-[10px] font-bold hover:bg-rose-50 dark:hover:bg-rose-950/30 shrink-0"
-                  >
-                    Remover
-                  </button>
-                )}
-              </div>
-              <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
-                Salva apenas no armazenamento local deste navegador (localStorage) e usada com prioridade sobre o limite gratuito.
-              </p>
-            </div>
-          )}
-
           {/* Context & Auto-apply Control Strip */}
           <div className="px-3.5 py-2 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0 text-[11px]">
             <div className="flex items-center gap-1.5 min-w-0 text-slate-600 dark:text-slate-300">
@@ -1241,38 +1285,79 @@ export const CVAssistantChat: React.FC<CVAssistantChatProps> = ({
 
             <div className="flex items-center gap-1.5 shrink-0">
               <span
-                className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap"
-                title={
-                  userGeminiKey
-                    ? 'A usar a sua API Key pessoal do Gemini'
-                    : `Limite diário gratuito: ${MAX_DAILY_MESSAGES} mensagens`
-                }
-              >
-                {userGeminiKey ? 'Key própria' : `${dailyCount}/${MAX_DAILY_MESSAGES} hoje`}
-              </span>
-              <button
-                type="button"
-                onClick={() => setAutoApply((v) => !v)}
-                title={autoApply ? copy.autoApplyHintOn : copy.autoApplyHintOff}
-                className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[10px] font-bold transition-colors shrink-0 ${
-                  autoApply
-                    ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-                    : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                className={`text-[10px] font-semibold whitespace-nowrap ${
+                  !canUseChat
+                    ? 'text-amber-600 dark:text-amber-400'
+                    : isQuotaExhausted
+                    ? 'text-rose-600 dark:text-rose-400'
+                    : 'text-slate-500 dark:text-slate-400'
                 }`}
               >
-                <span
-                  className={`w-2 h-2 rounded-full ${
-                    autoApply ? 'bg-emerald-500' : 'bg-slate-400'
+                {!canUseChat
+                  ? gateCopy.lockedBadge
+                  : isAdmin || dailyLimit === null
+                  ? gateCopy.unlimitedLabel
+                  : `${dailyUsed}/${dailyLimit} ${gateCopy.todayUnit}`}
+              </span>
+              {canUseChat && (
+                <button
+                  type="button"
+                  onClick={() => setAutoApply((v) => !v)}
+                  title={autoApply ? copy.autoApplyHintOn : copy.autoApplyHintOff}
+                  className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[10px] font-bold transition-colors shrink-0 ${
+                    autoApply
+                      ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                      : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
                   }`}
-                />
-                <span>{copy.autoApplyLabel}</span>
-              </button>
+                >
+                  <span
+                    className={`w-2 h-2 rounded-full ${
+                      autoApply ? 'bg-emerald-500' : 'bg-slate-400'
+                    }`}
+                  />
+                  <span>{copy.autoApplyLabel}</span>
+                </button>
+              )}
             </div>
           </div>
 
           {/* Messages Area */}
           <div className="flex-1 overflow-y-auto p-3.5 space-y-3 bg-slate-50/70 dark:bg-slate-950/60">
-            {messages.length === 0 ? (
+            {!canUseChat ? (
+              <div className="h-full flex flex-col items-center justify-center text-center px-4 py-6 space-y-4">
+                <div className="w-12 h-12 rounded-2xl bg-slate-900 dark:bg-blue-600/20 border border-slate-700 dark:border-blue-500/40 text-amber-400 flex items-center justify-center shadow-sm">
+                  <Lock className="w-5 h-5" />
+                </div>
+                <div className="space-y-1.5 max-w-xs">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                    {!isAuthenticated ? gateCopy.authTitle : gateCopy.planTitle}
+                  </h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                    {!isAuthenticated ? gateCopy.authDesc : gateCopy.planDesc}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                  {!isAuthenticated && onOpenAuthModal && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenAuthModal(gateCopy.authDesc)}
+                      className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs font-bold transition-colors"
+                    >
+                      {copy.signInBtn}
+                    </button>
+                  )}
+                  {onOpenPricingModal && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenPricingModal(gateCopy.planDesc)}
+                      className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition-colors"
+                    >
+                      {copy.upgradeBtn}
+                    </button>
+                  )}
+                </div>
+              </div>
+            ) : messages.length === 0 ? (
               <div className="h-full flex flex-col justify-between gap-3 py-1">
                 <div className="text-center px-2 pt-3 space-y-2">
                   <div className="w-10 h-10 rounded-2xl bg-blue-50 dark:bg-blue-950/60 border border-blue-100 dark:border-blue-900 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto">
@@ -1291,8 +1376,9 @@ export const CVAssistantChat: React.FC<CVAssistantChatProps> = ({
                     <button
                       key={idx}
                       type="button"
+                      disabled={isQuotaExhausted}
                       onClick={() => handleUseStarter(item.prompt)}
-                      className="w-full text-left px-3 py-2 rounded-xl bg-white dark:bg-slate-800/90 hover:bg-blue-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-600 transition-colors flex items-center justify-between gap-2 group"
+                      className="w-full text-left px-3 py-2 rounded-xl bg-white dark:bg-slate-800/90 hover:bg-blue-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-600 transition-colors flex items-center justify-between gap-2 group disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200 group-hover:text-blue-700 dark:group-hover:text-blue-300">
                         {item.label}
@@ -1458,6 +1544,7 @@ export const CVAssistantChat: React.FC<CVAssistantChatProps> = ({
                 rows={2}
                 maxLength={3000}
                 value={draft}
+                disabled={!canUseChat || isQuotaExhausted}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
@@ -1465,12 +1552,20 @@ export const CVAssistantChat: React.FC<CVAssistantChatProps> = ({
                     void sendMessage();
                   }
                 }}
-                placeholder={copy.placeholder}
-                className="flex-1 resize-none px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-600 dark:focus:ring-blue-400"
+                placeholder={
+                  !canUseChat
+                    ? !isAuthenticated
+                      ? gateCopy.authTitle
+                      : gateCopy.planTitle
+                    : isQuotaExhausted
+                    ? gateCopy.quotaReachedTitle
+                    : copy.placeholder
+                }
+                className="flex-1 resize-none px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-600 dark:focus:ring-blue-400 disabled:opacity-60 disabled:cursor-not-allowed"
               />
               <button
                 type="submit"
-                disabled={!draft.trim() || isSending}
+                disabled={!canUseChat || isQuotaExhausted || !draft.trim() || isSending}
                 aria-label={copy.sendLabel}
                 title={copy.sendLabel}
                 className="min-w-[42px] h-[42px] px-3 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white flex items-center justify-center disabled:opacity-45 transition-colors shrink-0"

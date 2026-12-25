@@ -455,8 +455,10 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   </div>
                   <div>
                     <p className="text-slate-400">{ui.aiCreditsLabel}</p>
-                    <p className="font-semibold text-slate-800">
-                      {hasActivePlan ? ui.aiCreditsUnlimited : ui.aiCreditsBasic}
+                    <p className="font-semibold text-slate-800 tabular-nums">
+                      {hasActivePlan
+                        ? `${user.dailyAiCallsCount ?? 0} / ${user.plan === 'executive' ? 50 : 5}`
+                        : '0 / 0'}
                     </p>
                   </div>
                 </div>
