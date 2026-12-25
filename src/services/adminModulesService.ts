@@ -30,6 +30,7 @@ import {
 } from '../types/adminModules';
 import { CV_TEMPLATES } from '../data/templateCatalog';
 import { SECTION_TITLES_BY_LANG } from '../utils/cvDocumentLabels';
+import { getClientAuthToken } from '../utils/authHeaders';
 
 // -------------------------------------------------------------
 // 1. DEFAULT DATASETS FOR THE 6 MODULES
@@ -1519,6 +1520,9 @@ const DEFAULT_TELEMETRY: FrontendTelemetryData = {
   pdfExportsCount: 0,
   siteVisitsCount: 0,
   uniqueVisitorsCount: 0,
+  guestSessionsCount: 0,
+  registeredSessionsCount: 0,
+  totalClicksCount: 0,
   aiCallsCount: 0,
   todayAiCallsDate: new Date().toISOString().slice(0, 10),
   todayAiCallsCount: 0,
@@ -1532,6 +1536,28 @@ const DEFAULT_TELEMETRY: FrontendTelemetryData = {
   },
   operatingSystems: {},
   browsers: {},
+  countries: {},
+  topCities: {},
+  trafficSources: {},
+  utmCampaigns: {},
+  pageViews: {},
+  clickEvents: {},
+  recentClicks: [],
+  hourlyTraffic: {},
+  dailyTraffic: {},
+  blockedMaliciousUploads: 0,
+  recentBlockedUploads: [],
+  livePresence: {
+    onlineNow: 0,
+    onlineGuests: 0,
+    onlineFree: 0,
+    onlinePaid: 0,
+    onlineAdmins: 0,
+    onlineByCountry: {},
+    onlineByPage: {},
+    activeVisitors: [],
+    updatedAt: new Date().toISOString()
+  },
   funnelSteps: {
     home: 0,
     rawImport: 0,
@@ -1596,63 +1622,112 @@ export async function fetchAiHealthStatus(probe: boolean = false): Promise<AiLiv
   }
 }
 
+function mergeTelemetryPayload(
+  srv: any,
+  local: FrontendTelemetryData
+): FrontendTelemetryData {
+  const todayYmd = new Date().toISOString().slice(0, 10);
+  const srvToday = srv.todayAiCallsDate === todayYmd ? Number(srv.todayAiCallsCount) || 0 : 0;
+  const localToday = local.todayAiCallsDate === todayYmd ? Number(local.todayAiCallsCount) || 0 : 0;
+  return {
+    resumesStartedCount: Math.max(Number(srv.resumesStartedCount) || 0, local.resumesStartedCount || 0),
+    resumesCompletedCount: Math.max(Number(srv.resumesCompletedCount) || 0, local.resumesCompletedCount || 0),
+    resumesAbandonedCount: Math.max(Number(srv.resumesAbandonedCount) || 0, local.resumesAbandonedCount || 0),
+    checkoutOpenedCount: Math.max(Number(srv.checkoutOpenedCount) || 0, local.checkoutOpenedCount || 0),
+    wordExportsCount: Math.max(Number(srv.wordExportsCount) || 0, local.wordExportsCount || 0),
+    pdfExportsCount: Math.max(Number(srv.pdfExportsCount) || 0, local.pdfExportsCount || 0),
+    siteVisitsCount: Math.max(Number(srv.siteVisitsCount) || 0, local.siteVisitsCount || 0),
+    uniqueVisitorsCount: Math.max(Number(srv.uniqueVisitorsCount) || 0, local.uniqueVisitorsCount || 0),
+    guestSessionsCount: Number(srv.guestSessionsCount) || local.guestSessionsCount || 0,
+    registeredSessionsCount: Number(srv.registeredSessionsCount) || local.registeredSessionsCount || 0,
+    totalClicksCount: Math.max(Number(srv.totalClicksCount) || 0, local.totalClicksCount || 0),
+    aiCallsCount: Math.max(Number(srv.aiCallsCount) || 0, local.aiCallsCount || 0),
+    todayAiCallsDate: todayYmd,
+    todayAiCallsCount: Math.max(srvToday, localToday),
+    estimatedTokensUsed: Math.max(Number(srv.estimatedTokensUsed) || 0, local.estimatedTokensUsed || 0),
+    templateSelections: { ...(local.templateSelections || {}), ...(srv.templateSelections || {}) },
+    languageSelections: { ...(local.languageSelections || {}), ...(srv.languageSelections || {}) },
+    devices: {
+      mobile: Number(srv.devices?.mobile) || local.devices?.mobile || 0,
+      desktop: Number(srv.devices?.desktop) || local.devices?.desktop || 0,
+      tablet: Number(srv.devices?.tablet) || local.devices?.tablet || 0
+    },
+    operatingSystems: srv.operatingSystems || local.operatingSystems || {},
+    browsers: srv.browsers || local.browsers || {},
+    countries: srv.countries && typeof srv.countries === 'object' ? srv.countries : local.countries || {},
+    topCities: srv.topCities && typeof srv.topCities === 'object' ? srv.topCities : local.topCities || {},
+    trafficSources:
+      srv.trafficSources && typeof srv.trafficSources === 'object'
+        ? srv.trafficSources
+        : local.trafficSources || {},
+    utmCampaigns:
+      srv.utmCampaigns && typeof srv.utmCampaigns === 'object' ? srv.utmCampaigns : local.utmCampaigns || {},
+    pageViews: srv.pageViews && typeof srv.pageViews === 'object' ? srv.pageViews : local.pageViews || {},
+    clickEvents:
+      srv.clickEvents && typeof srv.clickEvents === 'object' ? srv.clickEvents : local.clickEvents || {},
+    recentClicks: Array.isArray(srv.recentClicks) ? srv.recentClicks : local.recentClicks || [],
+    hourlyTraffic:
+      srv.hourlyTraffic && typeof srv.hourlyTraffic === 'object' ? srv.hourlyTraffic : local.hourlyTraffic || {},
+    dailyTraffic:
+      srv.dailyTraffic && typeof srv.dailyTraffic === 'object' ? srv.dailyTraffic : local.dailyTraffic || {},
+    blockedMaliciousUploads: Math.max(
+      Number(srv.blockedMaliciousUploads) || 0,
+      local.blockedMaliciousUploads || 0
+    ),
+    recentBlockedUploads: Array.isArray(srv.recentBlockedUploads)
+      ? srv.recentBlockedUploads
+      : local.recentBlockedUploads || [],
+    livePresence:
+      srv.livePresence && typeof srv.livePresence === 'object'
+        ? {
+            onlineNow: Number(srv.livePresence.onlineNow) || 0,
+            onlineGuests: Number(srv.livePresence.onlineGuests) || 0,
+            onlineFree: Number(srv.livePresence.onlineFree) || 0,
+            onlinePaid: Number(srv.livePresence.onlinePaid) || 0,
+            onlineAdmins: Number(srv.livePresence.onlineAdmins) || 0,
+            onlineByCountry: srv.livePresence.onlineByCountry || {},
+            onlineByPage: srv.livePresence.onlineByPage || {},
+            activeVisitors: Array.isArray(srv.livePresence.activeVisitors)
+              ? srv.livePresence.activeVisitors
+              : [],
+            updatedAt: srv.livePresence.updatedAt || new Date().toISOString()
+          }
+        : local.livePresence || DEFAULT_TELEMETRY.livePresence,
+    funnelSteps: {
+      ...DEFAULT_TELEMETRY.funnelSteps,
+      ...(local.funnelSteps || {}),
+      ...(srv.funnelSteps || {})
+    },
+    dropOffReasons: srv.dropOffReasons || local.dropOffReasons || {},
+    sessionDurationsSec: srv.sessionDurationsSec || local.sessionDurationsSec || { totalSec: 0, count: 0 },
+    uxFeedback: {
+      ...DEFAULT_TELEMETRY.uxFeedback,
+      ...(srv.uxFeedback || {}),
+      ratingDistribution: {
+        ...DEFAULT_TELEMETRY.uxFeedback.ratingDistribution,
+        ...(srv.uxFeedback?.ratingDistribution || {})
+      },
+      recentComments: Array.isArray(srv.uxFeedback?.recentComments) ? srv.uxFeedback.recentComments : []
+    },
+    recentSessions: Array.isArray(srv.recentSessions) ? srv.recentSessions : [],
+    featureUsage: {
+      aiTailor: Math.max(Number(srv.featureUsage?.aiTailor) || 0, local.featureUsage?.aiTailor || 0),
+      atsRadar: Math.max(Number(srv.featureUsage?.atsRadar) || 0, local.featureUsage?.atsRadar || 0),
+      coverLetter: Math.max(Number(srv.featureUsage?.coverLetter) || 0, local.featureUsage?.coverLetter || 0),
+      interviewSim: Math.max(Number(srv.featureUsage?.interviewSim) || 0, local.featureUsage?.interviewSim || 0),
+      rawImport: Math.max(Number(srv.featureUsage?.rawImport) || 0, local.featureUsage?.rawImport || 0)
+    },
+    lastUpdated: srv.lastUpdated || local.lastUpdated || new Date().toISOString()
+  };
+}
+
 export async function fetchServerTelemetry(): Promise<FrontendTelemetryData> {
   const local = getFrontendTelemetry();
   try {
     const overview = await adminApiFetch('/api/admin/overview', { method: 'GET' });
     const srv = overview?.telemetry;
     if (srv && typeof srv === 'object') {
-      const todayYmd = new Date().toISOString().slice(0, 10);
-      const srvToday = srv.todayAiCallsDate === todayYmd ? Number(srv.todayAiCallsCount) || 0 : 0;
-      const localToday = local.todayAiCallsDate === todayYmd ? Number(local.todayAiCallsCount) || 0 : 0;
-      const merged: FrontendTelemetryData = {
-        resumesStartedCount: Math.max(Number(srv.resumesStartedCount) || 0, local.resumesStartedCount || 0),
-        resumesCompletedCount: Math.max(Number(srv.resumesCompletedCount) || 0, local.resumesCompletedCount || 0),
-        resumesAbandonedCount: Math.max(Number(srv.resumesAbandonedCount) || 0, local.resumesAbandonedCount || 0),
-        checkoutOpenedCount: Math.max(Number(srv.checkoutOpenedCount) || 0, local.checkoutOpenedCount || 0),
-        wordExportsCount: Math.max(Number(srv.wordExportsCount) || 0, local.wordExportsCount || 0),
-        pdfExportsCount: Math.max(Number(srv.pdfExportsCount) || 0, local.pdfExportsCount || 0),
-        siteVisitsCount: Math.max(Number(srv.siteVisitsCount) || 0, local.siteVisitsCount || 0),
-        uniqueVisitorsCount: Math.max(Number(srv.uniqueVisitorsCount) || 0, local.uniqueVisitorsCount || 0),
-        aiCallsCount: Math.max(Number(srv.aiCallsCount) || 0, local.aiCallsCount || 0),
-        todayAiCallsDate: todayYmd,
-        todayAiCallsCount: Math.max(srvToday, localToday),
-        estimatedTokensUsed: Math.max(Number(srv.estimatedTokensUsed) || 0, local.estimatedTokensUsed || 0),
-        templateSelections: { ...(local.templateSelections || {}), ...(srv.templateSelections || {}) },
-        languageSelections: { ...(local.languageSelections || {}), ...(srv.languageSelections || {}) },
-        devices: {
-          mobile: Number(srv.devices?.mobile) || local.devices?.mobile || 0,
-          desktop: Number(srv.devices?.desktop) || local.devices?.desktop || 0,
-          tablet: Number(srv.devices?.tablet) || local.devices?.tablet || 0
-        },
-        operatingSystems: srv.operatingSystems || local.operatingSystems || {},
-        browsers: srv.browsers || local.browsers || {},
-        funnelSteps: {
-          ...DEFAULT_TELEMETRY.funnelSteps,
-          ...(local.funnelSteps || {}),
-          ...(srv.funnelSteps || {})
-        },
-        dropOffReasons: srv.dropOffReasons || local.dropOffReasons || {},
-        sessionDurationsSec: srv.sessionDurationsSec || local.sessionDurationsSec || { totalSec: 0, count: 0 },
-        uxFeedback: {
-          ...DEFAULT_TELEMETRY.uxFeedback,
-          ...(srv.uxFeedback || {}),
-          ratingDistribution: {
-            ...DEFAULT_TELEMETRY.uxFeedback.ratingDistribution,
-            ...(srv.uxFeedback?.ratingDistribution || {})
-          },
-          recentComments: Array.isArray(srv.uxFeedback?.recentComments) ? srv.uxFeedback.recentComments : []
-        },
-        recentSessions: Array.isArray(srv.recentSessions) ? srv.recentSessions : [],
-        featureUsage: {
-          aiTailor: Math.max(Number(srv.featureUsage?.aiTailor) || 0, local.featureUsage?.aiTailor || 0),
-          atsRadar: Math.max(Number(srv.featureUsage?.atsRadar) || 0, local.featureUsage?.atsRadar || 0),
-          coverLetter: Math.max(Number(srv.featureUsage?.coverLetter) || 0, local.featureUsage?.coverLetter || 0),
-          interviewSim: Math.max(Number(srv.featureUsage?.interviewSim) || 0, local.featureUsage?.interviewSim || 0),
-          rawImport: Math.max(Number(srv.featureUsage?.rawImport) || 0, local.featureUsage?.rawImport || 0)
-        },
-        lastUpdated: srv.lastUpdated || local.lastUpdated || new Date().toISOString()
-      };
+      const merged = mergeTelemetryPayload(srv, local);
       setStored('curriculopro_frontend_telemetry', merged);
       return merged;
     }
@@ -1662,12 +1737,45 @@ export async function fetchServerTelemetry(): Promise<FrontendTelemetryData> {
   return local;
 }
 
+export async function fetchLiveAnalytics(): Promise<FrontendTelemetryData | null> {
+  const local = getFrontendTelemetry();
+  try {
+    const res = await adminApiFetch('/api/admin/analytics/live', { method: 'GET' });
+    const srv = res?.telemetry;
+    if (srv && typeof srv === 'object') {
+      const merged = mergeTelemetryPayload(
+        {
+          ...srv,
+          livePresence: res.livePresence || srv.livePresence
+        },
+        local
+      );
+      setStored('curriculopro_frontend_telemetry', merged);
+      return merged;
+    }
+  } catch {
+    // ignore transient fetch errors
+  }
+  return null;
+}
+
 export function getFrontendTelemetry(): FrontendTelemetryData {
   const stored = getStored<Partial<FrontendTelemetryData>>('curriculopro_frontend_telemetry', DEFAULT_TELEMETRY);
   return {
     ...DEFAULT_TELEMETRY,
     ...stored,
     devices: { ...DEFAULT_TELEMETRY.devices, ...(stored?.devices || {}) },
+    countries: stored?.countries && typeof stored.countries === 'object' ? stored.countries : {},
+    topCities: stored?.topCities && typeof stored.topCities === 'object' ? stored.topCities : {},
+    trafficSources: stored?.trafficSources && typeof stored.trafficSources === 'object' ? stored.trafficSources : {},
+    utmCampaigns: stored?.utmCampaigns && typeof stored.utmCampaigns === 'object' ? stored.utmCampaigns : {},
+    pageViews: stored?.pageViews && typeof stored.pageViews === 'object' ? stored.pageViews : {},
+    clickEvents: stored?.clickEvents && typeof stored.clickEvents === 'object' ? stored.clickEvents : {},
+    recentClicks: Array.isArray(stored?.recentClicks) ? stored.recentClicks : [],
+    hourlyTraffic: stored?.hourlyTraffic && typeof stored.hourlyTraffic === 'object' ? stored.hourlyTraffic : {},
+    dailyTraffic: stored?.dailyTraffic && typeof stored.dailyTraffic === 'object' ? stored.dailyTraffic : {},
+    recentBlockedUploads: Array.isArray(stored?.recentBlockedUploads) ? stored.recentBlockedUploads : [],
+    livePresence: stored?.livePresence || DEFAULT_TELEMETRY.livePresence,
     funnelSteps: { ...DEFAULT_TELEMETRY.funnelSteps, ...(stored?.funnelSteps || {}) },
     sessionDurationsSec: { ...DEFAULT_TELEMETRY.sessionDurationsSec, ...(stored?.sessionDurationsSec || {}) },
     uxFeedback: {
@@ -1758,18 +1866,276 @@ function getOrCreateSessionId(): string {
   }
 }
 
+const TZ_COUNTRY_HINTS: Record<string, string> = {
+  'Africa/Luanda': 'AO',
+  'Europe/Lisbon': 'PT',
+  'Atlantic/Azores': 'PT',
+  'Atlantic/Madeira': 'PT',
+  'America/Sao_Paulo': 'BR',
+  'America/Fortaleza': 'BR',
+  'America/Recife': 'BR',
+  'America/Bahia': 'BR',
+  'America/Manaus': 'BR',
+  'America/Belem': 'BR',
+  'America/Cuiaba': 'BR',
+  'America/Porto_Velho': 'BR',
+  'America/Boa_Vista': 'BR',
+  'America/Rio_Branco': 'BR',
+  'America/Campo_Grande': 'BR',
+  'Africa/Maputo': 'MZ',
+  'Atlantic/Cape_Verde': 'CV',
+  'Africa/Bissau': 'GW',
+  'Africa/Sao_Tome': 'ST',
+  'Europe/London': 'GB',
+  'Europe/Paris': 'FR',
+  'Europe/Madrid': 'ES',
+  'Europe/Berlin': 'DE',
+  'Europe/Rome': 'IT',
+  'Europe/Zurich': 'CH',
+  'Europe/Brussels': 'BE',
+  'Europe/Amsterdam': 'NL',
+  'Europe/Dublin': 'IE',
+  'Europe/Luxembourg': 'LU',
+  'America/New_York': 'US',
+  'America/Chicago': 'US',
+  'America/Denver': 'US',
+  'America/Los_Angeles': 'US',
+  'America/Toronto': 'CA',
+  'Africa/Johannesburg': 'ZA',
+  'Africa/Windhoek': 'NA',
+  'Africa/Kinshasa': 'CD',
+  'Africa/Lubumbashi': 'CD',
+  'Africa/Lagos': 'NG',
+  'Asia/Dubai': 'AE',
+  'Asia/Macau': 'MO'
+};
+
+function inferCountryFromTimezone(): string {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    if (TZ_COUNTRY_HINTS[tz]) return TZ_COUNTRY_HINTS[tz];
+    if (tz.startsWith('America/Argentina/')) return 'AR';
+    if (tz.startsWith('Australia/')) return 'AU';
+  } catch {
+    // ignore
+  }
+  return '';
+}
+
+function getUtmParams(): { utmSource: string; utmCampaign: string } {
+  try {
+    const sp = new URLSearchParams(window.location.search);
+    return {
+      utmSource: (sp.get('utm_source') || '').trim().slice(0, 60),
+      utmCampaign: (sp.get('utm_campaign') || '').trim().slice(0, 80)
+    };
+  } catch {
+    return { utmSource: '', utmCampaign: '' };
+  }
+}
+
+let lastTrackedPage = '';
+let clickTrackingInitialized = false;
+let pendingClickBatch: Array<{
+  target: string;
+  category: string;
+  label: string;
+  page: string;
+  ts: string;
+}> = [];
+let clickFlushTimer: ReturnType<typeof setTimeout> | null = null;
+let lastClickFingerprint = '';
+let lastClickAtMs = 0;
+
 function sendTelemetryBeacon(payload: Record<string, any>): void {
   if (typeof window === 'undefined') return;
   try {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    const token = getClientAuthToken();
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
     fetch('/api/telemetry/event', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
+      credentials: 'include',
       body: JSON.stringify(payload),
       keepalive: true
     }).catch(() => {});
   } catch {
     // non-blocking
   }
+}
+
+function flushClickBatch(): void {
+  if (clickFlushTimer) {
+    clearTimeout(clickFlushTimer);
+    clickFlushTimer = null;
+  }
+  if (pendingClickBatch.length === 0) return;
+  const batch = pendingClickBatch.splice(0, 20);
+  sendTelemetryBeacon({
+    type: 'clicks_batch',
+    sessionId: sessionTrackerState.sessionId,
+    visitorId: sessionTrackerState.visitorId,
+    countryHint: inferCountryFromTimezone(),
+    clicks: batch
+  });
+}
+
+export function trackTelemetryClick(
+  target: string,
+  category: string,
+  label: string,
+  page?: string
+): void {
+  if (typeof window === 'undefined') return;
+  initTelemetrySession();
+  const safeTarget = String(target || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+  const safeLabel = String(label || safeTarget).trim().replace(/\s+/g, ' ').slice(0, 100);
+  const safeCategory = String(category || 'interacao').trim().slice(0, 32);
+  const safePage = String(page || lastTrackedPage || window.location.pathname || 'home').slice(0, 60);
+  if (!safeTarget) return;
+
+  const fp = `${safePage}|${safeTarget}`;
+  const now = Date.now();
+  if (fp === lastClickFingerprint && now - lastClickAtMs < 600) return;
+  lastClickFingerprint = fp;
+  lastClickAtMs = now;
+
+  pendingClickBatch.push({
+    target: safeTarget,
+    category: safeCategory,
+    label: safeLabel,
+    page: safePage,
+    ts: new Date(now).toISOString()
+  });
+
+  if (pendingClickBatch.length >= 10) {
+    flushClickBatch();
+  } else if (!clickFlushTimer) {
+    clickFlushTimer = setTimeout(flushClickBatch, 4000);
+  }
+}
+
+export function initGlobalClickTracking(getCurrentPage: () => string): () => void {
+  if (typeof window === 'undefined' || clickTrackingInitialized) return () => {};
+  clickTrackingInitialized = true;
+
+  const handleClick = (event: MouseEvent) => {
+    const rawTarget = event.target as HTMLElement | null;
+    if (!rawTarget || typeof rawTarget.closest !== 'function') return;
+
+    // Never inspect form input values or sensitive containers
+    const tag = rawTarget.tagName?.toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select' || tag === 'option') return;
+    if (rawTarget.closest('input, textarea, select, [contenteditable="true"], [data-no-track]')) return;
+
+    const el = rawTarget.closest('[data-track], button, a, [role="tab"], [role="button"]') as HTMLElement | null;
+    if (!el) return;
+
+    const explicitTrack = el.getAttribute('data-track');
+    const explicitCat = el.getAttribute('data-track-category');
+    const explicitLabel = el.getAttribute('data-track-label');
+
+    // Derive a short, safe, non-PII label from aria-label/title/data-track/short text
+    let rawLabel =
+      explicitLabel ||
+      explicitTrack ||
+      el.getAttribute('aria-label') ||
+      el.getAttribute('title') ||
+      (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 60);
+
+    // Strip potential email-like strings or long digit sequences
+    rawLabel = rawLabel
+      .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[email]')
+      .replace(/\d{6,}/g, '[num]')
+      .trim();
+
+    if (!rawLabel || rawLabel.length < 2) return;
+
+    const elTag = el.tagName.toLowerCase();
+    const isLink = elTag === 'a';
+    const isTab = el.getAttribute('role') === 'tab';
+    const category =
+      explicitCat ||
+      (isTab
+        ? 'navegacao'
+        : isLink
+        ? 'link'
+        : /export|baixar|download|pdf|word|docx/i.test(rawLabel)
+        ? 'exportacao'
+        : /plan|plano|pagar|comprar|assinar|express|iban|pix|checkout|upgrade/i.test(rawLabel)
+        ? 'conversao'
+        : /modelo|template|exemplo/i.test(rawLabel)
+        ? 'modelos'
+        : /ia|ai|ats|carta|entrevista|analis/i.test(rawLabel)
+        ? 'ferramenta_ia'
+        : /entrar|login|regist|conta|sair/i.test(rawLabel)
+        ? 'autenticacao'
+        : 'botao');
+
+    const slug = rawLabel
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_|_$/g, '')
+      .slice(0, 48);
+
+    const currentPage = getCurrentPage() || 'home';
+    trackTelemetryClick(explicitTrack || slug || category, category, rawLabel.slice(0, 80), currentPage);
+  };
+
+  const handleFlush = () => flushClickBatch();
+
+  document.addEventListener('click', handleClick, { capture: true, passive: true });
+  window.addEventListener('pagehide', handleFlush);
+  window.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushClickBatch();
+  });
+
+  return () => {
+    document.removeEventListener('click', handleClick, true);
+    window.removeEventListener('pagehide', handleFlush);
+    flushClickBatch();
+    clickTrackingInitialized = false;
+  };
+}
+
+export function trackPageView(page: string): void {
+  if (typeof window === 'undefined') return;
+  const cleanPage = String(page || 'home').trim().slice(0, 60);
+  if (!cleanPage || cleanPage === lastTrackedPage) return;
+  lastTrackedPage = cleanPage;
+  initTelemetrySession();
+  sendTelemetryBeacon({
+    type: 'page_view',
+    sessionId: sessionTrackerState.sessionId,
+    visitorId: sessionTrackerState.visitorId,
+    page: cleanPage,
+    countryHint: inferCountryFromTimezone(),
+    language: navigator.language || ''
+  });
+}
+
+export function sendTelemetryHeartbeat(currentPage?: string): void {
+  if (typeof window === 'undefined') return;
+  if (document.visibilityState === 'hidden') return;
+  initTelemetrySession();
+  const page = String(currentPage || lastTrackedPage || 'home').trim().slice(0, 60);
+  sendTelemetryBeacon({
+    type: 'heartbeat',
+    sessionId: sessionTrackerState.sessionId,
+    visitorId: sessionTrackerState.visitorId,
+    currentPage: page,
+    device: sessionTrackerState.device,
+    os: sessionTrackerState.os,
+    browser: sessionTrackerState.browser,
+    countryHint: inferCountryFromTimezone(),
+    language: navigator.language || '',
+    durationSec: Math.max(1, Math.round((Date.now() - sessionTrackerState.startedAtMs) / 1000))
+  });
 }
 
 export function initTelemetrySession(): void {
@@ -1792,6 +2158,9 @@ export function initTelemetrySession(): void {
     }
   })();
 
+  const { utmSource, utmCampaign } = getUtmParams();
+  const countryHint = inferCountryFromTimezone();
+
   if (!alreadySentVisitInTab) {
     try {
       sessionStorage.setItem('curriculo_visit_logged', '1');
@@ -1813,8 +2182,17 @@ export function initTelemetrySession(): void {
       sessionId: sessionTrackerState.sessionId,
       device: env.device,
       os: env.os,
-      browser: env.browser
+      browser: env.browser,
+      referrer: document.referrer || '',
+      utmSource,
+      utmCampaign,
+      language: navigator.language || '',
+      countryHint,
+      currentPage: window.location.pathname || '/'
     });
+  } else {
+    // Returning active tab reload: keep live presence accurate immediately
+    sendTelemetryHeartbeat(window.location.pathname || '/');
   }
 }
 

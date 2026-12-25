@@ -316,7 +316,75 @@ export function createApiApp() {
   // SECURITY HELPERS: RATE LIMITING, SSRF GUARD & REDIRECT CHECKS
   // -------------------------------------------------------------
   function getClientIp(req: express.Request): string {
-    return String(req.ip || req.socket.remoteAddress || 'local').slice(0, 128);
+    const xff = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+    const cfIp = String(req.headers['cf-connecting-ip'] || '').trim();
+    const realIp = String(req.headers['x-real-ip'] || '').trim();
+    const raw = xff || cfIp || realIp || String(req.ip || req.socket.remoteAddress || 'local');
+    const clean = raw.replace(/^::ffff:/i, '').replace(/[^0-9a-fA-F:.,]/g, '').trim();
+    return (clean || 'local').slice(0, 64);
+  }
+
+  function resolveClientGeo(
+    req: express.Request,
+    tzCountryHint?: unknown
+  ): { country: string; countrySource: 'header' | 'timezone' | 'unknown'; city: string } {
+    const headerCountryRaw = String(
+      req.headers['x-vercel-ip-country'] ||
+        req.headers['cf-ipcountry'] ||
+        req.headers['x-appengine-country'] ||
+        req.headers['x-geo-country'] ||
+        req.headers['x-country-code'] ||
+        ''
+    )
+      .trim()
+      .toUpperCase();
+    const headerCityRaw = String(
+      req.headers['x-vercel-ip-city'] ||
+        req.headers['cf-ipcity'] ||
+        req.headers['x-appengine-city'] ||
+        ''
+    ).trim();
+    let city = '';
+    if (headerCityRaw) {
+      try {
+        city = decodeURIComponent(headerCityRaw).replace(/[<>"'`]/g, '').trim().slice(0, 64);
+      } catch {
+        city = headerCityRaw.replace(/[<>"'`]/g, '').trim().slice(0, 64);
+      }
+    }
+    if (/^[A-Z]{2}$/.test(headerCountryRaw) && !['XX', 'T1', 'ZZ'].includes(headerCountryRaw)) {
+      return { country: headerCountryRaw, countrySource: 'header', city };
+    }
+    const hint = String(tzCountryHint || '').trim().toUpperCase();
+    if (/^[A-Z]{2}$/.test(hint) && !['XX', 'T1', 'ZZ'].includes(hint)) {
+      return { country: hint, countrySource: 'timezone', city };
+    }
+    return { country: 'XX', countrySource: 'unknown', city };
+  }
+
+  function classifyTrafficSource(referrerRaw?: unknown, utmSourceRaw?: unknown): string {
+    const utm = String(utmSourceRaw || '').trim().toLowerCase().replace(/[^a-z0-9_.\-]/g, '').slice(0, 40);
+    if (utm) return `utm:${utm}`;
+    const ref = String(referrerRaw || '').trim().toLowerCase();
+    if (!ref) return 'Direto';
+    try {
+      const host = new URL(ref).hostname.replace(/^www\./, '');
+      if (!host) return 'Direto';
+      if (host.includes('google.')) return 'Google';
+      if (host.includes('bing.')) return 'Bing';
+      if (host.includes('youtube.') || host === 'youtu.be') return 'YouTube';
+      if (host.includes('instagram.') || host === 'l.instagram.com') return 'Instagram';
+      if (host.includes('facebook.') || host === 'fb.com' || host === 'l.facebook.com' || host === 'm.facebook.com') return 'Facebook';
+      if (host.includes('whatsapp.') || host === 'wa.me') return 'WhatsApp';
+      if (host.includes('linkedin.') || host === 'lnkd.in') return 'LinkedIn';
+      if (host.includes('tiktok.')) return 'TikTok';
+      if (host.includes('t.me') || host.includes('telegram.')) return 'Telegram';
+      if (host.includes('twitter.') || host === 'x.com' || host === 't.co') return 'X / Twitter';
+      if (host.includes('chatgpt.') || host.includes('openai.') || host.includes('perplexity.')) return 'IA Search';
+      return host.slice(0, 40);
+    } catch {
+      return 'Direto';
+    }
   }
 
   function createRateLimiter(maxRequests: number, windowMs: number) {
@@ -345,7 +413,7 @@ export function createApiApp() {
   const checkProxyRateLimit = createRateLimiter(45, 60_000);
   const checkPaymentRateLimit = createRateLimiter(25, 60_000);
   const checkVerifySessionRateLimit = createRateLimiter(60, 60_000);
-  const checkTelemetryRateLimit = createRateLimiter(25, 60_000);
+  const checkTelemetryRateLimit = createRateLimiter(180, 60_000);
   const checkJobsRateLimit = createRateLimiter(30, 60_000);
 
   function aiRateLimitMiddleware(req: express.Request, res: express.Response, next: express.NextFunction) {
@@ -603,24 +671,96 @@ export function createApiApp() {
     userType: 'visitor' | 'free' | 'paid';
   }
 
+  interface TelemetryCountryStat {
+    code: string;
+    visits: number;
+    uniqueVisitors: number;
+    guests: number;
+    registered: number;
+    checkouts: number;
+    exports: number;
+    lastVisitAt: string;
+    topCity?: string;
+  }
+
+  interface TelemetryClickAggregate {
+    count: number;
+    category: string;
+    label: string;
+    lastClickedAt: string;
+  }
+
+  interface TelemetryClickEvent {
+    id: string;
+    timestamp: string;
+    sessionId: string;
+    visitorId: string;
+    userType: 'guest' | 'free' | 'paid' | 'admin';
+    userEmail?: string;
+    ip: string;
+    country: string;
+    city?: string;
+    target: string;
+    category: string;
+    page: string;
+    label: string;
+  }
+
+  interface TelemetryTimeBucket {
+    visits: number;
+    clicks: number;
+    guests: number;
+    registered: number;
+    checkouts?: number;
+    exports?: number;
+  }
+
+  interface BlockedUploadAttempt {
+    id: string;
+    timestamp: string;
+    ip: string;
+    country: string;
+    reason: string;
+    mimeType: string;
+    fileName?: string;
+  }
+
   interface TelemetrySessionSummary {
     sessionId: string;
     visitorId: string;
+    userType?: 'guest' | 'free' | 'paid' | 'admin';
+    userEmail?: string;
+    userName?: string;
+    ip?: string;
+    country?: string;
+    countrySource?: 'header' | 'timezone' | 'unknown';
+    city?: string;
+    language?: string;
+    source?: string;
+    referrer?: string;
+    utmCampaign?: string;
     device: TelemetryDeviceType;
     os: string;
     browser: string;
     startedAt: string;
     lastActiveAt: string;
     lastStage: string;
+    currentPage?: string;
+    lastAction?: string;
     stagesReached?: string[];
+    pageViewsCount?: number;
+    clicksCount?: number;
+    recentClicks?: string[];
     registered: boolean;
     startedCv: boolean;
     completedCv: boolean;
     exportedWord: boolean;
     exportedPdf: boolean;
+    openedCheckout?: boolean;
     abandoned: boolean;
     dropOffReason?: string;
     durationSec: number;
+    isOnline?: boolean;
   }
 
   interface ServerTelemetryData {
@@ -632,6 +772,9 @@ export function createApiApp() {
     pdfExportsCount: number;
     siteVisitsCount: number;
     uniqueVisitorsCount: number;
+    guestSessionsCount?: number;
+    registeredSessionsCount?: number;
+    totalClicksCount?: number;
     aiCallsCount: number;
     todayAiCallsDate?: string;
     todayAiCallsCount?: number;
@@ -645,6 +788,17 @@ export function createApiApp() {
     };
     operatingSystems: Record<string, number>;
     browsers: Record<string, number>;
+    countries?: Record<string, TelemetryCountryStat>;
+    topCities?: Record<string, number>;
+    trafficSources?: Record<string, number>;
+    utmCampaigns?: Record<string, number>;
+    pageViews?: Record<string, number>;
+    clickEvents?: Record<string, TelemetryClickAggregate>;
+    recentClicks?: TelemetryClickEvent[];
+    hourlyTraffic?: Record<string, TelemetryTimeBucket>;
+    dailyTraffic?: Record<string, TelemetryTimeBucket>;
+    blockedMaliciousUploads?: number;
+    recentBlockedUploads?: BlockedUploadAttempt[];
     funnelSteps: TelemetryFunnelSteps;
     dropOffReasons: Record<string, number>;
     sessionDurationsSec: {
@@ -670,6 +824,49 @@ export function createApiApp() {
     lastUpdated: string;
   }
 
+  const ONLINE_WINDOW_MS = 3 * 60 * 1000;
+  const activeVisitorsMap = new Map<string, TelemetrySessionSummary & { lastSeenMs: number }>();
+
+  function buildLivePresenceSnapshot() {
+    const nowMs = Date.now();
+    for (const [sid, entry] of activeVisitorsMap.entries()) {
+      if (nowMs - entry.lastSeenMs > ONLINE_WINDOW_MS) {
+        activeVisitorsMap.delete(sid);
+      }
+    }
+    const activeVisitors = Array.from(activeVisitorsMap.values())
+      .sort((a, b) => b.lastSeenMs - a.lastSeenMs)
+      .slice(0, 100)
+      .map(({ lastSeenMs: _ignored, ...rest }) => ({ ...rest, isOnline: true }));
+    let onlineGuests = 0;
+    let onlineFree = 0;
+    let onlinePaid = 0;
+    let onlineAdmins = 0;
+    const onlineByCountry: Record<string, number> = {};
+    const onlineByPage: Record<string, number> = {};
+    for (const v of activeVisitors) {
+      if (v.userType === 'admin') onlineAdmins += 1;
+      else if (v.userType === 'paid') onlinePaid += 1;
+      else if (v.userType === 'free' || v.registered) onlineFree += 1;
+      else onlineGuests += 1;
+      const cc = v.country && v.country !== 'XX' ? v.country : 'XX';
+      onlineByCountry[cc] = (onlineByCountry[cc] || 0) + 1;
+      const pg = v.currentPage || v.lastStage || 'home';
+      onlineByPage[pg] = (onlineByPage[pg] || 0) + 1;
+    }
+    return {
+      onlineNow: activeVisitors.length,
+      onlineGuests,
+      onlineFree,
+      onlinePaid,
+      onlineAdmins,
+      onlineByCountry,
+      onlineByPage,
+      activeVisitors,
+      updatedAt: new Date(nowMs).toISOString()
+    };
+  }
+
   function createEmptyTelemetry(): ServerTelemetryData {
     return {
       resumesStartedCount: 0,
@@ -680,6 +877,9 @@ export function createApiApp() {
       pdfExportsCount: 0,
       siteVisitsCount: 0,
       uniqueVisitorsCount: 0,
+      guestSessionsCount: 0,
+      registeredSessionsCount: 0,
+      totalClicksCount: 0,
       aiCallsCount: 0,
       todayAiCallsDate: new Date().toISOString().slice(0, 10),
       todayAiCallsCount: 0,
@@ -693,6 +893,17 @@ export function createApiApp() {
       },
       operatingSystems: {},
       browsers: {},
+      countries: {},
+      topCities: {},
+      trafficSources: {},
+      utmCampaigns: {},
+      pageViews: {},
+      clickEvents: {},
+      recentClicks: [],
+      hourlyTraffic: {},
+      dailyTraffic: {},
+      blockedMaliciousUploads: 0,
+      recentBlockedUploads: [],
       funnelSteps: {
         home: 0,
         rawImport: 0,
@@ -745,6 +956,10 @@ export function createApiApp() {
     t.pdfExportsCount = Number(t.pdfExportsCount) || 0;
     t.siteVisitsCount = Number(t.siteVisitsCount) || 0;
     t.uniqueVisitorsCount = Number(t.uniqueVisitorsCount) || 0;
+    t.guestSessionsCount = Number(t.guestSessionsCount) || 0;
+    t.registeredSessionsCount = Number(t.registeredSessionsCount) || 0;
+    t.totalClicksCount = Number(t.totalClicksCount) || 0;
+    t.blockedMaliciousUploads = Number(t.blockedMaliciousUploads) || 0;
     t.aiCallsCount = Number(t.aiCallsCount) || 0;
     t.estimatedTokensUsed = Number(t.estimatedTokensUsed) || 0;
     if (!t.templateSelections || typeof t.templateSelections !== 'object') t.templateSelections = {};
@@ -755,6 +970,16 @@ export function createApiApp() {
     t.devices.tablet = Number(t.devices.tablet) || 0;
     if (!t.operatingSystems || typeof t.operatingSystems !== 'object') t.operatingSystems = {};
     if (!t.browsers || typeof t.browsers !== 'object') t.browsers = {};
+    if (!t.countries || typeof t.countries !== 'object') t.countries = {};
+    if (!t.topCities || typeof t.topCities !== 'object') t.topCities = {};
+    if (!t.trafficSources || typeof t.trafficSources !== 'object') t.trafficSources = {};
+    if (!t.utmCampaigns || typeof t.utmCampaigns !== 'object') t.utmCampaigns = {};
+    if (!t.pageViews || typeof t.pageViews !== 'object') t.pageViews = {};
+    if (!t.clickEvents || typeof t.clickEvents !== 'object') t.clickEvents = {};
+    if (!Array.isArray(t.recentClicks)) t.recentClicks = [];
+    if (!t.hourlyTraffic || typeof t.hourlyTraffic !== 'object') t.hourlyTraffic = {};
+    if (!t.dailyTraffic || typeof t.dailyTraffic !== 'object') t.dailyTraffic = {};
+    if (!Array.isArray(t.recentBlockedUploads)) t.recentBlockedUploads = [];
     if (!t.funnelSteps || typeof t.funnelSteps !== 'object') {
       t.funnelSteps = { ...empty.funnelSteps };
     } else {
@@ -791,6 +1016,67 @@ export function createApiApp() {
     return t;
   }
 
+  function buildTelemetrySnapshotWithPresence() {
+    const tel = ensureServerTelemetry();
+    const livePresence = buildLivePresenceSnapshot();
+    const enrichedSessions = tel.recentSessions.map((s) => ({
+      ...s,
+      isOnline: activeVisitorsMap.has(s.sessionId)
+    }));
+    return {
+      ...tel,
+      recentSessions: enrichedSessions,
+      livePresence
+    };
+  }
+
+  function recordBlockedUploadAttempt(
+    req: express.Request | null,
+    info: { reason: string; mimeType: string; fileName?: string }
+  ) {
+    try {
+      const tel = ensureServerTelemetry();
+      const ip = req ? getClientIp(req) : 'unknown';
+      const geo = req ? resolveClientGeo(req) : { country: 'XX', countrySource: 'unknown' as const, city: '' };
+      const nowIso = new Date().toISOString();
+      tel.blockedMaliciousUploads = (tel.blockedMaliciousUploads || 0) + 1;
+      tel.recentBlockedUploads = [
+        {
+          id: `blk_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
+          timestamp: nowIso,
+          ip,
+          country: geo.country,
+          reason: String(info.reason || 'Ficheiro suspeito bloqueado').slice(0, 200),
+          mimeType: String(info.mimeType || 'unknown').slice(0, 60),
+          fileName: info.fileName ? String(info.fileName).slice(0, 100) : undefined
+        },
+        ...(tel.recentBlockedUploads || [])
+      ].slice(0, 25);
+      tel.lastUpdated = nowIso;
+      persistAuthStore();
+      if (req) {
+        appendServerAuditLog(req, {
+          actorUserId: 'upload_guard',
+          actorEmail: 'anonymous',
+          actorRole: 'anonymous',
+          action: 'unauthorized_access_attempt',
+          category: 'security',
+          severity: 'critical',
+          status: 'blocked',
+          targetResource: 'proof_upload_scanner',
+          details: `Comprovativo suspeito bloqueado pelo antivírus: ${info.reason} (${info.mimeType}, país=${geo.country}).`,
+          metadata: {
+            mimeType: String(info.mimeType || '').slice(0, 40),
+            country: geo.country,
+            fileName: String(info.fileName || '').slice(0, 60)
+          }
+        });
+      }
+    } catch {
+      // non-blocking
+    }
+  }
+
   function parseUserAgentFallback(uaRaw: string): { device: TelemetryDeviceType; os: string; browser: string } {
     const ua = String(uaRaw || '');
     const isTablet = /iPad|Tablet|PlayBook|Silk|(Android(?!.*Mobile))/i.test(ua);
@@ -823,6 +1109,98 @@ export function createApiApp() {
     return 'drop_home_before_start';
   }
 
+  function touchTimeBuckets(tel: ServerTelemetryData, kind: 'visit' | 'click' | 'checkout' | 'export', isRegistered: boolean) {
+    const now = new Date();
+    const hourKey = now.toISOString().slice(0, 13); // YYYY-MM-DDTHH
+    const dayKey = now.toISOString().slice(0, 10); // YYYY-MM-DD
+    if (!tel.hourlyTraffic) tel.hourlyTraffic = {};
+    if (!tel.dailyTraffic) tel.dailyTraffic = {};
+    const h = tel.hourlyTraffic[hourKey] || { visits: 0, clicks: 0, guests: 0, registered: 0, checkouts: 0, exports: 0 };
+    const d = tel.dailyTraffic[dayKey] || { visits: 0, clicks: 0, guests: 0, registered: 0, checkouts: 0, exports: 0 };
+    if (kind === 'visit') {
+      h.visits += 1;
+      d.visits += 1;
+      if (isRegistered) {
+        h.registered += 1;
+        d.registered += 1;
+      } else {
+        h.guests += 1;
+        d.guests += 1;
+      }
+    } else if (kind === 'click') {
+      h.clicks += 1;
+      d.clicks += 1;
+    } else if (kind === 'checkout') {
+      h.checkouts = (h.checkouts || 0) + 1;
+      d.checkouts = (d.checkouts || 0) + 1;
+    } else if (kind === 'export') {
+      h.exports = (h.exports || 0) + 1;
+      d.exports = (d.exports || 0) + 1;
+    }
+    tel.hourlyTraffic[hourKey] = h;
+    tel.dailyTraffic[dayKey] = d;
+    // Prune older buckets to keep authStore compact
+    const hourKeys = Object.keys(tel.hourlyTraffic).sort();
+    if (hourKeys.length > 48) {
+      for (const old of hourKeys.slice(0, hourKeys.length - 48)) delete tel.hourlyTraffic[old];
+    }
+    const dayKeys = Object.keys(tel.dailyTraffic).sort();
+    if (dayKeys.length > 35) {
+      for (const old of dayKeys.slice(0, dayKeys.length - 35)) delete tel.dailyTraffic[old];
+    }
+  }
+
+  function touchCountryStat(
+    tel: ServerTelemetryData,
+    countryCode: string | undefined,
+    city: string | undefined,
+    visitorId: string | undefined,
+    kind: 'visit' | 'registered' | 'checkout' | 'export',
+    isGuest: boolean
+  ) {
+    const code = countryCode && /^[A-Z]{2}$/.test(countryCode) ? countryCode : 'XX';
+    if (!tel.countries) tel.countries = {};
+    const nowIso = new Date().toISOString();
+    const cur = tel.countries[code] || {
+      code,
+      visits: 0,
+      uniqueVisitors: 0,
+      guests: 0,
+      registered: 0,
+      checkouts: 0,
+      exports: 0,
+      lastVisitAt: nowIso
+    };
+    cur.lastVisitAt = nowIso;
+    if (kind === 'visit') {
+      cur.visits += 1;
+      if (isGuest) cur.guests += 1;
+      else cur.registered += 1;
+      if (visitorId) {
+        if (!authStore.telemetryCountryVisitors) authStore.telemetryCountryVisitors = {};
+        const arr = authStore.telemetryCountryVisitors[code] || [];
+        if (!arr.includes(visitorId)) {
+          cur.uniqueVisitors += 1;
+          arr.push(visitorId);
+          authStore.telemetryCountryVisitors[code] = arr.slice(-1500);
+        }
+      }
+      if (city) {
+        if (!tel.topCities) tel.topCities = {};
+        const cityKey = `${city}, ${code}`;
+        tel.topCities[cityKey] = (tel.topCities[cityKey] || 0) + 1;
+        cur.topCity = city;
+      }
+    } else if (kind === 'registered') {
+      cur.registered += 1;
+    } else if (kind === 'checkout') {
+      cur.checkouts += 1;
+    } else if (kind === 'export') {
+      cur.exports += 1;
+    }
+    tel.countries[code] = cur;
+  }
+
   function upsertTelemetrySession(
     tel: ServerTelemetryData,
     sessionIdRaw: string,
@@ -830,57 +1208,169 @@ export function createApiApp() {
   ): TelemetrySessionSummary {
     const sid = String(sessionIdRaw || '').trim().slice(0, 80);
     const nowIso = new Date().toISOString();
+    const nowMs = Date.now();
     let idx = tel.recentSessions.findIndex((s) => s.sessionId === sid);
+    let session: TelemetrySessionSummary;
     if (idx === -1) {
-      const created: TelemetrySessionSummary = {
+      session = {
         sessionId: sid,
         visitorId: String(defaults.visitorId || 'anon').slice(0, 80),
+        userType: defaults.userType || (defaults.registered ? 'free' : 'guest'),
+        userEmail: defaults.userEmail ? String(defaults.userEmail).slice(0, 120) : undefined,
+        userName: defaults.userName ? String(defaults.userName).slice(0, 80) : undefined,
+        ip: defaults.ip ? String(defaults.ip).slice(0, 64) : undefined,
+        country: defaults.country ? String(defaults.country).slice(0, 4) : 'XX',
+        countrySource: defaults.countrySource || 'unknown',
+        city: defaults.city ? String(defaults.city).slice(0, 64) : undefined,
+        language: defaults.language ? String(defaults.language).slice(0, 16) : undefined,
+        source: defaults.source ? String(defaults.source).slice(0, 48) : undefined,
+        referrer: defaults.referrer ? String(defaults.referrer).slice(0, 180) : undefined,
+        utmCampaign: defaults.utmCampaign ? String(defaults.utmCampaign).slice(0, 64) : undefined,
         device: defaults.device || 'desktop',
         os: String(defaults.os || 'Outro').slice(0, 32),
         browser: String(defaults.browser || 'Outro').slice(0, 32),
         startedAt: nowIso,
         lastActiveAt: nowIso,
         lastStage: String(defaults.lastStage || 'home').slice(0, 48),
+        currentPage: String(defaults.currentPage || defaults.lastStage || 'home').slice(0, 48),
+        lastAction: defaults.lastAction ? String(defaults.lastAction).slice(0, 80) : undefined,
         stagesReached: Array.isArray(defaults.stagesReached) ? defaults.stagesReached : ['home'],
+        pageViewsCount: Number(defaults.pageViewsCount) || 1,
+        clicksCount: Number(defaults.clicksCount) || 0,
+        recentClicks: Array.isArray(defaults.recentClicks) ? defaults.recentClicks : [],
         registered: Boolean(defaults.registered),
         startedCv: Boolean(defaults.startedCv),
         completedCv: Boolean(defaults.completedCv),
         exportedWord: Boolean(defaults.exportedWord),
         exportedPdf: Boolean(defaults.exportedPdf),
+        openedCheckout: Boolean(defaults.openedCheckout),
         abandoned: Boolean(defaults.abandoned),
         durationSec: Math.max(0, Number(defaults.durationSec) || 0)
       };
-      tel.recentSessions = [created, ...tel.recentSessions].slice(0, 100);
-      return created;
+      tel.recentSessions = [session, ...tel.recentSessions].slice(0, 180);
+    } else {
+      session = tel.recentSessions[idx];
+      session.lastActiveAt = nowIso;
+      if (defaults.userType && (defaults.userType !== 'guest' || !session.registered)) {
+        session.userType = defaults.userType;
+      }
+      if (defaults.userEmail) session.userEmail = String(defaults.userEmail).slice(0, 120);
+      if (defaults.userName) session.userName = String(defaults.userName).slice(0, 80);
+      if (defaults.ip && defaults.ip !== 'local') session.ip = String(defaults.ip).slice(0, 64);
+      else if (!session.ip && defaults.ip) session.ip = String(defaults.ip).slice(0, 64);
+      if (defaults.country && defaults.country !== 'XX') {
+        session.country = String(defaults.country).slice(0, 4);
+        if (defaults.countrySource) session.countrySource = defaults.countrySource;
+      }
+      if (defaults.city) session.city = String(defaults.city).slice(0, 64);
+      if (defaults.language) session.language = String(defaults.language).slice(0, 16);
+      if (defaults.source && !session.source) session.source = String(defaults.source).slice(0, 48);
+      if (defaults.referrer && !session.referrer) session.referrer = String(defaults.referrer).slice(0, 180);
+      if (defaults.utmCampaign && !session.utmCampaign) session.utmCampaign = String(defaults.utmCampaign).slice(0, 64);
+      if (defaults.device) session.device = defaults.device;
+      if (defaults.os) session.os = String(defaults.os).slice(0, 32);
+      if (defaults.browser) session.browser = String(defaults.browser).slice(0, 32);
+      if (defaults.lastStage) session.lastStage = String(defaults.lastStage).slice(0, 48);
+      if (defaults.currentPage) session.currentPage = String(defaults.currentPage).slice(0, 48);
+      if (defaults.lastAction) session.lastAction = String(defaults.lastAction).slice(0, 80);
+      if (defaults.registered) {
+        session.registered = true;
+        if (!session.userType || session.userType === 'guest') session.userType = 'free';
+      }
+      if (defaults.startedCv) session.startedCv = true;
+      if (defaults.completedCv) session.completedCv = true;
+      if (defaults.exportedWord) session.exportedWord = true;
+      if (defaults.exportedPdf) session.exportedPdf = true;
+      if (defaults.openedCheckout) session.openedCheckout = true;
+      if (typeof defaults.durationSec === 'number' && defaults.durationSec > session.durationSec) {
+        session.durationSec = Math.min(86400, Math.round(defaults.durationSec));
+      }
+      if (defaults.dropOffReason) session.dropOffReason = String(defaults.dropOffReason).slice(0, 64);
+      if (defaults.abandoned !== undefined) session.abandoned = defaults.abandoned;
     }
-    const cur = tel.recentSessions[idx];
-    cur.lastActiveAt = nowIso;
-    if (defaults.device) cur.device = defaults.device;
-    if (defaults.os) cur.os = String(defaults.os).slice(0, 32);
-    if (defaults.browser) cur.browser = String(defaults.browser).slice(0, 32);
-    if (defaults.lastStage) cur.lastStage = String(defaults.lastStage).slice(0, 48);
-    if (defaults.registered) cur.registered = true;
-    if (defaults.startedCv) cur.startedCv = true;
-    if (defaults.completedCv) cur.completedCv = true;
-    if (defaults.exportedWord) cur.exportedWord = true;
-    if (defaults.exportedPdf) cur.exportedPdf = true;
-    if (typeof defaults.durationSec === 'number' && defaults.durationSec > cur.durationSec) {
-      cur.durationSec = Math.min(86400, Math.round(defaults.durationSec));
+    if (sid) {
+      activeVisitorsMap.set(sid, { ...session, lastSeenMs: nowMs });
+      if (activeVisitorsMap.size > 400) {
+        const oldestKey = activeVisitorsMap.keys().next().value;
+        if (oldestKey) activeVisitorsMap.delete(oldestKey);
+      }
     }
-    if (defaults.dropOffReason) cur.dropOffReason = String(defaults.dropOffReason).slice(0, 64);
-    if (defaults.abandoned !== undefined) cur.abandoned = defaults.abandoned;
-    return cur;
+    return session;
   }
 
   function recordServerTelemetry(
     event:
-      | { type: 'visit'; visitorId?: string; sessionId?: string; device?: TelemetryDeviceType; os?: string; browser?: string }
-      | { type: 'stage'; sessionId?: string; visitorId?: string; stage: string; startedCv?: boolean; completedCv?: boolean; registered?: boolean }
-      | { type: 'session_registered'; sessionId?: string; visitorId?: string }
-      | { type: 'resume_started'; sessionId?: string }
-      | { type: 'checkout_opened'; sessionId?: string }
-      | { type: 'word_exported'; templateStyle?: string; sessionId?: string }
-      | { type: 'pdf_exported'; templateStyle?: string; sessionId?: string }
+      | {
+          type: 'visit';
+          visitorId?: string;
+          sessionId?: string;
+          device?: TelemetryDeviceType;
+          os?: string;
+          browser?: string;
+          ip?: string;
+          country?: string;
+          countrySource?: 'header' | 'timezone' | 'unknown';
+          city?: string;
+          language?: string;
+          source?: string;
+          referrer?: string;
+          utmCampaign?: string;
+          currentPage?: string;
+          userType?: 'guest' | 'free' | 'paid' | 'admin';
+          userEmail?: string;
+          userName?: string;
+        }
+      | {
+          type: 'heartbeat';
+          visitorId?: string;
+          sessionId?: string;
+          device?: TelemetryDeviceType;
+          os?: string;
+          browser?: string;
+          ip?: string;
+          country?: string;
+          countrySource?: 'header' | 'timezone' | 'unknown';
+          city?: string;
+          language?: string;
+          currentPage?: string;
+          durationSec?: number;
+          userType?: 'guest' | 'free' | 'paid' | 'admin';
+          userEmail?: string;
+          userName?: string;
+        }
+      | {
+          type: 'page_view';
+          visitorId?: string;
+          sessionId?: string;
+          page: string;
+          ip?: string;
+          country?: string;
+          countrySource?: 'header' | 'timezone' | 'unknown';
+          city?: string;
+          userType?: 'guest' | 'free' | 'paid' | 'admin';
+          userEmail?: string;
+          userName?: string;
+        }
+      | {
+          type: 'click';
+          visitorId?: string;
+          sessionId?: string;
+          target: string;
+          category?: string;
+          page?: string;
+          label?: string;
+          ip?: string;
+          country?: string;
+          city?: string;
+          userType?: 'guest' | 'free' | 'paid' | 'admin';
+          userEmail?: string;
+        }
+      | { type: 'stage'; sessionId?: string; visitorId?: string; stage: string; startedCv?: boolean; completedCv?: boolean; registered?: boolean; ip?: string; country?: string; city?: string; userType?: 'guest' | 'free' | 'paid' | 'admin'; userEmail?: string }
+      | { type: 'session_registered'; sessionId?: string; visitorId?: string; ip?: string; country?: string; city?: string; userType?: 'guest' | 'free' | 'paid' | 'admin'; userEmail?: string; userName?: string }
+      | { type: 'resume_started'; sessionId?: string; ip?: string; country?: string; city?: string }
+      | { type: 'checkout_opened'; sessionId?: string; ip?: string; country?: string; city?: string }
+      | { type: 'word_exported'; templateStyle?: string; sessionId?: string; ip?: string; country?: string; city?: string }
+      | { type: 'pdf_exported'; templateStyle?: string; sessionId?: string; ip?: string; country?: string; city?: string }
       | { type: 'template_selected'; templateStyle: string }
       | { type: 'language_switched'; language: string }
       | { type: 'drop_off_reason'; sessionId?: string; reasonKey: string; lastStage?: string }
@@ -893,8 +1383,11 @@ export function createApiApp() {
       if (event.type === 'visit') {
         const sid = String(event.sessionId || `sess_${Date.now()}`).slice(0, 80);
         const alreadyRecordedVisit = tel.recentSessions.some((s) => s.sessionId === sid);
+        const isReg = Boolean(event.userType && event.userType !== 'guest');
         if (!alreadyRecordedVisit) {
           tel.siteVisitsCount += 1;
+          if (isReg) tel.registeredSessionsCount = (tel.registeredSessionsCount || 0) + 1;
+          else tel.guestSessionsCount = (tel.guestSessionsCount || 0) + 1;
           const dev: TelemetryDeviceType =
             event.device === 'mobile' || event.device === 'tablet' || event.device === 'desktop'
               ? event.device
@@ -917,14 +1410,136 @@ export function createApiApp() {
               }
             }
           }
+          const src = String(event.source || 'Direto').slice(0, 48);
+          if (!tel.trafficSources) tel.trafficSources = {};
+          tel.trafficSources[src] = (tel.trafficSources[src] || 0) + 1;
+          if (event.utmCampaign) {
+            if (!tel.utmCampaigns) tel.utmCampaigns = {};
+            const ck = String(event.utmCampaign).slice(0, 64);
+            tel.utmCampaigns[ck] = (tel.utmCampaigns[ck] || 0) + 1;
+          }
+          touchCountryStat(tel, event.country, event.city, vid || undefined, 'visit', !isReg);
+          touchTimeBuckets(tel, 'visit', isReg);
+        }
+        const pg = String(event.currentPage || 'home').slice(0, 48);
+        if (!alreadyRecordedVisit) {
+          if (!tel.pageViews) tel.pageViews = {};
+          tel.pageViews[pg] = (tel.pageViews[pg] || 0) + 1;
+        }
+        upsertTelemetrySession(tel, sid, {
+          visitorId: String(event.visitorId || 'anon').slice(0, 80),
+          userType: event.userType || 'guest',
+          userEmail: event.userEmail,
+          userName: event.userName,
+          ip: event.ip,
+          country: event.country,
+          countrySource: event.countrySource,
+          city: event.city,
+          language: event.language,
+          source: event.source,
+          referrer: event.referrer,
+          utmCampaign: event.utmCampaign,
+          device: event.device,
+          os: event.os,
+          browser: event.browser,
+          currentPage: pg,
+          lastStage: pg,
+          registered: isReg,
+          stagesReached: ['home']
+        });
+      } else if (event.type === 'heartbeat') {
+        const sid = String(event.sessionId || '').trim().slice(0, 80);
+        if (sid) {
           upsertTelemetrySession(tel, sid, {
-            visitorId: vid || 'anon',
-            device: dev,
-            os: osKey,
-            browser: brKey,
-            lastStage: 'home',
-            stagesReached: ['home']
+            visitorId: event.visitorId,
+            userType: event.userType,
+            userEmail: event.userEmail,
+            userName: event.userName,
+            ip: event.ip,
+            country: event.country,
+            countrySource: event.countrySource,
+            city: event.city,
+            language: event.language,
+            device: event.device,
+            os: event.os,
+            browser: event.browser,
+            currentPage: event.currentPage,
+            durationSec: event.durationSec,
+            registered: Boolean(event.userType && event.userType !== 'guest')
           });
+        }
+        return; // Don't write disk on every heartbeat (kept in activeVisitorsMap + memory)
+      } else if (event.type === 'page_view') {
+        const pg = String(event.page || 'home').replace(/[^a-zA-Z0-9_\-\/]/g, '').slice(0, 48) || 'home';
+        if (!tel.pageViews) tel.pageViews = {};
+        tel.pageViews[pg] = (tel.pageViews[pg] || 0) + 1;
+        if (event.sessionId) {
+          const sess = upsertTelemetrySession(tel, event.sessionId, {
+            visitorId: event.visitorId,
+            userType: event.userType,
+            userEmail: event.userEmail,
+            userName: event.userName,
+            ip: event.ip,
+            country: event.country,
+            countrySource: event.countrySource,
+            city: event.city,
+            currentPage: pg,
+            lastAction: `Abriu: ${pg}`
+          });
+          sess.pageViewsCount = (Number(sess.pageViewsCount) || 0) + 1;
+        }
+      } else if (event.type === 'click') {
+        const label = String(event.label || event.target || 'Botão').replace(/[<>]/g, '').trim().slice(0, 80);
+        const category = String(event.category || 'ui').replace(/[^a-zA-Z0-9_\-]/g, '').slice(0, 32) || 'ui';
+        const page = String(event.page || 'home').replace(/[^a-zA-Z0-9_\-\/]/g, '').slice(0, 48) || 'home';
+        const target = String(event.target || label).replace(/[<>]/g, '').trim().slice(0, 80);
+        const aggKey = `${category}:${target}`.slice(0, 100);
+        const nowIso = new Date().toISOString();
+
+        tel.totalClicksCount = (tel.totalClicksCount || 0) + 1;
+        if (!tel.clickEvents) tel.clickEvents = {};
+        const agg = tel.clickEvents[aggKey] || { count: 0, category, label, lastClickedAt: nowIso };
+        agg.count += 1;
+        agg.lastClickedAt = nowIso;
+        tel.clickEvents[aggKey] = agg;
+        const clickKeys = Object.keys(tel.clickEvents);
+        if (clickKeys.length > 220) {
+          const sortedLow = clickKeys.sort((a, b) => tel.clickEvents![a].count - tel.clickEvents![b].count);
+          for (const k of sortedLow.slice(0, clickKeys.length - 200)) delete tel.clickEvents[k];
+        }
+
+        const clickEntry: TelemetryClickEvent = {
+          id: `clk_${Date.now().toString(36)}_${crypto.randomBytes(2).toString('hex')}`,
+          timestamp: nowIso,
+          sessionId: String(event.sessionId || 'anon').slice(0, 80),
+          visitorId: String(event.visitorId || 'anon').slice(0, 80),
+          userType: event.userType || 'guest',
+          userEmail: event.userEmail ? String(event.userEmail).slice(0, 120) : undefined,
+          ip: String(event.ip || 'local').slice(0, 64),
+          country: String(event.country || 'XX').slice(0, 4),
+          city: event.city ? String(event.city).slice(0, 64) : undefined,
+          target,
+          category,
+          page,
+          label
+        };
+        if (!Array.isArray(tel.recentClicks)) tel.recentClicks = [];
+        tel.recentClicks = [clickEntry, ...tel.recentClicks].slice(0, 140);
+        touchTimeBuckets(tel, 'click', Boolean(event.userType && event.userType !== 'guest'));
+
+        if (event.sessionId) {
+          const sess = upsertTelemetrySession(tel, event.sessionId, {
+            visitorId: event.visitorId,
+            userType: event.userType,
+            userEmail: event.userEmail,
+            ip: event.ip,
+            country: event.country,
+            city: event.city,
+            currentPage: page,
+            lastAction: `Clicou: ${label}`
+          });
+          sess.clicksCount = (Number(sess.clicksCount) || 0) + 1;
+          sess.recentClicks = [label, ...(sess.recentClicks || [])].slice(0, 10);
         }
       } else if (event.type === 'stage') {
         const stage = String(event.stage || '').trim().slice(0, 48);
@@ -934,7 +1549,13 @@ export function createApiApp() {
           if (sid) {
             const session = upsertTelemetrySession(tel, sid, {
               visitorId: event.visitorId,
+              ip: event.ip,
+              country: event.country,
+              city: event.city,
+              userType: event.userType,
+              userEmail: event.userEmail,
               lastStage: stage,
+              currentPage: stage,
               startedCv: event.startedCv,
               completedCv: event.completedCv,
               registered: event.registered
@@ -963,24 +1584,46 @@ export function createApiApp() {
         }
       } else if (event.type === 'session_registered') {
         if (event.sessionId) {
+          const prev = tel.recentSessions.find((s) => s.sessionId === event.sessionId);
+          const wasReg = Boolean(prev?.registered);
           upsertTelemetrySession(tel, event.sessionId, {
             visitorId: event.visitorId,
+            ip: event.ip,
+            country: event.country,
+            city: event.city,
+            userType: event.userType || 'free',
+            userEmail: event.userEmail,
+            userName: event.userName,
             registered: true
           });
+          if (!wasReg) {
+            tel.registeredSessionsCount = (tel.registeredSessionsCount || 0) + 1;
+            touchCountryStat(tel, event.country || prev?.country, event.city || prev?.city, event.visitorId, 'registered', false);
+          }
         }
       } else if (event.type === 'resume_started') {
         tel.resumesStartedCount += 1;
         if (event.sessionId) {
           upsertTelemetrySession(tel, event.sessionId, {
+            ip: event.ip,
+            country: event.country,
+            city: event.city,
             startedCv: true,
             lastStage: 'step1Personal'
           });
         }
       } else if (event.type === 'checkout_opened') {
         tel.checkoutOpenedCount += 1;
+        touchTimeBuckets(tel, 'checkout', false);
+        touchCountryStat(tel, event.country, event.city, undefined, 'checkout', false);
         if (event.sessionId) {
           const session = upsertTelemetrySession(tel, event.sessionId, {
-            lastStage: 'checkoutOpened'
+            ip: event.ip,
+            country: event.country,
+            city: event.city,
+            openedCheckout: true,
+            lastStage: 'checkoutOpened',
+            lastAction: 'Abriu Planos / Checkout'
           });
           const stages = session.stagesReached || [];
           if (!stages.includes('checkoutOpened')) {
@@ -994,14 +1637,20 @@ export function createApiApp() {
       } else if (event.type === 'word_exported') {
         tel.wordExportsCount += 1;
         tel.funnelSteps.wordExported += 1;
+        touchTimeBuckets(tel, 'export', false);
+        touchCountryStat(tel, event.country, event.city, undefined, 'export', false);
         if (event.templateStyle) {
           const k = String(event.templateStyle).slice(0, 60);
           tel.templateSelections[k] = (tel.templateSelections[k] || 0) + 1;
         }
         if (event.sessionId) {
           const session = upsertTelemetrySession(tel, event.sessionId, {
+            ip: event.ip,
+            country: event.country,
+            city: event.city,
             exportedWord: true,
             lastStage: 'wordExported',
+            lastAction: 'Exportou Word (.docx)',
             abandoned: false
           });
           if (!session.completedCv) {
@@ -1016,14 +1665,20 @@ export function createApiApp() {
       } else if (event.type === 'pdf_exported') {
         tel.pdfExportsCount += 1;
         tel.funnelSteps.pdfExported += 1;
+        touchTimeBuckets(tel, 'export', false);
+        touchCountryStat(tel, event.country, event.city, undefined, 'export', false);
         if (event.templateStyle) {
           const k = String(event.templateStyle).slice(0, 60);
           tel.templateSelections[k] = (tel.templateSelections[k] || 0) + 1;
         }
         if (event.sessionId) {
           const session = upsertTelemetrySession(tel, event.sessionId, {
+            ip: event.ip,
+            country: event.country,
+            city: event.city,
             exportedPdf: true,
             lastStage: 'pdfExported',
+            lastAction: 'Exportou PDF (.pdf)',
             abandoned: false
           });
           if (!session.completedCv) {
@@ -5704,18 +6359,24 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       let receiptUrl: string | undefined;
       let storedMime: string | undefined;
       let storedSize: number | undefined;
+      let storedSha256: string | undefined;
+      let storedFileName: string | undefined;
+      let storedScannedAt: string | undefined;
       const hasAttachment = typeof body.receiptBase64Data === 'string' && body.receiptBase64Data.trim().length > 0;
       if (hasAttachment) {
         if (!checkUploadRateLimit(req)) {
           return res.status(429).json({ error: 'Demasiados uploads de comprovativo. Aguarde um minuto.' });
         }
-        const stored = storePixReceiptFile(orderId, body.receiptMimeType, body.receiptBase64Data);
+        const stored = storePixReceiptFile(orderId, body.receiptMimeType, body.receiptBase64Data, req, body.receiptFileName);
         if (!stored.ok) {
-          return res.status(400).json({ error: stored.error || 'Comprovativo inválido.' });
+          return res.status(400).json({ error: stored.error || 'Comprovativo inválido ou bloqueado pela verificação de segurança.' });
         }
         receiptUrl = stored.receiptUrl;
         storedMime = stored.mimeType;
         storedSize = stored.size;
+        storedSha256 = stored.sha256;
+        storedFileName = stored.fileName;
+        storedScannedAt = stored.scannedAt;
       }
 
       const methodLabel =
@@ -5738,7 +6399,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         `Plano: ${cycleText}`,
         txId ? `Hora/TxID: ${txId}` : '',
         pricing.appliedCoupon ? `Cupom: ${pricing.appliedCoupon.code} (-${pricing.discountRate}%)` : '',
-        receiptUrl ? 'Comprovativo anexado' : 'Comprovativo a enviar no Suporte'
+        receiptUrl ? 'Comprovativo verificado (limpo) e anexado' : 'Comprovativo a enviar no Suporte'
       ]
         .filter(Boolean)
         .join(' | ')
@@ -5759,6 +6420,16 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         status: 'pending' as const,
         stripePaymentIntentId: pixRefCode,
         receiptUrl,
+        ...(receiptUrl
+          ? {
+              receiptMimeType: storedMime,
+              receiptFileName: storedFileName,
+              receiptSize: storedSize,
+              receiptSha256: storedSha256,
+              receiptScanStatus: 'clean' as const,
+              receiptScannedAt: storedScannedAt
+            }
+          : {}),
         ...(pricing.appliedCoupon
           ? {
               couponCode: pricing.appliedCoupon.code,
@@ -5792,6 +6463,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
           const appended = appendSupportChatAttachmentMessage({
             userRec: sessionUser,
             text: supportText,
+            req,
             attachment: {
               name: originalFileName,
               mimeType: String(body.receiptMimeType || storedMime || ''),
@@ -9017,6 +9689,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     promoSessions?: Record<string, any>;
     telemetry?: ServerTelemetryData;
     telemetryVisitorIds?: string[];
+    telemetryCountryVisitors?: Record<string, string[]>;
     processedWebhookEventIds?: string[];
   }
 
@@ -12559,10 +13232,13 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
   });
 
   const MAX_PROOF_FILE_BYTES = 2 * 1024 * 1024;
-  const memoryPixReceipts = new Map<string, { mimeType: string; buffer: Buffer }>();
+  const memoryPixReceipts = new Map<
+    string,
+    { mimeType: string; fileName: string; sha256: string; scannedAt: string; buffer: Buffer }
+  >();
   const memorySupportAttachments = new Map<
     string,
-    { mimeType: string; originalName: string; buffer: Buffer }
+    { mimeType: string; originalName: string; sha256: string; scannedAt: string; buffer: Buffer }
   >();
   const PIX_RECEIPT_MIME_EXT: Record<string, string> = {
     'image/png': 'png',
@@ -12571,11 +13247,18 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     'image/webp': 'webp',
     'application/pdf': 'pdf'
   };
+  const CANONICAL_SAFE_MIME: Record<string, string> = {
+    'image/png': 'image/png',
+    'image/jpeg': 'image/jpeg',
+    'image/jpg': 'image/jpeg',
+    'image/webp': 'image/webp',
+    'application/pdf': 'application/pdf'
+  };
 
   function validateReceiptMagicBytes(mimeType: string, buffer: Buffer): boolean {
-    if (buffer.length < 8) return false;
+    if (buffer.length < 32) return false;
     if (mimeType === 'image/png') {
-      return (
+      const hasSig =
         buffer[0] === 0x89 &&
         buffer[1] === 0x50 &&
         buffer[2] === 0x4e &&
@@ -12583,23 +13266,186 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         buffer[4] === 0x0d &&
         buffer[5] === 0x0a &&
         buffer[6] === 0x1a &&
-        buffer[7] === 0x0a
-      );
+        buffer[7] === 0x0a;
+      const hasIhdr = buffer.subarray(12, 16).toString('ascii') === 'IHDR';
+      const hasIend = buffer.includes(Buffer.from('IEND', 'ascii'));
+      return hasSig && hasIhdr && hasIend;
     }
     if (mimeType === 'image/jpeg' || mimeType === 'image/jpg') {
-      return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+      const hasSoi = buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+      const tailStart = Math.max(0, buffer.length - 64);
+      const hasEoi = buffer.subarray(tailStart).includes(Buffer.from([0xff, 0xd9]));
+      return hasSoi && hasEoi;
     }
     if (mimeType === 'image/webp') {
-      return (
-        buffer.length >= 12 &&
+      const hasRiff =
+        buffer.length >= 16 &&
         buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
-        buffer.subarray(8, 12).toString('ascii') === 'WEBP'
-      );
+        buffer.subarray(8, 12).toString('ascii') === 'WEBP';
+      if (!hasRiff) return false;
+      const riffSize = buffer.readUInt32LE(4) + 8;
+      return riffSize <= buffer.length + 16 && riffSize >= 16;
     }
     if (mimeType === 'application/pdf') {
-      return buffer.subarray(0, 5).toString('ascii') === '%PDF-';
+      const head = buffer.subarray(0, 8).toString('ascii');
+      if (!/^%PDF-[12]\./.test(head)) return false;
+      const tail = buffer.subarray(Math.max(0, buffer.length - 1024)).toString('ascii');
+      return tail.includes('%%EOF');
     }
     return false;
+  }
+
+  function scanUploadedProofBuffer(
+    rawMimeType: unknown,
+    rawBase64: unknown,
+    originalName?: unknown,
+    req?: express.Request
+  ): {
+    ok: boolean;
+    buffer?: Buffer;
+    mimeType?: string;
+    ext?: string;
+    fileName?: string;
+    size?: number;
+    sha256?: string;
+    scannedAt?: string;
+    error?: string;
+  } {
+    const rawMime = String(rawMimeType || '').toLowerCase().trim();
+    const canonicalMime = CANONICAL_SAFE_MIME[rawMime];
+    const ext = canonicalMime ? PIX_RECEIPT_MIME_EXT[canonicalMime] : undefined;
+    if (!canonicalMime || !ext || typeof rawBase64 !== 'string' || !rawBase64.trim()) {
+      return { ok: false, error: 'Formato inválido. Apenas PDF ou imagem (PNG, JPG, WebP).' };
+    }
+    const stripped = rawBase64.replace(/^data:[^;]+;base64,/i, '').replace(/\s+/g, '');
+    if (!stripped || stripped.length > Math.ceil(MAX_PROOF_FILE_BYTES * 1.4) || !/^[A-Za-z0-9+/=]+$/.test(stripped)) {
+      return { ok: false, error: 'Ficheiro inválido ou corrompido (codificação rejeitada).' };
+    }
+    const buffer = Buffer.from(stripped, 'base64');
+    if (buffer.length < 32 || buffer.length >= MAX_PROOF_FILE_BYTES) {
+      return { ok: false, error: 'O comprovativo deve ter entre 32 bytes e 2 MB.' };
+    }
+
+    const rejectThreat = (reason: string, publicMessage: string) => {
+      recordBlockedUploadAttempt(req || null, {
+        reason,
+        mimeType: canonicalMime,
+        fileName: typeof originalName === 'string' ? originalName : undefined
+      });
+      return { ok: false, error: publicMessage };
+    };
+
+    if (!validateReceiptMagicBytes(canonicalMime, buffer)) {
+      return rejectThreat(
+        'Estrutura binária inválida ou incompatível com o tipo declarado',
+        'Ficheiro bloqueado: o conteúdo real não corresponde a uma imagem ou PDF íntegro.'
+      );
+    }
+
+    const ascii = buffer.toString('latin1');
+    // 1. EICAR standard antivirus test string
+    if (ascii.includes('EICAR-STANDARD-ANTIVIRUS-TEST-FILE')) {
+      return rejectThreat(
+        'Assinatura de vírus/teste EICAR detetada',
+        'Ficheiro bloqueado pela proteção antivírus.'
+      );
+    }
+    // 2. Embedded executable / script headers
+    if (
+      ascii.includes('This program cannot be run in DOS mode') ||
+      buffer.subarray(0, 4).toString('latin1') === '\x7fELF' ||
+      (buffer[0] === 0x4d && buffer[1] === 0x5a) ||
+      (buffer[0] === 0xfe && buffer[1] === 0xed && buffer[2] === 0xfa) ||
+      (buffer[0] === 0x50 && buffer[1] === 0x4b && buffer[2] === 0x03 && buffer[3] === 0x04) ||
+      ascii.slice(0, 32).startsWith('#!/')
+    ) {
+      return rejectThreat(
+        'Executável ou arquivo compactado embutido detetado',
+        'Ficheiro bloqueado por conter assinatura de código executável ou arquivo não permitido.'
+      );
+    }
+    // 3. Polyglot web/XSS script injection inside images or PDFs
+    const lowerSample = ascii.toLowerCase();
+    const xssPatterns = [
+      '<script',
+      '<!doctype html',
+      '<html',
+      '<svg',
+      '<?php',
+      'javascript:',
+      'onerror=',
+      'onload=',
+      'eval(atob('
+    ];
+    for (const pat of xssPatterns) {
+      if (lowerSample.includes(pat)) {
+        return rejectThreat(
+          `Conteúdo ativo/web suspeito detetado (${pat})`,
+          'Ficheiro bloqueado por conter código web ou script não permitido.'
+        );
+      }
+    }
+    // 4. PDF active-content & exploit scanning (blocks JS, launch, embedded executables, auto-actions)
+    if (canonicalMime === 'application/pdf') {
+      const dangerousPdfTokens: Array<{ regex: RegExp; label: string }> = [
+        { regex: /\/JavaScript\b/i, label: 'PDF /JavaScript' },
+        { regex: /\/JS[\s(<[\r\n]/i, label: 'PDF /JS' },
+        { regex: /\/Launch\b/i, label: 'PDF /Launch' },
+        { regex: /\/OpenAction\b/i, label: 'PDF /OpenAction' },
+        { regex: /\/AA[\s(<[\r\n]/i, label: 'PDF /AA (AutoAction)' },
+        { regex: /\/EmbeddedFile\b/i, label: 'PDF /EmbeddedFile' },
+        { regex: /\/EmbeddedFiles\b/i, label: 'PDF /EmbeddedFiles' },
+        { regex: /\/RichMedia\b/i, label: 'PDF /RichMedia' },
+        { regex: /\/XFA\b/i, label: 'PDF /XFA' },
+        { regex: /\/SubmitForm\b/i, label: 'PDF /SubmitForm' },
+        { regex: /\/ImportData\b/i, label: 'PDF /ImportData' },
+        { regex: /\/GoToE\b/i, label: 'PDF /GoToE' }
+      ];
+      for (const tok of dangerousPdfTokens) {
+        if (tok.regex.test(ascii)) {
+          return rejectThreat(
+            `Conteúdo ativo perigoso detetado em PDF (${tok.label})`,
+            'PDF bloqueado pela proteção de segurança: contém scripts, ações automáticas ou ficheiros embutidos não permitidos. Envie uma foto/captura de ecrã ou PDF simples do banco.'
+          );
+        }
+      }
+    }
+
+    const sha256 = crypto.createHash('sha256').update(buffer).digest('hex');
+    const safeName = sanitizeAttachmentDownloadName(originalName, ext);
+    return {
+      ok: true,
+      buffer,
+      mimeType: canonicalMime,
+      ext,
+      fileName: safeName,
+      size: buffer.length,
+      sha256,
+      scannedAt: new Date().toISOString()
+    };
+  }
+
+  function applySafeReceiptHeaders(
+    res: express.Response,
+    opts: { mimeType: string; fileName: string; wantsDownload: boolean; sha256?: string }
+  ) {
+    const safeMime = CANONICAL_SAFE_MIME[String(opts.mimeType || '').toLowerCase()] || 'application/octet-stream';
+    const ext = PIX_RECEIPT_MIME_EXT[safeMime] || 'bin';
+    const safeFileName = sanitizeAttachmentDownloadName(opts.fileName, ext);
+    res.setHeader('Content-Type', safeMime);
+    res.setHeader(
+      'Content-Disposition',
+      `${opts.wantsDownload ? 'attachment' : 'inline'}; filename="${safeFileName}"`
+    );
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox; frame-ancestors 'self'");
+    res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Receipt-Scan-Status', 'clean');
+    if (opts.sha256) {
+      res.setHeader('X-Receipt-SHA256', opts.sha256);
+    }
   }
 
   function resolveReceiptPath(receiptsDir: string, filename: string): string | null {
@@ -12622,36 +13468,56 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
   function storePixReceiptFile(
     orderId: string,
     mimeType: unknown,
-    base64Data: unknown
-  ): { ok: boolean; receiptUrl?: string; mimeType?: string; size?: number; error?: string } {
+    base64Data: unknown,
+    req?: express.Request,
+    originalName?: unknown
+  ): {
+    ok: boolean;
+    receiptUrl?: string;
+    mimeType?: string;
+    fileName?: string;
+    size?: number;
+    sha256?: string;
+    scannedAt?: string;
+    error?: string;
+  } {
     if (!/^[a-zA-Z0-9_-]{3,80}$/.test(orderId)) {
       return { ok: false, error: 'Identificador de pedido inválido.' };
     }
-    const cleanMime = String(mimeType || '').toLowerCase().trim();
-    const ext = PIX_RECEIPT_MIME_EXT[cleanMime];
-    if (!ext || typeof base64Data !== 'string' || !base64Data.trim()) {
-      return { ok: false, error: 'Formato inválido. Apenas PDF ou foto (PNG, JPG, WebP).' };
-    }
-    const stripped = base64Data.replace(/^data:[^;]+;base64,/i, '').trim();
-    const buffer = Buffer.from(stripped, 'base64');
-    if (!buffer.length || buffer.length >= MAX_PROOF_FILE_BYTES) {
-      return { ok: false, error: 'O comprovativo deve ter menos de 2 MB.' };
-    }
-    if (!validateReceiptMagicBytes(cleanMime, buffer)) {
-      return { ok: false, error: 'Conteúdo do ficheiro não corresponde a PDF ou foto válida (PNG, JPG, WebP).' };
+    const scan = scanUploadedProofBuffer(mimeType, base64Data, originalName, req);
+    if (!scan.ok || !scan.buffer || !scan.mimeType || !scan.ext || !scan.sha256 || !scan.scannedAt) {
+      return { ok: false, error: scan.error || 'Comprovativo inválido ou bloqueado.' };
     }
 
-    memoryPixReceipts.set(orderId, { mimeType: cleanMime, buffer });
+    memoryPixReceipts.set(orderId, {
+      mimeType: scan.mimeType,
+      fileName: scan.fileName || `comprovativo-${orderId}.${scan.ext}`,
+      sha256: scan.sha256,
+      scannedAt: scan.scannedAt,
+      buffer: scan.buffer
+    });
     try {
       const receiptsDir = path.resolve(AUTH_DATA_DIR, 'receipts');
       if (!fs.existsSync(receiptsDir)) {
         fs.mkdirSync(receiptsDir, { recursive: true });
       }
-      const binPath = resolveReceiptPath(receiptsDir, `${orderId}.${ext}`);
+      const binPath = resolveReceiptPath(receiptsDir, `${orderId}.${scan.ext}`);
       const metaPath = resolveReceiptPath(receiptsDir, `${orderId}.meta.json`);
       if (binPath && metaPath) {
-        fs.writeFileSync(binPath, buffer, { mode: 0o600 });
-        fs.writeFileSync(metaPath, JSON.stringify({ mimeType: cleanMime, ext }), { mode: 0o600 });
+        fs.writeFileSync(binPath, scan.buffer, { mode: 0o600 });
+        fs.writeFileSync(
+          metaPath,
+          JSON.stringify({
+            mimeType: scan.mimeType,
+            ext: scan.ext,
+            fileName: scan.fileName,
+            sha256: scan.sha256,
+            size: scan.size,
+            scanStatus: 'clean',
+            scannedAt: scan.scannedAt
+          }),
+          { mode: 0o600 }
+        );
       }
     } catch {
       // serverless read-only fallback uses memoryPixReceipts
@@ -12659,8 +13525,11 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     return {
       ok: true,
       receiptUrl: `/api/orders/${orderId}/receipt`,
-      mimeType: cleanMime,
-      size: buffer.length
+      mimeType: scan.mimeType,
+      fileName: scan.fileName,
+      size: scan.size,
+      sha256: scan.sha256,
+      scannedAt: scan.scannedAt
     };
   }
 
@@ -12668,37 +13537,32 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     attachmentId: string,
     mimeType: unknown,
     base64Data: unknown,
-    originalName?: unknown
+    originalName?: unknown,
+    req?: express.Request
   ): {
     ok: boolean;
     attachmentUrl?: string;
     attachmentName?: string;
     attachmentMimeType?: string;
     attachmentSize?: number;
+    attachmentSha256?: string;
     error?: string;
   } {
     if (!/^[a-zA-Z0-9_-]{3,80}$/.test(attachmentId)) {
       return { ok: false, error: 'Identificador de anexo inválido.' };
     }
-    const cleanMime = String(mimeType || '').toLowerCase().trim();
-    const ext = PIX_RECEIPT_MIME_EXT[cleanMime];
-    if (!ext || typeof base64Data !== 'string' || !base64Data.trim()) {
-      return { ok: false, error: 'Formato inválido. Apenas PDF ou foto (PNG, JPG, WebP).' };
-    }
-    const stripped = base64Data.replace(/^data:[^;]+;base64,/i, '').trim();
-    const buffer = Buffer.from(stripped, 'base64');
-    if (!buffer.length || buffer.length >= MAX_PROOF_FILE_BYTES) {
-      return { ok: false, error: 'O comprovativo deve ter menos de 2 MB.' };
-    }
-    if (!validateReceiptMagicBytes(cleanMime, buffer)) {
-      return { ok: false, error: 'Conteúdo do ficheiro não corresponde a PDF ou foto válida (PNG, JPG, WebP).' };
+    const scan = scanUploadedProofBuffer(mimeType, base64Data, originalName, req);
+    if (!scan.ok || !scan.buffer || !scan.mimeType || !scan.ext || !scan.sha256 || !scan.scannedAt) {
+      return { ok: false, error: scan.error || 'Comprovativo inválido ou bloqueado.' };
     }
 
-    const safeName = sanitizeAttachmentDownloadName(originalName, ext);
+    const safeName = scan.fileName || `comprovativo.${scan.ext}`;
     memorySupportAttachments.set(attachmentId, {
-      mimeType: cleanMime,
+      mimeType: scan.mimeType,
       originalName: safeName,
-      buffer
+      sha256: scan.sha256,
+      scannedAt: scan.scannedAt,
+      buffer: scan.buffer
     });
 
     try {
@@ -12706,13 +13570,21 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       if (!fs.existsSync(attachDir)) {
         fs.mkdirSync(attachDir, { recursive: true });
       }
-      const binPath = resolveReceiptPath(attachDir, `${attachmentId}.${ext}`);
+      const binPath = resolveReceiptPath(attachDir, `${attachmentId}.${scan.ext}`);
       const metaPath = resolveReceiptPath(attachDir, `${attachmentId}.meta.json`);
       if (binPath && metaPath) {
-        fs.writeFileSync(binPath, buffer, { mode: 0o600 });
+        fs.writeFileSync(binPath, scan.buffer, { mode: 0o600 });
         fs.writeFileSync(
           metaPath,
-          JSON.stringify({ mimeType: cleanMime, ext, originalName: safeName, size: buffer.length }),
+          JSON.stringify({
+            mimeType: scan.mimeType,
+            ext: scan.ext,
+            originalName: safeName,
+            size: scan.size,
+            sha256: scan.sha256,
+            scanStatus: 'clean',
+            scannedAt: scan.scannedAt
+          }),
           { mode: 0o600 }
         );
       }
@@ -12724,8 +13596,9 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       ok: true,
       attachmentUrl: `/api/support-chat/attachments/${attachmentId}`,
       attachmentName: safeName,
-      attachmentMimeType: cleanMime,
-      attachmentSize: buffer.length
+      attachmentMimeType: scan.mimeType,
+      attachmentSize: scan.size,
+      attachmentSha256: scan.sha256
     };
   }
 
@@ -12759,17 +13632,29 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       if (!order) {
         return res.status(404).json({ error: 'Pedido não encontrado.' });
       }
-      const { mimeType, base64Data } = req.body || {};
-      const stored = storePixReceiptFile(orderId, mimeType, base64Data);
+      const { mimeType, base64Data, fileName } = req.body || {};
+      const stored = storePixReceiptFile(orderId, mimeType, base64Data, req, fileName);
       if (!stored.ok || !stored.receiptUrl) {
-        return res.status(400).json({ error: stored.error || 'Comprovante inválido.' });
+        return res.status(400).json({ error: stored.error || 'Comprovante inválido ou bloqueado pela verificação de segurança.' });
       }
 
       order.receiptUrl = stored.receiptUrl;
+      order.receiptMimeType = stored.mimeType;
+      order.receiptFileName = stored.fileName;
+      order.receiptSize = stored.size;
+      order.receiptSha256 = stored.sha256;
+      order.receiptScanStatus = 'clean';
+      order.receiptScannedAt = stored.scannedAt;
       order.updatedAt = new Date().toISOString();
       persistAuthStore();
 
-      return res.json({ success: true, receiptUrl: stored.receiptUrl });
+      return res.json({
+        success: true,
+        receiptUrl: stored.receiptUrl,
+        receiptScanStatus: 'clean',
+        receiptSha256: stored.sha256,
+        receiptSize: stored.size
+      });
     } catch (err) {
       console.error('Erro em POST /api/orders/:orderId/receipt:', err);
       return res.status(500).json({ error: 'Falha ao guardar o comprovante.' });
@@ -12801,14 +13686,12 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       const wantsDownload = req.query.download === '1' || req.query.download === 'true';
       const mem = memoryPixReceipts.get(orderId);
       if (mem) {
-        const ext = PIX_RECEIPT_MIME_EXT[mem.mimeType.toLowerCase()] || 'bin';
-        res.setHeader('Content-Type', mem.mimeType);
-        res.setHeader(
-          'Content-Disposition',
-          `${wantsDownload ? 'attachment' : 'inline'}; filename="comprovativo-${orderId}.${ext}"`
-        );
-        res.setHeader('X-Content-Type-Options', 'nosniff');
-        res.setHeader('Cache-Control', 'private, max-age=300');
+        applySafeReceiptHeaders(res, {
+          mimeType: mem.mimeType,
+          fileName: mem.fileName,
+          wantsDownload,
+          sha256: mem.sha256
+        });
         return res.send(mem.buffer);
       }
 
@@ -12816,16 +13699,16 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       const metaPath = resolveReceiptPath(receiptsDir, `${orderId}.meta.json`);
       if (metaPath && fs.existsSync(metaPath)) {
         const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
-        const safeExt = PIX_RECEIPT_MIME_EXT[String(meta.mimeType || '').toLowerCase()] || '';
+        const safeMime = CANONICAL_SAFE_MIME[String(meta.mimeType || '').toLowerCase()] || '';
+        const safeExt = safeMime ? PIX_RECEIPT_MIME_EXT[safeMime] : '';
         const filePath = safeExt ? resolveReceiptPath(receiptsDir, `${orderId}.${safeExt}`) : null;
         if (filePath && fs.existsSync(filePath)) {
-          res.setHeader('Content-Type', meta.mimeType || 'application/octet-stream');
-          res.setHeader(
-            'Content-Disposition',
-            `${wantsDownload ? 'attachment' : 'inline'}; filename="comprovativo-${orderId}.${safeExt}"`
-          );
-          res.setHeader('X-Content-Type-Options', 'nosniff');
-          res.setHeader('Cache-Control', 'private, max-age=300');
+          applySafeReceiptHeaders(res, {
+            mimeType: safeMime,
+            fileName: meta.fileName || `comprovativo-${orderId}.${safeExt}`,
+            wantsDownload,
+            sha256: meta.sha256
+          });
           return res.send(fs.readFileSync(filePath));
         }
       }
@@ -13134,7 +14017,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     return res.json({ auditLogs: authStore.auditLogs || [] });
   });
 
-  // Public Telemetry Intake (Visits, Devices, Funnel, Abandonment Reasons, UX Feedback, Exports)
+  // Public Telemetry Intake (Visits, Live Presence Heartbeat, Pages, Clicks, Geo/IP, Funnel, UX Feedback, Exports)
   app.post('/api/telemetry/event', (req, res) => {
     try {
       if (!checkTelemetryRateLimit(req)) {
@@ -13143,56 +14026,179 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       const body = req.body || {};
       const type = String(body.type || '');
       const uaParsed = parseUserAgentFallback(String(req.headers['user-agent'] || ''));
+      const ip = getClientIp(req);
+      const geo = resolveClientGeo(req, body.countryHint);
+
+      // Verify caller identity strictly from server token (never trust client-sent role/email)
+      let verifiedUserType: 'guest' | 'free' | 'paid' | 'admin' = 'guest';
+      let verifiedEmail: string | undefined;
+      let verifiedName: string | undefined;
+      try {
+        const tok = extractTokenFromRequest(req);
+        const payload = tok ? verifySessionToken(tok) : null;
+        if (payload?.uid) {
+          const rec = resolveAuthenticatedUserRecord(payload);
+          verifiedEmail = rec?.email || payload.email;
+          verifiedName = rec?.name;
+          if (rec?.role === 'admin' || ADMIN_EMAILS_BACKEND.has(String(verifiedEmail || '').toLowerCase())) {
+            verifiedUserType = 'admin';
+          } else if (rec?.plan && rec.plan !== 'free') {
+            verifiedUserType = 'paid';
+          } else {
+            verifiedUserType = 'free';
+          }
+        }
+      } catch {
+        verifiedUserType = 'guest';
+      }
+
+      const resolvedDevice: TelemetryDeviceType =
+        body.device === 'mobile' || body.device === 'tablet' || body.device === 'desktop'
+          ? body.device
+          : uaParsed.device;
+      const resolvedOs = typeof body.os === 'string' && body.os.trim() ? body.os : uaParsed.os;
+      const resolvedBrowser = typeof body.browser === 'string' && body.browser.trim() ? body.browser : uaParsed.browser;
+      const resolvedLang = typeof body.language === 'string' ? body.language.slice(0, 12) : undefined;
+      const sessionId = typeof body.sessionId === 'string' ? body.sessionId : undefined;
+      const visitorId = typeof body.visitorId === 'string' ? body.visitorId : undefined;
 
       if (type === 'visit') {
+        const source = classifyTrafficSource(body.referrer, body.utmSource);
         recordServerTelemetry({
           type: 'visit',
-          visitorId: typeof body.visitorId === 'string' ? body.visitorId : undefined,
-          sessionId: typeof body.sessionId === 'string' ? body.sessionId : undefined,
-          device:
-            body.device === 'mobile' || body.device === 'tablet' || body.device === 'desktop'
-              ? body.device
-              : uaParsed.device,
-          os: typeof body.os === 'string' && body.os.trim() ? body.os : uaParsed.os,
-          browser: typeof body.browser === 'string' && body.browser.trim() ? body.browser : uaParsed.browser
+          visitorId,
+          sessionId,
+          device: resolvedDevice,
+          os: resolvedOs,
+          browser: resolvedBrowser,
+          ip,
+          country: geo.country,
+          countrySource: geo.countrySource,
+          city: geo.city,
+          language: resolvedLang,
+          source,
+          referrer: typeof body.referrer === 'string' ? body.referrer.slice(0, 180) : undefined,
+          utmCampaign: typeof body.utmCampaign === 'string' ? body.utmCampaign.slice(0, 64) : undefined,
+          currentPage: typeof body.currentPage === 'string' ? body.currentPage.slice(0, 48) : 'home',
+          userType: verifiedUserType,
+          userEmail: verifiedEmail,
+          userName: verifiedName
         });
+      } else if (type === 'heartbeat') {
+        recordServerTelemetry({
+          type: 'heartbeat',
+          visitorId,
+          sessionId,
+          device: resolvedDevice,
+          os: resolvedOs,
+          browser: resolvedBrowser,
+          ip,
+          country: geo.country,
+          countrySource: geo.countrySource,
+          city: geo.city,
+          language: resolvedLang,
+          currentPage: typeof body.currentPage === 'string' ? body.currentPage.slice(0, 48) : 'home',
+          durationSec: Number(body.durationSec) || 0,
+          userType: verifiedUserType,
+          userEmail: verifiedEmail,
+          userName: verifiedName
+        });
+      } else if (type === 'page_view' && typeof body.page === 'string') {
+        recordServerTelemetry({
+          type: 'page_view',
+          visitorId,
+          sessionId,
+          page: body.page,
+          ip,
+          country: geo.country,
+          countrySource: geo.countrySource,
+          city: geo.city,
+          userType: verifiedUserType,
+          userEmail: verifiedEmail,
+          userName: verifiedName
+        });
+      } else if (type === 'click' && (typeof body.target === 'string' || typeof body.label === 'string')) {
+        recordServerTelemetry({
+          type: 'click',
+          visitorId,
+          sessionId,
+          target: String(body.target || body.label || '').slice(0, 80),
+          category: typeof body.category === 'string' ? body.category : 'ui',
+          page: typeof body.page === 'string' ? body.page : 'home',
+          label: typeof body.label === 'string' ? body.label : undefined,
+          ip,
+          country: geo.country,
+          city: geo.city,
+          userType: verifiedUserType,
+          userEmail: verifiedEmail
+        });
+      } else if (type === 'clicks_batch' && Array.isArray(body.clicks)) {
+        const items = body.clicks.slice(0, 20);
+        for (const clk of items) {
+          if (!clk || (typeof clk.target !== 'string' && typeof clk.label !== 'string')) continue;
+          recordServerTelemetry({
+            type: 'click',
+            visitorId,
+            sessionId,
+            target: String(clk.target || clk.label || '').slice(0, 80),
+            category: typeof clk.category === 'string' ? clk.category : 'ui',
+            page: typeof clk.page === 'string' ? clk.page : 'home',
+            label: typeof clk.label === 'string' ? clk.label : undefined,
+            ip,
+            country: geo.country,
+            city: geo.city,
+            userType: verifiedUserType,
+            userEmail: verifiedEmail
+          });
+        }
       } else if (type === 'stage' && typeof body.stage === 'string') {
         recordServerTelemetry({
           type: 'stage',
-          sessionId: typeof body.sessionId === 'string' ? body.sessionId : undefined,
-          visitorId: typeof body.visitorId === 'string' ? body.visitorId : undefined,
+          sessionId,
+          visitorId,
           stage: body.stage,
           startedCv: Boolean(body.startedCv),
           completedCv: Boolean(body.completedCv),
-          registered: Boolean(body.registered)
+          registered: verifiedUserType !== 'guest',
+          ip,
+          country: geo.country,
+          city: geo.city,
+          userType: verifiedUserType,
+          userEmail: verifiedEmail
         });
       } else if (type === 'session_registered') {
         recordServerTelemetry({
           type: 'session_registered',
-          sessionId: typeof body.sessionId === 'string' ? body.sessionId : undefined,
-          visitorId: typeof body.visitorId === 'string' ? body.visitorId : undefined
+          sessionId,
+          visitorId,
+          ip,
+          country: geo.country,
+          city: geo.city,
+          userType: verifiedUserType === 'guest' ? 'free' : verifiedUserType,
+          userEmail: verifiedEmail,
+          userName: verifiedName
         });
       } else if (type === 'resume_started') {
-        recordServerTelemetry({
-          type: 'resume_started',
-          sessionId: typeof body.sessionId === 'string' ? body.sessionId : undefined
-        });
+        recordServerTelemetry({ type: 'resume_started', sessionId, ip, country: geo.country, city: geo.city });
       } else if (type === 'checkout_opened') {
-        recordServerTelemetry({
-          type: 'checkout_opened',
-          sessionId: typeof body.sessionId === 'string' ? body.sessionId : undefined
-        });
+        recordServerTelemetry({ type: 'checkout_opened', sessionId, ip, country: geo.country, city: geo.city });
       } else if (type === 'word_exported') {
         recordServerTelemetry({
           type: 'word_exported',
           templateStyle: typeof body.templateStyle === 'string' ? body.templateStyle : undefined,
-          sessionId: typeof body.sessionId === 'string' ? body.sessionId : undefined
+          sessionId,
+          ip,
+          country: geo.country,
+          city: geo.city
         });
       } else if (type === 'pdf_exported') {
         recordServerTelemetry({
           type: 'pdf_exported',
           templateStyle: typeof body.templateStyle === 'string' ? body.templateStyle : undefined,
-          sessionId: typeof body.sessionId === 'string' ? body.sessionId : undefined
+          sessionId,
+          ip,
+          country: geo.country,
+          city: geo.city
         });
       } else if (type === 'template_selected' && typeof body.templateStyle === 'string') {
         recordServerTelemetry({ type: 'template_selected', templateStyle: body.templateStyle });
@@ -13201,36 +14207,32 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       } else if (type === 'drop_off_reason' && typeof body.reasonKey === 'string') {
         recordServerTelemetry({
           type: 'drop_off_reason',
-          sessionId: typeof body.sessionId === 'string' ? body.sessionId : undefined,
+          sessionId,
           reasonKey: body.reasonKey,
           lastStage: typeof body.lastStage === 'string' ? body.lastStage : undefined
         });
       } else if (type === 'session_end') {
         recordServerTelemetry({
           type: 'session_end',
-          sessionId: typeof body.sessionId === 'string' ? body.sessionId : undefined,
+          sessionId,
           durationSec: Number(body.durationSec) || 0,
           lastStage: typeof body.lastStage === 'string' ? body.lastStage : undefined,
           startedCv: Boolean(body.startedCv),
           completedCv: Boolean(body.completedCv),
           exportedWord: Boolean(body.exportedWord),
           exportedPdf: Boolean(body.exportedPdf),
-          registered: Boolean(body.registered)
+          registered: verifiedUserType !== 'guest'
         });
       } else if (type === 'ux_feedback' && typeof body.rating === 'number') {
         recordServerTelemetry({
           type: 'ux_feedback',
-          sessionId: typeof body.sessionId === 'string' ? body.sessionId : undefined,
+          sessionId,
           rating: body.rating,
           category: typeof body.category === 'string' ? body.category : 'geral',
           comment: typeof body.comment === 'string' ? body.comment : '',
-          device:
-            body.device === 'mobile' || body.device === 'tablet' || body.device === 'desktop'
-              ? body.device
-              : uaParsed.device,
+          device: resolvedDevice,
           stage: typeof body.stage === 'string' ? body.stage : 'editor',
-          userType:
-            body.userType === 'paid' || body.userType === 'free' ? body.userType : 'visitor'
+          userType: verifiedUserType === 'paid' || verifiedUserType === 'admin' ? 'paid' : verifiedUserType === 'free' ? 'free' : 'visitor'
         });
       } else {
         return res.status(400).json({ error: 'Evento de telemetria inválido.' });
@@ -13239,6 +14241,17 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
     } catch {
       return res.status(500).json({ error: 'Erro ao registar telemetria.' });
     }
+  });
+
+  // Live Analytics & Online Presence Snapshot (Admin Only)
+  app.get('/api/admin/analytics/live', (req, res) => {
+    if (!requireAdminSession(req, res)) return;
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    return res.json({
+      telemetry: buildTelemetrySnapshotWithPresence(),
+      livePresence: buildLivePresenceSnapshot(),
+      serverTime: new Date().toISOString()
+    });
   });
 
   // Live Gemini Model Health & Latency Probe (Admin Only)
@@ -13318,7 +14331,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       gdprRequests: authStore.gdprRequests || [],
       impersonationLogs: authStore.impersonationLogs || [],
       auditLogs: authStore.auditLogs || [],
-      telemetry: ensureServerTelemetry(),
+      telemetry: buildTelemetrySnapshotWithPresence(),
       aiHealth: getAiHealthSnapshot(),
       supportChatsUnreadCount
     });
@@ -14397,6 +15410,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
   function appendSupportChatAttachmentMessage(params: {
     userRec: BackendUserRecord;
     text: string;
+    req?: express.Request;
     attachment?: { name?: string; mimeType?: string; base64Data?: string } | null;
   }): {
     ok: boolean;
@@ -14428,7 +15442,8 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
         attachmentId,
         params.attachment.mimeType,
         params.attachment.base64Data,
-        params.attachment.name
+        params.attachment.name,
+        params.req
       );
       if (!stored.ok || !stored.attachmentUrl) {
         return {
@@ -14515,6 +15530,7 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       const result = appendSupportChatAttachmentMessage({
         userRec,
         text: String(req.body?.text || ''),
+        req,
         attachment: req.body?.attachment || null
       });
       if (!result.ok) {
@@ -14566,12 +15582,12 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       const wantsDownload = req.query.download === '1' || req.query.download === 'true';
       const mem = memorySupportAttachments.get(attachmentId);
       if (mem) {
-        const ext = PIX_RECEIPT_MIME_EXT[mem.mimeType.toLowerCase()] || 'bin';
-        const safeName = sanitizeAttachmentDownloadName(mem.originalName, ext);
-        res.setHeader('Content-Type', mem.mimeType);
-        res.setHeader('Content-Disposition', `${wantsDownload ? 'attachment' : 'inline'}; filename="${safeName}"`);
-        res.setHeader('X-Content-Type-Options', 'nosniff');
-        res.setHeader('Cache-Control', 'private, max-age=300');
+        applySafeReceiptHeaders(res, {
+          mimeType: mem.mimeType,
+          fileName: mem.originalName,
+          wantsDownload,
+          sha256: mem.sha256
+        });
         return res.send(mem.buffer);
       }
 
@@ -14579,14 +15595,16 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       const metaPath = resolveReceiptPath(attachDir, `${attachmentId}.meta.json`);
       if (metaPath && fs.existsSync(metaPath)) {
         const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
-        const safeExt = PIX_RECEIPT_MIME_EXT[String(meta.mimeType || '').toLowerCase()] || '';
+        const safeMime = CANONICAL_SAFE_MIME[String(meta.mimeType || '').toLowerCase()] || '';
+        const safeExt = safeMime ? PIX_RECEIPT_MIME_EXT[safeMime] : '';
         const filePath = safeExt ? resolveReceiptPath(attachDir, `${attachmentId}.${safeExt}`) : null;
         if (filePath && fs.existsSync(filePath)) {
-          const safeName = sanitizeAttachmentDownloadName(meta.originalName, safeExt);
-          res.setHeader('Content-Type', meta.mimeType || 'application/octet-stream');
-          res.setHeader('Content-Disposition', `${wantsDownload ? 'attachment' : 'inline'}; filename="${safeName}"`);
-          res.setHeader('X-Content-Type-Options', 'nosniff');
-          res.setHeader('Cache-Control', 'private, max-age=300');
+          applySafeReceiptHeaders(res, {
+            mimeType: safeMime,
+            fileName: meta.originalName || `comprovativo.${safeExt}`,
+            wantsDownload,
+            sha256: meta.sha256
+          });
           return res.send(fs.readFileSync(filePath));
         }
       }

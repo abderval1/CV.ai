@@ -281,6 +281,12 @@ export interface SaaSOrder {
   stripeSubscriptionId?: string;
   stripePaymentIntentId?: string;
   receiptUrl?: string;
+  receiptMimeType?: string;
+  receiptFileName?: string;
+  receiptSize?: number;
+  receiptSha256?: string;
+  receiptScanStatus?: 'clean' | 'pending_scan' | 'blocked';
+  receiptScannedAt?: string;
   invoicePdfUrl?: string;
   cardBrand?: string;
   cardLast4?: string;

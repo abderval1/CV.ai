@@ -327,21 +327,105 @@ export interface UxFeedbackItem {
 export interface TrackedSessionSummary {
   sessionId: string;
   visitorId: string;
+  userType?: 'guest' | 'free' | 'paid' | 'admin';
+  userEmail?: string;
+  userName?: string;
+  ip?: string;
+  country?: string;
+  countrySource?: 'header' | 'timezone' | 'unknown';
+  city?: string;
+  language?: string;
+  source?: string;
+  referrer?: string;
+  utmCampaign?: string;
   device: DeviceCategory;
   os: string;
   browser: string;
   startedAt: string;
   lastActiveAt: string;
   lastStage: string;
+  currentPage?: string;
+  lastAction?: string;
   stagesReached?: string[];
+  pageViewsCount?: number;
+  clicksCount?: number;
+  recentClicks?: string[];
   registered: boolean;
   startedCv: boolean;
   completedCv: boolean;
   exportedWord: boolean;
   exportedPdf: boolean;
+  openedCheckout?: boolean;
   abandoned: boolean;
   dropOffReason?: string;
   durationSec: number;
+  isOnline?: boolean;
+}
+
+export interface TelemetryCountryStat {
+  code: string;
+  visits: number;
+  uniqueVisitors: number;
+  guests: number;
+  registered: number;
+  checkouts: number;
+  exports: number;
+  lastVisitAt: string;
+  topCity?: string;
+}
+
+export interface TelemetryClickAggregate {
+  count: number;
+  category: string;
+  label: string;
+  lastClickedAt: string;
+}
+
+export interface TelemetryClickEvent {
+  id: string;
+  timestamp: string;
+  sessionId: string;
+  visitorId: string;
+  userType: 'guest' | 'free' | 'paid' | 'admin';
+  userEmail?: string;
+  ip: string;
+  country: string;
+  city?: string;
+  target: string;
+  category: string;
+  page: string;
+  label: string;
+}
+
+export interface TelemetryTimeBucket {
+  visits: number;
+  clicks: number;
+  guests: number;
+  registered: number;
+  checkouts?: number;
+  exports?: number;
+}
+
+export interface BlockedUploadAttempt {
+  id: string;
+  timestamp: string;
+  ip: string;
+  country: string;
+  reason: string;
+  mimeType: string;
+  fileName?: string;
+}
+
+export interface LivePresenceSnapshot {
+  onlineNow: number;
+  onlineGuests: number;
+  onlineFree: number;
+  onlinePaid: number;
+  onlineAdmins: number;
+  onlineByCountry: Record<string, number>;
+  onlineByPage: Record<string, number>;
+  activeVisitors: TrackedSessionSummary[];
+  updatedAt: string;
 }
 
 export interface FrontendTelemetryData {
@@ -353,6 +437,9 @@ export interface FrontendTelemetryData {
   pdfExportsCount: number;
   siteVisitsCount: number;
   uniqueVisitorsCount: number;
+  guestSessionsCount?: number;
+  registeredSessionsCount?: number;
+  totalClicksCount?: number;
   aiCallsCount: number;
   todayAiCallsDate?: string;
   todayAiCallsCount?: number;
@@ -366,6 +453,18 @@ export interface FrontendTelemetryData {
   };
   operatingSystems: Record<string, number>;
   browsers: Record<string, number>;
+  countries?: Record<string, TelemetryCountryStat>;
+  topCities?: Record<string, number>;
+  trafficSources?: Record<string, number>;
+  utmCampaigns?: Record<string, number>;
+  pageViews?: Record<string, number>;
+  clickEvents?: Record<string, TelemetryClickAggregate>;
+  recentClicks?: TelemetryClickEvent[];
+  hourlyTraffic?: Record<string, TelemetryTimeBucket>;
+  dailyTraffic?: Record<string, TelemetryTimeBucket>;
+  blockedMaliciousUploads?: number;
+  recentBlockedUploads?: BlockedUploadAttempt[];
+  livePresence?: LivePresenceSnapshot;
   funnelSteps: FunnelStepsTelemetry;
   dropOffReasons: Record<string, number>;
   sessionDurationsSec: {

@@ -187,6 +187,8 @@ export const SupportAttachmentCard: React.FC<SupportAttachmentCardProps> = ({
         <iframe
           src={previewUrl}
           title={attachmentName || 'Comprovativo PDF'}
+          sandbox=""
+          referrerPolicy="no-referrer"
           className="w-full h-56 rounded-lg border border-slate-200 bg-white"
         />
       )}

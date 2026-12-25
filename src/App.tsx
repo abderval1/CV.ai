@@ -61,6 +61,9 @@ import {
   finalizeTelemetrySession,
   trackSessionStage,
   trackSessionRegistered,
+  sendTelemetryHeartbeat,
+  trackPageView,
+  initGlobalClickTracking,
   reportDropOffReason,
   logGenerationError,
   emitAdminConfigUpdated
@@ -336,21 +339,44 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
   const [exitReasonPrompt, setExitReasonPrompt] = useState<{ stage: string } | null>(null);
   const hasPromptedExitReasonRef = useRef<boolean>(false);
 
-  // Initialize visit, device, OS, browser telemetry & end-of-session abandonment beacon
+  const activeTabRef = useRef<AppTab>('home');
+
+  // Initialize visit, device, OS, browser telemetry, live heartbeat, click tracking & end-of-session beacon
   useEffect(() => {
     initTelemetrySession();
+    const cleanupClicks = initGlobalClickTracking(() => activeTabRef.current);
+    const heartbeatTimer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        sendTelemetryHeartbeat(activeTabRef.current);
+      }
+    }, 45000);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        sendTelemetryHeartbeat(activeTabRef.current);
+      }
+    };
     const handleUnload = () => finalizeTelemetrySession();
+    document.addEventListener('visibilitychange', handleVisibility);
     window.addEventListener('pagehide', handleUnload);
     window.addEventListener('beforeunload', handleUnload);
     return () => {
+      cleanupClicks();
+      window.clearInterval(heartbeatTimer);
+      document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('pagehide', handleUnload);
       window.removeEventListener('beforeunload', handleUnload);
     };
   }, []);
 
   useEffect(() => {
+    activeTabRef.current = activeTab;
+    trackPageView(activeTab);
+  }, [activeTab]);
+
+  useEffect(() => {
     if (isAuthenticated) {
       trackSessionRegistered();
+      sendTelemetryHeartbeat(activeTabRef.current);
     }
   }, [isAuthenticated]);
 

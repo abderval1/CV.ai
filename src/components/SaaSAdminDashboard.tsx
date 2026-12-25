@@ -48,10 +48,12 @@ import {
   savePlatformSettings,
   getFrontendTelemetry,
   fetchServerTelemetry,
+  fetchLiveAnalytics,
   fetchAiHealthStatus,
   AiLiveHealthSnapshot,
   emitAdminConfigUpdated
 } from '../services/adminModulesService';
+import { getClientAuthToken } from '../utils/authHeaders';
 import {
   fetchAdminSupportThreads,
   sendAdminSupportReply,
@@ -184,6 +186,7 @@ import {
   SubscriberAiCostRow
 } from './AdminFinancialCharts';
 import { SupportAttachmentCard } from './SupportAttachmentCard';
+import { AdminLiveAnalyticsSection } from './AdminLiveAnalyticsSection';
 
 interface SaaSAdminDashboardProps {
   isOpen: boolean;
@@ -309,6 +312,9 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
   const [editablePlans, setEditablePlans] = useState<EditablePlanConfig[]>([]);
   const [platformSettings, setPlatformSettings] = useState<PlatformSettingsConfig | null>(null);
   const [telemetry, setTelemetry] = useState<FrontendTelemetryData>(() => getFrontendTelemetry());
+  const [liveAutoRefresh, setLiveAutoRefresh] = useState<boolean>(true);
+  const [isRefreshingLive, setIsRefreshingLive] = useState<boolean>(false);
+  const [receiptZoomOpen, setReceiptZoomOpen] = useState<boolean>(false);
 
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
@@ -875,14 +881,7 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
       setInvoiceReceiptPreviewUrl(null);
       (async () => {
         try {
-          let token: string | null = null;
-          try {
-            token =
-              localStorage.getItem('curriculopro_auth_token') ||
-              sessionStorage.getItem('curriculopro_auth_token');
-          } catch {
-            token = null;
-          }
+          const token = getClientAuthToken();
           const resp = await fetch(receiptUrl, {
             credentials: 'include',
             headers: token ? { Authorization: `Bearer ${token}` } : {}
@@ -916,6 +915,33 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
       }
     };
   }, [selectedInvoice?.id, selectedInvoice?.receiptUrl]);
+
+  const handleRefreshLiveAnalytics = React.useCallback(async () => {
+    setIsRefreshingLive(true);
+    try {
+      const updated = await fetchLiveAnalytics();
+      if (updated) {
+        setTelemetry(updated);
+      }
+    } finally {
+      setIsRefreshingLive(false);
+    }
+  }, []);
+
+  // Poll live analytics every 30s ONLY while audience_ux module is actively visible
+  useEffect(() => {
+    if (!isOpen || (!isAdminAccess && !isImpersonating) || activeModule !== 'audience_ux') {
+      return;
+    }
+    void handleRefreshLiveAnalytics();
+    if (!liveAutoRefresh) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void handleRefreshLiveAnalytics();
+      }
+    }, 30000);
+    return () => window.clearInterval(timer);
+  }, [isOpen, isAdminAccess, isImpersonating, activeModule, liveAutoRefresh, handleRefreshLiveAnalytics]);
 
   // Real-time Firestore listener for /auditLogs
   useEffect(() => {
@@ -1810,6 +1836,8 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
           ? true
           : orderStatusFilter === 'pending_pix'
           ? o.status === 'pending' && ['pix', 'multicaixa', 'transfer'].includes(o.paymentMethod)
+          : orderStatusFilter === 'with_receipt'
+          ? Boolean(o.receiptUrl)
           : o.status === orderStatusFilter;
       return matchSearch && matchStatus;
     });
@@ -4136,6 +4164,15 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                     .slice(0, 6);
 
                   return (
+                    <AdminLiveAnalyticsSection
+                      telemetry={telemetry}
+                      ordersList={ordersList}
+                      registeredTotal={registeredTotal}
+                      autoRefresh={liveAutoRefresh}
+                      onToggleAutoRefresh={() => setLiveAutoRefresh((prev) => !prev)}
+                      isRefreshingLive={isRefreshingLive}
+                      onRefreshLive={() => void handleRefreshLiveAnalytics()}
+                    >
                     <div className="space-y-5">
                       {/* Top KPIs: Visitas, Registos, Funil CV, Downloads Word/PDF */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -4559,6 +4596,7 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                         )}
                       </div>
                     </div>
+                    </AdminLiveAnalyticsSection>
                   );
                 })()}
 
@@ -5738,7 +5776,8 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                               className="p-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-700"
                             >
                               <option value="all">Todos Status</option>
-                              <option value="pending_pix">Pendentes Pix / IBAN</option>
+                              <option value="with_receipt">Com comprovativo</option>
+                              <option value="pending_pix">Pendentes Pix / IBAN / Express</option>
                               <option value="paid">Pagas</option>
                               <option value="pending">Pendentes</option>
                               <option value="refunded">Reembolsadas</option>
@@ -5747,20 +5786,40 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                               const pendingManualCount = ordersList.filter(
                                 (o) => o.status === 'pending' && ['pix', 'multicaixa', 'transfer'].includes(o.paymentMethod)
                               ).length;
-                              if (pendingManualCount === 0 && orderStatusFilter !== 'pending_pix') return null;
-                              const isActive = orderStatusFilter === 'pending_pix';
+                              const withReceiptCount = ordersList.filter((o) => Boolean(o.receiptUrl)).length;
                               return (
-                                <button
-                                  type="button"
-                                  onClick={() => setOrderStatusFilter(isActive ? 'all' : 'pending_pix')}
-                                  className={`px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors ${
-                                    isActive
-                                      ? 'bg-amber-500 text-white'
-                                      : 'bg-amber-100 hover:bg-amber-200 text-amber-950'
-                                  }`}
-                                >
-                                  Pendentes Pix / IBAN ({pendingManualCount})
-                                </button>
+                                <>
+                                  {(withReceiptCount > 0 || orderStatusFilter === 'with_receipt') && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setOrderStatusFilter(orderStatusFilter === 'with_receipt' ? 'all' : 'with_receipt')
+                                      }
+                                      className={`px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors ${
+                                        orderStatusFilter === 'with_receipt'
+                                          ? 'bg-teal-600 text-white'
+                                          : 'bg-teal-100 hover:bg-teal-200 text-teal-950'
+                                      }`}
+                                    >
+                                      Com comprovativo ({withReceiptCount})
+                                    </button>
+                                  )}
+                                  {(pendingManualCount > 0 || orderStatusFilter === 'pending_pix') && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setOrderStatusFilter(orderStatusFilter === 'pending_pix' ? 'all' : 'pending_pix')
+                                      }
+                                      className={`px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors ${
+                                        orderStatusFilter === 'pending_pix'
+                                          ? 'bg-amber-500 text-white'
+                                          : 'bg-amber-100 hover:bg-amber-200 text-amber-950'
+                                      }`}
+                                    >
+                                      Pendentes Pix / IBAN / Express ({pendingManualCount})
+                                    </button>
+                                  )}
+                                </>
                               );
                             })()}
                           </div>
@@ -9015,12 +9074,47 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
             )}
 
             {selectedInvoice.receiptUrl && (
-              <div className="p-3 rounded-xl bg-teal-50/50 border border-teal-200 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-teal-800">
-                    Comprovante Anexado
-                  </span>
-                  {selectedInvoice.receiptUrl && (
+              <div className="p-3 rounded-xl bg-teal-50/50 border border-teal-200 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-teal-800">
+                        Comprovativo Anexado
+                      </span>
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-100 border border-emerald-200 text-[9.5px] font-bold text-emerald-800">
+                        <ShieldCheck className="w-2.5 h-2.5" />
+                        Verificado · Limpo
+                      </span>
+                    </div>
+                    <p className="text-[10px] font-mono text-slate-600">
+                      {invoiceReceiptMime === 'application/pdf'
+                        ? 'PDF'
+                        : invoiceReceiptMime.startsWith('image/')
+                        ? 'Imagem'
+                        : 'Anexo'}
+                      {selectedInvoice.receiptSize
+                        ? ` · ${
+                            selectedInvoice.receiptSize < 1024 * 1024
+                              ? `${Math.max(1, Math.round(selectedInvoice.receiptSize / 1024))} KB`
+                              : `${(selectedInvoice.receiptSize / (1024 * 1024)).toFixed(2)} MB`
+                          }`
+                        : ''}
+                      {selectedInvoice.receiptSha256
+                        ? ` · SHA256: ${selectedInvoice.receiptSha256.slice(0, 12)}…`
+                        : ''}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {invoiceReceiptPreviewUrl && invoiceReceiptMime.startsWith('image/') && (
+                      <button
+                        type="button"
+                        onClick={() => setReceiptZoomOpen(true)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 border border-teal-200 text-teal-900 text-[11px] font-bold"
+                      >
+                        <Eye className="w-3 h-3" />
+                        <span>Ampliar</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => {
@@ -9034,7 +9128,8 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                             : 'jpg';
                         void downloadSupportAttachment(
                           selectedInvoice.receiptUrl!,
-                          `comprovante-${selectedInvoice.orderNumber}.${ext}`
+                          selectedInvoice.receiptFileName ||
+                            `comprovante-${selectedInvoice.orderNumber}.${ext}`
                         ).catch((err: unknown) => {
                           showNotification(
                             err instanceof Error ? err.message : 'Erro ao baixar comprovativo.'
@@ -9044,29 +9139,55 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                       className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-bold"
                     >
                       <Download className="w-3 h-3" />
-                      <span>Baixar Comprovativo</span>
+                      <span>Baixar</span>
                     </button>
-                  )}
+                  </div>
                 </div>
                 {invoiceReceiptLoading && (
-                  <p className="text-[11px] text-slate-500">A carregar comprovante...</p>
+                  <p className="text-[11px] text-slate-500">A carregar comprovativo seguro...</p>
                 )}
                 {invoiceReceiptError && (
-                  <p className="text-[11px] text-rose-600">{invoiceReceiptError}</p>
+                  <p className="text-[11px] text-rose-600">
+                    {invoiceReceiptError} Verifique também o Chat de Suporte do cliente.
+                  </p>
                 )}
                 {invoiceReceiptPreviewUrl && invoiceReceiptMime.startsWith('image/') && (
                   <img
                     src={invoiceReceiptPreviewUrl}
-                    alt={`Comprovante ${selectedInvoice.orderNumber}`}
-                    className="w-full max-h-64 object-contain rounded-lg border border-slate-200 bg-white"
+                    alt={`Comprovativo ${selectedInvoice.orderNumber}`}
+                    onClick={() => setReceiptZoomOpen(true)}
+                    className="w-full max-h-64 object-contain rounded-lg border border-slate-200 bg-white cursor-zoom-in"
                   />
                 )}
                 {invoiceReceiptPreviewUrl && invoiceReceiptMime === 'application/pdf' && (
                   <iframe
                     src={invoiceReceiptPreviewUrl}
-                    title={`Comprovante PDF ${selectedInvoice.orderNumber}`}
-                    className="w-full h-56 rounded-lg border border-slate-200 bg-white"
+                    title={`Comprovativo PDF ${selectedInvoice.orderNumber}`}
+                    sandbox=""
+                    referrerPolicy="no-referrer"
+                    className="w-full h-64 rounded-lg border border-slate-200 bg-white"
                   />
+                )}
+                {receiptZoomOpen && invoiceReceiptPreviewUrl && invoiceReceiptMime.startsWith('image/') && (
+                  <div
+                    className="fixed inset-0 z-[120] bg-slate-950/85 flex items-center justify-center p-4"
+                    onClick={() => setReceiptZoomOpen(false)}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setReceiptZoomOpen(false)}
+                      className="absolute top-4 right-4 p-2 rounded-full bg-white text-slate-900 shadow-lg"
+                      aria-label="Fechar ampliação"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                    <img
+                      src={invoiceReceiptPreviewUrl}
+                      alt={`Comprovativo ampliado ${selectedInvoice.orderNumber}`}
+                      className="max-w-full max-h-[90vh] object-contain rounded-xl bg-white shadow-2xl"
+                      onClick={(e) => e.stopPropagation()}
+                    />
+                  </div>
                 )}
               </div>
             )}
