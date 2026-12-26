@@ -943,7 +943,7 @@ IFRS, Controladoria, Modelagem Financeira, SAP ERP, Auditoria, Governação Corp
               : targetStandard === 'ats'
               ? 'Universal ATS Keyword Density (Zero-Rejection)'
               : targetStandard === 'europass'
-              ? 'Padrão Europeu Europass com Foto e CEFR (União Europeia)'
+              ? 'Formato Europeu (Europass) com Foto e CEFR'
               : 'Padrão Corporativo & Projetos Globais (Governança e Resultados Estratégicos)',
           adminPromptConfig
         })

@@ -568,8 +568,8 @@ export const CV_EXAMPLES: CVExampleShowcaseItem[] = [
     category: 'health',
     experienceLevel: 'Pleno / Sénior',
     regionTag: 'Europass UE · Com Foto',
-    tagline: 'Modelo oficial europeu com foto formal, bloco de idiomas CEFR e grelha limpa.',
-    highlightsSummary: 'Padrão União Europeia · Com Foto · Idiomas CEFR',
+    tagline: 'Modelo em formato europeu com foto formal, bloco de idiomas CEFR e grelha limpa.',
+    highlightsSummary: 'Formato Europeu · Com Foto · Idiomas CEFR',
     cvData: {
       personalDetails: {
         name: 'INÊS CARVALHO',
@@ -582,7 +582,7 @@ export const CV_EXAMPLES: CVExampleShowcaseItem[] = [
         showPhoto: true
       },
       summary:
-        'Gestora de projetos europeus com 6 anos de experiência em coordenação de consórcios internacionais financiados pelo Horizon Europe e programas de saúde pública. Sólido histórico na gestão financeira de subvenções acima de €4.5M e cumprimento integral de auditorias da Comissão Europeia.',
+        'Gestora de projetos europeus com 6+ anos de experiência em coordenação de consórcios internacionais financiados pelo Horizon Europe e programas de saúde pública. Sólido histórico na gestão financeira de subvenções acima de €4.5M e cumprimento integral de auditorias da Comissão Europeia.',
       competencies: [
         {
           id: 'euc-1',

@@ -185,7 +185,7 @@ function buildHeroMarketingShowcaseCV(lang: 'pt' | 'en'): CVData {
             location: 'Lisboa',
             period: '2019 – 2021',
             highlights: [
-              'Campanhas multicanal com aumento de +70% em engagement orgânico e pago.',
+              'Campanhas multicanal que aumentaram o engagement orgânico e pago em 70%.',
               'Estratégias de email marketing e funis orientados à conversão.'
             ]
           }
@@ -209,7 +209,7 @@ function buildHeroMarketingShowcaseCV(lang: 'pt' | 'en'): CVData {
             location: 'Lisbon',
             period: '2019 – 2021',
             highlights: [
-              'Delivered multichannel campaigns lifting organic & paid engagement by +70%.',
+              'Delivered multichannel campaigns increasing organic and paid engagement by 70%.',
               'Built lifecycle email automation and conversion funnels.'
             ]
           }
@@ -622,7 +622,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
           outcomeDrivers: [
             {
               title: 'Clean ATS reading',
-              desc: 'Single-column and official Europass structures prevent parsers from scrambling your experience.'
+              desc: 'Single-column and Europass-format structures prevent parsers from scrambling your experience.'
             },
             {
               title: 'Role-matched resume',
@@ -1187,7 +1187,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
           outcomeDrivers: [
             {
               title: 'Leitura limpa em filtros ATS',
-              desc: 'Modelos estruturados para sistemas de recrutamento (Workday, Gupy, Greenhouse) e Europass oficial.'
+              desc: 'Modelos estruturados para sistemas de recrutamento (Workday, Gupy, Greenhouse) e formato Europass.'
             },
             {
               title: 'Currículo ajustado a cada vaga',

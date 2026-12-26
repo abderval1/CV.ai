@@ -90,7 +90,7 @@ export const SECTION_TITLES_BY_LANG: Record<LanguageCode, CVLocaleStrings> = {
     skillsShort: 'Competências & Tools',
     languagesShort: 'Idiomas',
     creativeFooter: 'Modelo Criativo Split · 2026',
-    europassOfficial: 'Padrão Oficial da União Europeia',
+    europassOfficial: 'Formato Europeu (Estilo Europass)',
     formalPhoto: 'Foto Formal',
     pageBreakEstimate: 'Página 1 (A4) · Quebra Estimada',
     translatingLabel: 'A traduzir...',
@@ -140,7 +140,7 @@ export const SECTION_TITLES_BY_LANG: Record<LanguageCode, CVLocaleStrings> = {
     skillsShort: 'Core Skills & Tools',
     languagesShort: 'Languages',
     creativeFooter: 'Creative Split Edition · 2026',
-    europassOfficial: 'Official European Union Standard',
+    europassOfficial: 'European Format (Europass Style)',
     formalPhoto: 'Formal Photo',
     pageBreakEstimate: 'Page 1 (A4) · Estimated Break',
     translatingLabel: 'Translating...',
@@ -190,7 +190,7 @@ export const SECTION_TITLES_BY_LANG: Record<LanguageCode, CVLocaleStrings> = {
     skillsShort: 'Competencias & Tools',
     languagesShort: 'Idiomas',
     creativeFooter: 'Modelo Creativo Split · 2026',
-    europassOfficial: 'Estándar Oficial de la Unión Europea',
+    europassOfficial: 'Formato Europeo (Estilo Europass)',
     formalPhoto: 'Foto Formal',
     pageBreakEstimate: 'Página 1 (A4) · Salto Estimado',
     translatingLabel: 'Traduciendo...',
@@ -240,7 +240,7 @@ export const SECTION_TITLES_BY_LANG: Record<LanguageCode, CVLocaleStrings> = {
     skillsShort: 'Compétences & Outils',
     languagesShort: 'Langues',
     creativeFooter: 'Modèle Créatif Split · 2026',
-    europassOfficial: 'Norme Officielle de l’Union Européenne',
+    europassOfficial: 'Format Européen (Style Europass)',
     formalPhoto: 'Photo Formelle',
     pageBreakEstimate: 'Page 1 (A4) · Saut Estimé',
     translatingLabel: 'Traduction...',
@@ -290,7 +290,7 @@ export const SECTION_TITLES_BY_LANG: Record<LanguageCode, CVLocaleStrings> = {
     skillsShort: 'Kompetenzen & Tools',
     languagesShort: 'Sprachen',
     creativeFooter: 'Kreativ-Split-Vorlage · 2026',
-    europassOfficial: 'Offizieller EU-Standard',
+    europassOfficial: 'Europäisches Format (Europass-Stil)',
     formalPhoto: 'Bewerbungsfoto',
     pageBreakEstimate: 'Seite 1 (A4) · Geschätzter Umbruch',
     translatingLabel: 'Übersetze...',
@@ -514,35 +514,35 @@ export const COVER_CHROME_LABELS: Record<LanguageCode, {
 }> = {
   pt: {
     toolbarTitle: 'Carta de Apresentação Executiva',
-    toolbarSub: 'Formato Padrão A4 Oficial',
+    toolbarSub: 'Formato Padrão A4',
     footerLabel: 'Carta de Apresentação Estratégica',
     standardLabel: 'Padrão Corporativo & ATS',
     translating: 'A traduzir...'
   },
   en: {
     toolbarTitle: 'Executive Cover Letter',
-    toolbarSub: 'Official A4 Format',
+    toolbarSub: 'Standard A4 Format',
     footerLabel: 'Strategic Cover Letter',
     standardLabel: 'Corporate & ATS Standard',
     translating: 'Translating...'
   },
   es: {
     toolbarTitle: 'Carta de Presentación Ejecutiva',
-    toolbarSub: 'Formato Estándar A4 Oficial',
+    toolbarSub: 'Formato Estándar A4',
     footerLabel: 'Carta de Presentación Estratégica',
     standardLabel: 'Estándar Corporativo & ATS',
     translating: 'Traduciendo...'
   },
   fr: {
     toolbarTitle: 'Lettre de Motivation Exécutive',
-    toolbarSub: 'Format Officiel A4',
+    toolbarSub: 'Format Standard A4',
     footerLabel: 'Lettre de Motivation Stratégique',
     standardLabel: 'Standard Corporatif & ATS',
     translating: 'Traduction...'
   },
   de: {
     toolbarTitle: 'Exekutives Anschreiben',
-    toolbarSub: 'Offizielles A4-Format',
+    toolbarSub: 'A4-Standardformat',
     footerLabel: 'Strategisches Anschreiben',
     standardLabel: 'Unternehmens- & ATS-Standard',
     translating: 'Übersetze...'
