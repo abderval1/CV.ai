@@ -8,6 +8,7 @@ import { ThemeProvider } from './context/ThemeContext.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { initClientErrorMonitoring } from './services/errorMonitoringService.ts';
 import { installDomTranslateGuard } from './utils/domTranslateGuard.ts';
+import { Analytics } from '@vercel/analytics/react';
 import './index.css';
 
 installDomTranslateGuard();
@@ -21,6 +22,7 @@ createRoot(document.getElementById('root')!).render(
           <LanguageProvider>
             <ToastProvider>
               <App />
+              <Analytics />
             </ToastProvider>
           </LanguageProvider>
         </CurrencyProvider>
