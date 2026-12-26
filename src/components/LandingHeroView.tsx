@@ -418,7 +418,16 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
         if (!res.ok) return;
         const json = await res.json();
         if (!active) return;
-        const list = Array.isArray(json?.matchedJobs) ? json.matchedJobs.slice(0, 8) : [];
+        const rawList = Array.isArray(json?.matchedJobs) ? json.matchedJobs : [];
+        const seenIds = new Set<string>();
+        const list = rawList
+          .filter((j: any) => {
+            const id = String(j?.id || '').trim();
+            if (!id || seenIds.has(id)) return false;
+            seenIds.add(id);
+            return true;
+          })
+          .slice(0, 8);
         setLatestJobs(
           list.map((j: any) => ({
             id: String(j.id || ''),

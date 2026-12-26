@@ -787,26 +787,68 @@
     },
     "AnalyticsSession": {
       "title": "AnalyticsSession",
-      "description": "Persistent historical visitor session and connection record",
+      "description": "Persistent historical visitor session and connection record (guests and registered users)",
       "type": "object",
       "properties": {
-        "sessionId": { "type": "string", "maxLength": 128 },
+        "sessionId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "visitorId": { "type": "string", "maxLength": 128 },
-        "country": { "type": "string", "maxLength": 10 },
-        "city": { "type": "string", "maxLength": 100 },
+        "userType": { "type": "string", "enum": ["guest", "free", "paid", "admin"] },
+        "userEmail": { "type": "string", "maxLength": 180 },
+        "userName": { "type": "string", "maxLength": 120 },
         "ip": { "type": "string", "maxLength": 80 },
-        "device": { "type": "string", "maxLength": 40 },
+        "country": { "type": "string", "maxLength": 10 },
+        "countrySource": { "type": "string", "enum": ["header", "timezone", "unknown"] },
+        "city": { "type": "string", "maxLength": 100 },
+        "language": { "type": "string", "maxLength": 24 },
+        "source": { "type": "string", "maxLength": 100 },
+        "referrer": { "type": "string", "maxLength": 240 },
+        "utmCampaign": { "type": "string", "maxLength": 100 },
+        "device": { "type": "string", "enum": ["mobile", "desktop", "tablet"] },
         "os": { "type": "string", "maxLength": 50 },
         "browser": { "type": "string", "maxLength": 50 },
-        "source": { "type": "string", "maxLength": 100 },
         "startedAt": { "type": "string", "maxLength": 50 },
         "lastActiveAt": { "type": "string", "maxLength": 50 },
+        "lastStage": { "type": "string", "maxLength": 64 },
+        "currentPage": { "type": "string", "maxLength": 64 },
+        "lastAction": { "type": "string", "maxLength": 140 },
+        "stagesReached": { "type": "array" },
+        "recentClicks": { "type": "array" },
+        "pageViewsCount": { "type": "number" },
+        "clicksCount": { "type": "number" },
         "durationSec": { "type": "number" },
         "registered": { "type": "boolean" },
+        "startedCv": { "type": "boolean" },
+        "completedCv": { "type": "boolean" },
+        "openedCheckout": { "type": "boolean" },
         "exportedPdf": { "type": "boolean" },
-        "exportedWord": { "type": "boolean" }
+        "exportedWord": { "type": "boolean" },
+        "abandoned": { "type": "boolean" },
+        "dropOffReason": { "type": "string", "maxLength": 80 }
       },
-      "required": ["sessionId", "visitorId", "country", "startedAt"]
+      "required": ["sessionId", "visitorId", "country", "startedAt", "lastActiveAt"]
+    },
+    "AnalyticsEvent": {
+      "title": "AnalyticsEvent",
+      "description": "Immutable chronological interaction event (visit, page view, click, stage, checkout, export, registration) belonging to an analytics session",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sessionId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "visitorId": { "type": "string", "maxLength": 128 },
+        "type": {
+          "type": "string",
+          "enum": ["visit", "page_view", "click", "stage", "checkout", "export", "registered", "feedback", "session_end"]
+        },
+        "timestamp": { "type": "string", "maxLength": 50 },
+        "page": { "type": "string", "maxLength": 64 },
+        "target": { "type": "string", "maxLength": 100 },
+        "label": { "type": "string", "maxLength": 140 },
+        "category": { "type": "string", "maxLength": 48 },
+        "ip": { "type": "string", "maxLength": 80 },
+        "country": { "type": "string", "maxLength": 10 },
+        "city": { "type": "string", "maxLength": 100 }
+      },
+      "required": ["id", "sessionId", "visitorId", "type", "timestamp", "page"]
     }
   },
   "firestore": {
@@ -861,6 +903,10 @@
     "/analyticsSessions/{sessionId}": {
       "schema": "AnalyticsSession",
       "description": "Stores persistent historical connection and visitor telemetry records"
+    },
+    "/analyticsSessions/{sessionId}/events/{eventId}": {
+      "schema": "AnalyticsEvent",
+      "description": "Subcollection storing immutable chronological click, page view, and interaction events for each session"
     }
   }
 }

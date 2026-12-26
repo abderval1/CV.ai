@@ -7,7 +7,9 @@ import {
   deleteDoc,
   getDoc,
   query,
-  limit
+  limit,
+  orderBy,
+  writeBatch
 } from 'firebase/firestore';
 import { db, auth } from '../lib/firebase';
 import {
@@ -27,7 +29,8 @@ import {
   PlatformSettingsConfig,
   FrontendTelemetryData,
   DeviceCategory,
-  TrackedSessionSummary
+  TrackedSessionSummary,
+  AnalyticsHistoryEvent
 } from '../types/adminModules';
 import { CV_TEMPLATES } from '../data/templateCatalog';
 import { SECTION_TITLES_BY_LANG } from '../utils/cvDocumentLabels';
@@ -1623,14 +1626,240 @@ export async function fetchAiHealthStatus(probe: boolean = false): Promise<AiLiv
   }
 }
 
+function pickUserTypeRank(t?: string): number {
+  if (t === 'admin') return 4;
+  if (t === 'paid') return 3;
+  if (t === 'free') return 2;
+  return 1;
+}
+
+function pickBestCountry(
+  a?: string,
+  aSrc?: 'header' | 'timezone' | 'unknown',
+  b?: string,
+  bSrc?: 'header' | 'timezone' | 'unknown'
+): { country: string; countrySource: 'header' | 'timezone' | 'unknown' } {
+  const rank = (c?: string, s?: string) => {
+    const clean = (c || '').toUpperCase().trim();
+    if (!clean || clean === 'ZZ') return 0;
+    if (s === 'header') return 3;
+    if (s === 'timezone') return 2;
+    return 1;
+  };
+  if (rank(b, bSrc) > rank(a, aSrc)) {
+    return { country: (b || 'ZZ').toUpperCase(), countrySource: bSrc || 'unknown' };
+  }
+  return { country: (a || b || 'ZZ').toUpperCase(), countrySource: aSrc || bSrc || 'unknown' };
+}
+
+function mergeUniqueStrings(a?: string[], b?: string[], maxLen = 25): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of [...(a || []), ...(b || [])]) {
+    const clean = String(item || '').trim();
+    if (!clean || seen.has(clean)) continue;
+    seen.add(clean);
+    out.push(clean);
+    if (out.length >= maxLen) break;
+  }
+  return out;
+}
+
+function mergeSessionRecord(
+  a: TrackedSessionSummary,
+  b: TrackedSessionSummary
+): TrackedSessionSummary {
+  const aStart = new Date(a.startedAt || a.lastActiveAt || 0).getTime() || Date.now();
+  const bStart = new Date(b.startedAt || b.lastActiveAt || 0).getTime() || Date.now();
+  const aLast = new Date(a.lastActiveAt || a.startedAt || 0).getTime() || 0;
+  const bLast = new Date(b.lastActiveAt || b.startedAt || 0).getTime() || 0;
+  const newer = bLast >= aLast ? b : a;
+  const older = bLast >= aLast ? a : b;
+  const bestGeo = pickBestCountry(a.country, a.countrySource, b.country, b.countrySource);
+  const bestUserType =
+    pickUserTypeRank(b.userType) >= pickUserTypeRank(a.userType)
+      ? b.userType || a.userType
+      : a.userType || b.userType;
+  const validIp = (v?: string) => (v && v !== 'desconhecido' && v !== 'unknown' && v !== '—' ? v : '');
+  const validSrc = (v?: string) => (v && v !== 'Direto' ? v : '');
+  const registered = Boolean(a.registered || b.registered || bestUserType === 'free' || bestUserType === 'paid' || bestUserType === 'admin');
+
+  return {
+    ...older,
+    ...newer,
+    sessionId: a.sessionId || b.sessionId,
+    visitorId: newer.visitorId || older.visitorId || 'anon',
+    userType: bestUserType || (registered ? 'free' : 'guest'),
+    userEmail: newer.userEmail || older.userEmail || undefined,
+    userName: newer.userName || older.userName || undefined,
+    ip: validIp(newer.ip) || validIp(older.ip) || newer.ip || older.ip || undefined,
+    country: bestGeo.country,
+    countrySource: bestGeo.countrySource,
+    city: newer.city || older.city || undefined,
+    language: newer.language || older.language || undefined,
+    source: validSrc(newer.source) || validSrc(older.source) || newer.source || older.source || 'Direto',
+    referrer: newer.referrer || older.referrer || undefined,
+    utmCampaign: newer.utmCampaign || older.utmCampaign || undefined,
+    device: newer.device || older.device || 'desktop',
+    os: newer.os && newer.os !== 'Outro' ? newer.os : older.os || 'Outro',
+    browser: newer.browser && newer.browser !== 'Outro' ? newer.browser : older.browser || 'Outro',
+    startedAt: new Date(Math.min(aStart, bStart)).toISOString(),
+    lastActiveAt: new Date(Math.max(aLast, bLast)).toISOString(),
+    lastStage: newer.lastStage || older.lastStage || 'home',
+    currentPage: newer.currentPage || older.currentPage || newer.lastStage || 'home',
+    lastAction: newer.lastAction || older.lastAction || undefined,
+    stagesReached: mergeUniqueStrings(older.stagesReached, newer.stagesReached, 24),
+    recentClicks: mergeUniqueStrings(newer.recentClicks, older.recentClicks, 25),
+    pageViewsCount: Math.max(Number(a.pageViewsCount) || 0, Number(b.pageViewsCount) || 0),
+    clicksCount: Math.max(Number(a.clicksCount) || 0, Number(b.clicksCount) || 0),
+    durationSec: Math.max(Number(a.durationSec) || 0, Number(b.durationSec) || 0),
+    registered,
+    startedCv: Boolean(a.startedCv || b.startedCv),
+    completedCv: Boolean(a.completedCv || b.completedCv),
+    openedCheckout: Boolean(a.openedCheckout || b.openedCheckout),
+    exportedWord: Boolean(a.exportedWord || b.exportedWord),
+    exportedPdf: Boolean(a.exportedPdf || b.exportedPdf),
+    abandoned: Boolean((a.abandoned || b.abandoned) && !(a.exportedPdf || b.exportedPdf || a.exportedWord || b.exportedWord)),
+    dropOffReason: newer.dropOffReason || older.dropOffReason || undefined,
+    isOnline: Boolean(a.isOnline || b.isOnline)
+  };
+}
+
+function enrichAggregatesFromSessions(
+  base: FrontendTelemetryData,
+  sessions: TrackedSessionSummary[]
+): FrontendTelemetryData {
+  if (!sessions.length) return base;
+  const countries: Record<string, any> = { ...(base.countries || {}) };
+  const cities: Record<string, number> = { ...(base.topCities || {}) };
+  const sources: Record<string, number> = { ...(base.trafficSources || {}) };
+  const utms: Record<string, number> = { ...(base.utmCampaigns || {}) };
+  const pageViews: Record<string, number> = { ...(base.pageViews || {}) };
+  const deviceCounts = { mobile: 0, desktop: 0, tablet: 0 };
+
+  const countryRollup = new Map<
+    string,
+    { visits: number; visitors: Set<string>; guests: number; registered: number; checkouts: number; exports: number; lastVisitAt: string; topCity?: string }
+  >();
+  const cityCounts = new Map<string, number>();
+  const sourceCounts = new Map<string, number>();
+  const utmCounts = new Map<string, number>();
+  const pvCounts = new Map<string, number>();
+  const uniqueVis = new Set<string>();
+  let guestCount = 0;
+  let regCount = 0;
+  let totalClicksFromSessions = 0;
+
+  for (const s of sessions) {
+    uniqueVis.add(s.registered && s.userEmail ? s.userEmail.toLowerCase() : s.sessionId);
+    const isReg = Boolean(s.registered || s.userType === 'free' || s.userType === 'paid' || s.userType === 'admin');
+    if (isReg) regCount += 1;
+    else guestCount += 1;
+    totalClicksFromSessions += Number(s.clicksCount) || 0;
+
+    if (s.device === 'mobile' || s.device === 'desktop' || s.device === 'tablet') {
+      deviceCounts[s.device] += 1;
+    }
+
+    const cc = (s.country || 'ZZ').toUpperCase();
+    let cr = countryRollup.get(cc);
+    if (!cr) {
+      cr = { visits: 0, visitors: new Set(), guests: 0, registered: 0, checkouts: 0, exports: 0, lastVisitAt: s.lastActiveAt || s.startedAt };
+      countryRollup.set(cc, cr);
+    }
+    cr.visits += 1;
+    cr.visitors.add(isReg && s.userEmail ? s.userEmail.toLowerCase() : s.sessionId);
+    if (isReg) cr.registered += 1;
+    else cr.guests += 1;
+    if (s.openedCheckout) cr.checkouts += 1;
+    if (s.exportedPdf || s.exportedWord) cr.exports += 1;
+    if ((s.lastActiveAt || s.startedAt) > cr.lastVisitAt) {
+      cr.lastVisitAt = s.lastActiveAt || s.startedAt;
+    }
+    if (s.city) {
+      cr.topCity = s.city;
+      const cityKey = `${s.city} (${cc})`;
+      cityCounts.set(cityKey, (cityCounts.get(cityKey) || 0) + 1);
+    }
+    const src = s.source || 'Direto';
+    sourceCounts.set(src, (sourceCounts.get(src) || 0) + 1);
+    if (s.utmCampaign) utmCounts.set(s.utmCampaign, (utmCounts.get(s.utmCampaign) || 0) + 1);
+    const pg = s.currentPage || s.lastStage || 'home';
+    pvCounts.set(pg, (pvCounts.get(pg) || 0) + Math.max(1, Number(s.pageViewsCount) || 1));
+  }
+
+  countryRollup.forEach((cr, cc) => {
+    const existing = countries[cc];
+    countries[cc] = {
+      code: cc,
+      visits: Math.max(Number(existing?.visits) || 0, cr.visits),
+      uniqueVisitors: Math.max(Number(existing?.uniqueVisitors) || 0, cr.visitors.size),
+      guests: Math.max(Number(existing?.guests) || 0, cr.guests),
+      registered: Math.max(Number(existing?.registered) || 0, cr.registered),
+      checkouts: Math.max(Number(existing?.checkouts) || 0, cr.checkouts),
+      exports: Math.max(Number(existing?.exports) || 0, cr.exports),
+      lastVisitAt:
+        existing?.lastVisitAt && existing.lastVisitAt > cr.lastVisitAt ? existing.lastVisitAt : cr.lastVisitAt,
+      topCity: existing?.topCity || cr.topCity
+    };
+  });
+
+  cityCounts.forEach((val, k) => {
+    cities[k] = Math.max(Number(cities[k]) || 0, val);
+  });
+  sourceCounts.forEach((val, k) => {
+    sources[k] = Math.max(Number(sources[k]) || 0, val);
+  });
+  utmCounts.forEach((val, k) => {
+    utms[k] = Math.max(Number(utms[k]) || 0, val);
+  });
+  pvCounts.forEach((val, k) => {
+    pageViews[k] = Math.max(Number(pageViews[k]) || 0, val);
+  });
+
+  return {
+    ...base,
+    siteVisitsCount: Math.max(base.siteVisitsCount || 0, sessions.length),
+    uniqueVisitorsCount: Math.max(base.uniqueVisitorsCount || 0, uniqueVis.size),
+    guestSessionsCount: Math.max(Number(base.guestSessionsCount) || 0, guestCount),
+    registeredSessionsCount: Math.max(Number(base.registeredSessionsCount) || 0, regCount),
+    totalClicksCount: Math.max(Number(base.totalClicksCount) || 0, totalClicksFromSessions),
+    devices: {
+      mobile: Math.max(base.devices?.mobile || 0, deviceCounts.mobile),
+      desktop: Math.max(base.devices?.desktop || 0, deviceCounts.desktop),
+      tablet: Math.max(base.devices?.tablet || 0, deviceCounts.tablet)
+    },
+    countries,
+    topCities: cities,
+    trafficSources: sources,
+    utmCampaigns: utms,
+    pageViews
+  };
+}
+
 function mergeTelemetryPayload(
   srv: any,
-  local: FrontendTelemetryData
+  local: FrontendTelemetryData,
+  dbSyncStatus?: FrontendTelemetryData['dbSyncStatus']
 ): FrontendTelemetryData {
   const todayYmd = new Date().toISOString().slice(0, 10);
   const srvToday = srv.todayAiCallsDate === todayYmd ? Number(srv.todayAiCallsCount) || 0 : 0;
   const localToday = local.todayAiCallsDate === todayYmd ? Number(local.todayAiCallsCount) || 0 : 0;
-  return {
+  const mergedSessions: TrackedSessionSummary[] = (() => {
+    const srvSessions = Array.isArray(srv.recentSessions) ? srv.recentSessions : [];
+    const localSessions = Array.isArray(local.recentSessions) ? local.recentSessions : [];
+    const map = new Map<string, TrackedSessionSummary>();
+    for (const s of [...localSessions, ...srvSessions]) {
+      if (!s?.sessionId) continue;
+      const prev = map.get(s.sessionId);
+      map.set(s.sessionId, prev ? mergeSessionRecord(prev, s) : s);
+    }
+    return Array.from(map.values()).sort(
+      (a, b) => new Date(b.lastActiveAt || b.startedAt).getTime() - new Date(a.lastActiveAt || a.startedAt).getTime()
+    );
+  })();
+
+  const base: FrontendTelemetryData = {
     resumesStartedCount: Math.max(Number(srv.resumesStartedCount) || 0, local.resumesStartedCount || 0),
     resumesCompletedCount: Math.max(Number(srv.resumesCompletedCount) || 0, local.resumesCompletedCount || 0),
     resumesAbandonedCount: Math.max(Number(srv.resumesAbandonedCount) || 0, local.resumesAbandonedCount || 0),
@@ -1639,8 +1868,8 @@ function mergeTelemetryPayload(
     pdfExportsCount: Math.max(Number(srv.pdfExportsCount) || 0, local.pdfExportsCount || 0),
     siteVisitsCount: Math.max(Number(srv.siteVisitsCount) || 0, local.siteVisitsCount || 0),
     uniqueVisitorsCount: Math.max(Number(srv.uniqueVisitorsCount) || 0, local.uniqueVisitorsCount || 0),
-    guestSessionsCount: Number(srv.guestSessionsCount) || local.guestSessionsCount || 0,
-    registeredSessionsCount: Number(srv.registeredSessionsCount) || local.registeredSessionsCount || 0,
+    guestSessionsCount: Math.max(Number(srv.guestSessionsCount) || 0, local.guestSessionsCount || 0),
+    registeredSessionsCount: Math.max(Number(srv.registeredSessionsCount) || 0, local.registeredSessionsCount || 0),
     totalClicksCount: Math.max(Number(srv.totalClicksCount) || 0, local.totalClicksCount || 0),
     aiCallsCount: Math.max(Number(srv.aiCallsCount) || 0, local.aiCallsCount || 0),
     todayAiCallsDate: todayYmd,
@@ -1649,9 +1878,9 @@ function mergeTelemetryPayload(
     templateSelections: { ...(local.templateSelections || {}), ...(srv.templateSelections || {}) },
     languageSelections: { ...(local.languageSelections || {}), ...(srv.languageSelections || {}) },
     devices: {
-      mobile: Number(srv.devices?.mobile) || local.devices?.mobile || 0,
-      desktop: Number(srv.devices?.desktop) || local.devices?.desktop || 0,
-      tablet: Number(srv.devices?.tablet) || local.devices?.tablet || 0
+      mobile: Math.max(Number(srv.devices?.mobile) || 0, local.devices?.mobile || 0),
+      desktop: Math.max(Number(srv.devices?.desktop) || 0, local.devices?.desktop || 0),
+      tablet: Math.max(Number(srv.devices?.tablet) || 0, local.devices?.tablet || 0)
     },
     operatingSystems: srv.operatingSystems || local.operatingSystems || {},
     browsers: srv.browsers || local.browsers || {},
@@ -1694,6 +1923,7 @@ function mergeTelemetryPayload(
             updatedAt: srv.livePresence.updatedAt || new Date().toISOString()
           }
         : local.livePresence || DEFAULT_TELEMETRY.livePresence,
+    dbSyncStatus: dbSyncStatus || local.dbSyncStatus,
     funnelSteps: {
       ...DEFAULT_TELEMETRY.funnelSteps,
       ...(local.funnelSteps || {}),
@@ -1710,17 +1940,7 @@ function mergeTelemetryPayload(
       },
       recentComments: Array.isArray(srv.uxFeedback?.recentComments) ? srv.uxFeedback.recentComments : []
     },
-    recentSessions: (() => {
-      const srvSessions = Array.isArray(srv.recentSessions) ? srv.recentSessions : [];
-      const localSessions = Array.isArray(local.recentSessions) ? local.recentSessions : [];
-      const map = new Map<string, any>();
-      for (const s of [...srvSessions, ...localSessions]) {
-        if (s?.sessionId) map.set(s.sessionId, s);
-      }
-      return Array.from(map.values()).sort(
-        (a, b) => new Date(b.lastActiveAt || b.startedAt).getTime() - new Date(a.lastActiveAt || a.startedAt).getTime()
-      );
-    })(),
+    recentSessions: mergedSessions,
     featureUsage: {
       aiTailor: Math.max(Number(srv.featureUsage?.aiTailor) || 0, local.featureUsage?.aiTailor || 0),
       atsRadar: Math.max(Number(srv.featureUsage?.atsRadar) || 0, local.featureUsage?.atsRadar || 0),
@@ -1730,44 +1950,57 @@ function mergeTelemetryPayload(
     },
     lastUpdated: srv.lastUpdated || local.lastUpdated || new Date().toISOString()
   };
+
+  return enrichAggregatesFromSessions(base, mergedSessions);
 }
 
 export async function fetchServerTelemetry(): Promise<FrontendTelemetryData> {
   const local = getFrontendTelemetry();
-  let dbSessions: TrackedSessionSummary[] = [];
-  try {
-    dbSessions = await fetchPersistentAnalyticsSessions();
-  } catch {
-    // ignore
-  }
+  const dbRes = await fetchPersistentAnalyticsSessions();
+  const dbSyncStatus = {
+    connected: dbRes.connected,
+    sessionsCount: dbRes.sessions.length,
+    error: dbRes.error,
+    lastSyncedAt: new Date().toISOString()
+  };
   try {
     const overview = await adminApiFetch('/api/admin/overview', { method: 'GET' });
     const srv = overview?.telemetry;
     if (srv && typeof srv === 'object') {
-      const merged = mergeTelemetryPayload(srv, {
-        ...local,
-        recentSessions: [...dbSessions, ...(local.recentSessions || [])]
-      });
+      const merged = mergeTelemetryPayload(
+        srv,
+        {
+          ...local,
+          recentSessions: [...dbRes.sessions, ...(local.recentSessions || [])]
+        },
+        dbSyncStatus
+      );
       setStored('curriculopro_frontend_telemetry', merged);
       return merged;
     }
   } catch {
-    // fallback to local
+    // fallback to Firestore + local
   }
-  return {
-    ...local,
-    recentSessions: dbSessions.length > 0 ? dbSessions : local.recentSessions || []
-  };
+  const mergedFallback = mergeTelemetryPayload(
+    {},
+    {
+      ...local,
+      recentSessions: [...dbRes.sessions, ...(local.recentSessions || [])]
+    },
+    dbSyncStatus
+  );
+  return mergedFallback;
 }
 
 export async function fetchLiveAnalytics(): Promise<FrontendTelemetryData | null> {
   const local = getFrontendTelemetry();
-  let dbSessions: TrackedSessionSummary[] = [];
-  try {
-    dbSessions = await fetchPersistentAnalyticsSessions();
-  } catch {
-    // ignore
-  }
+  const dbRes = await fetchPersistentAnalyticsSessions();
+  const dbSyncStatus = {
+    connected: dbRes.connected,
+    sessionsCount: dbRes.sessions.length,
+    error: dbRes.error,
+    lastSyncedAt: new Date().toISOString()
+  };
   try {
     const res = await adminApiFetch('/api/admin/analytics/live', { method: 'GET' });
     const srv = res?.telemetry;
@@ -1779,14 +2012,25 @@ export async function fetchLiveAnalytics(): Promise<FrontendTelemetryData | null
         },
         {
           ...local,
-          recentSessions: [...dbSessions, ...(local.recentSessions || [])]
-        }
+          recentSessions: [...dbRes.sessions, ...(local.recentSessions || [])]
+        },
+        dbSyncStatus
       );
       setStored('curriculopro_frontend_telemetry', merged);
       return merged;
     }
   } catch {
-    // ignore transient fetch errors
+    // return Firestore-backed telemetry if server endpoint fails transiently
+    if (dbRes.sessions.length > 0) {
+      return mergeTelemetryPayload(
+        {},
+        {
+          ...local,
+          recentSessions: [...dbRes.sessions, ...(local.recentSessions || [])]
+        },
+        dbSyncStatus
+      );
+    }
   }
   return null;
 }
@@ -1835,15 +2079,85 @@ const sessionTrackerState = {
   device: 'desktop' as DeviceCategory,
   os: 'Outro',
   browser: 'Outro',
+  userType: 'guest' as 'guest' | 'free' | 'paid' | 'admin',
+  userEmail: '',
+  userName: '',
+  ip: '',
+  country: '',
+  countrySource: 'unknown' as 'header' | 'timezone' | 'unknown',
+  city: '',
+  language: '',
+  source: 'Direto',
+  referrer: '',
+  utmCampaign: '',
+  currentPage: 'home',
+  lastAction: '',
   lastStage: 'home',
+  stagesReached: [] as string[],
+  recentClicks: [] as string[],
+  pageViewsCount: 0,
+  clicksCount: 0,
   startedCv: false,
   completedCv: false,
   exportedWord: false,
   exportedPdf: false,
+  openedCheckout: false,
+  abandoned: false,
+  dropOffReason: '',
   registered: false,
   sentStages: new Set<string>(),
-  finalized: false
+  finalized: false,
+  eventsWrittenCount: 0,
+  lastFirestoreSyncMs: 0
 };
+
+function sanitizeRuleId(raw: string, fallbackPrefix = 'id'): string {
+  const cleaned = String(raw || '')
+    .replace(/[^a-zA-Z0-9_-]/g, '_')
+    .slice(0, 120);
+  return cleaned.length > 0 ? cleaned : `${fallbackPrefix}_${Date.now().toString(36)}`;
+}
+
+function makeAnalyticsEventId(prefix = 'evt'): string {
+  return sanitizeRuleId(
+    `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
+    prefix
+  );
+}
+
+function stripUndefined<T extends Record<string, any>>(obj: T): Record<string, any> {
+  const out: Record<string, any> = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (v !== undefined) out[k] = v;
+  }
+  return out;
+}
+
+function deriveClientTrafficSource(referrer: string, utmSource: string): string {
+  if (utmSource) return utmSource.trim().slice(0, 100);
+  if (!referrer) return 'Direto';
+  try {
+    const u = new URL(referrer);
+    const host = u.hostname.replace(/^www\./i, '').toLowerCase();
+    if (!host || (typeof window !== 'undefined' && host === window.location.hostname.replace(/^www\./i, '').toLowerCase())) {
+      return 'Direto';
+    }
+    if (/google\./.test(host)) return 'Google';
+    if (/bing\./.test(host)) return 'Bing';
+    if (/yahoo\./.test(host)) return 'Yahoo';
+    if (/instagram\./.test(host)) return 'Instagram';
+    if (/facebook\.|fb\./.test(host)) return 'Facebook';
+    if (/linkedin\.|lnkd\.in/.test(host)) return 'LinkedIn';
+    if (/tiktok\./.test(host)) return 'TikTok';
+    if (/youtube\.|youtu\.be/.test(host)) return 'YouTube';
+    if (/whatsapp\.|wa\.me/.test(host)) return 'WhatsApp';
+    if (/twitter\.|x\.com|t\.co/.test(host)) return 'X / Twitter';
+    if (/chatgpt\.|openai\./.test(host)) return 'ChatGPT';
+    return host.slice(0, 100);
+  } catch {
+    return 'Direto';
+  }
+}
 
 export function detectClientEnvironment(): { device: DeviceCategory; os: string; browser: string } {
   if (typeof navigator === 'undefined') {
@@ -1876,25 +2190,31 @@ function getOrCreateVisitorId(): string {
   if (typeof window === 'undefined') return 'anon';
   try {
     const existing = localStorage.getItem('curriculo_visitor_id');
-    if (existing) return existing;
-    const created = `vis_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+    if (existing) return sanitizeRuleId(existing, 'vis');
+    const created = sanitizeRuleId(
+      `vis_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
+      'vis'
+    );
     localStorage.setItem('curriculo_visitor_id', created);
     return created;
   } catch {
-    return `vis_${Math.random().toString(36).slice(2, 10)}`;
+    return sanitizeRuleId(`vis_${Math.random().toString(36).slice(2, 10)}`, 'vis');
   }
 }
 
 function getOrCreateSessionId(): string {
-  if (typeof window === 'undefined') return `sess_${Date.now()}`;
+  if (typeof window === 'undefined') return sanitizeRuleId(`sess_${Date.now()}`, 'sess');
   try {
     const existing = sessionStorage.getItem('curriculo_session_id');
-    if (existing) return existing;
-    const created = `sess_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+    if (existing) return sanitizeRuleId(existing, 'sess');
+    const created = sanitizeRuleId(
+      `sess_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
+      'sess'
+    );
     sessionStorage.setItem('curriculo_session_id', created);
     return created;
   } catch {
-    return `sess_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+    return sanitizeRuleId(`sess_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`, 'sess');
   }
 }
 
@@ -1979,71 +2299,332 @@ let clickFlushTimer: ReturnType<typeof setTimeout> | null = null;
 let lastClickFingerprint = '';
 let lastClickAtMs = 0;
 
-function persistAnalyticsSessionToFirestore(extra?: Record<string, any>) {
+function recordStageInState(stage: string) {
+  const clean = String(stage || '').trim().slice(0, 64);
+  if (!clean) return;
+  sessionTrackerState.lastStage = clean;
+  if (!sessionTrackerState.stagesReached.includes(clean)) {
+    sessionTrackerState.stagesReached = [...sessionTrackerState.stagesReached, clean].slice(-24);
+  }
+}
+
+function buildAnalyticsSessionPayload(extra?: Record<string, any>): Record<string, any> {
+  const countryCode = (sessionTrackerState.country || inferCountryFromTimezone() || 'ZZ').toUpperCase().slice(0, 10);
+  const countrySource: 'header' | 'timezone' | 'unknown' =
+    sessionTrackerState.countrySource === 'header'
+      ? 'header'
+      : countryCode !== 'ZZ'
+      ? 'timezone'
+      : 'unknown';
+
+  const base: Record<string, any> = {
+    sessionId: sanitizeRuleId(sessionTrackerState.sessionId, 'sess'),
+    visitorId: String(sessionTrackerState.visitorId || 'anon').slice(0, 128),
+    userType: sessionTrackerState.userType || (sessionTrackerState.registered ? 'free' : 'guest'),
+    country: countryCode,
+    countrySource,
+    device: sessionTrackerState.device,
+    os: String(sessionTrackerState.os || 'Outro').slice(0, 50),
+    browser: String(sessionTrackerState.browser || 'Outro').slice(0, 50),
+    startedAt: new Date(sessionTrackerState.startedAtMs).toISOString(),
+    lastActiveAt: new Date().toISOString(),
+    lastStage: String(sessionTrackerState.lastStage || 'home').slice(0, 64),
+    currentPage: String(sessionTrackerState.currentPage || sessionTrackerState.lastStage || 'home').slice(0, 64),
+    stagesReached: sessionTrackerState.stagesReached.slice(-24),
+    recentClicks: sessionTrackerState.recentClicks.slice(0, 25),
+    pageViewsCount: Math.max(0, Math.round(sessionTrackerState.pageViewsCount)),
+    clicksCount: Math.max(0, Math.round(sessionTrackerState.clicksCount)),
+    durationSec: Math.max(1, Math.round((Date.now() - sessionTrackerState.startedAtMs) / 1000)),
+    registered: Boolean(sessionTrackerState.registered),
+    startedCv: Boolean(sessionTrackerState.startedCv),
+    completedCv: Boolean(sessionTrackerState.completedCv),
+    openedCheckout: Boolean(sessionTrackerState.openedCheckout),
+    exportedWord: Boolean(sessionTrackerState.exportedWord),
+    exportedPdf: Boolean(sessionTrackerState.exportedPdf),
+    abandoned: Boolean(sessionTrackerState.abandoned)
+  };
+
+  if (sessionTrackerState.userEmail) base.userEmail = sessionTrackerState.userEmail.slice(0, 180);
+  if (sessionTrackerState.userName) base.userName = sessionTrackerState.userName.slice(0, 120);
+  if (sessionTrackerState.ip) base.ip = sessionTrackerState.ip.slice(0, 80);
+  if (sessionTrackerState.city) base.city = sessionTrackerState.city.slice(0, 100);
+  if (sessionTrackerState.language) base.language = sessionTrackerState.language.slice(0, 24);
+  if (sessionTrackerState.source) base.source = sessionTrackerState.source.slice(0, 100);
+  if (sessionTrackerState.referrer) base.referrer = sessionTrackerState.referrer.slice(0, 240);
+  if (sessionTrackerState.utmCampaign) base.utmCampaign = sessionTrackerState.utmCampaign.slice(0, 100);
+  if (sessionTrackerState.lastAction) base.lastAction = sessionTrackerState.lastAction.slice(0, 140);
+  if (sessionTrackerState.dropOffReason) base.dropOffReason = sessionTrackerState.dropOffReason.slice(0, 80);
+
+  return stripUndefined({ ...base, ...(extra || {}) });
+}
+
+function persistAnalyticsSessionToFirestore(force = false, extra?: Record<string, any>) {
   if (typeof window === 'undefined' || !sessionTrackerState.sessionId) return;
+  const now = Date.now();
+  if (!force && now - sessionTrackerState.lastFirestoreSyncMs < 1000) return;
+  sessionTrackerState.lastFirestoreSyncMs = now;
   try {
-    const ref = doc(db, 'analyticsSessions', sessionTrackerState.sessionId);
-    const data = {
-      sessionId: sessionTrackerState.sessionId,
-      visitorId: sessionTrackerState.visitorId,
-      country: inferCountryFromTimezone() || 'ZZ',
-      device: sessionTrackerState.device,
-      os: sessionTrackerState.os,
-      browser: sessionTrackerState.browser,
-      lastStage: sessionTrackerState.lastStage,
-      registered: sessionTrackerState.registered,
-      startedCv: sessionTrackerState.startedCv,
-      completedCv: sessionTrackerState.completedCv,
-      exportedWord: sessionTrackerState.exportedWord,
-      exportedPdf: sessionTrackerState.exportedPdf,
-      startedAt: new Date(sessionTrackerState.startedAtMs).toISOString(),
-      lastActiveAt: new Date().toISOString(),
-      durationSec: Math.max(1, Math.round((Date.now() - sessionTrackerState.startedAtMs) / 1000)),
-      ...(extra || {})
-    };
-    void setDoc(ref, data, { merge: true }).catch(() => {});
-  } catch {
-    // non-blocking
-  }
-}
-
-export async function fetchPersistentAnalyticsSessions(): Promise<TrackedSessionSummary[]> {
-  try {
-    const q = query(collection(db, 'analyticsSessions'), limit(300));
-    const snap = await getDocs(q);
-    const list: TrackedSessionSummary[] = [];
-    snap.forEach((d) => {
-      const data = d.data() as any;
-      if (data && data.sessionId) {
-        list.push({
-          sessionId: data.sessionId,
-          visitorId: data.visitorId || 'anon',
-          country: data.country || 'ZZ',
-          device: data.device || 'desktop',
-          os: data.os || 'Outro',
-          browser: data.browser || 'Outro',
-          startedAt: data.startedAt || new Date().toISOString(),
-          lastActiveAt: data.lastActiveAt || new Date().toISOString(),
-          lastStage: data.lastStage || 'home',
-          registered: Boolean(data.registered),
-          startedCv: Boolean(data.startedCv),
-          completedCv: Boolean(data.completedCv),
-          exportedWord: Boolean(data.exportedWord),
-          exportedPdf: Boolean(data.exportedPdf),
-          abandoned: false,
-          durationSec: Number(data.durationSec) || 0
-        });
-      }
+    const sid = sanitizeRuleId(sessionTrackerState.sessionId, 'sess');
+    const ref = doc(db, 'analyticsSessions', sid);
+    const data = buildAnalyticsSessionPayload(extra);
+    void setDoc(ref, data, { merge: true }).catch((err) => {
+      console.warn('[Analytics DB] Falha ao guardar sessão no Firestore:', err?.code || err?.message || err);
     });
-    return list.sort((a, b) => new Date(b.lastActiveAt).getTime() - new Date(a.lastActiveAt).getTime());
-  } catch {
-    return [];
+  } catch (err: any) {
+    console.warn('[Analytics DB] Erro local ao preparar sessão:', err?.message || err);
   }
 }
 
-function sendTelemetryBeacon(payload: Record<string, any>): void {
+function persistAnalyticsEventsBatch(
+  events: Array<{
+    type: AnalyticsHistoryEvent['type'];
+    page: string;
+    target?: string;
+    label?: string;
+    category?: string;
+    timestamp?: string;
+  }>
+) {
+  if (typeof window === 'undefined' || !sessionTrackerState.sessionId || events.length === 0) return;
+  const remainingQuota = 200 - sessionTrackerState.eventsWrittenCount;
+  const sid = sanitizeRuleId(sessionTrackerState.sessionId, 'sess');
+  const sessionRef = doc(db, 'analyticsSessions', sid);
+  const sessionPayload = buildAnalyticsSessionPayload();
+  sessionTrackerState.lastFirestoreSyncMs = Date.now();
+
+  if (remainingQuota <= 0) {
+    void setDoc(sessionRef, sessionPayload, { merge: true }).catch(() => {});
+    return;
+  }
+
+  try {
+    const batch = writeBatch(db);
+    // Upsert parent session atomically so existsAfter() in Firestore rules always passes
+    batch.set(sessionRef, sessionPayload, { merge: true });
+    const slice = events.slice(0, Math.min(20, remainingQuota));
+    const country = sessionPayload.country as string;
+    const ip = sessionTrackerState.ip ? sessionTrackerState.ip.slice(0, 80) : undefined;
+    const city = sessionTrackerState.city ? sessionTrackerState.city.slice(0, 100) : undefined;
+
+    for (const ev of slice) {
+      const evId = makeAnalyticsEventId(ev.type);
+      const evRef = doc(db, 'analyticsSessions', sid, 'events', evId);
+      const evPayload = stripUndefined({
+        id: evId,
+        sessionId: sid,
+        visitorId: String(sessionTrackerState.visitorId || 'anon').slice(0, 128),
+        type: ev.type,
+        timestamp: ev.timestamp || new Date().toISOString(),
+        page: String(ev.page || sessionTrackerState.currentPage || 'home').slice(0, 64),
+        target: ev.target ? String(ev.target).slice(0, 100) : undefined,
+        label: ev.label ? String(ev.label).slice(0, 140) : undefined,
+        category: ev.category ? String(ev.category).slice(0, 48) : undefined,
+        ip,
+        country,
+        city
+      });
+      batch.set(evRef, evPayload);
+    }
+
+    sessionTrackerState.eventsWrittenCount += slice.length;
+    void batch.commit().catch((err) => {
+      console.warn('[Analytics DB] Falha ao guardar eventos no Firestore:', err?.code || err?.message || err);
+    });
+  } catch (err: any) {
+    console.warn('[Analytics DB] Erro ao montar lote de eventos:', err?.message || err);
+  }
+}
+
+export async function fetchPersistentAnalyticsSessions(): Promise<{
+  sessions: TrackedSessionSummary[];
+  connected: boolean;
+  error?: string;
+}> {
+  const mapSnap = (snap: any): TrackedSessionSummary[] => {
+    const list: TrackedSessionSummary[] = [];
+    snap.forEach((d: any) => {
+      const data = d.data() as any;
+      if (!data || !data.sessionId) return;
+      list.push({
+        sessionId: String(data.sessionId),
+        visitorId: String(data.visitorId || 'anon'),
+        userType: data.userType || (data.registered ? 'free' : 'guest'),
+        userEmail: data.userEmail || undefined,
+        userName: data.userName || undefined,
+        ip: data.ip || undefined,
+        country: data.country || 'ZZ',
+        countrySource: data.countrySource || 'unknown',
+        city: data.city || undefined,
+        language: data.language || undefined,
+        source: data.source || 'Direto',
+        referrer: data.referrer || undefined,
+        utmCampaign: data.utmCampaign || undefined,
+        device: data.device || 'desktop',
+        os: data.os || 'Outro',
+        browser: data.browser || 'Outro',
+        startedAt: data.startedAt || new Date().toISOString(),
+        lastActiveAt: data.lastActiveAt || data.startedAt || new Date().toISOString(),
+        lastStage: data.lastStage || 'home',
+        currentPage: data.currentPage || data.lastStage || 'home',
+        lastAction: data.lastAction || undefined,
+        stagesReached: Array.isArray(data.stagesReached) ? data.stagesReached : [],
+        recentClicks: Array.isArray(data.recentClicks) ? data.recentClicks : [],
+        pageViewsCount: Number(data.pageViewsCount) || 0,
+        clicksCount: Number(data.clicksCount) || 0,
+        registered: Boolean(data.registered),
+        startedCv: Boolean(data.startedCv),
+        completedCv: Boolean(data.completedCv),
+        openedCheckout: Boolean(data.openedCheckout),
+        exportedWord: Boolean(data.exportedWord),
+        exportedPdf: Boolean(data.exportedPdf),
+        abandoned: Boolean(data.abandoned),
+        dropOffReason: data.dropOffReason || undefined,
+        durationSec: Number(data.durationSec) || 0
+      });
+    });
+    return list.sort(
+      (a, b) => new Date(b.lastActiveAt || b.startedAt).getTime() - new Date(a.lastActiveAt || a.startedAt).getTime()
+    );
+  };
+
+  try {
+    const q = query(collection(db, 'analyticsSessions'), orderBy('lastActiveAt', 'desc'), limit(500));
+    const snap = await getDocs(q);
+    return { sessions: mapSnap(snap), connected: true };
+  } catch (err: any) {
+    try {
+      const fallbackQ = query(collection(db, 'analyticsSessions'), limit(500));
+      const snap = await getDocs(fallbackQ);
+      return { sessions: mapSnap(snap), connected: true };
+    } catch (fallbackErr: any) {
+      return {
+        sessions: [],
+        connected: false,
+        error: fallbackErr?.code || fallbackErr?.message || err?.code || err?.message || 'Erro de permissão no Firestore'
+      };
+    }
+  }
+}
+
+export async function fetchVisitorEventsHistory(sessionIds: string[]): Promise<AnalyticsHistoryEvent[]> {
+  const uniqueIds = Array.from(new Set(sessionIds.filter(Boolean).map((id) => sanitizeRuleId(id, 'sess')))).slice(0, 8);
+  if (uniqueIds.length === 0) return [];
+
+  const results = await Promise.all(
+    uniqueIds.map(async (sid) => {
+      try {
+        const q = query(
+          collection(db, 'analyticsSessions', sid, 'events'),
+          orderBy('timestamp', 'desc'),
+          limit(120)
+        );
+        const snap = await getDocs(q);
+        const out: AnalyticsHistoryEvent[] = [];
+        snap.forEach((d) => {
+          const data = d.data() as any;
+          if (!data || !data.timestamp) return;
+          out.push({
+            id: String(data.id || d.id),
+            sessionId: String(data.sessionId || sid),
+            visitorId: String(data.visitorId || 'anon'),
+            type: data.type || 'click',
+            timestamp: String(data.timestamp),
+            page: String(data.page || 'home'),
+            target: data.target || undefined,
+            label: data.label || undefined,
+            category: data.category || undefined,
+            ip: data.ip || undefined,
+            country: data.country || undefined,
+            city: data.city || undefined
+          });
+        });
+        return out;
+      } catch {
+        try {
+          const qFallback = query(collection(db, 'analyticsSessions', sid, 'events'), limit(120));
+          const snap = await getDocs(qFallback);
+          const out: AnalyticsHistoryEvent[] = [];
+          snap.forEach((d) => {
+            const data = d.data() as any;
+            if (!data || !data.timestamp) return;
+            out.push({
+              id: String(data.id || d.id),
+              sessionId: String(data.sessionId || sid),
+              visitorId: String(data.visitorId || 'anon'),
+              type: data.type || 'click',
+              timestamp: String(data.timestamp),
+              page: String(data.page || 'home'),
+              target: data.target || undefined,
+              label: data.label || undefined,
+              category: data.category || undefined,
+              ip: data.ip || undefined,
+              country: data.country || undefined,
+              city: data.city || undefined
+            });
+          });
+          return out;
+        } catch {
+          return [] as AnalyticsHistoryEvent[];
+        }
+      }
+    })
+  );
+
+  return results
+    .flat()
+    .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+}
+
+function applyServerContext(ctx: any) {
+  if (!ctx || typeof ctx !== 'object') return;
+  let changed = false;
+  if (ctx.ip && ctx.ip !== 'desconhecido' && ctx.ip !== sessionTrackerState.ip) {
+    sessionTrackerState.ip = String(ctx.ip).slice(0, 80);
+    changed = true;
+  }
+  if (ctx.country && ctx.country !== 'ZZ' && ctx.country !== sessionTrackerState.country) {
+    sessionTrackerState.country = String(ctx.country).toUpperCase().slice(0, 10);
+    changed = true;
+  }
+  if (ctx.countrySource && ctx.countrySource !== 'unknown' && ctx.countrySource !== sessionTrackerState.countrySource) {
+    sessionTrackerState.countrySource = ctx.countrySource;
+    changed = true;
+  }
+  if (ctx.city && ctx.city !== sessionTrackerState.city) {
+    sessionTrackerState.city = String(ctx.city).slice(0, 100);
+    changed = true;
+  }
+  if (ctx.source && ctx.source !== 'Direto' && ctx.source !== sessionTrackerState.source) {
+    sessionTrackerState.source = String(ctx.source).slice(0, 100);
+    changed = true;
+  }
+  if (ctx.userType && pickUserTypeRank(ctx.userType) > pickUserTypeRank(sessionTrackerState.userType)) {
+    sessionTrackerState.userType = ctx.userType;
+    if (ctx.userType !== 'guest') sessionTrackerState.registered = true;
+    changed = true;
+  }
+  if (ctx.userEmail && !sessionTrackerState.userEmail) {
+    sessionTrackerState.userEmail = String(ctx.userEmail).slice(0, 180);
+    sessionTrackerState.registered = true;
+    changed = true;
+  }
+  if (ctx.userName && !sessionTrackerState.userName) {
+    sessionTrackerState.userName = String(ctx.userName).slice(0, 120);
+    changed = true;
+  }
+  if (changed) {
+    persistAnalyticsSessionToFirestore(true);
+  }
+}
+
+function sendTelemetryBeacon(
+  payload: Record<string, any>,
+  opts?: { skipFirestoreSession?: boolean; forceFirestoreSession?: boolean }
+): void {
   if (typeof window === 'undefined') return;
-  persistAnalyticsSessionToFirestore();
+  if (!opts?.skipFirestoreSession) {
+    persistAnalyticsSessionToFirestore(Boolean(opts?.forceFirestoreSession));
+  }
   try {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     const token = getClientAuthToken();
@@ -2056,26 +2637,59 @@ function sendTelemetryBeacon(payload: Record<string, any>): void {
       credentials: 'include',
       body: JSON.stringify(payload),
       keepalive: true
-    }).catch(() => {});
+    })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const json = await res.json().catch(() => null);
+        if (json?.context) {
+          applyServerContext(json.context);
+        }
+      })
+      .catch(() => {});
   } catch {
     // non-blocking
   }
 }
 
-function flushClickBatch(): void {
+function flushClickBatch(useBeacon = false): void {
   if (clickFlushTimer) {
     clearTimeout(clickFlushTimer);
     clickFlushTimer = null;
   }
   if (pendingClickBatch.length === 0) return;
   const batch = pendingClickBatch.splice(0, 20);
-  sendTelemetryBeacon({
+
+  // Persist every single click into Firestore /analyticsSessions/{sid}/events atomically
+  persistAnalyticsEventsBatch(
+    batch.map((c) => ({
+      type: 'click' as const,
+      page: c.page,
+      target: c.target,
+      label: c.label,
+      category: c.category,
+      timestamp: c.ts
+    }))
+  );
+
+  const payload = {
     type: 'clicks_batch',
     sessionId: sessionTrackerState.sessionId,
     visitorId: sessionTrackerState.visitorId,
     countryHint: inferCountryFromTimezone(),
     clicks: batch
-  });
+  };
+
+  if (useBeacon && typeof navigator !== 'undefined' && navigator.sendBeacon) {
+    try {
+      const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+      navigator.sendBeacon('/api/telemetry/event', blob);
+      return;
+    } catch {
+      // fallback to fetch keepalive
+    }
+  }
+
+  sendTelemetryBeacon(payload, { skipFirestoreSession: true });
 }
 
 export function trackTelemetryClick(
@@ -2087,16 +2701,24 @@ export function trackTelemetryClick(
   if (typeof window === 'undefined') return;
   initTelemetrySession();
   const safeTarget = String(target || '').trim().replace(/\s+/g, ' ').slice(0, 80);
-  const safeLabel = String(label || safeTarget).trim().replace(/\s+/g, ' ').slice(0, 100);
-  const safeCategory = String(category || 'interacao').trim().slice(0, 32);
-  const safePage = String(page || lastTrackedPage || window.location.pathname || 'home').slice(0, 60);
+  const safeLabel = String(label || safeTarget).trim().replace(/\s+/g, ' ').slice(0, 120);
+  const safeCategory = String(category || 'interacao').trim().slice(0, 40);
+  const safePage = String(page || lastTrackedPage || sessionTrackerState.currentPage || 'home').slice(0, 60);
   if (!safeTarget) return;
 
   const fp = `${safePage}|${safeTarget}`;
   const now = Date.now();
-  if (fp === lastClickFingerprint && now - lastClickAtMs < 600) return;
+  if (fp === lastClickFingerprint && now - lastClickAtMs < 350) return;
   lastClickFingerprint = fp;
   lastClickAtMs = now;
+
+  sessionTrackerState.clicksCount += 1;
+  sessionTrackerState.lastAction = safeLabel;
+  sessionTrackerState.currentPage = safePage;
+  sessionTrackerState.recentClicks = [
+    safeLabel,
+    ...sessionTrackerState.recentClicks.filter((item) => item !== safeLabel)
+  ].slice(0, 25);
 
   pendingClickBatch.push({
     target: safeTarget,
@@ -2106,10 +2728,10 @@ export function trackTelemetryClick(
     ts: new Date(now).toISOString()
   });
 
-  if (pendingClickBatch.length >= 10) {
-    flushClickBatch();
+  if (pendingClickBatch.length >= 6) {
+    flushClickBatch(false);
   } else if (!clickFlushTimer) {
-    clickFlushTimer = setTimeout(flushClickBatch, 4000);
+    clickFlushTimer = setTimeout(() => flushClickBatch(false), 1200);
   }
 }
 
@@ -2126,7 +2748,9 @@ export function initGlobalClickTracking(getCurrentPage: () => string): () => voi
     if (tag === 'input' || tag === 'textarea' || tag === 'select' || tag === 'option') return;
     if (rawTarget.closest('input, textarea, select, [contenteditable="true"], [data-no-track]')) return;
 
-    const el = rawTarget.closest('[data-track], button, a, [role="tab"], [role="button"]') as HTMLElement | null;
+    const el = rawTarget.closest(
+      '[data-track], button, a, [role="tab"], [role="button"], label, summary, [class*="cursor-pointer"]'
+    ) as HTMLElement | null;
     if (!el) return;
 
     const explicitTrack = el.getAttribute('data-track');
@@ -2139,7 +2763,7 @@ export function initGlobalClickTracking(getCurrentPage: () => string): () => voi
       explicitTrack ||
       el.getAttribute('aria-label') ||
       el.getAttribute('title') ||
-      (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 60);
+      (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 70);
 
     // Strip potential email-like strings or long digit sequences
     rawLabel = rawLabel
@@ -2179,21 +2803,23 @@ export function initGlobalClickTracking(getCurrentPage: () => string): () => voi
       .slice(0, 48);
 
     const currentPage = getCurrentPage() || 'home';
-    trackTelemetryClick(explicitTrack || slug || category, category, rawLabel.slice(0, 80), currentPage);
+    trackTelemetryClick(explicitTrack || slug || category, category, rawLabel.slice(0, 100), currentPage);
   };
 
-  const handleFlush = () => flushClickBatch();
+  const handleFlush = () => flushClickBatch(true);
+  const handleVisibilityChange = () => {
+    if (document.visibilityState === 'hidden') flushClickBatch(true);
+  };
 
   document.addEventListener('click', handleClick, { capture: true, passive: true });
   window.addEventListener('pagehide', handleFlush);
-  window.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') flushClickBatch();
-  });
+  document.addEventListener('visibilitychange', handleVisibilityChange);
 
   return () => {
     document.removeEventListener('click', handleClick, true);
     window.removeEventListener('pagehide', handleFlush);
-    flushClickBatch();
+    document.removeEventListener('visibilitychange', handleVisibilityChange);
+    flushClickBatch(true);
     clickTrackingInitialized = false;
   };
 }
@@ -2204,33 +2830,54 @@ export function trackPageView(page: string): void {
   if (!cleanPage || cleanPage === lastTrackedPage) return;
   lastTrackedPage = cleanPage;
   initTelemetrySession();
-  sendTelemetryBeacon({
-    type: 'page_view',
-    sessionId: sessionTrackerState.sessionId,
-    visitorId: sessionTrackerState.visitorId,
-    page: cleanPage,
-    countryHint: inferCountryFromTimezone(),
-    language: navigator.language || ''
-  });
+  sessionTrackerState.currentPage = cleanPage;
+  sessionTrackerState.pageViewsCount += 1;
+  recordStageInState(cleanPage);
+
+  persistAnalyticsEventsBatch([
+    {
+      type: 'page_view',
+      page: cleanPage,
+      label: `Visitou ${cleanPage}`,
+      category: 'navegacao'
+    }
+  ]);
+
+  sendTelemetryBeacon(
+    {
+      type: 'page_view',
+      sessionId: sessionTrackerState.sessionId,
+      visitorId: sessionTrackerState.visitorId,
+      page: cleanPage,
+      countryHint: inferCountryFromTimezone(),
+      language: navigator.language || ''
+    },
+    { skipFirestoreSession: true }
+  );
 }
 
 export function sendTelemetryHeartbeat(currentPage?: string): void {
   if (typeof window === 'undefined') return;
   if (document.visibilityState === 'hidden') return;
   initTelemetrySession();
-  const page = String(currentPage || lastTrackedPage || 'home').trim().slice(0, 60);
-  sendTelemetryBeacon({
-    type: 'heartbeat',
-    sessionId: sessionTrackerState.sessionId,
-    visitorId: sessionTrackerState.visitorId,
-    currentPage: page,
-    device: sessionTrackerState.device,
-    os: sessionTrackerState.os,
-    browser: sessionTrackerState.browser,
-    countryHint: inferCountryFromTimezone(),
-    language: navigator.language || '',
-    durationSec: Math.max(1, Math.round((Date.now() - sessionTrackerState.startedAtMs) / 1000))
-  });
+  const page = String(currentPage || lastTrackedPage || sessionTrackerState.currentPage || 'home').trim().slice(0, 60);
+  sessionTrackerState.currentPage = page;
+  const shouldSyncFirestore = Date.now() - sessionTrackerState.lastFirestoreSyncMs >= 60000;
+  sendTelemetryBeacon(
+    {
+      type: 'heartbeat',
+      sessionId: sessionTrackerState.sessionId,
+      visitorId: sessionTrackerState.visitorId,
+      currentPage: page,
+      device: sessionTrackerState.device,
+      os: sessionTrackerState.os,
+      browser: sessionTrackerState.browser,
+      countryHint: inferCountryFromTimezone(),
+      language: navigator.language || '',
+      durationSec: Math.max(1, Math.round((Date.now() - sessionTrackerState.startedAtMs) / 1000))
+    },
+    { skipFirestoreSession: !shouldSyncFirestore, forceFirestoreSession: shouldSyncFirestore }
+  );
 }
 
 export function initTelemetrySession(): void {
@@ -2243,6 +2890,16 @@ export function initTelemetrySession(): void {
   sessionTrackerState.device = env.device;
   sessionTrackerState.os = env.os;
   sessionTrackerState.browser = env.browser;
+  const { utmSource, utmCampaign } = getUtmParams();
+  const countryHint = inferCountryFromTimezone();
+  sessionTrackerState.country = countryHint || 'ZZ';
+  sessionTrackerState.countrySource = countryHint ? 'timezone' : 'unknown';
+  sessionTrackerState.language = (navigator.language || '').slice(0, 24);
+  sessionTrackerState.referrer = (document.referrer || '').slice(0, 240);
+  sessionTrackerState.utmCampaign = utmCampaign.slice(0, 100);
+  sessionTrackerState.source = deriveClientTrafficSource(sessionTrackerState.referrer, utmSource);
+  sessionTrackerState.currentPage = (window.location.pathname || '/').slice(0, 64);
+  recordStageInState('home');
   sessionTrackerState.sentStages.add('home');
 
   const alreadySentVisitInTab = (() => {
@@ -2253,15 +2910,13 @@ export function initTelemetrySession(): void {
     }
   })();
 
-  const { utmSource, utmCampaign } = getUtmParams();
-  const countryHint = inferCountryFromTimezone();
-
   if (!alreadySentVisitInTab) {
     try {
       sessionStorage.setItem('curriculo_visit_logged', '1');
     } catch {
       // ignore
     }
+    sessionTrackerState.pageViewsCount = 1;
     const cur = getFrontendTelemetry();
     cur.siteVisitsCount += 1;
     cur.devices[env.device] = (cur.devices[env.device] || 0) + 1;
@@ -2271,22 +2926,35 @@ export function initTelemetrySession(): void {
     cur.lastUpdated = new Date().toISOString();
     setStored('curriculopro_frontend_telemetry', cur);
 
-    sendTelemetryBeacon({
-      type: 'visit',
-      visitorId: sessionTrackerState.visitorId,
-      sessionId: sessionTrackerState.sessionId,
-      device: env.device,
-      os: env.os,
-      browser: env.browser,
-      referrer: document.referrer || '',
-      utmSource,
-      utmCampaign,
-      language: navigator.language || '',
-      countryHint,
-      currentPage: window.location.pathname || '/'
-    });
+    // Immediately create persistent session + visit event in Firestore (even if guest leaves quickly!)
+    persistAnalyticsEventsBatch([
+      {
+        type: 'visit',
+        page: sessionTrackerState.currentPage,
+        label: `Entrou via ${sessionTrackerState.source}`,
+        category: 'entrada'
+      }
+    ]);
+
+    sendTelemetryBeacon(
+      {
+        type: 'visit',
+        visitorId: sessionTrackerState.visitorId,
+        sessionId: sessionTrackerState.sessionId,
+        device: env.device,
+        os: env.os,
+        browser: env.browser,
+        referrer: document.referrer || '',
+        utmSource,
+        utmCampaign,
+        language: navigator.language || '',
+        countryHint,
+        currentPage: window.location.pathname || '/'
+      },
+      { skipFirestoreSession: true }
+    );
   } else {
-    // Returning active tab reload: keep live presence accurate immediately
+    persistAnalyticsSessionToFirestore(true);
     sendTelemetryHeartbeat(window.location.pathname || '/');
   }
 }
@@ -2306,10 +2974,13 @@ export function trackSessionStage(
   opts?: { startedCv?: boolean; completedCv?: boolean; registered?: boolean }
 ): void {
   initTelemetrySession();
-  sessionTrackerState.lastStage = stage;
+  recordStageInState(stage);
   if (opts?.startedCv) sessionTrackerState.startedCv = true;
   if (opts?.completedCv || stage === 'completed') sessionTrackerState.completedCv = true;
   if (opts?.registered) sessionTrackerState.registered = true;
+  if (stage === 'auth_abandoned' || stage === 'pricing_abandoned') {
+    sessionTrackerState.abandoned = true;
+  }
 
   if (sessionTrackerState.sentStages.has(stage)) return;
   sessionTrackerState.sentStages.add(stage);
@@ -2325,42 +2996,107 @@ export function trackSessionStage(
   cur.lastUpdated = new Date().toISOString();
   setStored('curriculopro_frontend_telemetry', cur);
 
-  sendTelemetryBeacon({
-    type: 'stage',
-    sessionId: sessionTrackerState.sessionId,
-    visitorId: sessionTrackerState.visitorId,
-    stage,
-    startedCv: sessionTrackerState.startedCv,
-    completedCv: sessionTrackerState.completedCv,
-    registered: sessionTrackerState.registered
-  });
+  persistAnalyticsEventsBatch([
+    {
+      type: 'stage',
+      page: sessionTrackerState.currentPage || 'home',
+      target: stage,
+      label: `Etapa: ${stage}`,
+      category: 'funil'
+    }
+  ]);
+
+  sendTelemetryBeacon(
+    {
+      type: 'stage',
+      sessionId: sessionTrackerState.sessionId,
+      visitorId: sessionTrackerState.visitorId,
+      stage,
+      startedCv: sessionTrackerState.startedCv,
+      completedCv: sessionTrackerState.completedCv,
+      registered: sessionTrackerState.registered
+    },
+    { skipFirestoreSession: true }
+  );
 }
 
-export function trackSessionRegistered(): void {
+export function trackSessionRegistered(info?: {
+  email?: string;
+  name?: string;
+  plan?: string;
+  role?: string;
+}): void {
   initTelemetrySession();
-  if (sessionTrackerState.registered) return;
+  const prevEmail = sessionTrackerState.userEmail;
+  const prevType = sessionTrackerState.userType;
+  const wasRegistered = sessionTrackerState.registered;
+
   sessionTrackerState.registered = true;
-  sendTelemetryBeacon({
-    type: 'session_registered',
-    sessionId: sessionTrackerState.sessionId,
-    visitorId: sessionTrackerState.visitorId
-  });
+  if (info?.email) sessionTrackerState.userEmail = String(info.email).trim().slice(0, 180);
+  if (info?.name) sessionTrackerState.userName = String(info.name).trim().slice(0, 120);
+  if (info?.role === 'admin') sessionTrackerState.userType = 'admin';
+  else if (info?.plan === 'pro' || info?.plan === 'executive') sessionTrackerState.userType = 'paid';
+  else if (sessionTrackerState.userType === 'guest') sessionTrackerState.userType = 'free';
+
+  const identityUpdated =
+    !wasRegistered ||
+    prevEmail !== sessionTrackerState.userEmail ||
+    prevType !== sessionTrackerState.userType;
+
+  if (!identityUpdated) return;
+
+  if (!wasRegistered) {
+    persistAnalyticsEventsBatch([
+      {
+        type: 'registered',
+        page: sessionTrackerState.currentPage || 'home',
+        label: sessionTrackerState.userEmail ? `Autenticado (${sessionTrackerState.userType})` : 'Conta autenticada',
+        category: 'autenticacao'
+      }
+    ]);
+  } else {
+    persistAnalyticsSessionToFirestore(true);
+  }
+
+  sendTelemetryBeacon(
+    {
+      type: 'session_registered',
+      sessionId: sessionTrackerState.sessionId,
+      visitorId: sessionTrackerState.visitorId
+    },
+    { skipFirestoreSession: true }
+  );
 }
 
 export function reportDropOffReason(reasonKey: string, explicitStage?: string): void {
   initTelemetrySession();
   const lastStage = explicitStage || sessionTrackerState.lastStage;
+  sessionTrackerState.abandoned = true;
+  sessionTrackerState.dropOffReason = String(reasonKey || '').slice(0, 80);
   const cur = getFrontendTelemetry();
   cur.dropOffReasons[reasonKey] = (cur.dropOffReasons[reasonKey] || 0) + 1;
   cur.lastUpdated = new Date().toISOString();
   setStored('curriculopro_frontend_telemetry', cur);
 
-  sendTelemetryBeacon({
-    type: 'drop_off_reason',
-    sessionId: sessionTrackerState.sessionId,
-    reasonKey,
-    lastStage
-  });
+  persistAnalyticsEventsBatch([
+    {
+      type: 'stage',
+      page: lastStage,
+      target: reasonKey,
+      label: `Motivo saída: ${reasonKey}`,
+      category: 'abandono'
+    }
+  ]);
+
+  sendTelemetryBeacon(
+    {
+      type: 'drop_off_reason',
+      sessionId: sessionTrackerState.sessionId,
+      reasonKey,
+      lastStage
+    },
+    { skipFirestoreSession: true }
+  );
 }
 
 export function submitUxFeedback(input: {
@@ -2402,22 +3138,43 @@ export function submitUxFeedback(input: {
   cur.lastUpdated = new Date().toISOString();
   setStored('curriculopro_frontend_telemetry', cur);
 
-  sendTelemetryBeacon({
-    type: 'ux_feedback',
-    sessionId: sessionTrackerState.sessionId,
-    rating,
-    category,
-    comment,
-    device: sessionTrackerState.device,
-    stage,
-    userType
-  });
+  persistAnalyticsEventsBatch([
+    {
+      type: 'feedback',
+      page: stage,
+      label: `Feedback ${rating}/5 (${category})`,
+      category: 'ux'
+    }
+  ]);
+
+  sendTelemetryBeacon(
+    {
+      type: 'ux_feedback',
+      sessionId: sessionTrackerState.sessionId,
+      rating,
+      category,
+      comment,
+      device: sessionTrackerState.device,
+      stage,
+      userType
+    },
+    { skipFirestoreSession: true }
+  );
 }
 
 export function finalizeTelemetrySession(): void {
   if (typeof window === 'undefined' || !sessionTrackerState.initialized || sessionTrackerState.finalized) return;
   sessionTrackerState.finalized = true;
+  flushClickBatch(true);
   const durationSec = Math.max(1, Math.round((Date.now() - sessionTrackerState.startedAtMs) / 1000));
+  persistAnalyticsEventsBatch([
+    {
+      type: 'session_end',
+      page: sessionTrackerState.currentPage || 'home',
+      label: `Saiu após ${durationSec}s`,
+      category: 'saida'
+    }
+  ]);
   const payload = {
     type: 'session_end',
     sessionId: sessionTrackerState.sessionId,
@@ -2438,7 +3195,7 @@ export function finalizeTelemetrySession(): void {
   } catch {
     // fallback to fetch keepalive
   }
-  sendTelemetryBeacon(payload);
+  sendTelemetryBeacon(payload, { skipFirestoreSession: true });
 }
 
 export function trackFrontendTelemetry(
@@ -2461,10 +3218,13 @@ export function trackFrontendTelemetry(
   if (event.type === 'resume_started') {
     cur.resumesStartedCount += 1;
     sessionTrackerState.startedCv = true;
-    sessionTrackerState.lastStage = 'step1Personal';
+    recordStageInState('step1Personal');
+    persistAnalyticsEventsBatch([{ type: 'stage', page: sessionTrackerState.currentPage || 'editor', target: 'resume_started', label: 'Iniciou criação de CV', category: 'funil' }]);
   } else if (event.type === 'checkout_opened') {
     cur.checkoutOpenedCount += 1;
-    sessionTrackerState.lastStage = 'checkoutOpened';
+    sessionTrackerState.openedCheckout = true;
+    recordStageInState('checkoutOpened');
+    persistAnalyticsEventsBatch([{ type: 'checkout', page: sessionTrackerState.currentPage || 'pricing', target: 'checkout_opened', label: 'Abriu Checkout / Planos', category: 'conversao' }]);
   } else if (event.type === 'word_exported') {
     cur.wordExportsCount += 1;
     cur.funnelSteps.wordExported += 1;
@@ -2476,6 +3236,7 @@ export function trackFrontendTelemetry(
     if (event.templateStyle) {
       cur.templateSelections[event.templateStyle] = (cur.templateSelections[event.templateStyle] || 0) + 1;
     }
+    persistAnalyticsEventsBatch([{ type: 'export', page: sessionTrackerState.currentPage || 'editor', target: 'word_exported', label: `Exportou Word${event.templateStyle ? ` (${event.templateStyle})` : ''}`, category: 'exportacao' }]);
   } else if (event.type === 'pdf_exported') {
     cur.pdfExportsCount += 1;
     cur.funnelSteps.pdfExported += 1;
@@ -2487,10 +3248,13 @@ export function trackFrontendTelemetry(
     if (event.templateStyle) {
       cur.templateSelections[event.templateStyle] = (cur.templateSelections[event.templateStyle] || 0) + 1;
     }
+    persistAnalyticsEventsBatch([{ type: 'export', page: sessionTrackerState.currentPage || 'editor', target: 'pdf_exported', label: `Exportou PDF${event.templateStyle ? ` (${event.templateStyle})` : ''}`, category: 'exportacao' }]);
   } else if (event.type === 'template_selected') {
     cur.templateSelections[event.templateStyle] = (cur.templateSelections[event.templateStyle] || 0) + 1;
+    persistAnalyticsEventsBatch([{ type: 'click', page: sessionTrackerState.currentPage || 'models-cv', target: event.templateStyle, label: `Selecionou modelo ${event.templateStyle}`, category: 'modelos' }]);
   } else if (event.type === 'language_switched') {
     cur.languageSelections[event.language] = (cur.languageSelections[event.language] || 0) + 1;
+    persistAnalyticsEventsBatch([{ type: 'click', page: sessionTrackerState.currentPage || 'home', target: event.language, label: `Mudou idioma para ${event.language}`, category: 'configuracao' }]);
   } else if (event.type === 'ai_called') {
     cur.aiCallsCount += 1;
     cur.todayAiCallsCount = (cur.todayAiCallsCount || 0) + 1;
@@ -2501,10 +3265,13 @@ export function trackFrontendTelemetry(
   setStored('curriculopro_frontend_telemetry', cur);
 
   if (typeof window !== 'undefined' && event.type !== 'ai_called') {
-    sendTelemetryBeacon({
-      ...event,
-      sessionId: sessionTrackerState.sessionId
-    });
+    sendTelemetryBeacon(
+      {
+        ...event,
+        sessionId: sessionTrackerState.sessionId
+      },
+      { skipFirestoreSession: true }
+    );
   }
 }
 

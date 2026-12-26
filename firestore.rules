@@ -648,11 +648,113 @@ service cloud.firestore {
       }
     }
 
-    // Persistent historical analytics sessions and connection logs
+    function isValidOptionalBool(data, key) {
+      return !(key in data) || data[key] == null || data[key] is bool;
+    }
+
+    function isValidAnalyticsSession(data) {
+      return data.keys().hasAll(['sessionId', 'visitorId', 'country', 'startedAt', 'lastActiveAt']) &&
+             data.keys().hasOnly([
+               'sessionId', 'visitorId', 'userType', 'userEmail', 'userName',
+               'ip', 'country', 'countrySource', 'city', 'language',
+               'source', 'referrer', 'utmCampaign', 'device', 'os', 'browser',
+               'startedAt', 'lastActiveAt', 'lastStage', 'currentPage', 'lastAction',
+               'stagesReached', 'recentClicks', 'pageViewsCount', 'clicksCount',
+               'durationSec', 'registered', 'startedCv', 'completedCv',
+               'openedCheckout', 'exportedPdf', 'exportedWord', 'abandoned', 'dropOffReason'
+             ]) &&
+             isValidId(data.sessionId) &&
+             data.visitorId is string && data.visitorId.size() >= 1 && data.visitorId.size() <= 128 &&
+             data.country is string && data.country.size() >= 1 && data.country.size() <= 10 &&
+             data.startedAt is string && data.startedAt.size() >= 10 && data.startedAt.size() <= 50 &&
+             data.lastActiveAt is string && data.lastActiveAt.size() >= 10 && data.lastActiveAt.size() <= 50 &&
+             (!('userType' in data) || data.userType == null || data.userType in ['guest', 'free', 'paid', 'admin']) &&
+             isValidOptionalString(data, 'userEmail', 180) &&
+             isValidOptionalString(data, 'userName', 120) &&
+             isValidOptionalString(data, 'ip', 80) &&
+             (!('countrySource' in data) || data.countrySource == null || data.countrySource in ['header', 'timezone', 'unknown']) &&
+             isValidOptionalString(data, 'city', 100) &&
+             isValidOptionalString(data, 'language', 24) &&
+             isValidOptionalString(data, 'source', 100) &&
+             isValidOptionalString(data, 'referrer', 240) &&
+             isValidOptionalString(data, 'utmCampaign', 100) &&
+             (!('device' in data) || data.device == null || data.device in ['mobile', 'desktop', 'tablet']) &&
+             isValidOptionalString(data, 'os', 50) &&
+             isValidOptionalString(data, 'browser', 50) &&
+             isValidOptionalString(data, 'lastStage', 64) &&
+             isValidOptionalString(data, 'currentPage', 64) &&
+             isValidOptionalString(data, 'lastAction', 140) &&
+             (!('stagesReached' in data) || (data.stagesReached is list && data.stagesReached.size() <= 24)) &&
+             (!('recentClicks' in data) || (data.recentClicks is list && data.recentClicks.size() <= 25)) &&
+             isValidOptionalNumber(data, 'pageViewsCount', 0) &&
+             isValidOptionalNumber(data, 'clicksCount', 0) &&
+             isValidOptionalNumber(data, 'durationSec', 0) &&
+             isValidOptionalBool(data, 'registered') &&
+             isValidOptionalBool(data, 'startedCv') &&
+             isValidOptionalBool(data, 'completedCv') &&
+             isValidOptionalBool(data, 'openedCheckout') &&
+             isValidOptionalBool(data, 'exportedPdf') &&
+             isValidOptionalBool(data, 'exportedWord') &&
+             isValidOptionalBool(data, 'abandoned') &&
+             isValidOptionalString(data, 'dropOffReason', 80);
+    }
+
+    function isValidAnalyticsEvent(data) {
+      return data.keys().hasAll(['id', 'sessionId', 'visitorId', 'type', 'timestamp', 'page']) &&
+             data.keys().hasOnly([
+               'id', 'sessionId', 'visitorId', 'type', 'timestamp', 'page',
+               'target', 'label', 'category', 'ip', 'country', 'city'
+             ]) &&
+             isValidId(data.id) &&
+             isValidId(data.sessionId) &&
+             data.visitorId is string && data.visitorId.size() >= 1 && data.visitorId.size() <= 128 &&
+             data.type in ['visit', 'page_view', 'click', 'stage', 'checkout', 'export', 'registered', 'feedback', 'session_end'] &&
+             data.timestamp is string && data.timestamp.size() >= 10 && data.timestamp.size() <= 50 &&
+             data.page is string && data.page.size() >= 1 && data.page.size() <= 64 &&
+             isValidOptionalString(data, 'target', 100) &&
+             isValidOptionalString(data, 'label', 140) &&
+             isValidOptionalString(data, 'category', 48) &&
+             isValidOptionalString(data, 'ip', 80) &&
+             isValidOptionalString(data, 'country', 10) &&
+             isValidOptionalString(data, 'city', 100);
+    }
+
+    // Persistent historical analytics sessions and immutable interaction events
     match /analyticsSessions/{sessionId} {
-      allow get, list: if isAdmin();
-      allow create, update: if isValidId(sessionId);
-      allow delete: if isAdmin();
+      allow get: if isAdmin() && isValidId(sessionId);
+      allow list: if isAdmin();
+      allow create: if isValidId(sessionId) &&
+                       isValidAnalyticsSession(incoming()) &&
+                       incoming().sessionId == sessionId;
+      allow update: if isValidId(sessionId) &&
+                       isValidAnalyticsSession(incoming()) &&
+                       incoming().sessionId == existing().sessionId &&
+                       incoming().visitorId == existing().visitorId &&
+                       incoming().startedAt == existing().startedAt && (
+                         isAdmin() ||
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'userType', 'userEmail', 'userName', 'ip', 'country',
+                           'countrySource', 'city', 'language', 'source', 'referrer',
+                           'utmCampaign', 'device', 'os', 'browser', 'lastActiveAt',
+                           'lastStage', 'currentPage', 'lastAction', 'stagesReached',
+                           'recentClicks', 'pageViewsCount', 'clicksCount', 'durationSec',
+                           'registered', 'startedCv', 'completedCv', 'openedCheckout',
+                           'exportedPdf', 'exportedWord', 'abandoned', 'dropOffReason'
+                         ])
+                       );
+      allow delete: if isAdmin() && isValidId(sessionId);
+
+      match /events/{eventId} {
+        allow get: if isAdmin() && isValidId(sessionId) && isValidId(eventId);
+        allow list: if isAdmin() && isValidId(sessionId);
+        allow create: if isValidId(sessionId) &&
+                         isValidId(eventId) &&
+                         isValidAnalyticsEvent(incoming()) &&
+                         incoming().id == eventId &&
+                         incoming().sessionId == sessionId &&
+                         existsAfter(/databases/$(database)/documents/analyticsSessions/$(sessionId));
+        allow update, delete: if false;
+      }
     }
   }
 }

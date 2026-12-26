@@ -2437,7 +2437,7 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
         </div>
       ) : (
         <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-200 overflow-hidden">
-          {jobs.map((job) => {
+          {jobs.map((job, idx) => {
             const scoreTone =
               job.matchScore >= 72
                 ? 'text-emerald-700'
@@ -2456,7 +2456,7 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
 
             return (
               <article
-                key={job.id}
+                key={`${job.id}::${idx}`}
                 className="p-4 hover:bg-slate-50/70 transition-colors space-y-2.5"
               >
                 <div className="flex items-start justify-between gap-3">

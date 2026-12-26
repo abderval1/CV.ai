@@ -428,6 +428,57 @@ export interface LivePresenceSnapshot {
   updatedAt: string;
 }
 
+export interface AnalyticsHistoryEvent {
+  id: string;
+  sessionId: string;
+  visitorId: string;
+  type: 'visit' | 'page_view' | 'click' | 'stage' | 'checkout' | 'export' | 'registered' | 'feedback' | 'session_end';
+  timestamp: string;
+  page: string;
+  target?: string;
+  label?: string;
+  category?: string;
+  ip?: string;
+  country?: string;
+  city?: string;
+}
+
+export interface GroupedVisitorSummary {
+  groupKey: string;
+  visitorIds: string[];
+  displayName: string;
+  userEmail?: string;
+  userType: 'guest' | 'free' | 'paid' | 'admin';
+  isOnline: boolean;
+  firstSeenAt: string;
+  lastActiveAt: string;
+  totalSessions: number;
+  totalDurationSec: number;
+  totalClicks: number;
+  totalPageViews: number;
+  countries: string[];
+  cities: string[];
+  ips: string[];
+  sources: string[];
+  referrers: string[];
+  utmCampaigns: string[];
+  devices: string[];
+  osList: string[];
+  browsers: string[];
+  languages: string[];
+  lastPage: string;
+  lastAction?: string;
+  stagesReached: string[];
+  registered: boolean;
+  startedCv: boolean;
+  completedCv: boolean;
+  openedCheckout: boolean;
+  exportedWord: boolean;
+  exportedPdf: boolean;
+  topClicks: Array<{ label: string; count: number }>;
+  sessions: TrackedSessionSummary[];
+}
+
 export interface FrontendTelemetryData {
   resumesStartedCount: number;
   resumesCompletedCount: number;
@@ -465,6 +516,12 @@ export interface FrontendTelemetryData {
   blockedMaliciousUploads?: number;
   recentBlockedUploads?: BlockedUploadAttempt[];
   livePresence?: LivePresenceSnapshot;
+  dbSyncStatus?: {
+    connected: boolean;
+    sessionsCount: number;
+    error?: string;
+    lastSyncedAt: string;
+  };
   funnelSteps: FunnelStepsTelemetry;
   dropOffReasons: Record<string, number>;
   sessionDurationsSec: {

@@ -1247,7 +1247,7 @@ export function createApiApp() {
         abandoned: Boolean(defaults.abandoned),
         durationSec: Math.max(0, Number(defaults.durationSec) || 0)
       };
-      tel.recentSessions = [session, ...tel.recentSessions].slice(0, 180);
+      tel.recentSessions = [session, ...tel.recentSessions].slice(0, 400);
     } else {
       session = tel.recentSessions[idx];
       session.lastActiveAt = nowIso;
@@ -1524,7 +1524,7 @@ export function createApiApp() {
           label
         };
         if (!Array.isArray(tel.recentClicks)) tel.recentClicks = [];
-        tel.recentClicks = [clickEntry, ...tel.recentClicks].slice(0, 140);
+        tel.recentClicks = [clickEntry, ...tel.recentClicks].slice(0, 400);
         touchTimeBuckets(tel, 'click', Boolean(event.userType && event.userType !== 'guest'));
 
         if (event.sessionId) {
@@ -1539,7 +1539,7 @@ export function createApiApp() {
             lastAction: `Clicou: ${label}`
           });
           sess.clicksCount = (Number(sess.clicksCount) || 0) + 1;
-          sess.recentClicks = [label, ...(sess.recentClicks || [])].slice(0, 10);
+          sess.recentClicks = [label, ...(sess.recentClicks || [])].slice(0, 25);
         }
       } else if (event.type === 'stage') {
         const stage = String(event.stage || '').trim().slice(0, 48);
@@ -14237,7 +14237,21 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       } else {
         return res.status(400).json({ error: 'Evento de telemetria inválido.' });
       }
-      return res.status(201).json({ success: true });
+      const responseSource =
+        type === 'visit' ? classifyTrafficSource(body.referrer, body.utmSource) : undefined;
+      return res.status(201).json({
+        success: true,
+        context: {
+          ip,
+          country: geo.country,
+          countrySource: geo.countrySource,
+          city: geo.city || '',
+          source: responseSource,
+          userType: verifiedUserType,
+          userEmail: verifiedEmail || null,
+          userName: verifiedName || null
+        }
+      });
     } catch {
       return res.status(500).json({ error: 'Erro ao registar telemetria.' });
     }
@@ -16669,7 +16683,14 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       )
     );
     const list = pages.flatMap((p) => (Array.isArray(p?.data) ? p.data : []));
-    return list.map((j: any) => {
+    const seenSlugs = new Set<string>();
+    const uniqueList = list.filter((j: any) => {
+      const slug = String(j?.slug || '').trim();
+      if (!slug || seenSlugs.has(slug)) return false;
+      seenSlugs.add(slug);
+      return true;
+    });
+    return uniqueList.map((j: any) => {
       const desc = stripHtmlTags(String(j.description || '')).slice(0, 2600);
       const types = Array.isArray(j.job_types) ? j.job_types.map((t: any) => String(t)) : [];
       return {
@@ -17541,11 +17562,15 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
       );
 
       const deduped = new Map<string, any>();
+      const seenJobIds = new Set<string>();
       for (const job of unifiedPool) {
         if (!job?.title || !job?.company) continue;
+        const jobId = String(job.id || '').trim();
+        if (jobId && seenJobIds.has(jobId)) continue;
         const key = `${normalizeTextToken(job.title)}::${normalizeTextToken(job.company)}::${String(job.sourcePortal || '')}`;
         if (!deduped.has(key)) {
           deduped.set(key, job);
+          if (jobId) seenJobIds.add(jobId);
         }
       }
 

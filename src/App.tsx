@@ -375,10 +375,15 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
 
   useEffect(() => {
     if (isAuthenticated) {
-      trackSessionRegistered();
+      trackSessionRegistered({
+        email: user?.email,
+        name: user?.name,
+        plan: user?.plan,
+        role: user?.role
+      });
       sendTelemetryHeartbeat(activeTabRef.current);
     }
-  }, [isAuthenticated]);
+  }, [isAuthenticated, user?.email, user?.name, user?.plan, user?.role]);
 
   useEffect(() => {
     if (!exitReasonPrompt) return;
