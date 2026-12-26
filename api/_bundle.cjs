@@ -916,9 +916,9 @@ var require_http_errors = __commonJS({
   }
 });
 
-// node_modules/body-parser/node_modules/debug/node_modules/ms/index.js
+// node_modules/body-parser/node_modules/ms/index.js
 var require_ms = __commonJS({
-  "node_modules/body-parser/node_modules/debug/node_modules/ms/index.js"(exports2, module2) {
+  "node_modules/body-parser/node_modules/ms/index.js"(exports2, module2) {
     var s2 = 1e3;
     var m2 = s2 * 60;
     var h2 = m2 * 60;
@@ -5159,8 +5159,9 @@ var require_on_finished = __commonJS({
     }
     function isFinished(msg) {
       var socket = msg.socket;
-      if (typeof msg.finished === "boolean") {
-        return Boolean(msg.finished || socket && !socket.writable);
+      var finished2 = writableEnded(msg);
+      if (typeof finished2 === "boolean") {
+        return Boolean(finished2 || socket && !socket.writable);
       }
       if (typeof msg.complete === "boolean") {
         return Boolean(msg.upgrade || !socket || !socket.readable || msg.complete && !msg.readable);
@@ -5238,6 +5239,9 @@ var require_on_finished = __commonJS({
         return fn;
       }
       return res.runInAsyncScope.bind(res, fn, null);
+    }
+    function writableEnded(res) {
+      return typeof res.writableEnded === "boolean" ? res.writableEnded : res.finished;
     }
   }
 });
@@ -14508,6 +14512,113 @@ var require_util_inspect = __commonJS({
   }
 });
 
+// node_modules/object-inspect/stringWidthRanges.js
+var require_stringWidthRanges = __commonJS({
+  "node_modules/object-inspect/stringWidthRanges.js"(exports2, module2) {
+    var $join = Array.prototype.join;
+    module2.exports = $join.call([
+      "00.v,02n.w,0gw.33,07n.6,07b.18,01.0,01.1,01.1,01.0,01k.5,0a.a,01.0,01a.k,0g.0,02t.7,01.5,02.1,01.3,",
+      "0x.0,01.0,0u.q,02j.a,01m.8,09.0,0o.3,01.8,01.2,01.4,017.2,01g.1,05.8,016.1k,01j.0,01.0,04.7,04.0,",
+      "03.6,0a.1,0t.0,01m.0,04.3,08.0,0k.1,0q.0,02.1,01l.0,04.1,04.1,02.2,03.0,0u.1,03.0,0b.1,01l.0,04.4,",
+      "01.1,04.0,0k.1,0m.5,01.0,01m.0,02.0,01.3,08.0,07.1,0b.1,0u.0,01p.0,0c.0,01e.0,03.0,01j.0,01.2,05.2,",
+      "01.3,07.1,0b.1,0t.0,01m.0,02.0,06.0,05.1,0k.1,0s.1,01l.1,04.3,08.0,0k.1,0t.0,020.0,07.2,01.0,02i.0,",
+      "02.6,0c.7,02q.0,02.8,0b.6,021.1,0r.0,01.0,01.0,01j.d,01.4,01.1,05.a,01.z,09.0,02u.3,01.5,01.1,02.1,",
+      "0p.1,04.2,0g.3,0d.0,02.1,06.0,0f.0,22q.2n,0e5.2,0qa.2,0t.1,0u.1,0u.1,01s.1,01.6,08.0,02.a,09.0,",
+      "019.4,039.1,0y.0,03a.2,04.1,09.0,06.2,063.1,02.0,01m.0,01.6,01.0,01.0,02.7,06.9,02.0,01c.19,02.b,",
+      "0k.3,01c.0,01.4,01.0,05.0,014.8,0c.1,0w.3,02.1,01.2,01k.0,01.1,03.0,01.2,01m.7,02.1,048.2,01.c,01.6,",
+      "04.0,06.0,03.1,05i.1r,0ej.4,0q.4,01d.4,01.9,02o.w,2fd.1,2d.1,25a.3,23.0,22.0,2eh.1,2l.1,2q.7,2g.b,",
+      "217.0,2a.5,23.0,2d.0,28.1,2h.1,25.1,28.0,25.0,2l.0,27.1,21.0,24.0,22.0,27.0,24.1,2s.0,2z.0,21.0,",
+      "24.2,21.0,21p.2,2o.0,2e.0,2nv.1,21f.0,24.0,0bd.2,03x.0,02o.v,23k.p,21.2g,2c.5x,2q.26,22.2d,22.2u,",
+      "25.16,21.2l,21.2d,29.1b,21.13,28.mkc,23.1i,0bs.3,01.9,0w.1,028.1,07k.0,03.0,04.0,0p.1,05.0,047.1,",
+      "0q.h,0d.0,012.7,0p.a,2e.s,03.2,01c.0,02.3,02.1,013.0,01v.5,02.1,02.1,0c.0,08.0,01b.0,01f.0,01.2,",
+      "02.1,05.1,01.0,016.1,08.0,06m.0,02.0,04.0,2i.8mb,26l8.e7,0u.0,0kh.f,20.9,06.f,20.y,21.i,21.3,043.0,",
+      "21.2n,23j.6,0i.2,0e9.0,06a.0,045.4,01ae.2,01.1,05.3,014.2,04.0,04l.1,0fx.3,01t.4,08t.1,025.5,01y.a,",
+      "01d.3,03f.0,01i.e,015.0,02.1,0a.2,01d.3,02.1,02.0,04.0,0a.0,01e.2,010.4,01.7,01q.0,0c.1,01g.8,0a.3,",
+      "02.0,02n.2,02.0,01.1,06.0,02.0,04d.0,03.7,0l.1,01l.1,03.0,011.6,03.4,01y.5,0d.0,01.0,01.0,0e.1,",
+      "02d.7,02.2,01.0,0n.0,02c.5,01.0,04.1,01.1,06m.3,06.1,01.1,0r.1,02d.7,02.0,01.1,02y.0,01.0,02.5,01.0,",
+      "02t.0,01.0,02.3,01.4,077.8,01.1,074.1,01.0,04.0,040.3,02.1,04.0,0w.9,014.5,02.3,08.0,09.5,02.2,",
+      "01a.c,01.1,05i.0,01.2,01.0,05l.6,01.5,01.0,02a.l,02.6,01.1,01.1,03e.5,03.0,01.1,01.6,01.0,020.1,",
+      "03.0,01.0,09n.1,0b.1,01g.4,05.0,01.0,0n.0,0445.g,06.e,08ug.b,03.2,01xc.4,01n.6,0t4.0,01r.3,225.4,",
+      "2b.6,29.5p1,215.v,22p.36,26pp.3,21.6,21.1,21.82,2f.0,2t.2,22.0,2e.3,28.az,01wh.1,01.3,03mk.19,02.m,",
+      "2ev.1,30.4,02.2,09.f,02.6,0u.3,2d.1,30.3,03l.2,257.2e,29.m,01ah.1i,04.1d,08.0,0e.0,0m.4,01.e,011s.6,",
+      "01.g,02.6,01.1,01.4,02s.0,04g.6,0af.0,01p.3,0e4.3,072.1,06r.0,02.0,07.1,05.0,0d6.6,031.6,21bt.0,",
+      "25m.0,25a.0,22.9,223.s,2d.17,24.8,27.1,2e.5,24a.w,2c.8,21.1x,21.l,2c.16,24.4,2c.g,23.0,23.1y,21.0,",
+      "21.56,22.1q,2d.3,21.n,2i.0,2q.1,2d.0,22e.2c,21c.1x,26.0,23.2,22.3,23.3,2b.1,27.8,26b.b,24.0,27v.1a,",
+      "21.9,21.54,234.c,23.a,23.1k,21.0,24.f,22.b,24.9,2zr.1ekd,22.1ekd,0e1oj.0,0u.2n,03k.6n"
+    ], "");
+  }
+});
+
+// node_modules/object-inspect/stringWidth.js
+var require_stringWidth = __commonJS({
+  "node_modules/object-inspect/stringWidth.js"(exports2, module2) {
+    var $charCodeAt = String.prototype.charCodeAt;
+    var $indexOf = String.prototype.indexOf;
+    var $normalize = String.prototype.normalize;
+    var $slice = String.prototype.slice;
+    var $split = String.prototype.split;
+    var $floor = Math.floor;
+    var $parseInt = parseInt;
+    var ranges = require_stringWidthRanges();
+    var starts = [];
+    var ends = [];
+    var widths = [];
+    var tokens = $split.call(ranges, ",");
+    var previousEnd = -1;
+    for (t2 = 0; t2 < tokens.length; t2++) {
+      dot = $indexOf.call(tokens[t2], ".");
+      starts[t2] = previousEnd + 1 + $parseInt($slice.call(tokens[t2], 1, dot), 36);
+      previousEnd = starts[t2] + $parseInt($slice.call(tokens[t2], dot + 1), 36);
+      ends[t2] = previousEnd;
+      widths[t2] = Number($slice.call(tokens[t2], 0, 1));
+    }
+    var dot;
+    var t2;
+    function codePointWidth(code) {
+      var low = 0;
+      var high = starts.length - 1;
+      while (low <= high) {
+        var mid = $floor((low + high) / 2);
+        if (code < starts[mid]) {
+          high = mid - 1;
+        } else if (code > ends[mid]) {
+          low = mid + 1;
+        } else {
+          return widths[mid];
+        }
+      }
+      return 1;
+    }
+    function unicodeWidth(str) {
+      var width = 0;
+      for (var i2 = 0; i2 < str.length; i2++) {
+        var code = $charCodeAt.call(str, i2);
+        if (code >= 55296 && code <= 56319 && i2 + 1 < str.length) {
+          var next = $charCodeAt.call(str, i2 + 1);
+          if (next >= 56320 && next <= 57343) {
+            code = (code - 55296) * 1024 + (next - 56320) + 65536;
+            i2 += 1;
+          }
+        }
+        width += codePointWidth(code);
+      }
+      return width;
+    }
+    module2.exports = function getStringWidth(str) {
+      var width = 0;
+      for (var i2 = 0; i2 < str.length; i2++) {
+        var code = $charCodeAt.call(str, i2);
+        if (code >= 127) {
+          var rest2 = $slice.call(str, i2);
+          return width + unicodeWidth($normalize ? $normalize.call(rest2, "NFC") : rest2);
+        }
+        width += code >= 32 ? 1 : 0;
+      }
+      return width;
+    };
+  }
+});
+
 // node_modules/object-inspect/index.js
 var require_object_inspect = __commonJS({
   "node_modules/object-inspect/index.js"(exports2, module2) {
@@ -14515,10 +14626,12 @@ var require_object_inspect = __commonJS({
     var mapSizeDescriptor = Object.getOwnPropertyDescriptor && hasMap ? Object.getOwnPropertyDescriptor(Map.prototype, "size") : null;
     var mapSize = hasMap && mapSizeDescriptor && typeof mapSizeDescriptor.get === "function" ? mapSizeDescriptor.get : null;
     var mapForEach = hasMap && Map.prototype.forEach;
+    var mapEntries = hasMap && Map.prototype.entries;
     var hasSet = typeof Set === "function" && Set.prototype;
     var setSizeDescriptor = Object.getOwnPropertyDescriptor && hasSet ? Object.getOwnPropertyDescriptor(Set.prototype, "size") : null;
     var setSize = hasSet && setSizeDescriptor && typeof setSizeDescriptor.get === "function" ? setSizeDescriptor.get : null;
     var setForEach = hasSet && Set.prototype.forEach;
+    var setValues = hasSet && Set.prototype.values;
     var hasWeakMap = typeof WeakMap === "function" && WeakMap.prototype;
     var weakMapHas = hasWeakMap ? WeakMap.prototype.has : null;
     var hasWeakSet = typeof WeakSet === "function" && WeakSet.prototype;
@@ -14538,15 +14651,50 @@ var require_object_inspect = __commonJS({
     var $join = Array.prototype.join;
     var $arrSlice = Array.prototype.slice;
     var $floor = Math.floor;
+    var $max = Math.max;
+    var $min = Math.min;
+    var $round = Math.round;
+    var $sqrt = Math.sqrt;
     var bigIntValueOf = typeof BigInt === "function" ? BigInt.prototype.valueOf : null;
     var gOPS = Object.getOwnPropertySymbols;
     var symToString = typeof Symbol === "function" && typeof Symbol.iterator === "symbol" ? Symbol.prototype.toString : null;
     var hasShammedSymbols = typeof Symbol === "function" && typeof Symbol.iterator === "object";
-    var toStringTag = typeof Symbol === "function" && Symbol.toStringTag && (typeof Symbol.toStringTag === hasShammedSymbols ? "object" : "symbol") ? Symbol.toStringTag : null;
+    var toStringTag = typeof Symbol === "function" && Symbol.toStringTag && (hasShammedSymbols ? typeof Symbol.toStringTag === "object" : typeof Symbol.toStringTag === "symbol") ? Symbol.toStringTag : null;
     var isEnumerable = Object.prototype.propertyIsEnumerable;
     var gPO = (typeof Reflect === "function" ? Reflect.getPrototypeOf : Object.getPrototypeOf) || ([].__proto__ === Array.prototype ? function(O) {
       return O.__proto__;
     } : null);
+    var mapIteratorNext = mapEntries && gPO ? gPO(mapEntries.call(/* @__PURE__ */ new Map())).next : null;
+    var setIteratorNext = setValues && gPO ? gPO(setValues.call(/* @__PURE__ */ new Set())).next : null;
+    var typedArrayProto = typeof Uint8Array === "function" && gPO ? gPO(Uint8Array.prototype) : null;
+    var typedArrayTag = typedArrayProto && toStringTag ? getterOf(typedArrayProto, toStringTag) : null;
+    var typedArrayLength = typedArrayProto ? getterOf(typedArrayProto, "length") : null;
+    var typedArrayToString = /^\[object (?:Int8|Uint8|Uint8Clamped|Int16|Uint16|Int32|Uint32|Float16|Float32|Float64|BigInt64|BigUint64)Array\]$/;
+    var typedArrayLengths = { __proto__: null };
+    if (!typedArrayLength) {
+      TypedArrays = [
+        typeof Int8Array === "function" && Int8Array,
+        typeof Uint8Array === "function" && Uint8Array,
+        typeof Uint8ClampedArray === "function" && Uint8ClampedArray,
+        typeof Int16Array === "function" && Int16Array,
+        typeof Uint16Array === "function" && Uint16Array,
+        typeof Int32Array === "function" && Int32Array,
+        typeof Uint32Array === "function" && Uint32Array,
+        typeof Float32Array === "function" && Float32Array,
+        typeof Float64Array === "function" && Float64Array
+      ];
+      for (ta = 0; ta < TypedArrays.length; ta++) {
+        TypedArray = TypedArrays[ta];
+        lengthGetter = TypedArray && getterOf(TypedArray.prototype, "length");
+        if (lengthGetter) {
+          typedArrayLengths[toStr(new TypedArray(0))] = lengthGetter;
+        }
+      }
+    }
+    var TypedArrays;
+    var TypedArray;
+    var lengthGetter;
+    var ta;
     function addNumericSeparator(num, str) {
       if (num === Infinity || num === -Infinity || num !== num || num && num > -1e3 && num < 1e3 || $test.call(/e/, str)) {
         return str;
@@ -14563,6 +14711,7 @@ var require_object_inspect = __commonJS({
       return $replace.call(str, sepRegex, "$&_");
     }
     var utilInspect = require_util_inspect();
+    var getStringWidth = require_stringWidth();
     var inspectCustom = utilInspect.custom;
     var inspectSymbol = isSymbol(inspectCustom) ? inspectCustom : null;
     var quotes = {
@@ -14575,14 +14724,18 @@ var require_object_inspect = __commonJS({
       "double": /(["\\])/g,
       single: /(['\\])/g
     };
-    module2.exports = function inspect_(obj, options, depth, seen) {
+    module2.exports = function inspect_(obj, options, depth, seen, breakState) {
       var opts = options || {};
       if (has3(opts, "quoteStyle") && !has3(quotes, opts.quoteStyle)) {
         throw new TypeError('option "quoteStyle" must be "single" or "double"');
       }
       if (has3(opts, "maxStringLength") && (typeof opts.maxStringLength === "number" ? opts.maxStringLength < 0 && opts.maxStringLength !== Infinity : opts.maxStringLength !== null)) {
-        throw new TypeError('option "maxStringLength", if provided, must be a positive integer, Infinity, or `null`');
+        throw new TypeError('option "maxStringLength", if provided, must be a non-negative integer, Infinity, or `null`');
       }
+      if (has3(opts, "maxCollectionLength") && opts.maxCollectionLength !== null && opts.maxCollectionLength !== Infinity && !(typeof opts.maxCollectionLength === "number" && opts.maxCollectionLength >= 0 && $floor(opts.maxCollectionLength) === opts.maxCollectionLength)) {
+        throw new TypeError('option "maxCollectionLength", if provided, must be a non-negative integer, Infinity, or `null`');
+      }
+      var maxCollectionLength = typeof opts.maxCollectionLength === "number" ? opts.maxCollectionLength : Infinity;
       var customInspect = has3(opts, "customInspect") ? opts.customInspect : true;
       if (typeof customInspect !== "boolean" && customInspect !== "symbol") {
         throw new TypeError("option \"customInspect\", if provided, must be `true`, `false`, or `'symbol'`");
@@ -14594,6 +14747,13 @@ var require_object_inspect = __commonJS({
         throw new TypeError('option "numericSeparator", if provided, must be `true` or `false`');
       }
       var numericSeparator = opts.numericSeparator;
+      if (has3(opts, "multilineStrings") && typeof opts.multilineStrings !== "boolean") {
+        throw new TypeError('option "multilineStrings", if provided, must be `true` or `false`');
+      }
+      var hasBreakLength = has3(opts, "breakLength");
+      if (hasBreakLength && opts.breakLength !== Infinity && (typeof opts.breakLength !== "number" || opts.breakLength < 0 || parseInt(opts.breakLength, 10) !== opts.breakLength)) {
+        throw new TypeError('option "breakLength", if provided, must be a non-negative integer or `Infinity`');
+      }
       if (typeof obj === "undefined") {
         return "undefined";
       }
@@ -14624,31 +14784,60 @@ var require_object_inspect = __commonJS({
       if (depth >= maxDepth && maxDepth > 0 && typeof obj === "object") {
         return isArray(obj) ? "[Array]" : "[Object]";
       }
-      var indent = getIndent(opts, depth);
+      var indent = getIndent(hasBreakLength && (typeof opts.indent === "undefined" || opts.indent === null) ? { indent: 2 } : opts, depth);
+      var layout = hasBreakLength ? {
+        breakLength: opts.breakLength,
+        depth,
+        indent,
+        maxCollectionLength,
+        state: breakState || { currentDepth: depth }
+      } : null;
       if (typeof seen === "undefined") {
         seen = [];
       } else if (indexOf(seen, obj) >= 0) {
         return "[Circular]";
       }
       function inspect(value, from, noIndent) {
+        var nextSeen = seen;
         if (from) {
-          seen = $arrSlice.call(seen);
-          seen.push(from);
+          nextSeen = $arrSlice.call(seen);
+          nextSeen.push(from);
         }
-        if (noIndent) {
+        if (noIndent && !layout) {
           var newOpts = {
             depth: opts.depth
           };
           if (has3(opts, "quoteStyle")) {
             newOpts.quoteStyle = opts.quoteStyle;
           }
-          return inspect_(value, newOpts, depth + 1, seen);
+          if (has3(opts, "maxCollectionLength")) {
+            newOpts.maxCollectionLength = opts.maxCollectionLength;
+          }
+          return inspect_(value, newOpts, depth + 1, nextSeen);
         }
-        return inspect_(value, opts, depth + 1, seen);
+        return inspect_(value, opts, depth + 1, nextSeen, layout ? layout.state : breakState);
+      }
+      function enter() {
+        if (layout) {
+          var previousDepth = layout.state.currentDepth;
+          layout.state.currentDepth = depth;
+          return previousDepth;
+        }
+        return null;
+      }
+      function leaveIfEmpty(entries, previousDepth) {
+        if (layout && entries.length === 0) {
+          layout.state.currentDepth = previousDepth;
+        }
       }
       if (typeof obj === "function" && !isRegExp(obj)) {
         var name = nameOf(obj);
+        var fnDepth = enter();
         var keys2 = arrObjKeys(obj, inspect);
+        leaveIfEmpty(keys2, fnDepth);
+        if (layout && keys2.length > 0) {
+          return breakLines(keys2, bracesOf("{", "}", "[Function" + (name ? ": " + name : " (anonymous)") + "]", " "), layout);
+        }
         return "[Function" + (name ? ": " + name : " (anonymous)") + "]" + (keys2.length > 0 ? " { " + $join.call(keys2, ", ") + " }" : "");
       }
       if (isSymbol(obj)) {
@@ -14672,19 +14861,28 @@ var require_object_inspect = __commonJS({
         if (obj.length === 0) {
           return "[]";
         }
-        var xs = arrObjKeys(obj, inspect);
+        enter();
+        var xs = arrObjKeys(obj, inspect, maxCollectionLength);
+        if (layout) {
+          return breakLines(xs, bracesOf("[", "]", "", " "), layout, obj);
+        }
         if (indent && !singleLineValues(xs)) {
           return "[" + indentedJoin(xs, indent) + "]";
         }
         return "[ " + $join.call(xs, ", ") + " ]";
       }
       if (isError(obj)) {
+        var errorDepth = enter();
         var parts = arrObjKeys(obj, inspect);
         if (!("cause" in Error.prototype) && "cause" in obj && !isEnumerable.call(obj, "cause")) {
-          return "{ [" + String(obj) + "] " + $join.call($concat.call("[cause]: " + inspect(obj.cause), parts), ", ") + " }";
+          parts = $concat.call(["[cause]: " + inspect(obj.cause)], parts);
         }
+        leaveIfEmpty(parts, errorDepth);
         if (parts.length === 0) {
           return "[" + String(obj) + "]";
+        }
+        if (layout) {
+          return breakLines(parts, bracesOf("{ [" + String(obj) + "]", "}", "", " "), layout);
         }
         return "{ [" + String(obj) + "] " + $join.call(parts, ", ") + " }";
       }
@@ -14697,21 +14895,55 @@ var require_object_inspect = __commonJS({
       }
       if (isMap(obj)) {
         var mapParts = [];
-        if (mapForEach) {
+        var mapDepth = enter();
+        if (mapIteratorNext && maxCollectionLength < mapSize.call(obj)) {
+          var mapIterator = mapEntries.call(obj);
+          var mapStep;
+          while (mapParts.length < maxCollectionLength && !(mapStep = mapIteratorNext.call(mapIterator)).done) {
+            mapParts.push(inspect(mapStep.value[0], obj, true) + " => " + inspect(mapStep.value[1], obj));
+          }
+        } else if (mapForEach) {
           mapForEach.call(obj, function(value, key) {
-            mapParts.push(inspect(key, obj, true) + " => " + inspect(value, obj));
+            if (mapParts.length < maxCollectionLength) {
+              mapParts.push(inspect(key, obj, true) + " => " + inspect(value, obj));
+            }
           });
         }
-        return collectionOf("Map", mapSize.call(obj), mapParts, indent);
+        var mapLength = mapSize.call(obj);
+        if (maxCollectionLength !== Infinity && mapLength > mapParts.length) {
+          mapParts.push(moreItems(mapLength - mapParts.length));
+        }
+        leaveIfEmpty(mapParts, mapDepth);
+        if (layout) {
+          return breakLines(mapParts, bracesOf("Map (" + mapLength + ") {", "}", "", ""), layout);
+        }
+        return collectionOf("Map", mapLength, mapParts, indent);
       }
       if (isSet(obj)) {
         var setParts = [];
-        if (setForEach) {
+        var setDepth = enter();
+        if (setIteratorNext && maxCollectionLength < setSize.call(obj)) {
+          var setIterator = setValues.call(obj);
+          var setStep;
+          while (setParts.length < maxCollectionLength && !(setStep = setIteratorNext.call(setIterator)).done) {
+            setParts.push(inspect(setStep.value, obj));
+          }
+        } else if (setForEach) {
           setForEach.call(obj, function(value) {
-            setParts.push(inspect(value, obj));
+            if (setParts.length < maxCollectionLength) {
+              setParts.push(inspect(value, obj));
+            }
           });
         }
-        return collectionOf("Set", setSize.call(obj), setParts, indent);
+        var setLength = setSize.call(obj);
+        if (maxCollectionLength !== Infinity && setLength > setParts.length) {
+          setParts.push(moreItems(setLength - setParts.length));
+        }
+        leaveIfEmpty(setParts, setDepth);
+        if (layout) {
+          return breakLines(setParts, bracesOf("Set (" + setLength + ") {", "}", "", ""), layout);
+        }
+        return collectionOf("Set", setLength, setParts, indent);
       }
       if (isWeakMap(obj)) {
         return weakCollectionOf("WeakMap");
@@ -14741,14 +14973,19 @@ var require_object_inspect = __commonJS({
         return "{ [object globalThis] }";
       }
       if (!isDate(obj) && !isRegExp(obj)) {
-        var ys = arrObjKeys(obj, inspect);
+        var objectDepth = enter();
+        var ys = arrObjKeys(obj, inspect, maxCollectionLength);
+        leaveIfEmpty(ys, objectDepth);
         var isPlainObject2 = gPO ? gPO(obj) === Object.prototype : obj instanceof Object || obj.constructor === Object;
-        var protoTag = obj instanceof Object ? "" : "null prototype";
+        var protoTag = (gPO ? gPO(obj) === null : !(obj instanceof Object)) ? "null prototype" : "";
         var stringTag = !isPlainObject2 && toStringTag && Object(obj) === obj && toStringTag in obj ? $slice.call(toStr(obj), 8, -1) : protoTag ? "Object" : "";
         var constructorTag = isPlainObject2 || typeof obj.constructor !== "function" ? "" : obj.constructor.name ? obj.constructor.name + " " : "";
         var tag = constructorTag + (stringTag || protoTag ? "[" + $join.call($concat.call([], stringTag || [], protoTag || []), ": ") + "] " : "");
         if (ys.length === 0) {
           return tag + "{}";
+        }
+        if (layout) {
+          return breakLines(ys, bracesOf(tag + "{", "}", "", " "), layout);
         }
         if (indent) {
           return tag + "{" + indentedJoin(ys, indent) + "}";
@@ -14825,6 +15062,26 @@ var require_object_inspect = __commonJS({
     }
     function toStr(obj) {
       return objectToString.call(obj);
+    }
+    function isTypedArray2(obj) {
+      if (typedArrayTag) {
+        return !!typedArrayTag.call(obj);
+      }
+      return !toStringTag && $test.call(typedArrayToString, toStr(obj));
+    }
+    function getTypedArrayLength(obj) {
+      if (typedArrayLength) {
+        return typedArrayLength.call(obj);
+      }
+      var getter = typedArrayLengths[toStr(obj)];
+      return getter ? getter.call(obj) : obj.length;
+    }
+    function getterOf(obj, key) {
+      var descriptor = Object.getOwnPropertyDescriptor ? Object.getOwnPropertyDescriptor(obj, key) : null;
+      return descriptor && typeof descriptor.get === "function" ? descriptor.get : null;
+    }
+    function moreItems(count) {
+      return "... " + count + " more item" + (count > 1 ? "s" : "");
     }
     function nameOf(f3) {
       if (f3.name) {
@@ -14939,7 +15196,7 @@ var require_object_inspect = __commonJS({
       }
       var quoteRE = quoteREs[opts.quoteStyle || "single"];
       quoteRE.lastIndex = 0;
-      var s2 = $replace.call($replace.call(str, quoteRE, "\\$1"), /[\x00-\x1f]/g, lowbyte);
+      var s2 = $replace.call($replace.call(str, quoteRE, "\\$1"), opts.multilineStrings ? /[\x00-\x09\x0b-\x1f]/g : /[\x00-\x1f]/g, lowbyte);
       return wrapQuotes(s2, "single", opts);
     }
     function lowbyte(c) {
@@ -14965,6 +15222,112 @@ var require_object_inspect = __commonJS({
     function collectionOf(type, size2, entries, indent) {
       var joinedEntries = indent ? indentedJoin(entries, indent) : $join.call(entries, ", ");
       return type + " (" + size2 + ") {" + joinedEntries + "}";
+    }
+    function isBelowBreakLength(entries, start, breakLength) {
+      if (breakLength === Infinity) {
+        return singleLineValues(entries);
+      }
+      var totalLength = entries.length + start;
+      if (totalLength + entries.length > breakLength) {
+        return false;
+      }
+      for (var i2 = 0; i2 < entries.length; i2++) {
+        totalLength += entries[i2].length;
+        if (totalLength > breakLength) {
+          return false;
+        }
+      }
+      return true;
+    }
+    function padTo(str, width, atStart) {
+      var fill = width > str.length ? $join.call(Array(width - str.length + 1), " ") : "";
+      return atStart ? fill + str : str + fill;
+    }
+    function groupArrayElements(entries, layout, value) {
+      var separatorSpace = 2;
+      var totalLength = 0;
+      var maxLength = 0;
+      var outputLength = entries.length;
+      if (layout.maxCollectionLength < entries.length) {
+        outputLength -= 1;
+      }
+      var dataLen = [];
+      for (var i2 = 0; i2 < outputLength; i2++) {
+        dataLen[i2] = getStringWidth(entries[i2]);
+        totalLength += dataLen[i2] + separatorSpace;
+        if (maxLength < dataLen[i2]) {
+          maxLength = dataLen[i2];
+        }
+      }
+      var actualMax = maxLength + separatorSpace;
+      var indentationLvl = layout.indent.prev.length;
+      if (actualMax * 3 + indentationLvl >= layout.breakLength || totalLength / actualMax <= 5 && maxLength > 6) {
+        return entries;
+      }
+      var averageBias = $sqrt(actualMax - totalLength / entries.length);
+      var biasedMax = $max(actualMax - 3 - averageBias, 1);
+      var columns = $min(
+        $round($sqrt(2.5 * biasedMax * outputLength) / biasedMax),
+        $floor((layout.breakLength - indentationLvl) / actualMax),
+        12,
+        // `compact` * 4
+        15
+      );
+      if (columns <= 1) {
+        return entries;
+      }
+      var maxLineLength = [];
+      for (var c = 0; c < columns; c++) {
+        var lineMaxLength = 0;
+        for (var j = c; j < entries.length; j += columns) {
+          if (dataLen[j] > lineMaxLength) {
+            lineMaxLength = dataLen[j];
+          }
+        }
+        maxLineLength[c] = lineMaxLength + separatorSpace;
+      }
+      var numeric = true;
+      for (var k = 0; k < entries.length && numeric; k++) {
+        numeric = typeof value[k] === "number" || typeof value[k] === "bigint";
+      }
+      var grouped = [];
+      for (var row = 0; row < outputLength; row += columns) {
+        var max2 = $min(row + columns, outputLength);
+        var str = "";
+        var col = row;
+        for (; col < max2 - 1; col++) {
+          str += padTo(entries[col] + ", ", maxLineLength[col - row] + (entries[col].length - dataLen[col]), numeric);
+        }
+        var lastPadding = maxLineLength[col - row] + (entries[col].length - dataLen[col]) - separatorSpace;
+        str += numeric ? padTo(entries[col], lastPadding, true) : entries[col];
+        grouped.push(str);
+      }
+      if (outputLength < entries.length) {
+        grouped.push(entries[outputLength]);
+      }
+      return grouped;
+    }
+    function bracesOf(opening, closing, base, padding) {
+      return [
+        opening,
+        closing,
+        base,
+        padding
+      ];
+    }
+    function breakLines(entries, braces, layout, arrayValue) {
+      var output = arrayValue && entries.length > 6 ? groupArrayElements(entries, layout, arrayValue) : entries;
+      var base = braces[2] ? braces[2] + " " : "";
+      if (layout.state.currentDepth - layout.depth < 3 && output.length === entries.length) {
+        var start = output.length + layout.indent.prev.length + braces[0].length + braces[2].length + 10;
+        if (isBelowBreakLength(output, start, layout.breakLength)) {
+          var joined = $join.call(output, ", ");
+          if (indexOf(joined, "\n") < 0) {
+            return base + braces[0] + braces[3] + joined + braces[3] + braces[1];
+          }
+        }
+      }
+      return base + braces[0] + indentedJoin(output, layout.indent) + braces[1];
     }
     function singleLineValues(xs) {
       for (var i2 = 0; i2 < xs.length; i2++) {
@@ -14995,14 +15358,27 @@ var require_object_inspect = __commonJS({
       var lineJoiner = "\n" + indent.prev + indent.base;
       return lineJoiner + $join.call(xs, "," + lineJoiner) + "\n" + indent.prev;
     }
-    function arrObjKeys(obj, inspect) {
+    function arrObjKeys(obj, inspect, maxLength) {
       var isArr = isArray(obj);
+      var limit = typeof maxLength === "number" ? maxLength : Infinity;
+      var typedLength = !isArr && limit !== Infinity && isTypedArray2(obj) ? getTypedArrayLength(obj) : null;
+      if (typeof typedLength !== "number" || typedLength <= limit) {
+        typedLength = null;
+      }
       var xs = [];
       if (isArr) {
-        xs.length = obj.length;
-        for (var i2 = 0; i2 < obj.length; i2++) {
+        xs.length = obj.length < limit ? obj.length : limit;
+        for (var i2 = 0; i2 < obj.length && i2 < limit; i2++) {
           xs[i2] = has3(obj, i2) ? inspect(obj[i2], obj) : "";
         }
+        if (obj.length > limit) {
+          xs.push(moreItems(obj.length - limit));
+        }
+      } else if (typedLength !== null) {
+        for (var t2 = 0; t2 < limit; t2++) {
+          xs.push(t2 + ": " + inspect(obj[t2], obj));
+        }
+        xs.push(moreItems(typedLength - limit));
       }
       var syms = typeof gOPS === "function" ? gOPS(obj) : [];
       var symMap;
@@ -15017,6 +15393,9 @@ var require_object_inspect = __commonJS({
           continue;
         }
         if (isArr && String(Number(key)) === key && key < obj.length) {
+          continue;
+        }
+        if (typedLength !== null && String(Number(key)) === key && key < typedLength) {
           continue;
         }
         if (hasShammedSymbols && symMap["$" + key] instanceof Symbol) {
@@ -16154,6 +16533,7 @@ var require_utils = __commonJS({
     var defineProperty = require_es_define_property();
     var has3 = Object.prototype.hasOwnProperty;
     var isArray = Array.isArray;
+    var objectToString = Object.prototype.toString;
     var overflowChannel = getSideChannel();
     var markOverflow = function markOverflow2(obj, maxIndex) {
       overflowChannel.set(obj, maxIndex);
@@ -16179,6 +16559,14 @@ var require_utils = __commonJS({
     var getConflictIndex = function getConflictIndex2(obj) {
       return conflictChannel.get(obj);
     };
+    var namedOverflowChannel = getSideChannel();
+    var markNamedOverflow = function markNamedOverflow2(obj) {
+      namedOverflowChannel.set(obj, true);
+    };
+    var isIndexKey = function isIndexKey2(key) {
+      var index = parseInt(key, 10);
+      return String(index) === key && index >= 0;
+    };
     var hexTable = (function() {
       var array = [];
       for (var i2 = 0; i2 < 256; ++i2) {
@@ -16186,15 +16574,27 @@ var require_utils = __commonJS({
       }
       return array;
     })();
+    var arrayIndices = function arrayIndices2(arr) {
+      var keys2 = Object.keys(arr);
+      var indices = [];
+      for (var i2 = 0; i2 < keys2.length; ++i2) {
+        var index = parseInt(keys2[i2], 10);
+        if (String(index) === keys2[i2] && index >= 0 && index < arr.length) {
+          indices[indices.length] = index;
+        }
+      }
+      return indices;
+    };
     var compactQueue = function compactQueue2(queue) {
       while (queue.length > 1) {
         var item = queue.pop();
         var obj = item.obj[item.prop];
         if (isArray(obj)) {
           var compacted = [];
-          for (var j = 0; j < obj.length; ++j) {
-            if (typeof obj[j] !== "undefined") {
-              compacted[compacted.length] = obj[j];
+          var indices = arrayIndices(obj);
+          for (var j = 0; j < indices.length; ++j) {
+            if (typeof obj[indices[j]] !== "undefined") {
+              compacted[compacted.length] = obj[indices[j]];
             }
           }
           item.obj[item.prop] = compacted;
@@ -16203,9 +16603,10 @@ var require_utils = __commonJS({
     };
     var arrayToObject = function arrayToObject2(source, options) {
       var obj = options && options.plainObjects ? { __proto__: null } : {};
-      for (var i2 = 0; i2 < source.length; ++i2) {
-        if (typeof source[i2] !== "undefined") {
-          obj[i2] = source[i2];
+      var indices = arrayIndices(source);
+      for (var i2 = 0; i2 < indices.length; ++i2) {
+        if (typeof source[indices[i2]] !== "undefined") {
+          obj[indices[i2]] = source[indices[i2]];
         }
       }
       return obj;
@@ -16233,6 +16634,15 @@ var require_utils = __commonJS({
       }
       return max2;
     };
+    var countElements = function countElements2(arr) {
+      var count = 0;
+      for (var i2 = 0; i2 < arr.length; ++i2) {
+        if (has3.call(arr, i2)) {
+          count += 1;
+        }
+      }
+      return count;
+    };
     var limitedPair = function limitedPair2(first2, second, options) {
       var pair = [first2, second];
       if (options && typeof options.arrayLimit === "number" && pair.length > options.arrayLimit) {
@@ -16243,21 +16653,73 @@ var require_utils = __commonJS({
       }
       return pair;
     };
-    var merge = function merge2(target, source, options) {
-      if (!source) {
+    var isOpaqueObject = function isOpaqueObject2(value) {
+      return !!value && typeof value === "object" && !isArray(value) && objectToString.call(value) !== "[object Object]";
+    };
+    var mergeIntoOverflow = function mergeIntoOverflow2(merge2, target, source, options, merging) {
+      var keys2 = Object.keys(source);
+      for (var i2 = 0; i2 < keys2.length; i2++) {
+        var key = keys2[i2];
+        var item = source[key];
+        if (has3.call(target, key)) {
+          var targetItem = target[key];
+          if (targetItem && typeof targetItem === "object" && item && typeof item === "object") {
+            setProperty(target, key, merge2(targetItem, item, options, merging));
+          } else {
+            var next = getMaxIndex(target) + 1;
+            target[next] = item;
+            setMaxIndex(target, next);
+          }
+        } else {
+          setProperty(target, key, item);
+          if (!isIndexKey(key)) {
+            markNamedOverflow(target);
+          } else if (parseInt(key, 10) > getMaxIndex(target)) {
+            setMaxIndex(target, parseInt(key, 10));
+          }
+        }
+      }
+      return target;
+    };
+    var arrayLikeOverflowTarget = function arrayLikeOverflowTarget2(target, source, options) {
+      if (!isArray(source)) {
+        if (!isOverflow(source) || isConflict(target)) {
+          return void 0;
+        }
+        if (isArray(target)) {
+          return markOverflow(arrayToObject(target, options), target.length - 1);
+        }
+      }
+      return isOverflow(target) && !namedOverflowChannel.has(target) ? target : void 0;
+    };
+    var mergeOnce = function mergeOnce2(merge2, target, source, options, merging) {
+      var inProgress = merging.get(target) || [];
+      for (var i2 = 0; i2 < inProgress.length; i2++) {
+        if (inProgress[i2] === source) {
+          return target;
+        }
+      }
+      inProgress[inProgress.length] = source;
+      merging.set(target, inProgress);
+      var merged = merge2(target, source, options, merging, true);
+      inProgress.length -= 1;
+      return merged;
+    };
+    var merge = function merge2(target, source, options, merging, entered) {
+      if (typeof source === "undefined") {
         return target;
       }
-      if (typeof source !== "object" && typeof source !== "function") {
+      if (source === null || typeof source !== "object" && typeof source !== "function" || isOpaqueObject(source)) {
         if (isArray(target)) {
           var nextIndex = target.length;
-          if (options && typeof options.arrayLimit === "number" && nextIndex >= options.arrayLimit) {
+          if (options && typeof options.arrayLimit === "number" && target.length >= options.arrayLimit && countElements(target) >= options.arrayLimit) {
             if (options.throwOnLimitExceeded) {
               throw new RangeError("Array limit exceeded. Only " + options.arrayLimit + " element" + (options.arrayLimit === 1 ? "" : "s") + " allowed in an array.");
             }
             return markOverflow(arrayToObject(target.concat(source), options), nextIndex);
           }
           target[nextIndex] = source;
-        } else if (target && typeof target === "object") {
+        } else if (target && typeof target === "object" && !isOpaqueObject(target)) {
           if (isOverflow(target)) {
             var newIndex = getMaxIndex(target) + 1;
             target[newIndex] = source;
@@ -16272,7 +16734,9 @@ var require_utils = __commonJS({
           } else if (options && options.strictMerge) {
             var conflict = limitedPair(target, source, options);
             return isArray(conflict) ? markConflict(conflict, 1) : conflict;
-          } else if (options && (options.plainObjects || options.allowPrototypes) || !has3.call(Object.prototype, source)) {
+          } else if (isOpaqueObject(source)) {
+            return limitedPair(target, source, options);
+          } else if (source !== null && source !== "" && (options && (options.plainObjects || options.allowPrototypes) || !has3.call(Object.prototype, source))) {
             target[source] = true;
           }
         } else {
@@ -16280,38 +16744,47 @@ var require_utils = __commonJS({
         }
         return target;
       }
-      if (!target || typeof target !== "object") {
+      if (!target || typeof target !== "object" || isOpaqueObject(target)) {
         if (isOverflow(source)) {
+          var shift = has3.call(source, 0) ? 1 : 0;
           var sourceKeys = Object.keys(source);
           var result2 = options && options.plainObjects ? { __proto__: null, 0: target } : { 0: target };
           for (var m2 = 0; m2 < sourceKeys.length; m2++) {
             var oldKey = parseInt(sourceKeys[m2], 10);
-            result2[oldKey + 1] = source[sourceKeys[m2]];
+            result2[oldKey + shift] = source[sourceKeys[m2]];
           }
-          return markOverflow(result2, getMaxIndex(source) + 1);
+          return markOverflow(result2, getMaxIndex(source) + shift);
         }
         var combined = [target].concat(source);
-        if (options && typeof options.arrayLimit === "number" && combined.length > options.arrayLimit) {
+        if (options && typeof options.arrayLimit === "number" && countElements(combined) > options.arrayLimit) {
           if (options.throwOnLimitExceeded) {
             throw new RangeError("Array limit exceeded. Only " + options.arrayLimit + " element" + (options.arrayLimit === 1 ? "" : "s") + " allowed in an array.");
           }
           return markOverflow(arrayToObject(combined, options), combined.length - 1);
         }
+        if (options && options.strictMerge && !isArray(source)) {
+          markConflict(combined, combined.length - 1);
+        }
         return combined;
       }
-      var mergeTarget = target;
-      if (isArray(target) && !isArray(source)) {
-        mergeTarget = arrayToObject(target, options);
-        if (isConflict(target)) {
-          markConflict(mergeTarget, target.length - 1);
-        }
+      if (merging && !entered) {
+        return mergeOnce(merge2, target, source, options, merging);
+      }
+      var overflowTarget = arrayLikeOverflowTarget(target, source, options);
+      if (overflowTarget) {
+        return mergeIntoOverflow(merge2, overflowTarget, source, options, merging);
+      }
+      var mergeTarget = isArray(target) && !isArray(source) ? arrayToObject(target, options) : target;
+      if (mergeTarget !== target && isConflict(target)) {
+        markConflict(mergeTarget, target.length - 1);
       }
       if (isArray(target) && isArray(source)) {
-        source.forEach(function(item, i2) {
+        Object.keys(source).forEach(function(i2) {
+          var item = source[i2];
           if (has3.call(target, i2)) {
             var targetItem = target[i2];
             if (targetItem && typeof targetItem === "object" && item && typeof item === "object") {
-              target[i2] = merge2(targetItem, item, options);
+              target[i2] = merge2(targetItem, item, options, merging);
             } else {
               target[target.length] = item;
             }
@@ -16319,7 +16792,7 @@ var require_utils = __commonJS({
             target[i2] = item;
           }
         });
-        if (options && typeof options.arrayLimit === "number" && target.length > options.arrayLimit) {
+        if (options && typeof options.arrayLimit === "number" && target.length > options.arrayLimit && countElements(target) > options.arrayLimit) {
           if (options.throwOnLimitExceeded) {
             throw new RangeError("Array limit exceeded. Only " + options.arrayLimit + " element" + (options.arrayLimit === 1 ? "" : "s") + " allowed in an array.");
           }
@@ -16330,7 +16803,7 @@ var require_utils = __commonJS({
       return Object.keys(source).reduce(function(acc, key) {
         var value = source[key];
         if (has3.call(acc, key)) {
-          setProperty(acc, key, merge2(acc[key], value, options));
+          setProperty(acc, key, merge2(acc[key], value, options, merging));
         } else {
           setProperty(acc, key, value);
         }
@@ -16338,9 +16811,9 @@ var require_utils = __commonJS({
           markOverflow(acc, maxNumericIndex(acc, getMaxIndex(source)));
         }
         if (isOverflow(acc)) {
-          var keyNum = parseInt(key, 10);
-          if (String(keyNum) === key && keyNum >= 0 && keyNum > getMaxIndex(acc)) {
-            setMaxIndex(acc, keyNum);
+          markNamedOverflow(acc);
+          if (isIndexKey(key) && parseInt(key, 10) > getMaxIndex(acc)) {
+            setMaxIndex(acc, parseInt(key, 10));
           }
         }
         if (isConflict(acc)) {
@@ -16375,8 +16848,10 @@ var require_utils = __commonJS({
     var hasToPrimitive = typeof Symbol === "function" && typeof Symbol.toPrimitive === "symbol";
     var arrayJoin = Array.prototype.join;
     var arrayToString = Array.prototype.toString;
-    var objectToString = Object.prototype.toString;
     var toCoercible = function toCoercible2(value, joining) {
+      if (typeof value === "symbol") {
+        return Symbol.prototype.toString.call(value);
+      }
       if (!value || typeof value !== "object" && typeof value !== "function") {
         return value;
       }
@@ -16419,8 +16894,12 @@ var require_utils = __commonJS({
       return objectToString.call(value);
     };
     var limit = 1024;
+    var reservedChar = /[^\w.-]/;
+    var isUnreserved = function isUnreserved2(c) {
+      return c >= 97 && c <= 122 || c >= 65 && c <= 90 || c >= 48 && c <= 57 || c === 45 || c === 46 || c === 95;
+    };
     var encode = function encode2(str, defaultEncoder, charset, kind, format) {
-      if (str.length === 0) {
+      if (str.length === 0 && (typeof str === "string" || isArray(str))) {
         return str;
       }
       var string = str;
@@ -16430,13 +16909,36 @@ var require_utils = __commonJS({
         string = String(toCoercible(str));
       }
       if (charset === "iso-8859-1") {
-        return escape(string).replace(/%u[0-9a-f]{4}/gi, function($0) {
-          return "%26%23" + parseInt($0.slice(2), 16) + "%3B";
+        return escape(string).replace(/%u(D[89AB][0-9A-F]{2})%u(D[C-F][0-9A-F]{2})|%u([0-9A-F]{4})/gi, function($0, high, low, unit) {
+          var codePoint;
+          if (high) {
+            codePoint = 65536 + (parseInt(high, 16) - 55296 << 10) + (parseInt(low, 16) - 56320);
+          } else {
+            codePoint = parseInt(unit, 16);
+            if (codePoint >= 55296 && codePoint <= 57343) {
+              codePoint = 65533;
+            }
+          }
+          return "%26%23" + codePoint + "%3B";
         }).replace(/\+/g, "%2B");
       }
-      var out = "";
-      for (var j = 0; j < string.length; j += limit) {
-        var segment = string.length >= limit ? string.slice(j, j + limit) : string;
+      var start = 0;
+      if (string.length > 16) {
+        start = string.search(reservedChar);
+        if (start === -1) {
+          start = string.length;
+        }
+      } else {
+        while (start < string.length && isUnreserved(string.charCodeAt(start))) {
+          start += 1;
+        }
+      }
+      if (start === string.length) {
+        return string;
+      }
+      var out = string.slice(0, start);
+      for (var j = start; j < string.length; j += limit) {
+        var segment = string.slice(j, j + limit);
         if (j + limit < string.length) {
           var last2 = segment.charCodeAt(segment.length - 1);
           if (last2 >= 55296 && last2 <= 56319) {
@@ -16444,30 +16946,37 @@ var require_utils = __commonJS({
             j -= 1;
           }
         }
-        var arr = [];
+        var arr = string.length >= limit ? [] : null;
         for (var i2 = 0; i2 < segment.length; ++i2) {
           var c = segment.charCodeAt(i2);
+          var piece;
           if (c === 45 || c === 46 || c === 95 || c === 126 || c >= 48 && c <= 57 || c >= 65 && c <= 90 || c >= 97 && c <= 122 || format === formats.RFC1738 && (c === 40 || c === 41)) {
-            arr[arr.length] = segment.charAt(i2);
-            continue;
+            piece = segment.charAt(i2);
+          } else if (c < 128) {
+            piece = hexTable[c];
+          } else if (c < 2048) {
+            piece = hexTable[192 | c >> 6] + hexTable[128 | c & 63];
+          } else if (c < 55296 || c >= 57344) {
+            piece = hexTable[224 | c >> 12] + hexTable[128 | c >> 6 & 63] + hexTable[128 | c & 63];
+          } else {
+            var next = segment.charCodeAt(i2 + 1);
+            if (c <= 56319 && next >= 56320 && next <= 57343) {
+              i2 += 1;
+              c = 65536 + ((c & 1023) << 10 | next & 1023);
+              piece = hexTable[240 | c >> 18] + hexTable[128 | c >> 12 & 63] + hexTable[128 | c >> 6 & 63] + hexTable[128 | c & 63];
+            } else {
+              piece = "%EF%BF%BD";
+            }
           }
-          if (c < 128) {
-            arr[arr.length] = hexTable[c];
-            continue;
+          if (arr) {
+            arr[arr.length] = piece;
+          } else {
+            out += piece;
           }
-          if (c < 2048) {
-            arr[arr.length] = hexTable[192 | c >> 6] + hexTable[128 | c & 63];
-            continue;
-          }
-          if (c < 55296 || c >= 57344) {
-            arr[arr.length] = hexTable[224 | c >> 12] + hexTable[128 | c >> 6 & 63] + hexTable[128 | c & 63];
-            continue;
-          }
-          i2 += 1;
-          c = 65536 + ((c & 1023) << 10 | segment.charCodeAt(i2) & 1023);
-          arr[arr.length] = hexTable[240 | c >> 18] + hexTable[128 | c >> 12 & 63] + hexTable[128 | c >> 6 & 63] + hexTable[128 | c & 63];
         }
-        out += arr.join("");
+        if (arr) {
+          out += arr.join("");
+        }
       }
       return out;
     };
@@ -16499,10 +17008,23 @@ var require_utils = __commonJS({
       }
       return !!(obj.constructor && typeof obj.constructor.isBuffer === "function" && obj.constructor.isBuffer(obj));
     };
+    var isPrimitive = function isPrimitive2(value) {
+      return value === null || typeof value !== "object" && typeof value !== "function";
+    };
+    var appendOverflow = function appendOverflow2(target, offset, source) {
+      var keys2 = Object.keys(source);
+      for (var i2 = 0; i2 < keys2.length; ++i2) {
+        target[offset + parseInt(keys2[i2], 10)] = source[keys2[i2]];
+      }
+      return markOverflow(target, offset + getMaxIndex(source));
+    };
     var combine = function combine2(a, b, arrayLimit, plainObjects, throwOnLimitExceeded) {
       if (isOverflow(a)) {
         if (throwOnLimitExceeded) {
           throw new RangeError("Array limit exceeded. Only " + arrayLimit + " element" + (arrayLimit === 1 ? "" : "s") + " allowed in an array.");
+        }
+        if (isOverflow(b)) {
+          return appendOverflow(a, getMaxIndex(a) + 1, b);
         }
         var bValues = isArray(b) ? b : [b];
         var newIndex = getMaxIndex(a);
@@ -16513,7 +17035,11 @@ var require_utils = __commonJS({
         setMaxIndex(a, newIndex);
         return a;
       }
-      var result2 = [].concat(a, b);
+      if (isOverflow(b)) {
+        var head = [].concat(a);
+        return appendOverflow(arrayToObject(head, { plainObjects }), head.length, b);
+      }
+      var result2 = isPrimitive(a) && isPrimitive(b) ? [a, b] : [].concat(a, b);
       if (result2.length > arrayLimit) {
         if (throwOnLimitExceeded) {
           throw new RangeError("Array limit exceeded. Only " + arrayLimit + " element" + (arrayLimit === 1 ? "" : "s") + " allowed in an array.");
@@ -16541,10 +17067,12 @@ var require_utils = __commonJS({
       encode,
       isBuffer,
       isOverflow,
+      isPrimitive,
       isRegExp,
       markOverflow,
       maybeMap,
       merge,
+      setProperty,
       toCoercible
     };
   }
@@ -16576,6 +17104,36 @@ var require_stringify = __commonJS({
       push2.apply(arr, isArray(valueOrArray) ? valueOrArray : [valueOrArray]);
     };
     var toISO = Date.prototype.toISOString;
+    var arrayJoin = Array.prototype.join;
+    var arrayToString = Array.prototype.toString;
+    var serializeJoinedDates = function serializeJoinedDates2(value, serializeDate, ancestors) {
+      if (value instanceof Date) {
+        return serializeDate(value);
+      }
+      if (!isArray(value) || value.toString !== arrayToString || value.join !== arrayJoin) {
+        return value;
+      }
+      var joining = ancestors || getSideChannel();
+      if (joining.has(value)) {
+        return "";
+      }
+      joining.set(value, true);
+      var copy;
+      for (var i2 = 0; i2 < value.length; i2 += 1) {
+        var serialized = serializeJoinedDates2(value[i2], serializeDate, joining);
+        if (!copy && serialized !== value[i2]) {
+          copy = [];
+          for (var j = 0; j < i2; j += 1) {
+            copy[j] = value[j];
+          }
+        }
+        if (copy) {
+          copy[i2] = serialized;
+        }
+      }
+      joining["delete"](value);
+      return copy || value;
+    };
     var defaultFormat = formats["default"];
     var defaults = {
       addQueryPrefix: false,
@@ -16605,27 +17163,25 @@ var require_stringify = __commonJS({
     var isNonNullishPrimitive = function isNonNullishPrimitive2(v) {
       return typeof v === "string" || typeof v === "number" || typeof v === "boolean" || typeof v === "symbol" || typeof v === "bigint";
     };
-    var sentinel = {};
+    var cannotCycle = function cannotCycle2(value, filter2) {
+      return typeof filter2 !== "function" && (!value || typeof value !== "object" && typeof value !== "function");
+    };
+    var encodeKeysOnly = function encodeKeysOnly2(encoder, encodedValue) {
+      return function(str, defaultEncoder, charset, type, format) {
+        return type === "value" && str === encodedValue ? str : encoder(str, defaultEncoder, charset, type, format);
+      };
+    };
     var stringify = function stringify2(object2, prefix, generateArrayPrefix, commaRoundTrip, allowEmptyArrays, strictNullHandling, skipNulls, encodeDotInKeys, encoder, filter2, sort, allowDots, serializeDate, format, formatter, encodeValuesOnly, charset, sideChannel, depth, currentDepth) {
       var obj = object2;
       if (currentDepth > depth) {
         throw new RangeError("Input depth exceeded depth option of " + depth);
       }
-      var tmpSc = sideChannel;
+      var ancestor = cannotCycle(object2, filter2) ? void 0 : sideChannel.get(object2);
       var step = 0;
-      var findFlag = false;
-      while ((tmpSc = tmpSc.get(sentinel)) !== void 0 && !findFlag) {
-        var pos = tmpSc.get(object2);
-        step += 1;
-        if (typeof pos !== "undefined") {
-          if (pos === step) {
-            throw new RangeError("Cyclic object value");
-          } else {
-            findFlag = true;
-          }
-        }
-        if (typeof tmpSc.get(sentinel) === "undefined") {
-          step = 0;
+      if (ancestor && ancestor.depth > 0) {
+        step = currentDepth - ancestor.depth;
+        if (ancestor.step === step) {
+          throw new RangeError("Cyclic object value");
         }
       }
       obj = typeof filter2 === "function" ? filter2(prefix, obj) : obj;
@@ -16633,10 +17189,7 @@ var require_stringify = __commonJS({
         obj = serializeDate(obj);
       } else if (generateArrayPrefix === "comma" && isArray(obj)) {
         obj = utils.maybeMap(obj, function(value2) {
-          if (value2 instanceof Date) {
-            return serializeDate(value2);
-          }
-          return value2;
+          return serializeJoinedDates(value2, serializeDate);
         });
       }
       if (obj === null) {
@@ -16658,12 +17211,12 @@ var require_stringify = __commonJS({
       }
       var objKeys;
       if (generateArrayPrefix === "comma" && isArray(obj)) {
-        if (encodeValuesOnly && encoder) {
+        if (encoder) {
           obj = utils.maybeMap(obj, function(v) {
             return v == null ? v : encoder(v, defaults.encoder, charset, "value", format);
           });
         }
-        objKeys = [{ value: obj.length > 0 ? utils.toCoercible(obj).join(",") || null : void 0 }];
+        objKeys = [{ value: obj.length > 0 ? obj.length === 1 && obj[0] == null ? null : utils.toCoercible(obj).join(",") : void 0 }];
       } else if (isArray(filter2)) {
         objKeys = filter2;
       } else {
@@ -16673,19 +17226,17 @@ var require_stringify = __commonJS({
       var encodedPrefix = String(prefix);
       var adjustedPrefix = commaRoundTrip && isArray(obj) && obj.length === 1 ? encodedPrefix + "[]" : encodedPrefix;
       if (allowEmptyArrays && isArray(obj) && obj.length === 0 && Object.keys(obj).length === 0) {
-        return adjustedPrefix + "[]";
+        return formatter(encoder && !encodeValuesOnly ? encoder(adjustedPrefix, defaults.encoder, charset, "key", format) : adjustedPrefix) + "[]";
       }
+      sideChannel.set(object2, { depth: currentDepth, step });
       for (var j = 0; j < objKeys.length; ++j) {
         var key = objKeys[j];
         var value = typeof key === "object" && key && typeof key.value !== "undefined" ? key.value : obj[key];
-        if (skipNulls && value === null) {
+        if (key == null || skipNulls && value === null) {
           continue;
         }
         var encodedKey = allowDots && encodeDotInKeys ? String(key).replace(/\./g, "%2E") : String(key);
         var keyPrefix = isArray(obj) ? typeof generateArrayPrefix === "function" ? generateArrayPrefix(adjustedPrefix, encodedKey) : adjustedPrefix : adjustedPrefix + (allowDots ? "." + encodedKey : "[" + encodedKey + "]");
-        sideChannel.set(object2, step);
-        var valueSideChannel = getSideChannel();
-        valueSideChannel.set(sentinel, sideChannel);
         pushToArray(values2, stringify2(
           value,
           keyPrefix,
@@ -16695,7 +17246,7 @@ var require_stringify = __commonJS({
           strictNullHandling,
           skipNulls,
           encodeDotInKeys,
-          generateArrayPrefix === "comma" && encodeValuesOnly && isArray(obj) ? null : encoder,
+          generateArrayPrefix === "comma" && encoder && isArray(obj) ? !encodeValuesOnly && encodeKeysOnly(encoder, value) || null : encoder,
           filter2,
           sort,
           allowDots,
@@ -16704,10 +17255,15 @@ var require_stringify = __commonJS({
           formatter,
           encodeValuesOnly,
           charset,
-          valueSideChannel,
+          sideChannel,
           depth,
           currentDepth + 1
         ));
+      }
+      if (ancestor) {
+        sideChannel.set(object2, ancestor);
+      } else {
+        sideChannel["delete"](object2);
       }
       return values2;
     };
@@ -16748,7 +17304,7 @@ var require_stringify = __commonJS({
       } else {
         arrayFormat = defaults.arrayFormat;
       }
-      if ("commaRoundTrip" in opts && typeof opts.commaRoundTrip !== "boolean") {
+      if (typeof opts.commaRoundTrip !== "undefined" && typeof opts.commaRoundTrip !== "boolean") {
         throw new TypeError("`commaRoundTrip` must be a boolean, or absent");
       }
       var allowDots = typeof opts.allowDots === "undefined" ? opts.encodeDotInKeys === true ? true : defaults.allowDots : !!opts.allowDots;
@@ -16784,7 +17340,7 @@ var require_stringify = __commonJS({
         filter2 = options.filter;
         obj = filter2("", obj);
       } else if (isArray(options.filter)) {
-        filter2 = options.filter;
+        filter2 = options.filter.slice();
         objKeys = filter2;
       }
       var keys2 = [];
@@ -16820,7 +17376,7 @@ var require_stringify = __commonJS({
           options.skipNulls,
           options.encodeDotInKeys,
           options.encode ? options.encoder : null,
-          options.filter,
+          filter2,
           options.sort,
           options.allowDots,
           options.serializeDate,
@@ -16856,6 +17412,7 @@ var require_parse = __commonJS({
     var has3 = Object.prototype.hasOwnProperty;
     var isArray = Array.isArray;
     var getPrototypeOf = Object.getPrototypeOf;
+    var fromCharCode = String.fromCharCode;
     var isPlainContainer = function isPlainContainer2(value) {
       if (!value || typeof value !== "object") {
         return false;
@@ -16866,15 +17423,15 @@ var require_parse = __commonJS({
       var proto = getPrototypeOf(value);
       return proto === Object.prototype || proto === null;
     };
-    var emptyCopyOf = function emptyCopyOf2(value) {
+    var emptyCopyOf = function emptyCopyOf2(value, options) {
       if (isArray(value)) {
         var arr = [];
         arr.length = value.length;
         return arr;
       }
-      return getPrototypeOf(value) === null ? { __proto__: null } : {};
+      return options.plainObjects || getPrototypeOf(value) === null ? { __proto__: null } : {};
     };
-    var copyInput = function copyInput2(input) {
+    var copyInput = function copyInput2(input, options) {
       var copies = getSideChannel();
       var result2 = {};
       var queue = [{ source: input, target: result2 }];
@@ -16886,13 +17443,13 @@ var require_parse = __commonJS({
           var value = source[keys2[j]];
           if (isPlainContainer(value)) {
             if (!copies.has(value)) {
-              var copy = emptyCopyOf(value);
+              var copy = emptyCopyOf(value, options);
               copies.set(value, copy);
               queue[queue.length] = { source: value, target: copy };
             }
-            target[keys2[j]] = copies.get(value);
+            utils.setProperty(target, keys2[j], copies.get(value));
           } else {
-            target[keys2[j]] = value;
+            utils.setProperty(target, keys2[j], value);
           }
         }
       }
@@ -16923,8 +17480,29 @@ var require_parse = __commonJS({
       throwOnLimitExceeded: false
     };
     var interpretNumericEntities = function(str) {
-      return str.replace(/&#(\d+);/g, function($0, numberStr) {
-        return String.fromCharCode(parseInt(numberStr, 10));
+      var skipLowSurrogate = false;
+      return str.replace(/&#(\d+);(?=(?:&#(\d+);)?)/g, function($0, numberStr, nextStr) {
+        if (skipLowSurrogate) {
+          skipLowSurrogate = false;
+          return "";
+        }
+        var c = parseInt(numberStr, 10);
+        if (c > 1114111) {
+          return "\uFFFD";
+        }
+        if (c > 65535) {
+          c -= 65536;
+          return fromCharCode(55296 | c >> 10, 56320 | c & 1023);
+        }
+        if (c >= 55296 && c <= 57343) {
+          var next = nextStr ? parseInt(nextStr, 10) : 0;
+          if (c <= 56319 && next >= 56320 && next <= 57343) {
+            skipLowSurrogate = true;
+            return fromCharCode(c, next);
+          }
+          return "\uFFFD";
+        }
+        return fromCharCode(c);
       });
     };
     var parseArrayValue = function(val, options, currentArrayLength) {
@@ -16942,141 +17520,27 @@ var require_parse = __commonJS({
         }
         return val.split(",");
       }
-      if (options.throwOnLimitExceeded && currentArrayLength >= options.arrayLimit) {
+      if (options.throwOnLimitExceeded && currentArrayLength >= options.arrayLimit && currentArrayLength > 0) {
         throw new RangeError("Array limit exceeded. Only " + options.arrayLimit + " element" + (options.arrayLimit === 1 ? "" : "s") + " allowed in an array.");
       }
       return val;
     };
-    var isoSentinel = "utf8=%26%2310003%3B";
-    var charsetSentinel = "utf8=%E2%9C%93";
-    var parseValues = function parseQueryStringValues(str, options) {
-      var obj = { __proto__: null };
-      var cleanStr = options.ignoreQueryPrefix ? str.replace(/^\?/, "") : str;
-      cleanStr = cleanStr.replace(/%5B/gi, "[").replace(/%5D/gi, "]");
-      var limit = options.parameterLimit === Infinity ? void 0 : options.parameterLimit;
-      var parts = cleanStr.split(
-        options.delimiter,
-        options.throwOnLimitExceeded && typeof limit !== "undefined" ? limit + 1 : limit
-      );
-      if (options.throwOnLimitExceeded && typeof limit !== "undefined" && parts.length > limit) {
-        throw new RangeError("Parameter limit exceeded. Only " + limit + " parameter" + (limit === 1 ? "" : "s") + " allowed.");
-      }
-      var skipIndex = -1;
-      var i2;
-      var charset = options.charset;
-      if (options.charsetSentinel) {
-        for (i2 = 0; i2 < parts.length; ++i2) {
-          if (parts[i2].indexOf("utf8=") === 0) {
-            if (parts[i2] === charsetSentinel) {
-              charset = "utf-8";
-            } else if (parts[i2] === isoSentinel) {
-              charset = "iso-8859-1";
-            }
-            skipIndex = i2;
-            i2 = parts.length;
+    var combineDuplicate = function combineDuplicate2(existing, val, own, options) {
+      var values2 = isArray(val) ? val : [val];
+      if (own && isArray(existing) && !utils.isOverflow(val) && existing.length + values2.length <= options.arrayLimit) {
+        var offset = existing.length;
+        for (var i2 = 0; i2 < values2.length; ++i2) {
+          if (has3.call(values2, i2)) {
+            existing[offset + i2] = values2[i2];
           }
         }
+        existing.length = offset + values2.length;
+        return existing;
       }
-      for (i2 = 0; i2 < parts.length; ++i2) {
-        if (i2 === skipIndex) {
-          continue;
-        }
-        var part = parts[i2];
-        var bracketEqualsPos = part.indexOf("]=");
-        var pos = bracketEqualsPos === -1 ? part.indexOf("=") : bracketEqualsPos + 1;
-        var isEmptyBracketKey = pos > 1 && part.slice(pos - 2, pos) === "[]";
-        var key;
-        var val;
-        if (pos === -1) {
-          key = options.decoder(part, defaults.decoder, charset, "key");
-          val = options.strictNullHandling ? null : "";
-        } else {
-          key = options.decoder(part.slice(0, pos), defaults.decoder, charset, "key");
-          if (key !== null) {
-            val = utils.maybeMap(
-              parseArrayValue(
-                part.slice(pos + 1),
-                options,
-                isArray(obj[key]) ? obj[key].length : 0
-              ),
-              function(encodedVal) {
-                return options.decoder(encodedVal, defaults.decoder, charset, "value");
-              }
-            );
-          }
-        }
-        if (val && options.interpretNumericEntities && charset === "iso-8859-1") {
-          val = interpretNumericEntities(String(val));
-        }
-        if (isEmptyBracketKey) {
-          val = isArray(val) ? [val] : val;
-        }
-        if (options.comma && isArray(val) && val.length > options.arrayLimit) {
-          val = utils.combine([], val, options.arrayLimit, options.plainObjects, options.throwOnLimitExceeded);
-        }
-        if (key !== null) {
-          var existing = has3.call(obj, key);
-          if (existing && (options.duplicates === "combine" || isEmptyBracketKey)) {
-            obj[key] = utils.combine(
-              obj[key],
-              val,
-              options.arrayLimit,
-              options.plainObjects,
-              options.throwOnLimitExceeded
-            );
-          } else if (!existing || options.duplicates === "last") {
-            obj[key] = val;
-          }
-        }
-      }
-      return obj;
+      return utils.combine(existing, val, options.arrayLimit, options.plainObjects, options.throwOnLimitExceeded);
     };
-    var parseObject = function(chain2, val, options, valuesParsed) {
-      var currentArrayLength = 0;
-      if (chain2.length > 0 && chain2[chain2.length - 1] === "[]") {
-        var parentKey = chain2.slice(0, -1).join("");
-        currentArrayLength = Array.isArray(val) && val[parentKey] ? val[parentKey].length : 0;
-      }
-      var leaf = valuesParsed ? val : parseArrayValue(val, options, currentArrayLength);
-      for (var i2 = chain2.length - 1; i2 >= 0; --i2) {
-        var obj;
-        var root2 = chain2[i2];
-        if (root2 === "[]" && options.parseArrays) {
-          if (utils.isOverflow(leaf)) {
-            obj = leaf;
-          } else {
-            obj = options.allowEmptyArrays && (leaf === "" || options.strictNullHandling && leaf === null) ? [] : utils.combine(
-              [],
-              leaf,
-              options.arrayLimit,
-              options.plainObjects,
-              options.throwOnLimitExceeded
-            );
-          }
-        } else {
-          obj = options.plainObjects ? { __proto__: null } : {};
-          var cleanRoot = root2.charAt(0) === "[" && root2.charAt(root2.length - 1) === "]" ? root2.slice(1, -1) : root2;
-          var decodedRoot = options.decodeDotInKeys ? cleanRoot.replace(/%2E/g, ".") : cleanRoot;
-          var index = parseInt(decodedRoot, 10);
-          var isValidArrayIndex = !isNaN(index) && root2 !== decodedRoot && String(index) === decodedRoot && index >= 0 && options.parseArrays;
-          if (!options.parseArrays && decodedRoot === "") {
-            obj = { 0: leaf };
-          } else if (isValidArrayIndex && index < options.arrayLimit) {
-            obj = [];
-            obj[index] = leaf;
-          } else if (isValidArrayIndex && options.throwOnLimitExceeded) {
-            throw new RangeError("Array limit exceeded. Only " + options.arrayLimit + " element" + (options.arrayLimit === 1 ? "" : "s") + " allowed in an array.");
-          } else if (isValidArrayIndex) {
-            obj[index] = leaf;
-            utils.markOverflow(obj, index);
-          } else if (decodedRoot !== "__proto__") {
-            obj[decodedRoot] = leaf;
-          }
-        }
-        leaf = obj;
-      }
-      return leaf;
-    };
+    var isoSentinel = "utf8=%26%2310003%3b";
+    var charsetSentinel = "utf8=%e2%9c%93";
     var topLevelDotsToBrackets = function topLevelDotsToBrackets2(key) {
       var result2 = "";
       var depth = 0;
@@ -17104,10 +17568,158 @@ var require_parse = __commonJS({
       }
       return result2;
     };
+    var parseValues = function parseQueryStringValues(str, options) {
+      var obj = { __proto__: null };
+      var combined = { __proto__: null };
+      var cleanStr = options.ignoreQueryPrefix ? str.replace(/^\?/, "") : str;
+      var rawStr = cleanStr;
+      cleanStr = cleanStr.replace(/%5B/gi, "[").replace(/%5D/gi, "]");
+      var limit = options.parameterLimit === Infinity ? void 0 : options.parameterLimit;
+      var splitLimit = options.throwOnLimitExceeded && typeof limit !== "undefined" ? limit + 1 : limit;
+      var parts = cleanStr.split(options.delimiter, splitLimit);
+      var rawParts;
+      var hasLiteralBracketEquals = function(index) {
+        if (!rawParts) {
+          rawParts = rawStr.split(options.delimiter, splitLimit);
+        }
+        return rawParts.length !== parts.length || rawParts[index].indexOf("]=") !== -1;
+      };
+      if (options.throwOnLimitExceeded && typeof limit !== "undefined" && parts.length > limit) {
+        throw new RangeError("Parameter limit exceeded. Only " + limit + " parameter" + (limit === 1 ? "" : "s") + " allowed.");
+      }
+      var skipIndex = -1;
+      var i2;
+      var charset = options.charset;
+      if (options.charsetSentinel) {
+        for (i2 = 0; i2 < parts.length; ++i2) {
+          if (parts[i2].indexOf("utf8=") === 0) {
+            var sentinel = parts[i2].toLowerCase();
+            if (sentinel === charsetSentinel) {
+              charset = "utf-8";
+            } else if (sentinel === isoSentinel) {
+              charset = "iso-8859-1";
+            }
+            skipIndex = i2;
+            i2 = parts.length;
+          }
+        }
+      }
+      for (i2 = 0; i2 < parts.length; ++i2) {
+        if (i2 === skipIndex) {
+          continue;
+        }
+        var part = parts[i2];
+        var equalsPos = part.indexOf("=");
+        var bracketEqualsPos = part.indexOf("]=");
+        var pos = bracketEqualsPos === -1 || bracketEqualsPos + 1 === equalsPos || part.lastIndexOf("[", equalsPos) === -1 && !hasLiteralBracketEquals(i2) ? equalsPos : bracketEqualsPos + 1;
+        var keyEnd = pos === -1 ? part.length : pos;
+        var isEmptyBracketKey = keyEnd > 1 && part.slice(keyEnd - 2, keyEnd) === "[]";
+        var key;
+        var val;
+        if (pos === -1) {
+          key = options.decoder(part, defaults.decoder, charset, "key");
+          if (key === null) {
+            continue;
+          }
+          val = options.strictNullHandling ? null : "";
+        } else {
+          key = options.decoder(part.slice(0, pos), defaults.decoder, charset, "key");
+          if (key === null) {
+            continue;
+          }
+        }
+        if (typeof key === "string" && options.decodeDotInKeys) {
+          key = key.replace(/%2e/g, "%2E");
+        }
+        if (pos !== -1) {
+          val = utils.maybeMap(
+            parseArrayValue(
+              part.slice(pos + 1),
+              options,
+              isArray(obj[key]) && (options.duplicates === "combine" || isEmptyBracketKey) ? obj[key].length : 0
+            ),
+            function(encodedVal) {
+              return options.decoder(encodedVal, defaults.decoder, charset, "value");
+            }
+          );
+        }
+        if (val && options.interpretNumericEntities && charset === "iso-8859-1") {
+          val = utils.maybeMap(val, function(value) {
+            return value ? interpretNumericEntities(String(value)) : value;
+          });
+        }
+        if (isEmptyBracketKey) {
+          val = isArray(val) ? [val] : val;
+        }
+        if (options.comma && isArray(val) && val.length > options.arrayLimit) {
+          val = utils.combine([], val, options.arrayLimit, options.plainObjects, options.throwOnLimitExceeded);
+        }
+        var existing = has3.call(obj, key);
+        if (existing && (options.duplicates === "combine" || isEmptyBracketKey)) {
+          obj[key] = combineDuplicate(obj[key], val, obj[key] === combined[key], options);
+          combined[key] = obj[key];
+        } else if (!existing || options.duplicates === "last") {
+          obj[key] = val;
+        }
+      }
+      return obj;
+    };
+    var stripWrappingBrackets = function stripWrappingBrackets2(key) {
+      return key.charAt(0) === "[" && key.charAt(key.length - 1) === "]" ? key.slice(1, -1) : key;
+    };
+    var parseObject = function(chain2, val, options, valuesParsed) {
+      var currentArrayLength = 0;
+      if (chain2.length > 0 && chain2[chain2.length - 1] === "[]") {
+        var parentKey = chain2.slice(0, -1).join("");
+        currentArrayLength = Array.isArray(val) && val[parentKey] ? val[parentKey].length : 0;
+      }
+      var leaf = valuesParsed ? val : parseArrayValue(val, options, currentArrayLength);
+      if (leaf !== val && isArray(leaf) && leaf.length > options.arrayLimit) {
+        leaf = utils.combine([], leaf, options.arrayLimit, options.plainObjects, options.throwOnLimitExceeded);
+      }
+      for (var i2 = chain2.length - 1; i2 >= 0; --i2) {
+        var obj;
+        var root2 = chain2[i2];
+        if (root2 === "[]" && options.parseArrays) {
+          if (utils.isOverflow(leaf)) {
+            obj = leaf;
+          } else {
+            obj = options.allowEmptyArrays && (leaf === "" || options.strictNullHandling && leaf === null) ? [] : utils.isPrimitive(leaf) && options.arrayLimit >= 1 ? [leaf] : utils.combine(
+              [],
+              leaf,
+              options.arrayLimit,
+              options.plainObjects,
+              options.throwOnLimitExceeded
+            );
+          }
+        } else {
+          obj = options.plainObjects ? { __proto__: null } : {};
+          var cleanRoot = stripWrappingBrackets(root2);
+          var decodedRoot = options.decodeDotInKeys ? cleanRoot.replace(/%2E/gi, ".") : cleanRoot;
+          var index = parseInt(decodedRoot, 10);
+          var isValidArrayIndex = !isNaN(index) && root2 !== decodedRoot && String(index) === decodedRoot && index >= 0 && options.parseArrays;
+          if (!options.parseArrays && decodedRoot === "") {
+            obj[0] = leaf;
+          } else if (isValidArrayIndex && index < options.arrayLimit) {
+            obj = [];
+            obj[index] = leaf;
+          } else if (isValidArrayIndex && options.throwOnLimitExceeded) {
+            throw new RangeError("Array limit exceeded. Only " + options.arrayLimit + " element" + (options.arrayLimit === 1 ? "" : "s") + " allowed in an array.");
+          } else if (isValidArrayIndex) {
+            obj[index] = leaf;
+            utils.markOverflow(obj, index);
+          } else if (decodedRoot !== "__proto__") {
+            obj[decodedRoot] = leaf;
+          }
+        }
+        leaf = obj;
+      }
+      return leaf;
+    };
     var splitKeyIntoSegments = function splitKeyIntoSegments2(originalKey, options) {
       var key = options.allowDots ? topLevelDotsToBrackets(originalKey) : originalKey;
       if (options.depth <= 0) {
-        if (!options.plainObjects && has3.call(Object.prototype, key)) {
+        if (!options.plainObjects && has3.call(Object.prototype, stripWrappingBrackets(key))) {
           if (!options.allowPrototypes) {
             return;
           }
@@ -17164,6 +17776,9 @@ var require_parse = __commonJS({
         segments[segments.length] = "[" + key.slice(open2) + "]";
       }
       return segments;
+    };
+    var isFlatKey = function isFlatKey2(key, options) {
+      return key !== "" && key !== "__proto__" && key.indexOf("[") === -1 && (!options.allowDots || key.indexOf(".") === -1) && (!options.decodeDotInKeys || key.indexOf("%") === -1) && (options.plainObjects || options.allowPrototypes || !has3.call(Object.prototype, key));
     };
     var parseKeys = function parseQueryStringKeys(givenKey, val, options, valuesParsed) {
       if (!givenKey) {
@@ -17231,13 +17846,18 @@ var require_parse = __commonJS({
       if (str === "" || str === null || typeof str === "undefined") {
         return options.plainObjects ? { __proto__: null } : {};
       }
-      var tempObj = typeof str === "string" ? parseValues(str, options) : copyInput(str);
+      var isString = typeof str === "string";
+      var tempObj = isString ? parseValues(str, options) : copyInput(str, options);
       var obj = options.plainObjects ? { __proto__: null } : {};
+      var merging = isString ? null : getSideChannel();
       var keys2 = Object.keys(tempObj);
       for (var i2 = 0; i2 < keys2.length; ++i2) {
         var key = keys2[i2];
-        var newObj = parseKeys(key, tempObj[key], options, typeof str === "string");
-        obj = utils.merge(obj, newObj, options);
+        if (isString && isFlatKey(key, options)) {
+          obj[key] = has3.call(obj, key) ? utils.merge(obj[key], tempObj[key], options) : tempObj[key];
+        } else {
+          obj = utils.merge(obj, parseKeys(key, tempObj[key], options, isString), options, merging);
+        }
       }
       if (options.allowSparse === true) {
         return obj;
@@ -17543,9 +18163,9 @@ var require_merge_descriptors = __commonJS({
   }
 });
 
-// node_modules/finalhandler/node_modules/debug/node_modules/ms/index.js
+// node_modules/finalhandler/node_modules/ms/index.js
 var require_ms2 = __commonJS({
-  "node_modules/finalhandler/node_modules/debug/node_modules/ms/index.js"(exports2, module2) {
+  "node_modules/finalhandler/node_modules/ms/index.js"(exports2, module2) {
     var s2 = 1e3;
     var m2 = s2 * 60;
     var h2 = m2 * 60;
@@ -17972,11 +18592,12 @@ var require_encodeurl = __commonJS({
   "node_modules/encodeurl/index.js"(exports2, module2) {
     "use strict";
     module2.exports = encodeUrl;
-    var ENCODE_CHARS_REGEXP = /(?:[^\x21\x23-\x3B\x3D\x3F-\x5F\x61-\x7A\x7C\x7E]|%(?:[^0-9A-Fa-f]|[0-9A-Fa-f][^0-9A-Fa-f]|$))+/g;
-    var UNMATCHED_SURROGATE_PAIR_REGEXP = /(^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]|[\uD800-\uDBFF]([^\uDC00-\uDFFF]|$)/g;
-    var UNMATCHED_SURROGATE_PAIR_REPLACE = "$1\uFFFD$2";
+    var ENCODE_CHARS_REGEXP = /(?:[^\x21\x23-\x3B\x3D\x3F-\x5F\x61-\x7A\x7C\x7E]+|%+(?![0-9A-Fa-f]{2})){1,1024}/g;
+    var SURROGATE_REGEXP = /([\uD800-\uDBFF][\uDC00-\uDFFF])|[\uD800-\uDFFF]/g;
     function encodeUrl(url) {
-      return String(url).replace(UNMATCHED_SURROGATE_PAIR_REGEXP, UNMATCHED_SURROGATE_PAIR_REPLACE).replace(ENCODE_CHARS_REGEXP, encodeURI);
+      return String(url).replace(SURROGATE_REGEXP, function(_3, pair) {
+        return pair || "\uFFFD";
+      }).replace(ENCODE_CHARS_REGEXP, encodeURI);
     }
   }
 });
@@ -18262,9 +18883,9 @@ var require_finalhandler = __commonJS({
   }
 });
 
-// node_modules/express/node_modules/debug/node_modules/ms/index.js
+// node_modules/express/node_modules/ms/index.js
 var require_ms3 = __commonJS({
-  "node_modules/express/node_modules/debug/node_modules/ms/index.js"(exports2, module2) {
+  "node_modules/express/node_modules/ms/index.js"(exports2, module2) {
     var s2 = 1e3;
     var m2 = s2 * 60;
     var h2 = m2 * 60;
@@ -22566,7 +23187,7 @@ var require_encoding = __commonJS({
       };
     }
     function getEncodingPriority(encoding, accepted, index) {
-      var priority = { o: -1, q: 0, s: 0 };
+      var priority = { encoding, o: -1, q: 0, s: 0 };
       for (var i2 = 0; i2 < accepted.length; i2++) {
         var spec = specify(encoding, accepted[i2], index);
         if (spec && (priority.s - spec.s || priority.q - spec.q || priority.o - spec.o) < 0) {
@@ -22583,26 +23204,41 @@ var require_encoding = __commonJS({
         return null;
       }
       return {
+        encoding,
         i: index,
         o: spec.i,
         q: spec.q,
         s: s2
       };
     }
-    function preferredEncodings(accept, provided) {
+    function preferredEncodings(accept, provided, preferred) {
       var accepts = parseAcceptEncoding(accept || "");
+      var comparator = preferred ? function comparator2(a, b) {
+        if (a.q !== b.q) {
+          return b.q - a.q;
+        }
+        var aPreferred = preferred.indexOf(a.encoding);
+        var bPreferred = preferred.indexOf(b.encoding);
+        if (aPreferred === -1 && bPreferred === -1) {
+          return b.s - a.s || a.o - b.o || a.i - b.i;
+        }
+        if (aPreferred !== -1 && bPreferred !== -1) {
+          return aPreferred - bPreferred;
+        }
+        return aPreferred === -1 ? 1 : -1;
+      } : compareSpecs;
       if (!provided) {
-        return accepts.filter(isQuality).sort(compareSpecs).map(getFullEncoding);
+        return accepts.filter(isQuality).sort(comparator).map(getFullEncoding);
       }
       var priorities = provided.map(function getPriority(type, index) {
         return getEncodingPriority(type, accepts, index);
       });
-      return priorities.filter(isQuality).sort(compareSpecs).map(function getEncoding(priority) {
+      return priorities.filter(isQuality).sort(comparator).map(function getEncoding(priority) {
         return provided[priorities.indexOf(priority)];
       });
     }
     function compareSpecs(a, b) {
-      return b.q - a.q || b.s - a.s || a.o - b.o || a.i - b.i || 0;
+      return b.q - a.q || b.s - a.s || a.o - b.o || a.i - b.i;
     }
     function getFullEncoding(spec) {
       return spec.encoding;
@@ -22716,7 +23352,7 @@ var require_mediaType = __commonJS({
     module2.exports.preferredMediaTypes = preferredMediaTypes;
     var simpleMediaTypeRegExp = /^\s*([^\s\/;]+)\/([^;\s]+)\s*(?:;(.*))?$/;
     function parseAccept(accept) {
-      var accepts = splitMediaTypes(accept);
+      var accepts = splitQuoted(accept, ",");
       for (var i2 = 0, j = 0; i2 < accepts.length; i2++) {
         var mediaType = parseMediaType(accepts[i2].trim(), i2);
         if (mediaType) {
@@ -22739,7 +23375,7 @@ var require_mediaType = __commonJS({
           var pair = kvps[j];
           var key = pair[0].toLowerCase();
           var val = pair[1];
-          var value = val && val[0] === '"' && val[val.length - 1] === '"' ? val.substr(1, val.length - 2) : val;
+          var value = val && val[0] === '"' && val[val.length - 1] === '"' ? val.slice(1, -1) : val;
           if (key === "q") {
             q = parseFloat(value);
             break;
@@ -22819,15 +23455,6 @@ var require_mediaType = __commonJS({
     function isQuality(spec) {
       return spec.q > 0;
     }
-    function quoteCount(string) {
-      var count = 0;
-      var index = 0;
-      while ((index = string.indexOf('"', index)) !== -1) {
-        count++;
-        index++;
-      }
-      return count;
-    }
     function splitKeyValuePair(str) {
       var index = str.indexOf("=");
       var key;
@@ -22835,33 +23462,36 @@ var require_mediaType = __commonJS({
       if (index === -1) {
         key = str;
       } else {
-        key = str.substr(0, index);
-        val = str.substr(index + 1);
+        key = str.slice(0, index);
+        val = str.slice(index + 1);
       }
       return [key, val];
     }
-    function splitMediaTypes(accept) {
-      var accepts = accept.split(",");
-      for (var i2 = 1, j = 0; i2 < accepts.length; i2++) {
-        if (quoteCount(accepts[j]) % 2 == 0) {
-          accepts[++j] = accepts[i2];
+    function splitQuoted(str, delimiter) {
+      var quote = str.indexOf('"');
+      if (quote === -1) {
+        return str.split(delimiter);
+      }
+      var parts = [];
+      var start = 0;
+      var end = str.indexOf(delimiter);
+      while (end !== -1) {
+        if (quote !== -1 && quote < end) {
+          var close = str.indexOf('"', quote + 1);
+          if (close === -1) break;
+          quote = str.indexOf('"', close + 1);
+          if (end < close) end = str.indexOf(delimiter, close + 1);
         } else {
-          accepts[j] += "," + accepts[i2];
+          parts.push(str.slice(start, end));
+          start = end + 1;
+          end = str.indexOf(delimiter, start);
         }
       }
-      accepts.length = j + 1;
-      return accepts;
+      parts.push(str.slice(start));
+      return parts;
     }
     function splitParameters(str) {
-      var parameters = str.split(";");
-      for (var i2 = 1, j = 0; i2 < parameters.length; i2++) {
-        if (quoteCount(parameters[j]) % 2 == 0) {
-          parameters[++j] = parameters[i2];
-        } else {
-          parameters[j] += ";" + parameters[i2];
-        }
-      }
-      parameters.length = j + 1;
+      var parameters = splitQuoted(str, ";");
       for (var i2 = 0; i2 < parameters.length; i2++) {
         parameters[i2] = parameters[i2].trim();
       }
@@ -22893,12 +23523,12 @@ var require_negotiator = __commonJS({
     Negotiator.prototype.charsets = function charsets(available) {
       return preferredCharsets(this.request.headers["accept-charset"], available);
     };
-    Negotiator.prototype.encoding = function encoding(available) {
-      var set = this.encodings(available);
+    Negotiator.prototype.encoding = function encoding(available, preferred) {
+      var set = this.encodings(available, preferred);
       return set && set[0];
     };
-    Negotiator.prototype.encodings = function encodings(available) {
-      return preferredEncodings(this.request.headers["accept-encoding"], available);
+    Negotiator.prototype.encodings = function encodings(available, preferred) {
+      return preferredEncodings(this.request.headers["accept-encoding"], available, preferred);
     };
     Negotiator.prototype.language = function language(available) {
       var set = this.languages(available);
@@ -26650,11 +27280,11 @@ var require_ponyfill_es2018 = __commonJS({
           throw new TypeError(`${context} is not a function.`);
         }
       }
-      function isObject3(x2) {
+      function isObject4(x2) {
         return typeof x2 === "object" && x2 !== null || typeof x2 === "function";
       }
       function assertObject(x2, context) {
-        if (!isObject3(x2)) {
+        if (!isObject4(x2)) {
           throw new TypeError(`${context} is not an object.`);
         }
       }
@@ -37786,6 +38416,7 @@ var require_jwa = __commonJS({
     var MSG_INVALID_VERIFIER_KEY = "key must be a string or a buffer";
     var MSG_INVALID_SIGNER_KEY = "key must be a string, a buffer or an object";
     var supportsKeyObjects = typeof crypto5.createPublicKey === "function";
+    var supportsOneShotSign = typeof crypto5.sign === "function";
     if (supportsKeyObjects) {
       MSG_INVALID_VERIFIER_KEY += " or a KeyObject";
       MSG_INVALID_SECRET += "or a KeyObject";
@@ -37917,16 +38548,23 @@ var require_jwa = __commonJS({
         return verifier.verify(publicKey, signature, "base64");
       };
     }
+    function isKeyOptions(key) {
+      return typeof key === "object" && key !== null && "key" in key;
+    }
     function createPSSKeySigner(bits) {
       return function sign(thing, privateKey) {
         checkIsPrivateKey(privateKey);
         thing = normalizeInput(thing);
-        var signer = crypto5.createSign("RSA-SHA" + bits);
-        var sig = (signer.update(thing), signer.sign({
-          key: privateKey,
-          padding: crypto5.constants.RSA_PKCS1_PSS_PADDING,
-          saltLength: crypto5.constants.RSA_PSS_SALTLEN_DIGEST
-        }, "base64"));
+        var options = isKeyOptions(privateKey) ? Object.assign({}, privateKey) : { key: privateKey };
+        options.padding = crypto5.constants.RSA_PKCS1_PSS_PADDING;
+        options.saltLength = crypto5.constants.RSA_PSS_SALTLEN_DIGEST;
+        var sig;
+        if (supportsOneShotSign) {
+          sig = crypto5.sign("sha" + bits, Buffer4.from(thing), options).toString("base64");
+        } else {
+          var signer = crypto5.createSign("RSA-SHA" + bits);
+          sig = (signer.update(thing), signer.sign(options, "base64"));
+        }
         return fromBase64(sig);
       };
     }
@@ -38097,11 +38735,11 @@ var require_verify_stream = __commonJS({
     var toString2 = require_tostring();
     var util = require("util");
     var JWS_REGEX = /^[a-zA-Z0-9\-_]+?\.[a-zA-Z0-9\-_]+?\.([a-zA-Z0-9\-_]+)?$/;
-    function isObject3(thing) {
+    function isObject4(thing) {
       return Object.prototype.toString.call(thing) === "[object Object]";
     }
     function safeJsonParse(thing) {
-      if (isObject3(thing))
+      if (isObject4(thing))
         return thing;
       try {
         return JSON.parse(thing);
@@ -42980,7 +43618,7 @@ var require_src9 = __commonJS({
 var VERSION, root, ArrayProto, ObjProto, SymbolProto, push, slice, toString, hasOwnProperty, supportsArrayBuffer, supportsDataView, nativeIsArray, nativeKeys, nativeCreate, nativeIsView, _isNaN, _isFinite, hasEnumBug, nonEnumerableProps, MAX_ARRAY_INDEX;
 var init_setup = __esm({
   "node_modules/underscore/modules/_setup.js"() {
-    VERSION = "1.13.8";
+    VERSION = "1.13.9";
     root = typeof self == "object" && self.self === self && self || typeof global == "object" && global.global === global && global || Function("return this")() || {};
     ArrayProto = Array.prototype;
     ObjProto = Object.prototype;
@@ -43040,7 +43678,7 @@ var init_restArguments = __esm({
 });
 
 // node_modules/underscore/modules/isObject.js
-function isObject2(obj) {
+function isObject3(obj) {
   var type = typeof obj;
   return type === "function" || type === "object" && !!obj;
 }
@@ -43392,7 +44030,7 @@ var init_collectNonEnumProps = __esm({
 
 // node_modules/underscore/modules/keys.js
 function keys(obj) {
-  if (!isObject2(obj)) return [];
+  if (!isObject3(obj)) return [];
   if (nativeKeys) return nativeKeys(obj);
   var keys2 = [];
   for (var key in obj) if (has(obj, key)) keys2.push(key);
@@ -43476,36 +44114,133 @@ var init_toBufferView = __esm({
   }
 });
 
+// node_modules/underscore/modules/random.js
+function random(min2, max2) {
+  if (max2 == null) {
+    max2 = min2;
+    min2 = 0;
+  }
+  return min2 + Math.floor(Math.random() * (max2 - min2 + 1));
+}
+var init_random = __esm({
+  "node_modules/underscore/modules/random.js"() {
+  }
+});
+
+// node_modules/underscore/modules/uniqueId.js
+function uniqueId(prefix) {
+  var id = ++idCounter + "";
+  return prefix ? prefix + id : id;
+}
+var idCounter;
+var init_uniqueId = __esm({
+  "node_modules/underscore/modules/uniqueId.js"() {
+    idCounter = 0;
+  }
+});
+
 // node_modules/underscore/modules/isEqual.js
+function cycleTracker() {
+  if (typeof Map === "function") return {
+    map: /* @__PURE__ */ new Map(),
+    // Besides a map, we also keep an array so we know which object was added
+    // last.
+    tracked: [],
+    // Store the fact that `a` and `b` appeared at the same position in the
+    // composition tree on either side of the comparison.
+    push: function(a, b) {
+      this.tracked.push(a);
+      this.map.set(a, b);
+    },
+    // Remove the last added pair.
+    pop: function() {
+      this.map["delete"](this.tracked.pop());
+    },
+    // Check whether we have seen `a` before.
+    has: function(a) {
+      return this.map.has(a);
+    },
+    // Check whether `b` was previously seen at the same point of comparison as
+    // `a`. This method is only invoked if `this.has(a)` returned `true`.
+    match: function(a, b) {
+      return this.map.get(a) === b;
+    },
+    // As soon as we find any difference, we can stop the comparison and return
+    // `false`. This methods is invoked in that scenario to clean up remaining
+    // data, so we don't create memory leaks.
+    abort: function(a, b) {
+      this.tracked.length = 0;
+      this.map.clear();
+      return false;
+    }
+  };
+  return {
+    tracked: [],
+    trackedB: [],
+    lookups: 0,
+    push: function(a, b) {
+      this.tracked.push(a);
+      this.trackedB.push(b);
+    },
+    pop: function() {
+      this.tracked.pop();
+      this.trackedB.pop();
+    },
+    has: function(a) {
+      if (this.lookups >= comparisonLimit) throw RangeError(
+        "Comparison limit exceeded. Wrap call to isEqual in try/catch or limit the depth of compared objects."
+      );
+      for (var i2 = 0, l = this.tracked.length; i2 < l; ++i2) {
+        if (this.tracked[i2] === a) break;
+      }
+      this.lookups += i2;
+      return i2 < l ? i2 + 1 : false;
+    },
+    // The `match` method takes one argument more than the corresponding method
+    // in the `Map`-based variant, because we just need to know whether the `a`
+    // and the `b` appear at the same index within their respective tracking
+    // arrays. The index of `a` was already found and returned in the call to
+    // `match`.
+    match: function(a, b, i2) {
+      return this.trackedB[i2 - 1] === b;
+    },
+    abort: function() {
+      this.tracked.length = 0;
+      this.trackedB.length = 0;
+      return false;
+    }
+  };
+}
 function isEqual(a, b) {
   var todo = [{ a, b }];
-  var aStack = [], bStack = [];
+  var tracker = cycleTracker();
   while (todo.length) {
     var frame = todo.pop();
     if (frame === true) {
-      aStack.pop();
-      bStack.pop();
+      tracker.pop();
       continue;
     }
     a = frame.a;
     b = frame.b;
     if (a === b) {
       if (a !== 0 || 1 / a === 1 / b) continue;
-      return false;
+      return tracker.abort();
     }
-    if (a == null || b == null) return false;
-    if (a !== a) {
+    if (a == null || b == null) return tracker.abort();
+    if (a !== a && typeof b !== "object") {
       if (b !== b) continue;
-      return false;
+      return tracker.abort();
     }
     var type = typeof a;
-    if (type !== "function" && type !== "object" && typeof b != "object") return false;
+    if (type !== "function" && type !== "object" && typeof b != "object") {
+      return tracker.abort();
+    }
     if (a instanceof _) a = a._wrapped;
     if (b instanceof _) b = b._wrapped;
     var className = toString.call(a);
-    if (className !== toString.call(b)) return false;
+    if (className !== toString.call(b)) return tracker.abort();
     if (hasDataViewBug && className == "[object Object]" && isDataView_default(a)) {
-      if (!isDataView_default(b)) return false;
+      if (!isDataView_default(b)) return tracker.abort();
       className = tagDataView;
     }
     switch (className) {
@@ -43514,17 +44249,17 @@ function isEqual(a, b) {
       // RegExps are coerced to strings for comparison (Note: '' + /a/i === '/a/i')
       case "[object String]":
         if ("" + a === "" + b) continue;
-        return false;
+        return tracker.abort();
       case "[object Number]":
         todo.push({ a: +a, b: +b });
         continue;
       case "[object Date]":
       case "[object Boolean]":
         if (+a === +b) continue;
-        return false;
+        return tracker.abort();
       case "[object Symbol]":
         if (SymbolProto.valueOf.call(a) === SymbolProto.valueOf.call(b)) continue;
-        return false;
+        return tracker.abort();
       case "[object ArrayBuffer]":
       case tagDataView:
         todo.push({ a: toBufferView(a), b: toBufferView(b) });
@@ -43533,48 +44268,45 @@ function isEqual(a, b) {
     var areArrays = className === "[object Array]";
     if (!areArrays && isTypedArray_default(a)) {
       var byteLength = getByteLength_default(a);
-      if (byteLength !== getByteLength_default(b)) return false;
+      if (byteLength !== getByteLength_default(b)) return tracker.abort();
       if (a.buffer === b.buffer && a.byteOffset === b.byteOffset) continue;
       areArrays = true;
     }
     if (!areArrays) {
-      if (typeof a != "object" || typeof b != "object") return false;
+      if (typeof a != "object" || typeof b != "object") return tracker.abort();
       var aCtor = a.constructor, bCtor = b.constructor;
       if (aCtor !== bCtor && !(isFunction_default(aCtor) && aCtor instanceof aCtor && isFunction_default(bCtor) && bCtor instanceof bCtor) && ("constructor" in a && "constructor" in b)) {
-        return false;
+        return tracker.abort();
       }
     }
-    var length = aStack.length;
-    while (length--) {
-      if (aStack[length] === a) {
-        if (bStack[length] === b) break;
-        return false;
-      }
+    var found = tracker.has(a);
+    if (found) {
+      if (tracker.match(a, b, found)) continue;
+      return tracker.abort();
     }
-    if (length >= 0) continue;
-    aStack.push(a);
-    bStack.push(b);
+    tracker.push(a, b);
     todo.push(true);
+    var length;
     if (areArrays) {
       length = a.length;
-      if (length !== b.length) return false;
+      if (length !== b.length) return tracker.abort();
       while (length--) {
         todo.push({ a: a[length], b: b[length] });
       }
     } else {
       var _keys = keys(a), key;
       length = _keys.length;
-      if (keys(b).length !== length) return false;
+      if (keys(b).length !== length) return tracker.abort();
       while (length--) {
         key = _keys[length];
-        if (!has(b, key)) return false;
+        if (!has(b, key)) return tracker.abort();
         todo.push({ a: a[key], b: b[key] });
       }
     }
   }
   return true;
 }
-var tagDataView;
+var comparisonLimit, tagDataView;
 var init_isEqual = __esm({
   "node_modules/underscore/modules/isEqual.js"() {
     init_underscore();
@@ -43587,13 +44319,16 @@ var init_isEqual = __esm({
     init_keys();
     init_has();
     init_toBufferView();
+    init_random();
+    init_uniqueId();
+    comparisonLimit = 5e7;
     tagDataView = "[object DataView]";
   }
 });
 
 // node_modules/underscore/modules/allKeys.js
 function allKeys(obj) {
-  if (!isObject2(obj)) return [];
+  if (!isObject3(obj)) return [];
   var keys2 = [];
   for (var key in obj) keys2.push(key);
   if (hasEnumBug) collectNonEnumProps(obj, keys2);
@@ -43796,7 +44531,7 @@ function ctor() {
   };
 }
 function baseCreate(prototype) {
-  if (!isObject2(prototype)) return {};
+  if (!isObject3(prototype)) return {};
   if (nativeCreate) return nativeCreate(prototype);
   var Ctor = ctor();
   Ctor.prototype = prototype;
@@ -43826,7 +44561,7 @@ var init_create = __esm({
 
 // node_modules/underscore/modules/clone.js
 function clone2(obj) {
-  if (!isObject2(obj)) return obj;
+  if (!isObject3(obj)) return obj;
   return isArray_default(obj) ? obj.slice() : extend_default({}, obj);
 }
 var init_clone = __esm({
@@ -43983,7 +44718,7 @@ var init_optimizeCb = __esm({
 function baseIteratee(value, context, argCount) {
   if (value == null) return identity;
   if (isFunction_default(value)) return optimizeCb(value, context, argCount);
-  if (isObject2(value) && !isArray_default(value)) return matcher(value);
+  if (isObject3(value) && !isArray_default(value)) return matcher(value);
   return property(value);
 }
 var init_baseIteratee = __esm({
@@ -44072,19 +44807,6 @@ function times(n, iteratee2, context) {
 var init_times = __esm({
   "node_modules/underscore/modules/times.js"() {
     init_optimizeCb();
-  }
-});
-
-// node_modules/underscore/modules/random.js
-function random(min2, max2) {
-  if (max2 == null) {
-    max2 = min2;
-    min2 = 0;
-  }
-  return min2 + Math.floor(Math.random() * (max2 - min2 + 1));
-}
-var init_random = __esm({
-  "node_modules/underscore/modules/random.js"() {
   }
 });
 
@@ -44269,18 +44991,6 @@ var init_result = __esm({
   }
 });
 
-// node_modules/underscore/modules/uniqueId.js
-function uniqueId(prefix) {
-  var id = ++idCounter + "";
-  return prefix ? prefix + id : id;
-}
-var idCounter;
-var init_uniqueId = __esm({
-  "node_modules/underscore/modules/uniqueId.js"() {
-    idCounter = 0;
-  }
-});
-
 // node_modules/underscore/modules/chain.js
 function chain(obj) {
   var instance = _(obj);
@@ -44298,7 +45008,7 @@ function executeBound(sourceFunc, boundFunc, context, callingContext, args) {
   if (!(callingContext instanceof boundFunc)) return sourceFunc.apply(context, args);
   var self2 = baseCreate(sourceFunc.prototype);
   var result2 = sourceFunc.apply(self2, args);
-  if (isObject2(result2)) return result2;
+  if (isObject3(result2)) return result2;
   return self2;
 }
 var init_executeBound = __esm({
@@ -44985,7 +45695,8 @@ var init_where = __esm({
 // node_modules/underscore/modules/max.js
 function max(obj, iteratee2, context) {
   var result2 = -Infinity, lastComputed = -Infinity, value, computed;
-  if (iteratee2 == null || typeof iteratee2 == "number" && typeof obj[0] != "object" && obj != null) {
+  if (obj == null) return result2;
+  if (iteratee2 == null || typeof iteratee2 == "number" && typeof obj[0] != "object") {
     obj = isArrayLike_default(obj) ? obj : values(obj);
     for (var i2 = 0, length = obj.length; i2 < length; i2++) {
       value = obj[i2];
@@ -45017,7 +45728,8 @@ var init_max = __esm({
 // node_modules/underscore/modules/min.js
 function min(obj, iteratee2, context) {
   var result2 = Infinity, lastComputed = Infinity, value, computed;
-  if (iteratee2 == null || typeof iteratee2 == "number" && typeof obj[0] != "object" && obj != null) {
+  if (obj == null) return result2;
+  if (iteratee2 == null || typeof iteratee2 == "number" && typeof obj[0] != "object") {
     obj = isArrayLike_default(obj) ? obj : values(obj);
     for (var i2 = 0, length = obj.length; i2 < length; i2++) {
       value = obj[i2];
@@ -45051,7 +45763,7 @@ function toArray(obj) {
   if (!obj) return [];
   if (isArray_default(obj)) return slice.call(obj);
   if (isString_default(obj)) {
-    return obj.match(reStrSymbol);
+    return obj.match(reStrSymbol) || [];
   }
   if (isArrayLike_default(obj)) return map(obj, identity);
   return values(obj);
@@ -45670,7 +46382,7 @@ __export(modules_exports, {
   isNaN: () => isNaN2,
   isNull: () => isNull,
   isNumber: () => isNumber_default,
-  isObject: () => isObject2,
+  isObject: () => isObject3,
   isRegExp: () => isRegExp_default,
   isSet: () => isSet_default,
   isString: () => isString_default,
@@ -45963,7 +46675,7 @@ __export(index_all_exports, {
   isNaN: () => isNaN2,
   isNull: () => isNull,
   isNumber: () => isNumber_default,
-  isObject: () => isObject2,
+  isObject: () => isObject3,
   isRegExp: () => isRegExp_default,
   isSet: () => isSet_default,
   isString: () => isString_default,
@@ -46601,10 +47313,10 @@ var require_util3 = __commonJS({
       return objectToString(re) === "[object RegExp]";
     }
     exports2.isRegExp = isRegExp;
-    function isObject3(arg) {
+    function isObject4(arg) {
       return typeof arg === "object" && arg !== null;
     }
-    exports2.isObject = isObject3;
+    exports2.isObject = isObject4;
     function isDate(d) {
       return objectToString(d) === "[object Date]";
     }
@@ -50425,9 +51137,9 @@ var require_zipObject = __commonJS({
   }
 });
 
-// node_modules/pako/lib/utils/common.js
+// node_modules/jszip/node_modules/pako/lib/utils/common.js
 var require_common3 = __commonJS({
-  "node_modules/pako/lib/utils/common.js"(exports2) {
+  "node_modules/jszip/node_modules/pako/lib/utils/common.js"(exports2) {
     "use strict";
     var TYPED_OK = typeof Uint8Array !== "undefined" && typeof Uint16Array !== "undefined" && typeof Int32Array !== "undefined";
     function _has(obj, key) {
@@ -50516,9 +51228,9 @@ var require_common3 = __commonJS({
   }
 });
 
-// node_modules/pako/lib/zlib/trees.js
+// node_modules/jszip/node_modules/pako/lib/zlib/trees.js
 var require_trees = __commonJS({
-  "node_modules/pako/lib/zlib/trees.js"(exports2) {
+  "node_modules/jszip/node_modules/pako/lib/zlib/trees.js"(exports2) {
     "use strict";
     var utils = require_common3();
     var Z_FIXED = 4;
@@ -51158,9 +51870,9 @@ var require_trees = __commonJS({
   }
 });
 
-// node_modules/pako/lib/zlib/adler32.js
+// node_modules/jszip/node_modules/pako/lib/zlib/adler32.js
 var require_adler32 = __commonJS({
-  "node_modules/pako/lib/zlib/adler32.js"(exports2, module2) {
+  "node_modules/jszip/node_modules/pako/lib/zlib/adler32.js"(exports2, module2) {
     "use strict";
     function adler32(adler, buf, len, pos) {
       var s1 = adler & 65535 | 0, s2 = adler >>> 16 & 65535 | 0, n = 0;
@@ -51180,9 +51892,9 @@ var require_adler32 = __commonJS({
   }
 });
 
-// node_modules/pako/lib/zlib/crc32.js
+// node_modules/jszip/node_modules/pako/lib/zlib/crc32.js
 var require_crc322 = __commonJS({
-  "node_modules/pako/lib/zlib/crc32.js"(exports2, module2) {
+  "node_modules/jszip/node_modules/pako/lib/zlib/crc32.js"(exports2, module2) {
     "use strict";
     function makeTable() {
       var c, table = [];
@@ -51208,9 +51920,9 @@ var require_crc322 = __commonJS({
   }
 });
 
-// node_modules/pako/lib/zlib/messages.js
+// node_modules/jszip/node_modules/pako/lib/zlib/messages.js
 var require_messages = __commonJS({
-  "node_modules/pako/lib/zlib/messages.js"(exports2, module2) {
+  "node_modules/jszip/node_modules/pako/lib/zlib/messages.js"(exports2, module2) {
     "use strict";
     module2.exports = {
       2: "need dictionary",
@@ -51235,9 +51947,9 @@ var require_messages = __commonJS({
   }
 });
 
-// node_modules/pako/lib/zlib/deflate.js
+// node_modules/jszip/node_modules/pako/lib/zlib/deflate.js
 var require_deflate = __commonJS({
-  "node_modules/pako/lib/zlib/deflate.js"(exports2) {
+  "node_modules/jszip/node_modules/pako/lib/zlib/deflate.js"(exports2) {
     "use strict";
     var utils = require_common3();
     var trees = require_trees();
@@ -52284,9 +52996,9 @@ var require_deflate = __commonJS({
   }
 });
 
-// node_modules/pako/lib/utils/strings.js
+// node_modules/jszip/node_modules/pako/lib/utils/strings.js
 var require_strings = __commonJS({
-  "node_modules/pako/lib/utils/strings.js"(exports2) {
+  "node_modules/jszip/node_modules/pako/lib/utils/strings.js"(exports2) {
     "use strict";
     var utils = require_common3();
     var STR_APPLY_OK = true;
@@ -52426,9 +53138,9 @@ var require_strings = __commonJS({
   }
 });
 
-// node_modules/pako/lib/zlib/zstream.js
+// node_modules/jszip/node_modules/pako/lib/zlib/zstream.js
 var require_zstream = __commonJS({
-  "node_modules/pako/lib/zlib/zstream.js"(exports2, module2) {
+  "node_modules/jszip/node_modules/pako/lib/zlib/zstream.js"(exports2, module2) {
     "use strict";
     function ZStream() {
       this.input = null;
@@ -52448,9 +53160,9 @@ var require_zstream = __commonJS({
   }
 });
 
-// node_modules/pako/lib/deflate.js
+// node_modules/jszip/node_modules/pako/lib/deflate.js
 var require_deflate2 = __commonJS({
-  "node_modules/pako/lib/deflate.js"(exports2) {
+  "node_modules/jszip/node_modules/pako/lib/deflate.js"(exports2) {
     "use strict";
     var zlib_deflate = require_deflate();
     var utils = require_common3();
@@ -52609,9 +53321,9 @@ var require_deflate2 = __commonJS({
   }
 });
 
-// node_modules/pako/lib/zlib/inffast.js
+// node_modules/jszip/node_modules/pako/lib/zlib/inffast.js
 var require_inffast = __commonJS({
-  "node_modules/pako/lib/zlib/inffast.js"(exports2, module2) {
+  "node_modules/jszip/node_modules/pako/lib/zlib/inffast.js"(exports2, module2) {
     "use strict";
     var BAD = 30;
     var TYPE = 12;
@@ -52838,9 +53550,9 @@ var require_inffast = __commonJS({
   }
 });
 
-// node_modules/pako/lib/zlib/inftrees.js
+// node_modules/jszip/node_modules/pako/lib/zlib/inftrees.js
 var require_inftrees = __commonJS({
-  "node_modules/pako/lib/zlib/inftrees.js"(exports2, module2) {
+  "node_modules/jszip/node_modules/pako/lib/zlib/inftrees.js"(exports2, module2) {
     "use strict";
     var utils = require_common3();
     var MAXBITS = 15;
@@ -53154,9 +53866,9 @@ var require_inftrees = __commonJS({
   }
 });
 
-// node_modules/pako/lib/zlib/inflate.js
+// node_modules/jszip/node_modules/pako/lib/zlib/inflate.js
 var require_inflate = __commonJS({
-  "node_modules/pako/lib/zlib/inflate.js"(exports2) {
+  "node_modules/jszip/node_modules/pako/lib/zlib/inflate.js"(exports2) {
     "use strict";
     var utils = require_common3();
     var adler32 = require_adler32();
@@ -54393,9 +55105,9 @@ var require_inflate = __commonJS({
   }
 });
 
-// node_modules/pako/lib/zlib/constants.js
+// node_modules/jszip/node_modules/pako/lib/zlib/constants.js
 var require_constants = __commonJS({
-  "node_modules/pako/lib/zlib/constants.js"(exports2, module2) {
+  "node_modules/jszip/node_modules/pako/lib/zlib/constants.js"(exports2, module2) {
     "use strict";
     module2.exports = {
       /* Allowed flush values; see deflate() and inflate() below for details */
@@ -54440,9 +55152,9 @@ var require_constants = __commonJS({
   }
 });
 
-// node_modules/pako/lib/zlib/gzheader.js
+// node_modules/jszip/node_modules/pako/lib/zlib/gzheader.js
 var require_gzheader = __commonJS({
-  "node_modules/pako/lib/zlib/gzheader.js"(exports2, module2) {
+  "node_modules/jszip/node_modules/pako/lib/zlib/gzheader.js"(exports2, module2) {
     "use strict";
     function GZheader() {
       this.text = 0;
@@ -54460,9 +55172,9 @@ var require_gzheader = __commonJS({
   }
 });
 
-// node_modules/pako/lib/inflate.js
+// node_modules/jszip/node_modules/pako/lib/inflate.js
 var require_inflate2 = __commonJS({
-  "node_modules/pako/lib/inflate.js"(exports2) {
+  "node_modules/jszip/node_modules/pako/lib/inflate.js"(exports2) {
     "use strict";
     var zlib_inflate = require_inflate();
     var utils = require_common3();
@@ -54634,9 +55346,9 @@ var require_inflate2 = __commonJS({
   }
 });
 
-// node_modules/pako/index.js
+// node_modules/jszip/node_modules/pako/index.js
 var require_pako = __commonJS({
-  "node_modules/pako/index.js"(exports2, module2) {
+  "node_modules/jszip/node_modules/pako/index.js"(exports2, module2) {
     "use strict";
     var assign = require_common3().assign;
     var deflate = require_deflate2();
@@ -61100,7 +61812,9 @@ var require_reader = __commonJS({
       } catch (error) {
         return promises.reject(error);
       }
-      if (document2.documentElement.tagName === "parsererror") {
+      if (document2.documentElement == null) {
+        return promises.reject(new Error("XML document is missing root element"));
+      } else if (document2.documentElement.tagName === "parsererror") {
         return promises.resolve(new Error(document2.documentElement.textContent));
       }
       function convertNode(node) {
@@ -61149,7 +61863,7 @@ var require_reader = __commonJS({
 var require_Utility = __commonJS({
   "node_modules/xmlbuilder/lib/Utility.js"(exports2, module2) {
     (function() {
-      var assign, getValue, isArray, isEmpty2, isFunction2, isObject3, isPlainObject2, slice2 = [].slice, hasProp = {}.hasOwnProperty;
+      var assign, getValue2, isArray, isEmpty2, isFunction2, isObject4, isPlainObject2, slice2 = [].slice, hasProp = {}.hasOwnProperty;
       assign = function() {
         var i2, key, len, source, sources, target;
         target = arguments[0], sources = 2 <= arguments.length ? slice2.call(arguments, 1) : [];
@@ -61171,7 +61885,7 @@ var require_Utility = __commonJS({
       isFunction2 = function(val) {
         return !!val && Object.prototype.toString.call(val) === "[object Function]";
       };
-      isObject3 = function(val) {
+      isObject4 = function(val) {
         var ref;
         return !!val && ((ref = typeof val) === "function" || ref === "object");
       };
@@ -61196,9 +61910,9 @@ var require_Utility = __commonJS({
       };
       isPlainObject2 = function(val) {
         var ctor2, proto;
-        return isObject3(val) && (proto = Object.getPrototypeOf(val)) && (ctor2 = proto.constructor) && typeof ctor2 === "function" && ctor2 instanceof ctor2 && Function.prototype.toString.call(ctor2) === Function.prototype.toString.call(Object);
+        return isObject4(val) && (proto = Object.getPrototypeOf(val)) && (ctor2 = proto.constructor) && typeof ctor2 === "function" && ctor2 instanceof ctor2 && Function.prototype.toString.call(ctor2) === Function.prototype.toString.call(Object);
       };
-      getValue = function(obj) {
+      getValue2 = function(obj) {
         if (isFunction2(obj.valueOf)) {
           return obj.valueOf();
         } else {
@@ -61207,11 +61921,11 @@ var require_Utility = __commonJS({
       };
       module2.exports.assign = assign;
       module2.exports.isFunction = isFunction2;
-      module2.exports.isObject = isObject3;
+      module2.exports.isObject = isObject4;
       module2.exports.isArray = isArray;
       module2.exports.isEmpty = isEmpty2;
       module2.exports.isPlainObject = isPlainObject2;
-      module2.exports.getValue = getValue;
+      module2.exports.getValue = getValue2;
     }).call(exports2);
   }
 });
@@ -61259,7 +61973,7 @@ var require_XMLAttribute = __commonJS({
 var require_XMLElement = __commonJS({
   "node_modules/xmlbuilder/lib/XMLElement.js"(exports2, module2) {
     (function() {
-      var XMLAttribute, XMLElement, XMLNode, getValue, isFunction2, isObject3, ref, extend = function(child, parent) {
+      var XMLAttribute, XMLElement, XMLNode, getValue2, isFunction2, isObject4, ref, extend = function(child, parent) {
         for (var key in parent) {
           if (hasProp.call(parent, key)) child[key] = parent[key];
         }
@@ -61271,7 +61985,7 @@ var require_XMLElement = __commonJS({
         child.__super__ = parent.prototype;
         return child;
       }, hasProp = {}.hasOwnProperty;
-      ref = require_Utility(), isObject3 = ref.isObject, isFunction2 = ref.isFunction, getValue = ref.getValue;
+      ref = require_Utility(), isObject4 = ref.isObject, isFunction2 = ref.isFunction, getValue2 = ref.getValue;
       XMLNode = require_XMLNode();
       XMLAttribute = require_XMLAttribute();
       module2.exports = XMLElement = (function(superClass) {
@@ -61317,9 +62031,9 @@ var require_XMLElement = __commonJS({
         XMLElement2.prototype.attribute = function(name, value) {
           var attName, attValue;
           if (name != null) {
-            name = getValue(name);
+            name = getValue2(name);
           }
-          if (isObject3(name)) {
+          if (isObject4(name)) {
             for (attName in name) {
               if (!hasProp.call(name, attName)) continue;
               attValue = name[attName];
@@ -61340,7 +62054,7 @@ var require_XMLElement = __commonJS({
           if (name == null) {
             throw new Error("Missing attribute name. " + this.debugInfo());
           }
-          name = getValue(name);
+          name = getValue2(name);
           if (Array.isArray(name)) {
             for (i2 = 0, len = name.length; i2 < len; i2++) {
               attName = name[i2];
@@ -61446,7 +62160,7 @@ var require_XMLComment = __commonJS({
 var require_XMLDeclaration = __commonJS({
   "node_modules/xmlbuilder/lib/XMLDeclaration.js"(exports2, module2) {
     (function() {
-      var XMLDeclaration, XMLNode, isObject3, extend = function(child, parent) {
+      var XMLDeclaration, XMLNode, isObject4, extend = function(child, parent) {
         for (var key in parent) {
           if (hasProp.call(parent, key)) child[key] = parent[key];
         }
@@ -61458,14 +62172,14 @@ var require_XMLDeclaration = __commonJS({
         child.__super__ = parent.prototype;
         return child;
       }, hasProp = {}.hasOwnProperty;
-      isObject3 = require_Utility().isObject;
+      isObject4 = require_Utility().isObject;
       XMLNode = require_XMLNode();
       module2.exports = XMLDeclaration = (function(superClass) {
         extend(XMLDeclaration2, superClass);
         function XMLDeclaration2(parent, version, encoding, standalone) {
           var ref;
           XMLDeclaration2.__super__.constructor.call(this, parent);
-          if (isObject3(version)) {
+          if (isObject4(version)) {
             ref = version, version = ref.version, encoding = ref.encoding, standalone = ref.standalone;
           }
           if (!version) {
@@ -61549,7 +62263,7 @@ var require_XMLDTDAttList = __commonJS({
 var require_XMLDTDEntity = __commonJS({
   "node_modules/xmlbuilder/lib/XMLDTDEntity.js"(exports2, module2) {
     (function() {
-      var XMLDTDEntity, XMLNode, isObject3, extend = function(child, parent) {
+      var XMLDTDEntity, XMLNode, isObject4, extend = function(child, parent) {
         for (var key in parent) {
           if (hasProp.call(parent, key)) child[key] = parent[key];
         }
@@ -61561,7 +62275,7 @@ var require_XMLDTDEntity = __commonJS({
         child.__super__ = parent.prototype;
         return child;
       }, hasProp = {}.hasOwnProperty;
-      isObject3 = require_Utility().isObject;
+      isObject4 = require_Utility().isObject;
       XMLNode = require_XMLNode();
       module2.exports = XMLDTDEntity = (function(superClass) {
         extend(XMLDTDEntity2, superClass);
@@ -61575,7 +62289,7 @@ var require_XMLDTDEntity = __commonJS({
           }
           this.pe = !!pe;
           this.name = this.stringify.eleName(name);
-          if (!isObject3(value)) {
+          if (!isObject4(value)) {
             this.value = this.stringify.dtdEntityValue(value);
           } else {
             if (!value.pubID && !value.sysID) {
@@ -61697,7 +62411,7 @@ var require_XMLDTDNotation = __commonJS({
 var require_XMLDocType = __commonJS({
   "node_modules/xmlbuilder/lib/XMLDocType.js"(exports2, module2) {
     (function() {
-      var XMLDTDAttList, XMLDTDElement, XMLDTDEntity, XMLDTDNotation, XMLDocType, XMLNode, isObject3, extend = function(child, parent) {
+      var XMLDTDAttList, XMLDTDElement, XMLDTDEntity, XMLDTDNotation, XMLDocType, XMLNode, isObject4, extend = function(child, parent) {
         for (var key in parent) {
           if (hasProp.call(parent, key)) child[key] = parent[key];
         }
@@ -61709,7 +62423,7 @@ var require_XMLDocType = __commonJS({
         child.__super__ = parent.prototype;
         return child;
       }, hasProp = {}.hasOwnProperty;
-      isObject3 = require_Utility().isObject;
+      isObject4 = require_Utility().isObject;
       XMLNode = require_XMLNode();
       XMLDTDAttList = require_XMLDTDAttList();
       XMLDTDEntity = require_XMLDTDEntity();
@@ -61722,7 +62436,7 @@ var require_XMLDocType = __commonJS({
           XMLDocType2.__super__.constructor.call(this, parent);
           this.name = "!DOCTYPE";
           this.documentObject = parent;
-          if (isObject3(pubID)) {
+          if (isObject4(pubID)) {
             ref = pubID, pubID = ref.pubID, sysID = ref.sysID;
           }
           if (sysID == null) {
@@ -61948,8 +62662,8 @@ var require_XMLDummy = __commonJS({
 var require_XMLNode = __commonJS({
   "node_modules/xmlbuilder/lib/XMLNode.js"(exports2, module2) {
     (function() {
-      var XMLCData, XMLComment, XMLDeclaration, XMLDocType, XMLDummy, XMLElement, XMLNode, XMLProcessingInstruction, XMLRaw, XMLText, getValue, isEmpty2, isFunction2, isObject3, ref, hasProp = {}.hasOwnProperty;
-      ref = require_Utility(), isObject3 = ref.isObject, isFunction2 = ref.isFunction, isEmpty2 = ref.isEmpty, getValue = ref.getValue;
+      var XMLCData, XMLComment, XMLDeclaration, XMLDocType, XMLDummy, XMLElement, XMLNode, XMLProcessingInstruction, XMLRaw, XMLText, getValue2, isEmpty2, isFunction2, isObject4, ref, hasProp = {}.hasOwnProperty;
+      ref = require_Utility(), isObject4 = ref.isObject, isFunction2 = ref.isFunction, isEmpty2 = ref.isEmpty, getValue2 = ref.getValue;
       XMLElement = null;
       XMLCData = null;
       XMLComment = null;
@@ -61988,12 +62702,12 @@ var require_XMLNode = __commonJS({
           if (attributes == null) {
             attributes = {};
           }
-          attributes = getValue(attributes);
-          if (!isObject3(attributes)) {
+          attributes = getValue2(attributes);
+          if (!isObject4(attributes)) {
             ref2 = [attributes, text], text = ref2[0], attributes = ref2[1];
           }
           if (name != null) {
-            name = getValue(name);
+            name = getValue2(name);
           }
           if (Array.isArray(name)) {
             for (j = 0, len = name.length; j < len; j++) {
@@ -62002,14 +62716,14 @@ var require_XMLNode = __commonJS({
             }
           } else if (isFunction2(name)) {
             lastChild = this.element(name.apply());
-          } else if (isObject3(name)) {
+          } else if (isObject4(name)) {
             for (key in name) {
               if (!hasProp.call(name, key)) continue;
               val = name[key];
               if (isFunction2(val)) {
                 val = val.apply();
               }
-              if (isObject3(val) && isEmpty2(val)) {
+              if (isObject4(val) && isEmpty2(val)) {
                 val = null;
               }
               if (!this.options.ignoreDecorators && this.stringify.convertAttKey && key.indexOf(this.stringify.convertAttKey) === 0) {
@@ -62021,7 +62735,7 @@ var require_XMLNode = __commonJS({
                   childNode[key] = item;
                   lastChild = this.element(childNode);
                 }
-              } else if (isObject3(val)) {
+              } else if (isObject4(val)) {
                 lastChild = this.element(key);
                 lastChild.element(val);
               } else {
@@ -62084,11 +62798,11 @@ var require_XMLNode = __commonJS({
         XMLNode2.prototype.node = function(name, attributes, text) {
           var child, ref1;
           if (name != null) {
-            name = getValue(name);
+            name = getValue2(name);
           }
           attributes || (attributes = {});
-          attributes = getValue(attributes);
-          if (!isObject3(attributes)) {
+          attributes = getValue2(attributes);
+          if (!isObject4(attributes)) {
             ref1 = [attributes, text], text = ref1[0], attributes = ref1[1];
           }
           child = new XMLElement(this, name, attributes);
@@ -62147,17 +62861,17 @@ var require_XMLNode = __commonJS({
         XMLNode2.prototype.instruction = function(target, value) {
           var insTarget, insValue, instruction, j, len;
           if (target != null) {
-            target = getValue(target);
+            target = getValue2(target);
           }
           if (value != null) {
-            value = getValue(value);
+            value = getValue2(value);
           }
           if (Array.isArray(target)) {
             for (j = 0, len = target.length; j < len; j++) {
               insTarget = target[j];
               this.instruction(insTarget);
             }
-          } else if (isObject3(target)) {
+          } else if (isObject4(target)) {
             for (insTarget in target) {
               if (!hasProp.call(target, insTarget)) continue;
               insValue = target[insTarget];
@@ -62960,8 +63674,8 @@ var require_XMLDocument = __commonJS({
 var require_XMLDocumentCB = __commonJS({
   "node_modules/xmlbuilder/lib/XMLDocumentCB.js"(exports2, module2) {
     (function() {
-      var XMLAttribute, XMLCData, XMLComment, XMLDTDAttList, XMLDTDElement, XMLDTDEntity, XMLDTDNotation, XMLDeclaration, XMLDocType, XMLDocumentCB, XMLElement, XMLProcessingInstruction, XMLRaw, XMLStringWriter, XMLStringifier, XMLText, getValue, isFunction2, isObject3, isPlainObject2, ref, hasProp = {}.hasOwnProperty;
-      ref = require_Utility(), isObject3 = ref.isObject, isFunction2 = ref.isFunction, isPlainObject2 = ref.isPlainObject, getValue = ref.getValue;
+      var XMLAttribute, XMLCData, XMLComment, XMLDTDAttList, XMLDTDElement, XMLDTDEntity, XMLDTDNotation, XMLDeclaration, XMLDocType, XMLDocumentCB, XMLElement, XMLProcessingInstruction, XMLRaw, XMLStringWriter, XMLStringifier, XMLText, getValue2, isFunction2, isObject4, isPlainObject2, ref, hasProp = {}.hasOwnProperty;
+      ref = require_Utility(), isObject4 = ref.isObject, isFunction2 = ref.isFunction, isPlainObject2 = ref.isPlainObject, getValue2 = ref.getValue;
       XMLElement = require_XMLElement();
       XMLCData = require_XMLCData();
       XMLComment = require_XMLComment();
@@ -63011,15 +63725,15 @@ var require_XMLDocumentCB = __commonJS({
             throw new Error("Document can only have one root node. " + this.debugInfo(name));
           }
           this.openCurrent();
-          name = getValue(name);
+          name = getValue2(name);
           if (attributes === null && text == null) {
             ref1 = [{}, null], attributes = ref1[0], text = ref1[1];
           }
           if (attributes == null) {
             attributes = {};
           }
-          attributes = getValue(attributes);
-          if (!isObject3(attributes)) {
+          attributes = getValue2(attributes);
+          if (!isObject4(attributes)) {
             ref2 = [attributes, text], text = ref2[0], attributes = ref2[1];
           }
           this.currentNode = new XMLElement(this, name, attributes);
@@ -63044,9 +63758,9 @@ var require_XMLDocumentCB = __commonJS({
             throw new Error("att() can only be used immediately after an ele() call in callback mode. " + this.debugInfo(name));
           }
           if (name != null) {
-            name = getValue(name);
+            name = getValue2(name);
           }
-          if (isObject3(name)) {
+          if (isObject4(name)) {
             for (attName in name) {
               if (!hasProp.call(name, attName)) continue;
               attValue = name[attName];
@@ -63094,17 +63808,17 @@ var require_XMLDocumentCB = __commonJS({
           var i2, insTarget, insValue, len, node;
           this.openCurrent();
           if (target != null) {
-            target = getValue(target);
+            target = getValue2(target);
           }
           if (value != null) {
-            value = getValue(value);
+            value = getValue2(value);
           }
           if (Array.isArray(target)) {
             for (i2 = 0, len = target.length; i2 < len; i2++) {
               insTarget = target[i2];
               this.instruction(insTarget);
             }
-          } else if (isObject3(target)) {
+          } else if (isObject4(target)) {
             for (insTarget in target) {
               if (!hasProp.call(target, insTarget)) continue;
               insValue = target[insTarget];
@@ -66916,8 +67630,9 @@ var require_markdown_writer = __commonJS({
     }
     exports2.writer = markdownWriter;
     function escapeMarkdown(value) {
-      return value.replace(/\\/g, "\\\\").replace(/([\`\*_\{\}\[\]\(\)\#\+\-\.\!])/g, "\\$1");
+      return value.replace(/\\/g, "\\\\").replace(/([\`\*_\{\}\[\]\(\)\#\+\-\.\!<>&])/g, "\\$1");
     }
+    exports2._escapeMarkdown = escapeMarkdown;
   }
 });
 
@@ -68691,9 +69406,9 @@ var require_style_reader = __commonJS({
       }
     }
     function describeFailure(input, parseResult) {
-      return "Did not understand this style mapping, so ignored it: " + input + "\n" + parseResult.errors().map(describeError).join("\n");
+      return "Did not understand this style mapping, so ignored it: " + input + "\n" + parseResult.errors().map(describeError2).join("\n");
     }
-    function describeError(error) {
+    function describeError2(error) {
       return "Error was at character number " + error.characterNumber() + ": Expected " + error.expected + " but got " + error.actual;
     }
     var styleRule = createStyleRule();
@@ -71942,6 +72657,13 @@ function generateContentConfigToMldev$1(apiClient, fromObject, parentObject) {
   if (parentObject !== void 0 && fromContinuationToken != null) {
     setValueByPath(parentObject, ["continuationToken"], fromContinuationToken);
   }
+  if (getValueByPath(fromObject, ["generationOutputConfig"]) !== void 0) {
+    throw new Error("generationOutputConfig parameter is only supported in Gemini Enterprise Agent Platform mode, not in Gemini Developer API mode.");
+  }
+  const fromStore = getValueByPath(fromObject, ["store"]);
+  if (parentObject !== void 0 && fromStore != null) {
+    setValueByPath(parentObject, ["store"], fromStore);
+  }
   return toObject;
 }
 function generateContentResponseFromMldev$1(fromObject) {
@@ -73287,6 +74009,54 @@ function functionCallingConfigToMldev$1(fromObject) {
   }
   return toObject;
 }
+function functionResponsePartToVertex$3(fromObject) {
+  const toObject = {};
+  const fromFileData = getValueByPath(fromObject, ["fileData"]);
+  if (fromFileData != null) {
+    setValueByPath(toObject, ["fileData"], fromFileData);
+  }
+  const fromInlineData = getValueByPath(fromObject, ["inlineData"]);
+  if (fromInlineData != null) {
+    setValueByPath(toObject, ["inlineData"], fromInlineData);
+  }
+  if (getValueByPath(fromObject, ["mediaProcessing"]) !== void 0) {
+    throw new Error("mediaProcessing parameter is only supported in Gemini Developer API mode, not in Gemini Enterprise Agent Platform mode.");
+  }
+  return toObject;
+}
+function functionResponseToVertex$3(fromObject) {
+  const toObject = {};
+  const fromId = getValueByPath(fromObject, ["id"]);
+  if (fromId != null) {
+    setValueByPath(toObject, ["id"], fromId);
+  }
+  const fromName = getValueByPath(fromObject, ["name"]);
+  if (fromName != null) {
+    setValueByPath(toObject, ["name"], fromName);
+  }
+  const fromParts = getValueByPath(fromObject, ["parts"]);
+  if (fromParts != null) {
+    let transformedList = fromParts;
+    if (Array.isArray(transformedList)) {
+      transformedList = transformedList.map((item) => {
+        return functionResponsePartToVertex$3(item);
+      });
+    }
+    setValueByPath(toObject, ["parts"], transformedList);
+  }
+  const fromResponse = getValueByPath(fromObject, ["response"]);
+  if (fromResponse != null) {
+    setValueByPath(toObject, ["response"], fromResponse);
+  }
+  const fromScheduling = getValueByPath(fromObject, ["scheduling"]);
+  if (fromScheduling != null) {
+    setValueByPath(toObject, ["scheduling"], fromScheduling);
+  }
+  if (getValueByPath(fromObject, ["willContinue"]) !== void 0) {
+    throw new Error("willContinue parameter is only supported in Gemini Developer API mode, not in Gemini Enterprise Agent Platform mode.");
+  }
+  return toObject;
+}
 function getCachedContentParametersToMldev(apiClient, fromObject) {
   const toObject = {};
   const fromName = getValueByPath(fromObject, ["name"]);
@@ -73578,7 +74348,7 @@ function partToVertex$3(fromObject) {
     "functionResponse"
   ]);
   if (fromFunctionResponse != null) {
-    setValueByPath(toObject, ["functionResponse"], fromFunctionResponse);
+    setValueByPath(toObject, ["functionResponse"], functionResponseToVertex$3(fromFunctionResponse));
   }
   const fromInlineData = getValueByPath(fromObject, ["inlineData"]);
   if (fromInlineData != null) {
@@ -74564,6 +75334,21 @@ var ApiError = class _ApiError extends Error {
     Object.setPrototypeOf(this, _ApiError.prototype);
   }
 };
+var ContinuationInterruptedError = class _ContinuationInterruptedError extends Error {
+  constructor(options) {
+    var _a2;
+    super(options.message, { cause: options.cause });
+    this.name = "ContinuationInterruptedError";
+    if (typeof this.cause === "undefined") {
+      this.cause = options.cause;
+    }
+    this.partialInteraction = options.partialInteraction;
+    this.continuationToken = options.continuationToken;
+    this.interactionId = options.interactionId;
+    this.continuationIds = [...(_a2 = options.continuationIds) !== null && _a2 !== void 0 ? _a2 : []];
+    Object.setPrototypeOf(this, _ContinuationInterruptedError.prototype);
+  }
+};
 function createFileParametersToMldev(fromObject) {
   const toObject = {};
   const fromFile2 = getValueByPath(fromObject, ["file"]);
@@ -75047,6 +75832,54 @@ function functionCallToMldev$2(fromObject) {
   }
   return toObject;
 }
+function functionResponsePartToVertex$2(fromObject) {
+  const toObject = {};
+  const fromFileData = getValueByPath(fromObject, ["fileData"]);
+  if (fromFileData != null) {
+    setValueByPath(toObject, ["fileData"], fromFileData);
+  }
+  const fromInlineData = getValueByPath(fromObject, ["inlineData"]);
+  if (fromInlineData != null) {
+    setValueByPath(toObject, ["inlineData"], fromInlineData);
+  }
+  if (getValueByPath(fromObject, ["mediaProcessing"]) !== void 0) {
+    throw new Error("mediaProcessing parameter is only supported in Gemini Developer API mode, not in Gemini Enterprise Agent Platform mode.");
+  }
+  return toObject;
+}
+function functionResponseToVertex$2(fromObject) {
+  const toObject = {};
+  const fromId = getValueByPath(fromObject, ["id"]);
+  if (fromId != null) {
+    setValueByPath(toObject, ["id"], fromId);
+  }
+  const fromName = getValueByPath(fromObject, ["name"]);
+  if (fromName != null) {
+    setValueByPath(toObject, ["name"], fromName);
+  }
+  const fromParts = getValueByPath(fromObject, ["parts"]);
+  if (fromParts != null) {
+    let transformedList = fromParts;
+    if (Array.isArray(transformedList)) {
+      transformedList = transformedList.map((item) => {
+        return functionResponsePartToVertex$2(item);
+      });
+    }
+    setValueByPath(toObject, ["parts"], transformedList);
+  }
+  const fromResponse = getValueByPath(fromObject, ["response"]);
+  if (fromResponse != null) {
+    setValueByPath(toObject, ["response"], fromResponse);
+  }
+  const fromScheduling = getValueByPath(fromObject, ["scheduling"]);
+  if (fromScheduling != null) {
+    setValueByPath(toObject, ["scheduling"], fromScheduling);
+  }
+  if (getValueByPath(fromObject, ["willContinue"]) !== void 0) {
+    throw new Error("willContinue parameter is only supported in Gemini Developer API mode, not in Gemini Enterprise Agent Platform mode.");
+  }
+  return toObject;
+}
 function generationConfigToVertex$1(fromObject) {
   const toObject = {};
   const fromModelSelectionConfig = getValueByPath(fromObject, [
@@ -75233,6 +76066,62 @@ function googleSearchToMldev$2(fromObject) {
   }
   return toObject;
 }
+function liveClientContextUpdateToMldev(fromObject) {
+  const toObject = {};
+  const fromSystemInstruction = getValueByPath(fromObject, [
+    "systemInstruction"
+  ]);
+  if (fromSystemInstruction != null) {
+    setValueByPath(toObject, ["systemInstruction"], contentToMldev$2(tContent(fromSystemInstruction)));
+  }
+  const fromTools = getValueByPath(fromObject, ["tools"]);
+  if (fromTools != null) {
+    setValueByPath(toObject, ["tools"], liveClientContextUpdateToolsToMldev(fromTools));
+  }
+  return toObject;
+}
+function liveClientContextUpdateToVertex(fromObject) {
+  const toObject = {};
+  const fromSystemInstruction = getValueByPath(fromObject, [
+    "systemInstruction"
+  ]);
+  if (fromSystemInstruction != null) {
+    setValueByPath(toObject, ["systemInstruction"], contentToVertex$2(tContent(fromSystemInstruction)));
+  }
+  const fromTools = getValueByPath(fromObject, ["tools"]);
+  if (fromTools != null) {
+    setValueByPath(toObject, ["tools"], liveClientContextUpdateToolsToVertex(fromTools));
+  }
+  return toObject;
+}
+function liveClientContextUpdateToolsToMldev(fromObject) {
+  const toObject = {};
+  const fromTools = getValueByPath(fromObject, ["tools"]);
+  if (fromTools != null) {
+    let transformedList = tTools(fromTools);
+    if (Array.isArray(transformedList)) {
+      transformedList = transformedList.map((item) => {
+        return toolToMldev$2(tTool(item));
+      });
+    }
+    setValueByPath(toObject, ["tools"], transformedList);
+  }
+  return toObject;
+}
+function liveClientContextUpdateToolsToVertex(fromObject) {
+  const toObject = {};
+  const fromTools = getValueByPath(fromObject, ["tools"]);
+  if (fromTools != null) {
+    let transformedList = tTools(fromTools);
+    if (Array.isArray(transformedList)) {
+      transformedList = transformedList.map((item) => {
+        return toolToVertex$2(tTool(item));
+      });
+    }
+    setValueByPath(toObject, ["tools"], transformedList);
+  }
+  return toObject;
+}
 function liveConnectConfigToMldev$1(fromObject, parentObject) {
   const toObject = {};
   const fromGenerationConfig = getValueByPath(fromObject, [
@@ -75365,6 +76254,10 @@ function liveConnectConfigToMldev$1(fromObject, parentObject) {
   ]);
   if (parentObject !== void 0 && fromTranslationConfig != null) {
     setValueByPath(parentObject, ["setup", "generationConfig", "translationConfig"], fromTranslationConfig);
+  }
+  const fromLabels = getValueByPath(fromObject, ["labels"]);
+  if (parentObject !== void 0 && fromLabels != null) {
+    setValueByPath(parentObject, ["setup", "labels"], fromLabels);
   }
   return toObject;
 }
@@ -75503,6 +76396,10 @@ function liveConnectConfigToVertex(fromObject, parentObject) {
   ]);
   if (parentObject !== void 0 && fromTranslationConfig != null) {
     setValueByPath(parentObject, ["setup", "generationConfig", "translationConfig"], fromTranslationConfig);
+  }
+  const fromLabels = getValueByPath(fromObject, ["labels"]);
+  if (parentObject !== void 0 && fromLabels != null) {
+    setValueByPath(parentObject, ["setup", "labels"], fromLabels);
   }
   return toObject;
 }
@@ -75854,7 +76751,7 @@ function partToVertex$2(fromObject) {
     "functionResponse"
   ]);
   if (fromFunctionResponse != null) {
-    setValueByPath(toObject, ["functionResponse"], fromFunctionResponse);
+    setValueByPath(toObject, ["functionResponse"], functionResponseToVertex$2(fromFunctionResponse));
   }
   const fromInlineData = getValueByPath(fromObject, ["inlineData"]);
   if (fromInlineData != null) {
@@ -77110,6 +78007,54 @@ function functionCallingConfigToMldev(fromObject, _rootObject) {
   }
   return toObject;
 }
+function functionResponsePartToVertex$1(fromObject, _rootObject) {
+  const toObject = {};
+  const fromFileData = getValueByPath(fromObject, ["fileData"]);
+  if (fromFileData != null) {
+    setValueByPath(toObject, ["fileData"], fromFileData);
+  }
+  const fromInlineData = getValueByPath(fromObject, ["inlineData"]);
+  if (fromInlineData != null) {
+    setValueByPath(toObject, ["inlineData"], fromInlineData);
+  }
+  if (getValueByPath(fromObject, ["mediaProcessing"]) !== void 0) {
+    throw new Error("mediaProcessing parameter is only supported in Gemini Developer API mode, not in Gemini Enterprise Agent Platform mode.");
+  }
+  return toObject;
+}
+function functionResponseToVertex$1(fromObject, rootObject) {
+  const toObject = {};
+  const fromId = getValueByPath(fromObject, ["id"]);
+  if (fromId != null) {
+    setValueByPath(toObject, ["id"], fromId);
+  }
+  const fromName = getValueByPath(fromObject, ["name"]);
+  if (fromName != null) {
+    setValueByPath(toObject, ["name"], fromName);
+  }
+  const fromParts = getValueByPath(fromObject, ["parts"]);
+  if (fromParts != null) {
+    let transformedList = fromParts;
+    if (Array.isArray(transformedList)) {
+      transformedList = transformedList.map((item) => {
+        return functionResponsePartToVertex$1(item);
+      });
+    }
+    setValueByPath(toObject, ["parts"], transformedList);
+  }
+  const fromResponse = getValueByPath(fromObject, ["response"]);
+  if (fromResponse != null) {
+    setValueByPath(toObject, ["response"], fromResponse);
+  }
+  const fromScheduling = getValueByPath(fromObject, ["scheduling"]);
+  if (fromScheduling != null) {
+    setValueByPath(toObject, ["scheduling"], fromScheduling);
+  }
+  if (getValueByPath(fromObject, ["willContinue"]) !== void 0) {
+    throw new Error("willContinue parameter is only supported in Gemini Developer API mode, not in Gemini Enterprise Agent Platform mode.");
+  }
+  return toObject;
+}
 function generateContentConfigToMldev(apiClient, fromObject, parentObject, rootObject) {
   const toObject = {};
   const fromServiceTier = getValueByPath(fromObject, ["serviceTier"]);
@@ -77287,6 +78232,13 @@ function generateContentConfigToMldev(apiClient, fromObject, parentObject, rootO
   ]);
   if (parentObject !== void 0 && fromContinuationToken != null) {
     setValueByPath(parentObject, ["continuationToken"], fromContinuationToken);
+  }
+  if (getValueByPath(fromObject, ["generationOutputConfig"]) !== void 0) {
+    throw new Error("generationOutputConfig parameter is only supported in Gemini Enterprise Agent Platform mode, not in Gemini Developer API mode.");
+  }
+  const fromStore = getValueByPath(fromObject, ["store"]);
+  if (parentObject !== void 0 && fromStore != null) {
+    setValueByPath(parentObject, ["store"], fromStore);
   }
   return toObject;
 }
@@ -77476,6 +78428,15 @@ function generateContentConfigToVertex(apiClient, fromObject, parentObject, root
   ]);
   if (parentObject !== void 0 && fromContinuationToken != null) {
     setValueByPath(parentObject, ["continuationToken"], fromContinuationToken);
+  }
+  const fromGenerationOutputConfig = getValueByPath(fromObject, [
+    "generationOutputConfig"
+  ]);
+  if (parentObject !== void 0 && fromGenerationOutputConfig != null) {
+    setValueByPath(parentObject, ["outputConfig"], fromGenerationOutputConfig);
+  }
+  if (getValueByPath(fromObject, ["store"]) !== void 0) {
+    throw new Error("store parameter is only supported in Gemini Developer API mode, not in Gemini Enterprise Agent Platform mode.");
   }
   return toObject;
 }
@@ -78868,7 +79829,7 @@ function partToMldev$1(fromObject, rootObject) {
   }
   return toObject;
 }
-function partToVertex$1(fromObject, _rootObject) {
+function partToVertex$1(fromObject, rootObject) {
   const toObject = {};
   const fromMediaResolution = getValueByPath(fromObject, [
     "mediaResolution"
@@ -78912,7 +79873,7 @@ function partToVertex$1(fromObject, _rootObject) {
     "functionResponse"
   ]);
   if (fromFunctionResponse != null) {
-    setValueByPath(toObject, ["functionResponse"], fromFunctionResponse);
+    setValueByPath(toObject, ["functionResponse"], functionResponseToVertex$1(fromFunctionResponse));
   }
   const fromInlineData = getValueByPath(fromObject, ["inlineData"]);
   if (fromInlineData != null) {
@@ -80053,7 +81014,7 @@ var CONTENT_TYPE_HEADER = "Content-Type";
 var SERVER_TIMEOUT_HEADER = "X-Server-Timeout";
 var USER_AGENT_HEADER = "User-Agent";
 var GOOGLE_API_CLIENT_HEADER = "x-goog-api-client";
-var SDK_VERSION = "2.30.0";
+var SDK_VERSION = "2.32.0";
 var LIBRARY_LABEL = `google-genai-sdk/${SDK_VERSION}`;
 var VERTEX_AI_API_DEFAULT_VERSION = "v1beta1";
 var GOOGLE_AI_API_DEFAULT_VERSION = "v1beta";
@@ -80387,27 +81348,7 @@ var ApiClient = class {
             break;
           }
           const chunkString = decoder.decode(value, { stream: true });
-          try {
-            const chunkJson = JSON.parse(chunkString);
-            if ("error" in chunkJson) {
-              const errorJson = JSON.parse(JSON.stringify(chunkJson["error"]));
-              const status = errorJson["status"];
-              const code = errorJson["code"];
-              const errorMessage = `got status: ${status}. ${JSON.stringify(chunkJson)}`;
-              if (code >= 400 && code < 600) {
-                const apiError = new ApiError({
-                  message: errorMessage,
-                  status: code
-                });
-                throw apiError;
-              }
-            }
-          } catch (e2) {
-            const error = e2;
-            if (error.name === "ApiError") {
-              throw e2;
-            }
-          }
+          throwIfStreamErrorChunk(chunkString);
           buffer += chunkString;
           let delimiterIndex = -1;
           let delimiterLength = 0;
@@ -80429,6 +81370,7 @@ var ApiClient = class {
             const trimmedEvent = eventString.trim();
             if (trimmedEvent.startsWith(dataPrefix)) {
               const processedChunkString = trimmedEvent.substring(dataPrefix.length).trim();
+              throwIfStreamErrorChunk(processedChunkString);
               try {
                 const partialResponse = new Response(processedChunkString, {
                   headers: response === null || response === void 0 ? void 0 : response.headers,
@@ -80626,6 +81568,28 @@ var ApiClient = class {
     return uploadUrl;
   }
 };
+function throwIfStreamErrorChunk(chunkString) {
+  try {
+    const chunkJson = JSON.parse(chunkString);
+    if (chunkJson !== null && typeof chunkJson === "object" && "error" in chunkJson && chunkJson["error"] !== null && typeof chunkJson["error"] === "object") {
+      const errorJson = chunkJson["error"];
+      const status = errorJson["status"];
+      const code = errorJson["code"];
+      const errorMessage = `got status: ${status}. ${JSON.stringify(chunkJson)}`;
+      if (typeof code === "number" && code >= 400 && code < 600) {
+        throw new ApiError({
+          message: errorMessage,
+          status: code
+        });
+      }
+    }
+  } catch (e2) {
+    const error = e2;
+    if ((error === null || error === void 0 ? void 0 : error.name) === "ApiError") {
+      throw e2;
+    }
+  }
+}
 async function throwErrorIfNotOK(response) {
   var _a2;
   if (response === void 0) {
@@ -81390,6 +82354,31 @@ var Session = class {
     this.conn.send(JSON.stringify(clientMessage));
   }
   /**
+      Send a context update message over the established connection.
+  
+      @param params - Contains properties `systemInstruction` and/or `tools`.
+  
+      @remarks
+      Updates to the context of the current session. Only fields that are set will
+      be updated. Updates are guaranteed to be processed in order with the rest of
+      the inputs.
+  
+      @experimental
+     */
+  sendContextUpdate(params) {
+    let clientMessage = {};
+    if (this.apiClient.isVertexAI()) {
+      clientMessage = {
+        "contextUpdate": liveClientContextUpdateToVertex(params)
+      };
+    } else {
+      clientMessage = {
+        "contextUpdate": liveClientContextUpdateToMldev(params)
+      };
+    }
+    this.conn.send(JSON.stringify(clientMessage));
+  }
+  /**
        Terminates the WebSocket connection.
   
        @experimental
@@ -81496,7 +82485,7 @@ function isResumableFinishReason(finishReason) {
 function canResumeStream(enableContinuation, continuationToken, finishReason, hasPromptFeedback = false) {
   return enableContinuation && !hasPromptFeedback && Boolean(continuationToken) && isResumableFinishReason(finishReason);
 }
-var MAX_STREAM_RECONNECTS_WITHOUT_PROGRESS = 3;
+var MAX_STREAM_RECONNECTS_WITHOUT_PROGRESS$1 = 3;
 function clearIntermediateFinishReason(chunk2, enableContinuation, continuationToken) {
   var _a2;
   const firstCandidate = (_a2 = chunk2.candidates) === null || _a2 === void 0 ? void 0 : _a2[0];
@@ -81508,7 +82497,7 @@ function isStreamAborted(err, config) {
   var _a2;
   return Boolean((_a2 = config === null || config === void 0 ? void 0 : config.abortSignal) === null || _a2 === void 0 ? void 0 : _a2.aborted) || err instanceof Error && err.name === "AbortError";
 }
-var StreamContinuation = class {
+var StreamContinuation$1 = class StreamContinuation {
   constructor(config) {
     this.config = config;
     this.reconnectsWithoutProgress = 0;
@@ -81636,7 +82625,7 @@ var StreamContinuation = class {
     if (hop.token && hop.token !== hop.startToken) {
       return [hop.token, 0];
     }
-    if (hop.hasYieldedContent || reconnects >= MAX_STREAM_RECONNECTS_WITHOUT_PROGRESS) {
+    if (hop.hasYieldedContent || reconnects >= MAX_STREAM_RECONNECTS_WITHOUT_PROGRESS$1) {
       return [void 0, reconnects];
     }
     return [hop.startToken, reconnects + 1];
@@ -82114,7 +83103,7 @@ var Models = class _Models extends BaseModule {
     return mergeContinuationResponses(responses);
   }
   async generateContentStreamWithContinuation(params) {
-    const state = new StreamContinuation(params.config);
+    const state = new StreamContinuation$1(params.config);
     state.startHop();
     const firstStream = await this.generateContentStreamInternal(params);
     return (function(models, initialParams, initialStream) {
@@ -83638,6 +84627,10 @@ function liveConnectConfigToMldev(fromObject, parentObject) {
   if (parentObject !== void 0 && fromTranslationConfig != null) {
     setValueByPath(parentObject, ["setup", "generationConfig", "translationConfig"], fromTranslationConfig);
   }
+  const fromLabels = getValueByPath(fromObject, ["labels"]);
+  if (parentObject !== void 0 && fromLabels != null) {
+    setValueByPath(parentObject, ["setup", "labels"], fromLabels);
+  }
   return toObject;
 }
 function liveConnectConstraintsToMldev(apiClient, fromObject) {
@@ -84504,6 +85497,633 @@ var FileSearchStores = class extends BaseModule {
     }
   }
 };
+var MAX_STREAM_RECONNECTS_WITHOUT_PROGRESS = 3;
+var AUTO_CONTINUE_AND_BACKGROUND_ERROR = "automatic_continuation: false cannot be used with background: true.";
+var INCOMPLETE_CONTINUATION_WARNING = "Interaction stopped before completion (status='requires_continuation') with a continuation_token because the per-request decode token limit was reached. To resume decoding automatically, pass automatic_continuation: true (note: each continuation hop re-prefills and bills input tokens), or use background: true (the most cost-efficient option for server-managed continuation), or resume manually by passing continuation_token to interactions.create() (with previous_interaction_id set to this interaction's id and no input, or with the original input when store: false).";
+var RESUMABLE_STREAM_HOP_STATUSES = /* @__PURE__ */ new Set([
+  void 0,
+  "in_progress",
+  "requires_continuation"
+]);
+var NON_CONTENT_STREAM_EVENTS = /* @__PURE__ */ new Set([
+  "interaction.created",
+  "interaction.status_update"
+]);
+var USAGE_LIST_KEYS = {
+  cached_tokens_by_modality: ["modality", "tokens"],
+  input_tokens_by_modality: ["modality", "tokens"],
+  output_tokens_by_modality: ["modality", "tokens"],
+  tool_use_tokens_by_modality: ["modality", "tokens"],
+  grounding_tool_count: ["type", "count"]
+};
+var incompleteContinuationWarned = false;
+function isObject(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function getValue(value, name) {
+  return isObject(value) ? value[name] : void 0;
+}
+function nonEmptyString(value) {
+  return typeof value === "string" && value ? value : void 0;
+}
+function isInt(value) {
+  return typeof value === "number" && Number.isInteger(value);
+}
+function isUnset(value) {
+  return value === void 0 || value === null;
+}
+var ContinuationTimeoutError = class _ContinuationTimeoutError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "ContinuationTimeoutError";
+    Object.setPrototypeOf(this, _ContinuationTimeoutError.prototype);
+  }
+};
+var CallDeadline = class {
+  constructor(timeoutMs, options = {}) {
+    var _a2, _b;
+    this.timeoutMs = timeoutMs;
+    this.now = (_a2 = options.now) !== null && _a2 !== void 0 ? _a2 : Date.now;
+    const enabled = (_b = options.enabled) !== null && _b !== void 0 ? _b : true;
+    if (enabled && typeof timeoutMs === "number" && Number.isFinite(timeoutMs)) {
+      this.deadlineMs = this.now() + timeoutMs;
+    }
+  }
+  /** Whether this deadline bounds the call at all. */
+  get bounded() {
+    return this.deadlineMs !== void 0;
+  }
+  /** Milliseconds left before the deadline, or undefined if unbounded. */
+  remainingMs() {
+    if (this.deadlineMs === void 0) {
+      return void 0;
+    }
+    return this.deadlineMs - this.now();
+  }
+  expired() {
+    const remaining = this.remainingMs();
+    return remaining !== void 0 && remaining <= 0;
+  }
+  /**
+   * The `timeout_ms` to send with the next hop: the time left (rounded up to
+   * a whole millisecond, at least 1) if bounded, else the configured value.
+   */
+  hopTimeoutMs() {
+    const remaining = this.remainingMs();
+    if (remaining === void 0) {
+      return this.timeoutMs;
+    }
+    return Math.max(1, Math.ceil(remaining));
+  }
+  /** Throws `ContinuationTimeoutError` once the deadline has passed. */
+  check() {
+    if (this.expired()) {
+      throw new ContinuationTimeoutError(`interactions.create() timed out after ${this.timeoutMs} ms before automatic continuation finished. Increase the timeout (it bounds the whole call, across continuation hops) or resume from the continuation_token.`);
+    }
+  }
+};
+function isAgentBody(body) {
+  return !isUnset(getValue(body, "agent")) || !isUnset(getValue(body, "agent_config"));
+}
+function continuationBody(body, token, tokenOwnerId) {
+  const stateful = !!tokenOwnerId && body["store"] !== false;
+  if (!stateful) {
+    return Object.assign(Object.assign({}, body), { continuation_token: token });
+  }
+  const { input: _input } = body, rest2 = __rest(body, ["input"]);
+  return Object.assign(Object.assign({}, rest2), { continuation_token: token, previous_interaction_id: tokenOwnerId });
+}
+function prepareCreateRequest(body, automaticContinuation) {
+  const isBackground = body["background"] === true;
+  const stream = body["stream"] === true;
+  if (isBackground && automaticContinuation === false) {
+    throw new Error(AUTO_CONTINUE_AND_BACKGROUND_ERROR);
+  }
+  const enableContinuation = (automaticContinuation !== null && automaticContinuation !== void 0 ? automaticContinuation : true) !== false && !isBackground && !isAgentBody(body);
+  return {
+    body,
+    stream,
+    callerToken: nonEmptyString(body["continuation_token"]),
+    enableContinuation
+  };
+}
+function hopBody(prepared, token, tokenOwnerId) {
+  if (token === void 0) {
+    return prepared.body;
+  }
+  return continuationBody(prepared.body, token, tokenOwnerId);
+}
+function warnIncompleteContinuation() {
+  if (!incompleteContinuationWarned) {
+    incompleteContinuationWarned = true;
+    console.warn(INCOMPLETE_CONTINUATION_WARNING);
+  }
+}
+function warnIfIncompleteUnary(interaction) {
+  if (shouldContinueUnary(interaction)) {
+    warnIncompleteContinuation();
+  }
+}
+function withIncompleteStreamWarning(events) {
+  return __asyncGenerator(this, arguments, function* withIncompleteStreamWarning_1() {
+    var _a2, e_1, _b, _c;
+    let hopStatus;
+    let hopToken;
+    try {
+      for (var _d = true, events_1 = __asyncValues(events), events_1_1; events_1_1 = yield __await(events_1.next()), _a2 = events_1_1.done, !_a2; _d = true) {
+        _c = events_1_1.value;
+        _d = false;
+        const event = _c;
+        [hopStatus, hopToken] = extractHopContinuationState(event, hopStatus, hopToken);
+        yield yield __await(event);
+      }
+    } catch (e_1_1) {
+      e_1 = { error: e_1_1 };
+    } finally {
+      try {
+        if (!_d && !_a2 && (_b = events_1.return)) yield __await(_b.call(events_1));
+      } finally {
+        if (e_1) throw e_1.error;
+      }
+    }
+    if (hopStatus === "requires_continuation" && hopToken) {
+      warnIncompleteContinuation();
+    }
+  });
+}
+function extractHopContinuationState(event, hopStatus, hopToken) {
+  const eventType = getValue(event, "event_type");
+  if (eventType === "error") {
+    return ["error", void 0];
+  }
+  const interaction = getValue(event, "interaction");
+  if (interaction !== void 0 && interaction !== null) {
+    const status = nonEmptyString(getValue(interaction, "status"));
+    if (status) {
+      hopStatus = status;
+    }
+    const token = nonEmptyString(getValue(interaction, "continuation_token"));
+    if (eventType === "interaction.completed") {
+      hopToken = token;
+    } else if (token) {
+      hopToken = token;
+    }
+  }
+  const directStatus = nonEmptyString(getValue(event, "status"));
+  if (directStatus) {
+    hopStatus = directStatus;
+  }
+  const directToken = nonEmptyString(getValue(event, "continuation_token"));
+  if (directToken) {
+    hopToken = directToken;
+  }
+  return [hopStatus, hopToken];
+}
+function hasContentSinceCheckpoint(event, contentSinceCheckpoint) {
+  const eventType = getValue(event, "event_type");
+  if (eventType === "interaction.status_update") {
+    if (nonEmptyString(getValue(event, "continuation_token"))) {
+      return false;
+    }
+    return contentSinceCheckpoint;
+  }
+  if (eventType === "interaction.completed") {
+    return false;
+  }
+  if (typeof eventType === "string" && NON_CONTENT_STREAM_EVENTS.has(eventType)) {
+    return contentSinceCheckpoint;
+  }
+  return true;
+}
+function eventInteractionId(event) {
+  var _a2;
+  return (_a2 = nonEmptyString(getValue(event, "interaction_id"))) !== null && _a2 !== void 0 ? _a2 : nonEmptyString(getValue(getValue(event, "interaction"), "id"));
+}
+function canResumeStreamHop(hopStatus, hopToken) {
+  return !!hopToken && RESUMABLE_STREAM_HOP_STATUSES.has(hopStatus);
+}
+function nextNoProgressReconnects(noProgressReconnects, hopStatus, hopStartToken, hopToken) {
+  if (hopStatus === "requires_continuation") {
+    return 0;
+  }
+  if (hopToken !== hopStartToken) {
+    return 0;
+  }
+  return noProgressReconnects + 1;
+}
+var StreamContinuation2 = class {
+  constructor(options) {
+    this.options = options;
+    this.hopIds = [];
+    this.noProgressReconnects = 0;
+    this.nextToken = options.initialContinuationToken;
+    this.initialToken = options.initialContinuationToken;
+    this.hop = {
+      startToken: this.nextToken,
+      startTokenOwnerId: void 0,
+      token: this.nextToken,
+      tokenOwnerId: void 0,
+      interactionId: void 0,
+      status: void 0,
+      streamOpened: false,
+      contentSinceCheckpoint: false
+    };
+  }
+  /** Starts a new hop and returns `[token, tokenOwnerId]` to request. */
+  startHop(streamOpened = false) {
+    this.hop = {
+      startToken: this.nextToken,
+      startTokenOwnerId: this.nextTokenOwnerId,
+      token: this.nextToken,
+      tokenOwnerId: this.nextTokenOwnerId,
+      interactionId: void 0,
+      status: void 0,
+      streamOpened,
+      contentSinceCheckpoint: false
+    };
+    return [this.nextToken, this.nextTokenOwnerId];
+  }
+  /** Marks that the current hop's HTTP stream was opened. */
+  markStreamOpened() {
+    this.hop.streamOpened = true;
+  }
+  /** Records one streamed SSE event and returns it. */
+  observe(event) {
+    const hop = this.hop;
+    hop.streamOpened = true;
+    const interactionId = eventInteractionId(event);
+    if (interactionId) {
+      hop.interactionId = interactionId;
+      if (!this.hopIds.includes(interactionId)) {
+        this.hopIds.push(interactionId);
+      }
+    }
+    const previousToken = hop.token;
+    [hop.status, hop.token] = extractHopContinuationState(event, hop.status, hop.token);
+    if (hop.token && hop.token !== previousToken) {
+      hop.tokenOwnerId = hop.interactionId;
+    }
+    hop.contentSinceCheckpoint = hasContentSinceCheckpoint(event, hop.contentSinceCheckpoint);
+    return event;
+  }
+  canResumeHop() {
+    const hop = this.hop;
+    return !hop.contentSinceCheckpoint && canResumeStreamHop(hop.status, hop.token);
+  }
+  /**
+   * The error to throw when the stream gives up with `failure`.
+   *
+   * If the server issued a resumable token during this call (a completed
+   * `requires_continuation` hop, or a mid-hop checkpoint), the work so far is
+   * resumable and the error is wrapped in `ContinuationInterruptedError`
+   * carrying that token. Otherwise the error is returned as-is.
+   */
+  fail(failure) {
+    const hop = this.hop;
+    const token = canResumeStreamHop(hop.status, hop.token) ? hop.token : void 0;
+    if (!token || token === this.initialToken) {
+      return failure.error;
+    }
+    return new ContinuationInterruptedError({
+      message: `Automatic continuation of the stream was interrupted: ${describeError(failure.error)}. The continuationToken can be used to resume (output yielded after a mid-hop checkpoint is re-generated).`,
+      cause: failure.error,
+      partialInteraction: void 0,
+      continuationToken: token,
+      interactionId: this.options.store !== false ? hop.tokenOwnerId : void 0,
+      continuationIds: [...this.hopIds]
+    });
+  }
+  /**
+   * Ends the current hop and returns true if another hop should start.
+   *
+   * Throws the failure (or the pending prior disconnect error) when the
+   * stream cannot safely resume or exceeds
+   * `MAX_STREAM_RECONNECTS_WITHOUT_PROGRESS`, wrapped in
+   * `ContinuationInterruptedError` if a server-issued token to resume from
+   * exists (see `fail`).
+   */
+  endHop(failure) {
+    var _a2, _b;
+    const hop = this.hop;
+    if (failure && (failure.error instanceof ContinuationTimeoutError || ((_b = (_a2 = this.options).isFatalError) === null || _b === void 0 ? void 0 : _b.call(_a2, failure.error)))) {
+      throw this.fail(failure);
+    }
+    if (failure && !hop.streamOpened) {
+      if (!this.options.isConnectionError(failure.error)) {
+        throw this.fail(failure);
+      }
+    }
+    if (!this.canResumeHop()) {
+      if (failure) {
+        throw this.fail(failure);
+      }
+      return false;
+    }
+    if (hop.status === "requires_continuation" && hop.token === hop.startToken) {
+      if (failure) {
+        throw this.fail(failure);
+      }
+      return false;
+    }
+    this.noProgressReconnects = nextNoProgressReconnects(this.noProgressReconnects, hop.status, hop.startToken, hop.token);
+    if (this.noProgressReconnects === 0) {
+      this.lastError = void 0;
+    }
+    if (failure) {
+      this.lastError = failure;
+    }
+    if (this.noProgressReconnects > MAX_STREAM_RECONNECTS_WITHOUT_PROGRESS) {
+      if (this.lastError) {
+        throw this.fail(this.lastError);
+      }
+      return false;
+    }
+    this.nextToken = hop.token;
+    this.nextTokenOwnerId = hop.tokenOwnerId;
+    return true;
+  }
+};
+function describeError(error) {
+  if (error instanceof Error) {
+    return error.message || error.name;
+  }
+  return String(error);
+}
+async function closeIterator(iterator) {
+  if (!(iterator === null || iterator === void 0 ? void 0 : iterator.return)) {
+    return;
+  }
+  try {
+    await iterator.return();
+  } catch (_a2) {
+  }
+}
+function continueStream(firstHop, openNextHop, options) {
+  return __asyncGenerator(this, arguments, function* continueStream_1() {
+    var _a2, _b;
+    const deadline = (_a2 = options.deadline) !== null && _a2 !== void 0 ? _a2 : new CallDeadline(void 0);
+    const wrapIterationError = (_b = options.wrapIterationError) !== null && _b !== void 0 ? _b : ((e2) => e2);
+    const state = new StreamContinuation2({
+      initialContinuationToken: options.initialContinuationToken,
+      isConnectionError: options.isConnectionError,
+      isFatalError: options.isFatalError,
+      store: options.store
+    });
+    let current = void 0;
+    let isFirstHop = true;
+    try {
+      while (true) {
+        const [token, tokenOwnerId] = state.startHop(isFirstHop);
+        let failure = void 0;
+        if (isFirstHop) {
+          isFirstHop = false;
+          current = firstHop[Symbol.asyncIterator]();
+        } else {
+          yield __await(closeIterator(current));
+          current = void 0;
+          try {
+            deadline.check();
+            const next = yield __await(openNextHop(token, tokenOwnerId));
+            state.markStreamOpened();
+            current = next[Symbol.asyncIterator]();
+          } catch (e2) {
+            failure = { error: e2 };
+          }
+        }
+        if (!failure && current) {
+          while (true) {
+            let result2;
+            try {
+              deadline.check();
+              result2 = yield __await(current.next());
+            } catch (e2) {
+              failure = {
+                error: e2 instanceof ContinuationTimeoutError ? e2 : wrapIterationError(e2)
+              };
+              break;
+            }
+            if (result2.done) {
+              break;
+            }
+            yield yield __await(state.observe(result2.value));
+          }
+        }
+        if (!state.endHop(failure)) {
+          break;
+        }
+      }
+    } finally {
+      yield __await(closeIterator(current));
+    }
+  });
+}
+function shouldContinueUnary(interaction) {
+  if (getValue(interaction, "status") !== "requires_continuation") {
+    return void 0;
+  }
+  return nonEmptyString(getValue(interaction, "continuation_token"));
+}
+function nextUnaryHopToken(hop, sentToken) {
+  const token = shouldContinueUnary(hop);
+  if (token === sentToken) {
+    return void 0;
+  }
+  return token;
+}
+function defaultNormalizeInteraction(value) {
+  return isObject(value) && Array.isArray(value["steps"]) ? value : void 0;
+}
+function interruptedUnary(error, hops, token, options) {
+  const partial2 = mergeUnaryHops(hops, options);
+  const store = options.store !== false && getValue(hops[0], "store") !== false;
+  return new ContinuationInterruptedError({
+    message: `Automatic continuation was interrupted after ${hops.length} completed hop(s): ${describeError(error)}. The partial interaction (status 'requires_continuation') and its continuationToken can be used to resume.`,
+    cause: error,
+    partialInteraction: partial2,
+    continuationToken: token,
+    interactionId: store ? nonEmptyString(getValue(hops[hops.length - 1], "id")) : void 0,
+    continuationIds: mergeContinuationIds(hops)
+  });
+}
+async function continueUnaryInteraction(initialResponse, createNext, options = {}) {
+  var _a2;
+  const deadline = (_a2 = options.deadline) !== null && _a2 !== void 0 ? _a2 : new CallDeadline(void 0);
+  const hops = [initialResponse];
+  let sentToken = options.initialContinuationToken;
+  for (; ; ) {
+    const token = nextUnaryHopToken(hops[hops.length - 1], sentToken);
+    if (!token) {
+      return mergeUnaryHops(hops, options);
+    }
+    let hop;
+    try {
+      deadline.check();
+      hop = await createNext(token, nonEmptyString(getValue(hops[hops.length - 1], "id")));
+    } catch (e2) {
+      throw interruptedUnary(e2, hops, token, options);
+    }
+    hops.push(hop);
+    sentToken = token;
+  }
+}
+function stripLeadingUserInputSteps(steps) {
+  let start = 0;
+  while (start < steps.length && getValue(steps[start], "type") === "user_input") {
+    start++;
+  }
+  return steps.slice(start);
+}
+function mergeContinuationIds(hops) {
+  const ids = [];
+  for (const hop of hops) {
+    const hopIds = getValue(hop, "continuation_ids");
+    if (Array.isArray(hopIds)) {
+      for (const id of hopIds) {
+        if (nonEmptyString(id)) {
+          ids.push(id);
+        }
+      }
+    }
+    const hopId = nonEmptyString(getValue(hop, "id"));
+    if (hopId) {
+      ids.push(hopId);
+    }
+  }
+  return Array.from(new Set(ids));
+}
+function mergeUnaryHops(hops, options = {}) {
+  var _a2, _b;
+  const normalize = (_a2 = options.normalizeInteraction) !== null && _a2 !== void 0 ? _a2 : defaultNormalizeInteraction;
+  const finalize = (_b = options.finalizeInteraction) !== null && _b !== void 0 ? _b : ((v) => v);
+  const rawFinal = hops[hops.length - 1];
+  const final = normalize(rawFinal);
+  if (!final) {
+    return rawFinal;
+  }
+  const steps = [];
+  hops.forEach((hop, hopIndex) => {
+    let hopSteps = getValue(hop, "steps");
+    if (Array.isArray(hopSteps)) {
+      if (hopIndex > 0) {
+        hopSteps = stripLeadingUserInputSteps(hopSteps);
+      }
+      steps.push(...hopSteps);
+    }
+  });
+  const merged = Object.assign(Object.assign({}, final), { steps, continuation_ids: mergeContinuationIds(hops) });
+  if (hops.length > 1) {
+    for (const name of ["previous_interaction_id", "created", "input"]) {
+      const value = getValue(hops[0], name);
+      if (value === void 0) {
+        delete merged[name];
+      } else {
+        merged[name] = value;
+      }
+    }
+  }
+  const usage = mergeUsages(hops.map((hop) => getValue(hop, "usage")).filter(isObject));
+  if (usage !== void 0) {
+    merged["usage"] = usage;
+  }
+  return finalize(merged);
+}
+function mergeUsageList(lists, keyName, valueName) {
+  const merged = /* @__PURE__ */ new Map();
+  for (const items of lists) {
+    for (const item of items) {
+      const key = getValue(item, keyName);
+      const value = getValue(item, valueName);
+      const existing = merged.get(key);
+      if (existing === void 0) {
+        merged.set(key, item);
+        continue;
+      }
+      const prev = getValue(existing, valueName);
+      if (isInt(prev) && isInt(value) && isObject(existing)) {
+        merged.set(key, Object.assign(Object.assign({}, existing), { [valueName]: prev + value }));
+      }
+    }
+  }
+  return Array.from(merged.values());
+}
+function mergeUsages(usages) {
+  if (usages.length === 0) {
+    return void 0;
+  }
+  const first2 = usages[0];
+  const last2 = usages[usages.length - 1];
+  const names = [];
+  for (const usage of usages) {
+    for (const name of Object.keys(usage)) {
+      if (!names.includes(name)) {
+        names.push(name);
+      }
+    }
+  }
+  const updates = {};
+  for (const name of names) {
+    if (name === "initial_input_tokens") {
+      continue;
+    }
+    const present = usages.map((u) => u[name]).filter((v) => !isUnset(v));
+    if (present.length === 0) {
+      continue;
+    }
+    if (present.every(isInt)) {
+      updates[name] = present.reduce((sum, v) => sum + v, 0);
+    } else if (name in USAGE_LIST_KEYS && present.every((v) => Array.isArray(v))) {
+      const [keyName, valueName] = USAGE_LIST_KEYS[name];
+      updates[name] = mergeUsageList(present, keyName, valueName);
+    }
+  }
+  const initialInputTokens = !isUnset(first2["initial_input_tokens"]) ? first2["initial_input_tokens"] : first2["total_input_tokens"];
+  const result2 = Object.assign(Object.assign({}, last2), updates);
+  if (!isUnset(initialInputTokens)) {
+    result2["initial_input_tokens"] = initialInputTokens;
+  } else {
+    delete result2["initial_input_tokens"];
+  }
+  return result2;
+}
+var hasOwn = Object.prototype.hasOwnProperty;
+function pathToFunc(pathPattern, options) {
+  const paramRE = /\{([a-zA-Z0-9_][a-zA-Z0-9_-]*?)\}/g;
+  return function buildURLPath(params = {}) {
+    return pathPattern.replace(paramRE, function(_3, placeholder) {
+      if (!hasOwn.call(params, placeholder)) {
+        throw new Error(`Parameter '${placeholder}' is required`);
+      }
+      const value = params[placeholder];
+      if (typeof value !== "string" && typeof value !== "number") {
+        throw new Error(`Parameter '${placeholder}' must be a string or number`);
+      }
+      return `${value}`;
+    }).replace(/^\/+/, "");
+  };
+}
+var ServerList = [
+  /**
+   * Global Endpoint
+   */
+  "https://generativelanguage.googleapis.com"
+];
+function serverURLFromOptions(options) {
+  var _a2;
+  let serverURL = options.server_url;
+  const params = {};
+  if (!serverURL) {
+    const serverIdx = (_a2 = options.server_idx) !== null && _a2 !== void 0 ? _a2 : 0;
+    if (serverIdx < 0 || serverIdx >= ServerList.length) {
+      throw new Error(`Invalid server index ${serverIdx}`);
+    }
+    serverURL = ServerList[serverIdx] || "";
+  }
+  const u = pathToFunc(serverURL)(params);
+  return new URL(u);
+}
+var SDK_METADATA = {
+  userAgent: "speakeasy-sdk/typescript 2.4.1-preview.4 internal v1beta @google/genai"
+};
 function isDeno() {
   if ("Deno" in globalThis) {
     return true;
@@ -84631,7 +86251,8 @@ function applyDefaultHeaders(target, source) {
     return;
   }
   for (const [key, value] of new Headers(source)) {
-    if (target.get(key) === null) {
+    const existing = target.get(key);
+    if (existing === null || key.toLowerCase() === "user-agent" && existing === SDK_METADATA.userAgent) {
       target.set(key, value);
     }
   }
@@ -84747,9 +86368,15 @@ var GoogleGenAiError = class extends Error {
     this.contentType = ((_d = httpMeta === null || httpMeta === void 0 ? void 0 : httpMeta.response) === null || _d === void 0 ? void 0 : _d.headers.get("content-type")) || "";
     this.rawResponse = httpMeta === null || httpMeta === void 0 ? void 0 : httpMeta.response;
     this.name = "GoogleGenAiError";
+    Object.setPrototypeOf(this, new.target.prototype);
   }
 };
 var GeminiNextGenAPIClientError = class extends Error {
+  constructor(message) {
+    super(message);
+    this.name = this.constructor.name;
+    Object.setPrototypeOf(this, new.target.prototype);
+  }
 };
 var APIError = class _APIError extends GeminiNextGenAPIClientError {
   constructor(status, error, message, headers) {
@@ -84845,13 +86472,19 @@ function wrapSDKError(error) {
   if (isCompatAPIErrorInstance(error)) {
     return error;
   }
-  if (error instanceof GoogleGenAiError) {
+  if (isGoogleGenAiErrorInstance(error)) {
     return wrapAPIError(error);
   }
-  if (error instanceof HTTPClientError) {
+  if (isHTTPClientErrorInstance(error)) {
     return wrapHTTPClientError(error);
   }
   return error;
+}
+function isGoogleGenAiErrorInstance(value) {
+  if (value instanceof GoogleGenAiError) {
+    return true;
+  }
+  return value instanceof Error && typeof value.statusCode === "number" && typeof value.body === "string";
 }
 function wrapAPIError(error) {
   const errorPayload = getErrorPayload(error);
@@ -84863,14 +86496,28 @@ function wrapAPIError(error) {
   defineReadonly(wrapped, "cause", error);
   return wrapped;
 }
+var HTTP_CLIENT_ERROR_NAMES = /* @__PURE__ */ new Set([
+  "HTTPClientError",
+  "UnexpectedClientError",
+  "InvalidRequestError",
+  "RequestAbortedError",
+  "RequestTimeoutError",
+  "ConnectionError"
+]);
+function isHTTPClientErrorInstance(value) {
+  if (value instanceof HTTPClientError) {
+    return true;
+  }
+  return value instanceof Error && HTTP_CLIENT_ERROR_NAMES.has(value.name);
+}
 function wrapHTTPClientError(error) {
-  if (error instanceof RequestTimeoutError) {
+  if (error instanceof RequestTimeoutError || error.name === "RequestTimeoutError") {
     return new APIConnectionTimeoutError({ message: error.message });
   }
-  if (error instanceof RequestAbortedError) {
+  if (error instanceof RequestAbortedError || error.name === "RequestAbortedError") {
     return new APIUserAbortError({ message: error.message });
   }
-  if (error instanceof ConnectionError) {
+  if (error instanceof ConnectionError || error.name === "ConnectionError") {
     return new APIConnectionError({ message: error.message, cause: error });
   }
   return new APIConnectionError({ message: error.message, cause: error });
@@ -84915,6 +86562,208 @@ function defineReadonly(target, key, value) {
     value,
     writable: false
   });
+}
+function tryParseJson(s2) {
+  try {
+    return JSON.parse(s2);
+  } catch (_a2) {
+    return s2;
+  }
+}
+function wrapEventStreamResponse(body, opts = {}) {
+  var _a2, _b;
+  const flattened = opts.flattened === true;
+  const sentinel = (_a2 = opts.sentinel) !== null && _a2 !== void 0 ? _a2 : "";
+  return new Stream3(body, (rawEvent) => {
+    if (sentinel !== "" && rawEvent.data === sentinel) {
+      return { done: true, value: void 0 };
+    }
+    if (flattened) {
+      const data = rawEvent.data == null ? void 0 : tryParseJson(rawEvent.data);
+      return { done: false, value: data };
+    }
+    return {
+      done: false,
+      value: Object.assign(Object.assign({}, rawEvent), { data: rawEvent.data == null ? rawEvent.data : tryParseJson(rawEvent.data) })
+    };
+  }, { dataRequired: (_b = opts.dataRequired) !== null && _b !== void 0 ? _b : true });
+}
+var ReadableStreamBase = function(underlyingSource, strategy) {
+  const stream = new ReadableStream(underlyingSource, strategy);
+  Object.setPrototypeOf(stream, Object.getPrototypeOf(this));
+  return stream;
+};
+ReadableStreamBase.prototype = ReadableStream.prototype;
+var Stream3 = class extends ReadableStreamBase {
+  constructor(responseBody, parse, opts) {
+    var _a2;
+    const upstream = responseBody.getReader();
+    let buffer = new Uint8Array(4096);
+    let bufferLen = 0;
+    let searchStart = 0;
+    const state = { eventId: void 0 };
+    const dataRequired = (_a2 = opts === null || opts === void 0 ? void 0 : opts.dataRequired) !== null && _a2 !== void 0 ? _a2 : true;
+    super({
+      async pull(downstream) {
+        try {
+          while (true) {
+            const match2 = findBoundary(buffer, bufferLen, searchStart);
+            if (!match2) {
+              searchStart = Math.max(0, bufferLen - MAX_BOUNDARY_LEN + 1);
+              const chunk2 = await upstream.read();
+              if (chunk2.done)
+                return downstream.close();
+              if (bufferLen + chunk2.value.length > buffer.length) {
+                const grown = new Uint8Array(Math.max(buffer.length * 2, bufferLen + chunk2.value.length));
+                grown.set(buffer.subarray(0, bufferLen));
+                buffer = grown;
+              }
+              buffer.set(chunk2.value, bufferLen);
+              bufferLen += chunk2.value.length;
+              continue;
+            }
+            const message = buffer.slice(0, match2.index);
+            buffer.copyWithin(0, match2.index + match2.length, bufferLen);
+            bufferLen -= match2.index + match2.length;
+            if (buffer.length > 4096 && bufferLen <= buffer.length >> 2) {
+              const shrunk = new Uint8Array(Math.max(4096, bufferLen * 2));
+              shrunk.set(buffer.subarray(0, bufferLen));
+              buffer = shrunk;
+            }
+            searchStart = 0;
+            const item = parseMessage(message, parse, state, dataRequired);
+            if (item && !item.done)
+              return downstream.enqueue(item.value);
+            if (item === null || item === void 0 ? void 0 : item.done) {
+              await upstream.cancel("done");
+              return downstream.close();
+            }
+          }
+        } catch (e2) {
+          downstream.error(e2);
+          await upstream.cancel(e2);
+        }
+      },
+      cancel: (reason) => upstream.cancel(reason)
+    });
+  }
+  [Symbol.asyncIterator](options) {
+    const fn = ReadableStream.prototype[Symbol.asyncIterator];
+    if (typeof fn === "function")
+      return fn.call(this, options);
+    const reader = this.getReader();
+    const iterator = {
+      next: async () => {
+        const r2 = await reader.read();
+        if (r2.done) {
+          reader.releaseLock();
+          return { done: true, value: void 0 };
+        }
+        return { done: false, value: r2.value };
+      },
+      throw: async (e2) => {
+        await reader.cancel(e2);
+        reader.releaseLock();
+        return { done: true, value: void 0 };
+      },
+      return: async () => {
+        await reader.cancel("done");
+        reader.releaseLock();
+        return { done: true, value: void 0 };
+      },
+      [Symbol.asyncIterator]() {
+        return this;
+      }
+    };
+    const asyncDispose = Symbol.asyncDispose;
+    if (asyncDispose) {
+      iterator[asyncDispose] = async () => {
+        var _a2;
+        await ((_a2 = iterator.return) === null || _a2 === void 0 ? void 0 : _a2.call(iterator));
+      };
+    }
+    return iterator;
+  }
+  values(options) {
+    return this[Symbol.asyncIterator](options);
+  }
+};
+var CR2 = 13;
+var LF2 = 10;
+var BOUNDARIES = [
+  [CR2, LF2, CR2, LF2],
+  // \r\n\r\n
+  [CR2, LF2, CR2],
+  // \r\n\r
+  [CR2, LF2, LF2],
+  // \r\n\n
+  [CR2, CR2, LF2],
+  // \r\r\n
+  [LF2, CR2, LF2],
+  // \n\r\n
+  [CR2, CR2],
+  // \r\r
+  [LF2, CR2],
+  // \n\r
+  [LF2, LF2]
+  // \n\n
+];
+var MAX_BOUNDARY_LEN = BOUNDARIES.reduce((m2, b) => Math.max(m2, b.length), 0);
+function findBoundary(buf, len, from) {
+  for (let i2 = from; i2 < len; i2++) {
+    if (buf[i2] !== CR2 && buf[i2] !== LF2)
+      continue;
+    for (const boundary of BOUNDARIES) {
+      if (i2 + boundary.length > len)
+        continue;
+      let match2 = true;
+      for (let j = 0; j < boundary.length; j++) {
+        if (buf[i2 + j] !== boundary[j]) {
+          match2 = false;
+          break;
+        }
+      }
+      if (match2)
+        return { index: i2, length: boundary.length };
+    }
+  }
+  return null;
+}
+function parseMessage(chunk2, parse, state, dataRequired) {
+  const text = new TextDecoder().decode(chunk2);
+  const lines = text.split(/\r\n|\r|\n/);
+  const dataLines = [];
+  const ret = {};
+  let ignore = true;
+  for (const line of lines) {
+    if (!line || line.startsWith(":"))
+      continue;
+    ignore = false;
+    const i2 = line.indexOf(":");
+    let field = line;
+    let value = "";
+    if (i2 > 0) {
+      field = line.slice(0, i2);
+      value = line[i2 + 1] === " " ? line.slice(i2 + 2) : line.slice(i2 + 1);
+    }
+    if (field === "data")
+      dataLines.push(value);
+    else if (field === "event")
+      ret.event = value;
+    else if (field === "id" && !value.includes("\0"))
+      state.eventId = value;
+    else if (field === "retry" && /^\d+$/.test(value)) {
+      ret.retry = Number(value);
+    }
+  }
+  if (ignore)
+    return;
+  ret.id = state.eventId;
+  if (dataLines.length)
+    ret.data = dataLines.join("\n");
+  else if (dataRequired)
+    return;
+  return parse(ret);
 }
 var DEFAULT_FETCHER = (input, init) => {
   if (init == null) {
@@ -85176,45 +87025,6 @@ function stringToBytes(str) {
 function stringToBase64(str) {
   return bytesToBase64(stringToBytes(str));
 }
-var hasOwn = Object.prototype.hasOwnProperty;
-function pathToFunc(pathPattern, options) {
-  const paramRE = /\{([a-zA-Z0-9_][a-zA-Z0-9_-]*?)\}/g;
-  return function buildURLPath(params = {}) {
-    return pathPattern.replace(paramRE, function(_3, placeholder) {
-      if (!hasOwn.call(params, placeholder)) {
-        throw new Error(`Parameter '${placeholder}' is required`);
-      }
-      const value = params[placeholder];
-      if (typeof value !== "string" && typeof value !== "number") {
-        throw new Error(`Parameter '${placeholder}' must be a string or number`);
-      }
-      return `${value}`;
-    }).replace(/^\/+/, "");
-  };
-}
-var ServerList = [
-  /**
-   * Global Endpoint
-   */
-  "https://generativelanguage.googleapis.com"
-];
-function serverURLFromOptions(options) {
-  var _a2;
-  let serverURL = options.server_url;
-  const params = {};
-  if (!serverURL) {
-    const serverIdx = (_a2 = options.server_idx) !== null && _a2 !== void 0 ? _a2 : 0;
-    if (serverIdx < 0 || serverIdx >= ServerList.length) {
-      throw new Error(`Invalid server index ${serverIdx}`);
-    }
-    serverURL = ServerList[serverIdx] || "";
-  }
-  const u = pathToFunc(serverURL)(params);
-  return new URL(u);
-}
-var SDK_METADATA = {
-  userAgent: "speakeasy-sdk/typescript 2.4.1-preview.4 internal v1beta @google/genai"
-};
 function combineSignals(...signals) {
   const filtered = [];
   for (const signal of signals) {
@@ -85928,204 +87738,9 @@ var GoogleGenAiDefaultError = class extends GoogleGenAiError {
     message = message.trim();
     super(message, httpMeta);
     this.name = "GoogleGenAiDefaultError";
+    Object.setPrototypeOf(this, new.target.prototype);
   }
 };
-function tryParseJson(s2) {
-  try {
-    return JSON.parse(s2);
-  } catch (_a2) {
-    return s2;
-  }
-}
-function wrapEventStreamResponse(body, opts = {}) {
-  var _a2, _b;
-  const flattened = opts.flattened === true;
-  const sentinel = (_a2 = opts.sentinel) !== null && _a2 !== void 0 ? _a2 : "";
-  return new Stream3(body, (rawEvent) => {
-    if (sentinel !== "" && rawEvent.data === sentinel) {
-      return { done: true, value: void 0 };
-    }
-    if (flattened) {
-      const data = rawEvent.data == null ? void 0 : tryParseJson(rawEvent.data);
-      return { done: false, value: data };
-    }
-    return {
-      done: false,
-      value: Object.assign(Object.assign({}, rawEvent), { data: rawEvent.data == null ? rawEvent.data : tryParseJson(rawEvent.data) })
-    };
-  }, { dataRequired: (_b = opts.dataRequired) !== null && _b !== void 0 ? _b : true });
-}
-var Stream3 = class extends ReadableStream {
-  constructor(responseBody, parse, opts) {
-    var _a2;
-    const upstream = responseBody.getReader();
-    let buffer = new Uint8Array(4096);
-    let bufferLen = 0;
-    let searchStart = 0;
-    const state = { eventId: void 0 };
-    const dataRequired = (_a2 = opts === null || opts === void 0 ? void 0 : opts.dataRequired) !== null && _a2 !== void 0 ? _a2 : true;
-    super({
-      async pull(downstream) {
-        try {
-          while (true) {
-            const match2 = findBoundary(buffer, bufferLen, searchStart);
-            if (!match2) {
-              searchStart = Math.max(0, bufferLen - MAX_BOUNDARY_LEN + 1);
-              const chunk2 = await upstream.read();
-              if (chunk2.done)
-                return downstream.close();
-              if (bufferLen + chunk2.value.length > buffer.length) {
-                const grown = new Uint8Array(Math.max(buffer.length * 2, bufferLen + chunk2.value.length));
-                grown.set(buffer.subarray(0, bufferLen));
-                buffer = grown;
-              }
-              buffer.set(chunk2.value, bufferLen);
-              bufferLen += chunk2.value.length;
-              continue;
-            }
-            const message = buffer.slice(0, match2.index);
-            buffer.copyWithin(0, match2.index + match2.length, bufferLen);
-            bufferLen -= match2.index + match2.length;
-            if (buffer.length > 4096 && bufferLen <= buffer.length >> 2) {
-              const shrunk = new Uint8Array(Math.max(4096, bufferLen * 2));
-              shrunk.set(buffer.subarray(0, bufferLen));
-              buffer = shrunk;
-            }
-            searchStart = 0;
-            const item = parseMessage(message, parse, state, dataRequired);
-            if (item && !item.done)
-              return downstream.enqueue(item.value);
-            if (item === null || item === void 0 ? void 0 : item.done) {
-              await upstream.cancel("done");
-              return downstream.close();
-            }
-          }
-        } catch (e2) {
-          downstream.error(e2);
-          await upstream.cancel(e2);
-        }
-      },
-      cancel: (reason) => upstream.cancel(reason)
-    });
-  }
-  [Symbol.asyncIterator](options) {
-    const fn = ReadableStream.prototype[Symbol.asyncIterator];
-    if (typeof fn === "function")
-      return fn.call(this, options);
-    const reader = this.getReader();
-    const iterator = {
-      next: async () => {
-        const r2 = await reader.read();
-        if (r2.done) {
-          reader.releaseLock();
-          return { done: true, value: void 0 };
-        }
-        return { done: false, value: r2.value };
-      },
-      throw: async (e2) => {
-        await reader.cancel(e2);
-        reader.releaseLock();
-        return { done: true, value: void 0 };
-      },
-      return: async () => {
-        await reader.cancel("done");
-        reader.releaseLock();
-        return { done: true, value: void 0 };
-      },
-      [Symbol.asyncIterator]() {
-        return this;
-      }
-    };
-    const asyncDispose = Symbol.asyncDispose;
-    if (asyncDispose) {
-      iterator[asyncDispose] = async () => {
-        var _a2;
-        await ((_a2 = iterator.return) === null || _a2 === void 0 ? void 0 : _a2.call(iterator));
-      };
-    }
-    return iterator;
-  }
-  values(options) {
-    return this[Symbol.asyncIterator](options);
-  }
-};
-var CR2 = 13;
-var LF2 = 10;
-var BOUNDARIES = [
-  [CR2, LF2, CR2, LF2],
-  // \r\n\r\n
-  [CR2, LF2, CR2],
-  // \r\n\r
-  [CR2, LF2, LF2],
-  // \r\n\n
-  [CR2, CR2, LF2],
-  // \r\r\n
-  [LF2, CR2, LF2],
-  // \n\r\n
-  [CR2, CR2],
-  // \r\r
-  [LF2, CR2],
-  // \n\r
-  [LF2, LF2]
-  // \n\n
-];
-var MAX_BOUNDARY_LEN = BOUNDARIES.reduce((m2, b) => Math.max(m2, b.length), 0);
-function findBoundary(buf, len, from) {
-  for (let i2 = from; i2 < len; i2++) {
-    if (buf[i2] !== CR2 && buf[i2] !== LF2)
-      continue;
-    for (const boundary of BOUNDARIES) {
-      if (i2 + boundary.length > len)
-        continue;
-      let match2 = true;
-      for (let j = 0; j < boundary.length; j++) {
-        if (buf[i2 + j] !== boundary[j]) {
-          match2 = false;
-          break;
-        }
-      }
-      if (match2)
-        return { index: i2, length: boundary.length };
-    }
-  }
-  return null;
-}
-function parseMessage(chunk2, parse, state, dataRequired) {
-  const text = new TextDecoder().decode(chunk2);
-  const lines = text.split(/\r\n|\r|\n/);
-  const dataLines = [];
-  const ret = {};
-  let ignore = true;
-  for (const line of lines) {
-    if (!line || line.startsWith(":"))
-      continue;
-    ignore = false;
-    const i2 = line.indexOf(":");
-    let field = line;
-    let value = "";
-    if (i2 > 0) {
-      field = line.slice(0, i2);
-      value = line[i2 + 1] === " " ? line.slice(i2 + 2) : line.slice(i2 + 1);
-    }
-    if (field === "data")
-      dataLines.push(value);
-    else if (field === "event")
-      ret.event = value;
-    else if (field === "id" && !value.includes("\0"))
-      state.eventId = value;
-    else if (field === "retry" && /^\d+$/.test(value)) {
-      ret.retry = Number(value);
-    }
-  }
-  if (ignore)
-    return;
-  ret.id = state.eventId;
-  if (dataLines.length)
-    ret.data = dataLines.join("\n");
-  else if (dataRequired)
-    return;
-  return parse(ret);
-}
 var DEFAULT_CONTENT_TYPES = {
   jsonl: "application/jsonl",
   json: "application/json",
@@ -89717,17 +91332,61 @@ function buildGoogleGenAIClient(parentClient, options = {}) {
   return sdk;
 }
 var GeminiNextGenInteractions = class {
-  constructor(parentClient) {
+  constructor(parentClient, _webSocketFactory) {
     this.parentClient = parentClient;
   }
   async create(params, options) {
-    const { api_version } = params, request = __rest(params, ["api_version"]);
-    if (request.stream === true) {
-      const response2 = await wrapSDKCall(() => this.getClient(api_version).interactions.create(Object.assign(Object.assign({}, request), { stream: true, api_version }), toGoogleGenAIRequestOptions(options, true)));
-      return wrapStreamErrors(response2);
+    var _a2;
+    const { api_version, automatic_continuation } = params, request = __rest(params, ["api_version", "automatic_continuation"]);
+    const prepared = prepareCreateRequest(request, automatic_continuation);
+    const deadline = new CallDeadline((_a2 = options === null || options === void 0 ? void 0 : options.timeout_ms) !== null && _a2 !== void 0 ? _a2 : options === null || options === void 0 ? void 0 : options.timeout, {
+      enabled: prepared.enableContinuation
+    });
+    const hopOptions = () => {
+      if (!deadline.bounded) {
+        return options;
+      }
+      const _a3 = options !== null && options !== void 0 ? options : {}, { timeout: _timeout } = _a3, rest2 = __rest(_a3, ["timeout"]);
+      return Object.assign(Object.assign({}, rest2), { timeout_ms: deadline.hopTimeoutMs() });
+    };
+    const client = this.getClient(api_version);
+    if (prepared.stream) {
+      const openHop = async (token, tokenOwnerId) => {
+        const response2 = await wrapSDKCall(() => client.interactions.create(Object.assign(Object.assign({}, hopBody(prepared, token, tokenOwnerId)), { stream: true, api_version }), toGoogleGenAIRequestOptions(hopOptions(), true)));
+        return wrapStreamErrors(response2);
+      };
+      const firstHop = await openHop();
+      if (!prepared.enableContinuation) {
+        if (prepared.callerToken) {
+          return firstHop;
+        }
+        return streamFromAsyncIterable(withIncompleteStreamWarning(firstHop));
+      }
+      return streamFromAsyncIterable(continueStream(firstHop, openHop, {
+        initialContinuationToken: prepared.callerToken,
+        isConnectionError: (error) => error instanceof APIConnectionError && !(error instanceof APIUserAbortError),
+        isFatalError: (error) => error instanceof APIUserAbortError,
+        wrapIterationError: wrapStreamTransportError,
+        deadline,
+        store: prepared.body["store"] !== false
+      }));
     }
-    const response = await unwrapWithSdkHttpResponse(interactionsCreate(this.getClient(api_version), request, api_version, toGoogleGenAIRequestOptions(options)));
-    return addOutputPropertiesIfInteraction(response);
+    const sendOnce = async (token, tokenOwnerId) => unwrapWithSdkHttpResponse(interactionsCreate(client, hopBody(prepared, token, tokenOwnerId), api_version, toGoogleGenAIRequestOptions(hopOptions())));
+    const response = await sendOnce();
+    if (prepared.enableContinuation) {
+      return await continueUnaryInteraction(response, sendOnce, {
+        initialContinuationToken: prepared.callerToken,
+        normalizeInteraction: normalizeInteractionShape,
+        finalizeInteraction: addOutputProperties,
+        deadline,
+        store: prepared.body["store"] !== false
+      });
+    }
+    const result2 = addOutputPropertiesIfInteraction(response);
+    if (!prepared.callerToken) {
+      warnIfIncompleteUnary(result2);
+    }
+    return result2;
   }
   async get(id, params = {}, options) {
     const { api_version, stream = false, last_event_id, include_input } = params !== null && params !== void 0 ? params : {};
@@ -89970,6 +91629,36 @@ function wrapStreamErrors(stream) {
       };
     }
   });
+}
+function wrapStreamTransportError(error) {
+  const wrapped = wrapSDKError(error);
+  if (wrapped instanceof APIError || wrapped instanceof ContinuationTimeoutError) {
+    return wrapped;
+  }
+  if (wrapped instanceof Error && wrapped.name === "AbortError") {
+    return new APIUserAbortError({ message: wrapped.message });
+  }
+  const message = wrapped instanceof Error ? wrapped.message : String(wrapped);
+  return new APIConnectionError({ message, cause: wrapped });
+}
+function streamFromAsyncIterable(iterable) {
+  const iterator = iterable[Symbol.asyncIterator]();
+  const readable = new ReadableStream({
+    async pull(controller) {
+      const result2 = await iterator.next();
+      if (result2.done) {
+        controller.close();
+      } else {
+        controller.enqueue(result2.value);
+      }
+    },
+    async cancel() {
+      var _a2;
+      await ((_a2 = iterator.return) === null || _a2 === void 0 ? void 0 : _a2.call(iterator));
+    }
+  }, { highWaterMark: 0 });
+  Object.setPrototypeOf(readable, Stream3.prototype);
+  return readable;
 }
 function attachSdkHttpResponse(value, call) {
   if (!isPlainObject(value) || call.status !== "complete") {
@@ -91135,6 +92824,54 @@ function distillationSpecFromVertex(fromObject, rootObject) {
   }
   return toObject;
 }
+function functionResponsePartToVertex(fromObject, _rootObject) {
+  const toObject = {};
+  const fromFileData = getValueByPath(fromObject, ["fileData"]);
+  if (fromFileData != null) {
+    setValueByPath(toObject, ["fileData"], fromFileData);
+  }
+  const fromInlineData = getValueByPath(fromObject, ["inlineData"]);
+  if (fromInlineData != null) {
+    setValueByPath(toObject, ["inlineData"], fromInlineData);
+  }
+  if (getValueByPath(fromObject, ["mediaProcessing"]) !== void 0) {
+    throw new Error("mediaProcessing parameter is only supported in Gemini Developer API mode, not in Gemini Enterprise Agent Platform mode.");
+  }
+  return toObject;
+}
+function functionResponseToVertex(fromObject, rootObject) {
+  const toObject = {};
+  const fromId = getValueByPath(fromObject, ["id"]);
+  if (fromId != null) {
+    setValueByPath(toObject, ["id"], fromId);
+  }
+  const fromName = getValueByPath(fromObject, ["name"]);
+  if (fromName != null) {
+    setValueByPath(toObject, ["name"], fromName);
+  }
+  const fromParts = getValueByPath(fromObject, ["parts"]);
+  if (fromParts != null) {
+    let transformedList = fromParts;
+    if (Array.isArray(transformedList)) {
+      transformedList = transformedList.map((item) => {
+        return functionResponsePartToVertex(item);
+      });
+    }
+    setValueByPath(toObject, ["parts"], transformedList);
+  }
+  const fromResponse = getValueByPath(fromObject, ["response"]);
+  if (fromResponse != null) {
+    setValueByPath(toObject, ["response"], fromResponse);
+  }
+  const fromScheduling = getValueByPath(fromObject, ["scheduling"]);
+  if (fromScheduling != null) {
+    setValueByPath(toObject, ["scheduling"], fromScheduling);
+  }
+  if (getValueByPath(fromObject, ["willContinue"]) !== void 0) {
+    throw new Error("willContinue parameter is only supported in Gemini Developer API mode, not in Gemini Enterprise Agent Platform mode.");
+  }
+  return toObject;
+}
 function generationConfigFromVertex(fromObject, _rootObject) {
   const toObject = {};
   const fromModelSelectionConfig = getValueByPath(fromObject, [
@@ -91359,7 +93096,7 @@ function mcpServerToVertex(fromObject, _rootObject) {
   }
   return toObject;
 }
-function partToVertex(fromObject, _rootObject) {
+function partToVertex(fromObject, rootObject) {
   const toObject = {};
   const fromMediaResolution = getValueByPath(fromObject, [
     "mediaResolution"
@@ -91403,7 +93140,7 @@ function partToVertex(fromObject, _rootObject) {
     "functionResponse"
   ]);
   if (fromFunctionResponse != null) {
-    setValueByPath(toObject, ["functionResponse"], fromFunctionResponse);
+    setValueByPath(toObject, ["functionResponse"], functionResponseToVertex(fromFunctionResponse));
   }
   const fromInlineData = getValueByPath(fromObject, ["inlineData"]);
   if (fromInlineData != null) {
@@ -92672,7 +94409,7 @@ var GoogleGenAI2 = class {
     if (this._interactions !== void 0) {
       return this._interactions;
     }
-    this._interactions = new GeminiNextGenInteractions(this.apiClient);
+    this._interactions = new GeminiNextGenInteractions(this.apiClient, new NodeWebSocketFactory());
     return this._interactions;
   }
   get webhooks() {
@@ -92816,7 +94553,22 @@ function getApiKeyFromEnv() {
 // node_modules/stripe/esm/Error.js
 var Error_exports = {};
 __export(Error_exports, {
+  AlreadyCanceledError: () => AlreadyCanceledError,
+  BlockedByStripeError: () => BlockedByStripeError,
+  CannotProceedError: () => CannotProceedError,
+  CapabilityNotEnabledError: () => CapabilityNotEnabledError,
+  ControlledByAlternateResourceError: () => ControlledByAlternateResourceError,
+  FeatureNotEnabledError: () => FeatureNotEnabledError,
+  FinancialAccountNotOpenError: () => FinancialAccountNotOpenError,
+  FxQuoteNeedsRefreshError: () => FxQuoteNeedsRefreshError,
+  InsufficientFundsError: () => InsufficientFundsError,
+  InvalidPaymentMethodError: () => InvalidPaymentMethodError,
+  InvalidPayoutMethodError: () => InvalidPayoutMethodError,
+  InvalidVaultedCredentialError: () => InvalidVaultedCredentialError,
+  NotCancelableError: () => NotCancelableError,
+  QuotaExceededError: () => QuotaExceededError,
   RateLimitError: () => RateLimitError2,
+  RecipientNotNotifiableError: () => RecipientNotNotifiableError,
   StripeAPIError: () => StripeAPIError,
   StripeAuthenticationError: () => StripeAuthenticationError,
   StripeCardError: () => StripeCardError,
@@ -92835,6 +94587,9 @@ __export(Error_exports, {
   StripeUnsupportedGrantTypeError: () => StripeUnsupportedGrantTypeError,
   StripeUnsupportedResponseTypeError: () => StripeUnsupportedResponseTypeError,
   TemporarySessionExpiredError: () => TemporarySessionExpiredError,
+  VerificationAttemptFailedError: () => VerificationAttemptFailedError,
+  VerificationExpiredError: () => VerificationExpiredError,
+  VerificationNotInitiatedError: () => VerificationNotInitiatedError,
   generateOAuthError: () => generateOAuthError,
   generateV1Error: () => generateV1Error,
   generateV2Error: () => generateV2Error
@@ -92885,10 +94640,46 @@ var generateV2Error = (rawStripeError) => {
     case "idempotency_error":
       return new StripeIdempotencyError(rawStripeError);
     // switchCases: The beginning of the section generated from our OpenAPI spec
+    case "already_canceled":
+      return new AlreadyCanceledError(rawStripeError);
+    case "blocked_by_stripe":
+      return new BlockedByStripeError(rawStripeError);
+    case "cannot_proceed":
+      return new CannotProceedError(rawStripeError);
+    case "capability_not_enabled":
+      return new CapabilityNotEnabledError(rawStripeError);
+    case "controlled_by_alternate_resource":
+      return new ControlledByAlternateResourceError(rawStripeError);
+    case "feature_not_enabled":
+      return new FeatureNotEnabledError(rawStripeError);
+    case "financial_account_not_open":
+      return new FinancialAccountNotOpenError(rawStripeError);
+    case "fx_quote_needs_refresh":
+      return new FxQuoteNeedsRefreshError(rawStripeError);
+    case "insufficient_funds":
+      return new InsufficientFundsError(rawStripeError);
+    case "invalid_payment_method":
+      return new InvalidPaymentMethodError(rawStripeError);
+    case "invalid_payout_method":
+      return new InvalidPayoutMethodError(rawStripeError);
+    case "invalid_vaulted_credential":
+      return new InvalidVaultedCredentialError(rawStripeError);
+    case "not_cancelable":
+      return new NotCancelableError(rawStripeError);
+    case "quota_exceeded":
+      return new QuotaExceededError(rawStripeError);
     case "rate_limit":
       return new RateLimitError2(rawStripeError);
+    case "recipient_not_notifiable":
+      return new RecipientNotNotifiableError(rawStripeError);
     case "temporary_session_expired":
       return new TemporarySessionExpiredError(rawStripeError);
+    case "verification_attempt_failed":
+      return new VerificationAttemptFailedError(rawStripeError);
+    case "verification_expired":
+      return new VerificationExpiredError(rawStripeError);
+    case "verification_not_initiated":
+      return new VerificationNotInitiatedError(rawStripeError);
   }
   switch (rawStripeError.code) {
     case "invalid_fields":
@@ -92899,7 +94690,8 @@ var generateV2Error = (rawStripeError) => {
 var StripeError = class extends Error {
   // errorProperties: The end of the section generated from our OpenAPI spec
   constructor(raw = {}, type = null) {
-    super(raw.message);
+    const message = raw.requestId ? `[${raw.requestId}] ${raw.message ?? ""}` : raw.message;
+    super(message);
     this.type = type || this.constructor.name;
     this.raw = raw;
     this.rawType = raw.type;
@@ -92907,7 +94699,7 @@ var StripeError = class extends Error {
     this.headers = raw.headers;
     this.requestId = raw.requestId;
     this.statusCode = raw.statusCode;
-    this.message = raw.message ?? "";
+    this.message = message ?? "";
     this.userMessage = raw.user_message;
     this.advice_code = raw.advice_code;
     this.charge = raw.charge;
@@ -93010,14 +94802,110 @@ var StripeUnsupportedResponseTypeError = class extends StripeOAuthError {
     super(raw, "StripeUnsupportedResponseTypeError");
   }
 };
+var AlreadyCanceledError = class extends StripeError {
+  constructor(rawStripeError = {}) {
+    super(rawStripeError, "AlreadyCanceledError");
+  }
+};
+var BlockedByStripeError = class extends StripeError {
+  constructor(rawStripeError = {}) {
+    super(rawStripeError, "BlockedByStripeError");
+  }
+};
+var CannotProceedError = class extends StripeError {
+  constructor(rawStripeError) {
+    super(rawStripeError, "CannotProceedError");
+    this.reason = this.raw.reason;
+  }
+};
+var CapabilityNotEnabledError = class extends StripeError {
+  constructor(rawStripeError = {}) {
+    super(rawStripeError, "CapabilityNotEnabledError");
+  }
+};
+var ControlledByAlternateResourceError = class extends StripeError {
+  constructor(rawStripeError = {}) {
+    super(rawStripeError, "ControlledByAlternateResourceError");
+  }
+};
+var FeatureNotEnabledError = class extends StripeError {
+  constructor(rawStripeError = {}) {
+    super(rawStripeError, "FeatureNotEnabledError");
+  }
+};
+var FinancialAccountNotOpenError = class extends StripeError {
+  constructor(rawStripeError = {}) {
+    super(rawStripeError, "FinancialAccountNotOpenError");
+  }
+};
+var FxQuoteNeedsRefreshError = class extends StripeError {
+  constructor(rawStripeError = {}) {
+    super(rawStripeError, "FxQuoteNeedsRefreshError");
+  }
+};
+var InsufficientFundsError = class extends StripeError {
+  constructor(rawStripeError = {}) {
+    super(rawStripeError, "InsufficientFundsError");
+  }
+};
+var InvalidPaymentMethodError = class extends StripeError {
+  constructor(rawStripeError) {
+    super(rawStripeError, "InvalidPaymentMethodError");
+    this.invalid_param = this.raw.invalid_param;
+  }
+};
+var InvalidPayoutMethodError = class extends StripeError {
+  constructor(rawStripeError = {}) {
+    super(rawStripeError, "InvalidPayoutMethodError");
+  }
+};
+var InvalidVaultedCredentialError = class extends StripeError {
+  constructor(rawStripeError) {
+    super(rawStripeError, "InvalidVaultedCredentialError");
+    this.invalid_param = this.raw.invalid_param;
+  }
+};
+var NotCancelableError = class extends StripeError {
+  constructor(rawStripeError = {}) {
+    super(rawStripeError, "NotCancelableError");
+  }
+};
+var QuotaExceededError = class extends StripeError {
+  constructor(rawStripeError = {}) {
+    super(rawStripeError, "QuotaExceededError");
+  }
+};
 var RateLimitError2 = class extends StripeError {
   constructor(rawStripeError = {}) {
     super(rawStripeError, "RateLimitError");
   }
 };
+var RecipientNotNotifiableError = class extends StripeError {
+  constructor(rawStripeError = {}) {
+    super(rawStripeError, "RecipientNotNotifiableError");
+  }
+};
 var TemporarySessionExpiredError = class extends StripeError {
   constructor(rawStripeError = {}) {
     super(rawStripeError, "TemporarySessionExpiredError");
+  }
+};
+var VerificationAttemptFailedError = class extends StripeError {
+  constructor(rawStripeError) {
+    super(rawStripeError, "VerificationAttemptFailedError");
+    this.verification_status = this.raw.verification_status;
+  }
+};
+var VerificationExpiredError = class extends StripeError {
+  constructor(rawStripeError) {
+    super(rawStripeError, "VerificationExpiredError");
+    this.verification_status = this.raw.verification_status;
+  }
+};
+var VerificationNotInitiatedError = class extends StripeError {
+  constructor(rawStripeError) {
+    super(rawStripeError, "VerificationNotInitiatedError");
+    this.verification_status = this.raw.verification_status;
   }
 };
 
@@ -93244,7 +95132,7 @@ function pascalToCamelCase(name) {
     return name[0].toLowerCase() + name.substring(1);
   }
 }
-function isObject(obj) {
+function isObject2(obj) {
   const type = typeof obj;
   return (type === "function" || type === "object") && !!obj;
 }
@@ -93253,14 +95141,17 @@ function flattenAndStringify(data) {
   const step = (obj, prevKey) => {
     Object.entries(obj).forEach(([key, value]) => {
       const newKey = prevKey ? `${prevKey}[${key}]` : key;
-      if (isObject(value)) {
-        if (!(value instanceof Uint8Array) && !Object.prototype.hasOwnProperty.call(value, "data")) {
-          return step(value, newKey);
-        } else {
-          result2[newKey] = value;
-        }
+      if (value === void 0) {
+        return;
+      }
+      if (value === null || value instanceof Date || !isObject2(value)) {
+        result2[newKey] = valueToString(value);
+        return;
+      }
+      if (!(value instanceof Uint8Array) && !Object.prototype.hasOwnProperty.call(value, "data")) {
+        return step(value, newKey);
       } else {
-        result2[newKey] = String(value);
+        result2[newKey] = value;
       }
     });
   };
@@ -93301,13 +95192,29 @@ function detectAIAgent(env2) {
   }
   return "";
 }
+function detectRuntime(globalObj = globalThis) {
+  if (globalObj.Bun) {
+    return { name: "bun", version: globalObj.Bun.version ?? null };
+  }
+  if (globalObj.Deno) {
+    return { name: "deno", version: globalObj.Deno.version?.deno ?? null };
+  }
+  if (typeof globalObj.EdgeRuntime === "string") {
+    return { name: "edge-light", version: null };
+  }
+  if (globalObj.navigator?.userAgent === "Cloudflare-Workers") {
+    return { name: "workerd", version: null };
+  }
+  if (globalObj.process?.versions?.node) {
+    return { name: "node", version: globalObj.process.versions.node };
+  }
+  return null;
+}
 function createApiKeyAuthenticator(apiKey) {
-  const authenticator = (request) => {
+  return (request) => {
     request.headers.Authorization = "Bearer " + apiKey;
     return Promise.resolve();
   };
-  authenticator._apiKey = apiKey;
-  return authenticator;
 }
 function concat(arrays) {
   const totalLength = arrays.reduce((len, array) => len + array.length, 0);
@@ -93332,6 +95239,14 @@ function validatePath(path4) {
   if (typeof path4 !== "string" || !path4.startsWith("/") || path4.startsWith("//")) {
     throw new Error(`Request path must be a string beginning with a single "/", got: ${JSON.stringify(path4)}`);
   }
+  const pathOnly = path4.split(/[?#]/, 1)[0];
+  const hasDotSegment = pathOnly.split(/\/|%2f/i).some((segment) => {
+    const decoded = segment.toLowerCase().replace(/%2e/g, ".");
+    return decoded === "." || decoded === "..";
+  });
+  if (hasDotSegment) {
+    throw new Error(`Request path may not contain a "." or ".." segment, got: ${JSON.stringify(pathOnly)}`);
+  }
 }
 function getAPIMode(path4) {
   if (!path4) {
@@ -93350,9 +95265,14 @@ function parseHeadersForFetch(headers) {
     return [key, parseHttpHeaderAsString(value)];
   });
 }
+function decodePayload(payload) {
+  return payload instanceof Uint8Array ? new TextDecoder("utf8").decode(payload) : payload;
+}
 function parsePayload(payload) {
-  const raw = payload instanceof Uint8Array ? new TextDecoder("utf8").decode(payload) : payload;
-  return JSON.parse(raw);
+  return JSON.parse(decodePayload(payload));
+}
+function isBlankWebhookSecret(secret) {
+  return !secret || /^[ \t\r\n\f\v]*$/.test(secret);
 }
 function maybeExtractFromCloudProviderEnvelope(payload) {
   const parsed = parsePayload(payload);
@@ -93442,14 +95362,19 @@ ${STRIPE_NOTICE_SUPPRESSION_MESSAGE}`);
    * still be buffered/parsed and handled by _jsonResponseHandler -- see
    * makeRequest)
    */
-  _streamingResponseHandler(requestEvent, usage, callback) {
+  _streamingResponseHandler(requestEvent, usage, requestRetries, callback) {
     return (res) => {
       const headers = res.getHeaders();
       this._emitStripeNotice(headers);
       const streamCompleteCallback = () => {
         const responseEvent = this._makeResponseEvent(requestEvent, res.getStatusCode(), headers);
         this._stripe._emitter.emit("response", responseEvent);
-        this._recordRequestMetrics(this._getRequestId(headers), responseEvent.elapsed, usage);
+        this._recordRequestMetrics({
+          request_id: this._getRequestId(headers),
+          http_status: res.getStatusCode(),
+          request_start_ms: requestEvent.request_start_time,
+          retry_count: requestRetries
+        }, responseEvent.elapsed, usage);
       };
       const stream = res.toStream(streamCompleteCallback);
       this._addHeadersDirectlyToObject(stream, headers);
@@ -93467,12 +95392,19 @@ ${STRIPE_NOTICE_SUPPRESSION_MESSAGE}`);
       this._emitStripeNotice(headers);
       const requestId = this._getRequestId(headers);
       const statusCode = res.getStatusCode();
+      const outcome = {
+        request_id: requestId,
+        http_status: statusCode,
+        request_start_ms: requestEvent.request_start_time,
+        retry_count: requestRetries
+      };
       const responseEvent = this._makeResponseEvent(requestEvent, statusCode, headers);
       res.toJSON().then((jsonResponse) => {
         if (this._stripe.getEmitEventBodiesEnabled()) {
           responseEvent.body = jsonResponse;
         }
         if (jsonResponse.error) {
+          outcome.error = "api_error";
           const isOAuth = typeof jsonResponse.error === "string";
           if (isOAuth) {
             jsonResponse.error = {
@@ -93499,8 +95431,10 @@ ${STRIPE_NOTICE_SUPPRESSION_MESSAGE}`);
           responseEvent.body = e2.rawBody;
         }
         if (e2 instanceof HttpClientResponseBodyError) {
+          outcome.error = _RequestSender._classifyConnectionError(e2);
           throw _RequestSender._generateConnectionError(e2, timeout, requestRetries, requestId);
         }
+        outcome.error = "invalid_response";
         throw new StripeAPIError({
           message: "Invalid JSON received from the Stripe API",
           exception: e2,
@@ -93508,26 +95442,31 @@ ${STRIPE_NOTICE_SUPPRESSION_MESSAGE}`);
         });
       }).then((jsonResponse) => {
         this._stripe._emitter.emit("response", responseEvent);
-        this._recordRequestMetrics(requestId, responseEvent.elapsed, usage);
-        const rawResponse = res.getRawResponse();
-        this._addHeadersDirectlyToObject(rawResponse, headers);
+        this._recordRequestMetrics(outcome, responseEvent.elapsed, usage);
+        const lastResponse = { headers, statusCode };
+        this._addHeadersDirectlyToObject(lastResponse, headers);
         Object.defineProperty(jsonResponse, "lastResponse", {
           enumerable: false,
           writable: false,
-          value: rawResponse
+          value: lastResponse
         });
         callback(null, jsonResponse);
       }, (e2) => {
         this._stripe._emitter.emit("response", responseEvent);
+        outcome.error = outcome.error || "invalid_response";
+        this._recordRequestMetrics(outcome, Date.now() - requestEvent.request_start_time, usage);
         callback(e2, null);
       });
     };
+  }
+  static _classifyConnectionError(error) {
+    return error.code === HttpClient.TIMEOUT_ERROR_CODE ? "timeout" : "connection_error";
   }
   static _generateConnectionErrorMessage(requestRetries) {
     return `An error occurred with our connection to Stripe.${requestRetries > 0 ? ` Request was retried ${requestRetries} times.` : ""}`;
   }
   static _generateConnectionError(error, timeout, requestRetries, requestId) {
-    const isTimeoutError2 = !!error.code && error.code === HttpClient.TIMEOUT_ERROR_CODE;
+    const isTimeoutError2 = _RequestSender._classifyConnectionError(error) === "timeout";
     return new StripeConnectionError({
       message: isTimeoutError2 ? `Request aborted due to timeout being reached (${timeout}ms)` : _RequestSender._generateConnectionErrorMessage(requestRetries),
       detail: error,
@@ -93642,21 +95581,30 @@ ${STRIPE_NOTICE_SUPPRESSION_MESSAGE}`);
       });
     }
   }
-  _recordRequestMetrics(requestId, requestDurationMs, usage) {
-    if (this._stripe.getTelemetryEnabled() && requestId) {
-      if (this._stripe._prevRequestMetrics.length > this._maxBufferedRequestMetric) {
-        this._stripe._platformFunctions.emitWarning("Request metrics buffer is full, dropping telemetry message.");
-      } else {
-        const m2 = {
-          request_id: requestId,
-          request_duration_ms: requestDurationMs
-        };
-        if (usage && usage.length > 0) {
-          m2.usage = usage;
-        }
-        this._stripe._prevRequestMetrics.push(m2);
-      }
+  _recordRequestMetrics(outcome, requestDurationMs, usage) {
+    if (!this._stripe.getTelemetryEnabled()) {
+      return;
     }
+    if (this._stripe._prevRequestMetrics.length > this._maxBufferedRequestMetric) {
+      this._stripe._platformFunctions.emitWarning("Request metrics buffer is full, dropping telemetry message.");
+      return;
+    }
+    let requestMetricId;
+    try {
+      requestMetricId = this._stripe._platformFunctions.uuid4();
+    } catch {
+      return;
+    }
+    this._stripe._prevRequestMetrics.push(removeNullish({
+      request_id: outcome.request_id || void 0,
+      http_status: outcome.http_status,
+      error: outcome.error,
+      request_start_ms: outcome.request_start_ms,
+      retry_count: outcome.retry_count,
+      request_duration_ms: requestDurationMs,
+      request_metric_id: requestMetricId,
+      usage: usage && usage.length > 0 ? usage : void 0
+    }));
   }
   _rawRequest(method, path4, params, options, usage) {
     return new Promise((resolve, reject2) => {
@@ -93717,8 +95665,13 @@ ${STRIPE_NOTICE_SUPPRESSION_MESSAGE}`);
         throw Error("Authenticator was't initialized. Please pass an API Key or an Authenticator when initializing StripeClient.");
       }
       authenticator(request).then(() => {
-        const req = this._stripe.getApiField("httpClient").makeRequest(request.host, request.port, request.path, request.method, request.headers, request.body, request.protocol, timeout);
         const requestStartTime = Date.now();
+        let req;
+        try {
+          req = this._stripe.getApiField("httpClient").makeRequest(request.host, request.port, request.path, request.method, request.headers, request.body, request.protocol, timeout);
+        } catch (error) {
+          req = Promise.reject(error);
+        }
         const requestEvent = removeNullish({
           api_version: apiVersion,
           account: parseHttpHeaderAsString(headers["Stripe-Account"]),
@@ -93733,9 +95686,10 @@ ${STRIPE_NOTICE_SUPPRESSION_MESSAGE}`);
         this._stripe._emitter.emit("request", requestEvent);
         req.then((res) => {
           if (_RequestSender._shouldRetry(res, requestRetries, maxRetries)) {
+            res.dispose?.();
             return retryRequest(makeRequest, apiVersion, headers, requestRetries);
           } else if (options.streaming && res.getStatusCode() < 400) {
-            return this._streamingResponseHandler(requestEvent, usage, callback)(res);
+            return this._streamingResponseHandler(requestEvent, usage, requestRetries, callback)(res);
           } else {
             return this._jsonResponseHandler(requestEvent, apiMode, usage, timeout, requestRetries, callback)(res);
           }
@@ -93746,6 +95700,11 @@ ${STRIPE_NOTICE_SUPPRESSION_MESSAGE}`);
           if (_RequestSender._shouldRetry(null, requestRetries, maxRetries, error)) {
             return retryRequest(makeRequest, apiVersion, headers, requestRetries);
           } else {
+            this._recordRequestMetrics({
+              error: _RequestSender._classifyConnectionError(error),
+              request_start_ms: requestStartTime,
+              retry_count: requestRetries
+            }, Date.now() - requestStartTime, usage);
             return callback(_RequestSender._generateConnectionError(error, timeout, requestRetries));
           }
         });
@@ -94688,7 +96647,7 @@ var V1SearchIterator = class extends V1Iterator {
   }
 };
 var V2ListIterator = class {
-  constructor(firstPagePromise, options, spec, stripeResource) {
+  constructor(firstPagePromise, options, spec, stripeResource, method = "GET", params) {
     this.firstPagePromise = firstPagePromise;
     this.currentPageIterator = null;
     this.nextPageUrl = null;
@@ -94696,6 +96655,8 @@ var V2ListIterator = class {
     this.options = options;
     this.spec = spec;
     this.stripeResource = stripeResource;
+    this.method = method;
+    this.params = params ? JSON.parse(jsonStringifyRequestData(spec?.requestSchema ? coerceV2RequestData(params, spec.requestSchema) : params)) : void 0;
   }
   async initFirstPage() {
     if (this.firstPagePromise) {
@@ -94708,7 +96669,7 @@ var V2ListIterator = class {
   async turnPage() {
     if (!this.nextPageUrl)
       return null;
-    const page = await this.stripeResource._makeRequest("GET", this.nextPageUrl, void 0, this.options, this.spec);
+    const page = await this.stripeResource._makeRequest(this.method, this.nextPageUrl, this.params, this.options, this.spec);
     this.nextPageUrl = page.next_page_url || null;
     this.currentPageIterator = page.data[Symbol.iterator]();
     return this.currentPageIterator;
@@ -94758,6 +96719,9 @@ var makeAutoPaginationMethods = (stripeResource, params, options, method, path4,
   }
   if (apiMode === "v2" && methodType === "list") {
     return makeAutoPaginationMethodsFromIterator(new V2ListIterator(firstPagePromise, options, spec, stripeResource));
+  }
+  if (apiMode === "v2" && methodType === "search") {
+    return makeAutoPaginationMethodsFromIterator(new V2ListIterator(firstPagePromise, options, spec, stripeResource, "POST", params));
   }
   return null;
 };
@@ -94921,6 +96885,12 @@ var StripeResource = class {
     const requestMethod = method.toUpperCase();
     const encode = spec?.encode || ((data2) => data2);
     let data = encode(params ? { ...params } : {});
+    if (spec?.methodType === "search" && getAPIMode(path4) === "v2" && data.limit !== void 0) {
+      if (!path4.includes("?")) {
+        path4 = `${path4}?limit=${encodeURIComponent(String(data.limit))}`;
+      }
+      delete data.limit;
+    }
     const processed = processOptions(options);
     const apiBase = processed.apiBase || spec?.apiBase || null;
     const host = apiBase ? this._stripe.resolveBaseAddress(apiBase) : null;
@@ -94951,7 +96921,7 @@ var StripeResource = class {
             if (spec?.responseSchema) {
               coerceV2ResponseData(response, spec.responseSchema);
             }
-            resolve(spec?.transformResponseData ? spec.transformResponseData(response) : response);
+            resolve(spec?.transformResponseData ? spec.transformResponseData(response, processed.authenticator) : response);
           } catch (e2) {
             reject2(e2);
           }
@@ -95067,6 +97037,12 @@ var CryptoProvider = class {
   /**
    * Computes a SHA-256 hash of the data.
    */
+  computeSHA256(data) {
+    throw new Error("computeSHA256 not implemented.");
+  }
+  /**
+   * Asynchronous version of `computeSHA256`.
+   */
   computeSHA256Async(data) {
     throw new Error("computeSHA256 not implemented.");
   }
@@ -95086,8 +97062,12 @@ var NodeCryptoProvider = class extends CryptoProvider {
     return signature;
   }
   /** @override */
+  computeSHA256(data) {
+    return new Uint8Array(crypto2.createHash("sha256").update(data).digest());
+  }
+  /** @override */
   async computeSHA256Async(data) {
-    return new Uint8Array(await crypto2.createHash("sha256").update(data).digest());
+    return new Uint8Array(await crypto2.webcrypto.subtle.digest("SHA-256", data));
   }
 };
 
@@ -95258,7 +97238,8 @@ var FetchHttpClient = class _FetchHttpClient extends HttpClient {
         // The signal stays armed after the headers arrive, so aborting it also
         // interrupts the body read.
         guard: (promise) => promise.catch(normalizeAbortError),
-        release: release2
+        release: release2,
+        abort: () => abort.abort()
       };
       try {
         const res = await fetchFn(url, {
@@ -95301,6 +97282,17 @@ var FetchHttpClientResponse = class _FetchHttpClientResponse extends HttpClientR
   }
   getRawResponse() {
     return this._res;
+  }
+  dispose() {
+    this._requestTimeout.release();
+    this._requestTimeout.abort?.();
+    const body = this._res.body;
+    if (body && typeof body.cancel === "function" && !body.locked) {
+      body.cancel().catch(() => {
+      });
+    } else if (body && typeof body.destroy === "function") {
+      body.destroy();
+    }
   }
   toStream(streamCompleteCallback) {
     this._requestTimeout.release();
@@ -95356,6 +97348,10 @@ var SubtleCryptoProvider = class extends CryptoProvider {
     return signatureHexCodes.join("");
   }
   /** @override */
+  computeSHA256(data) {
+    throw new CryptoProviderOnlySupportsAsyncError("SubtleCryptoProvider cannot be used in a synchronous context.");
+  }
+  /** @override */
   async computeSHA256Async(data) {
     return new Uint8Array(await this.subtleCrypto.digest("SHA-256", data));
   }
@@ -95399,10 +97395,17 @@ var PlatformFunctions = class {
     return null;
   }
   /**
-   * Returns the runtime version string, or null if unavailable.
+   * Returns the Node-compatible version string (e.g. from `process.version`), or null if unavailable.
+   * Deno and Bun report a Node version here, not their own.
    */
   getRuntimeVersion() {
     return null;
+  }
+  /**
+   * Returns the actual JS runtime and its version, or null if unknown.
+   */
+  getRuntime() {
+    return detectRuntime();
   }
   /**
    * Returns the default number of network retries for this platform.
@@ -95644,27 +97647,29 @@ function createWebhooks(platformFunctions) {
     DEFAULT_TOLERANCE: 300,
     signature: null,
     constructEvent(payload, header, secret, tolerance, cryptoProvider, receivedAt) {
+      const decodedPayload = decodePayload(payload);
       try {
         if (!this.signature) {
           throw new Error("ERR: missing signature helper, unable to verify");
         }
         cryptoProvider = cryptoProvider || getCryptoProvider();
-        this.signature.verifyHeader(payload, header, secret, tolerance ?? Webhook.DEFAULT_TOLERANCE, cryptoProvider, receivedAt);
+        this.signature.verifyHeader(decodedPayload, header, secret, tolerance ?? Webhook.DEFAULT_TOLERANCE, cryptoProvider, receivedAt);
       } catch (e2) {
         if (e2 instanceof CryptoProviderOnlySupportsAsyncError) {
           e2.message += "\nUse `await constructEventAsync(...)` instead of `constructEvent(...)`";
         }
         throw e2;
       }
-      return buildEvent(parsePayload(payload));
+      return buildEvent(parsePayload(decodedPayload));
     },
     async constructEventAsync(payload, header, secret, tolerance, cryptoProvider, receivedAt) {
       if (!this.signature) {
         throw new Error("ERR: missing signature helper, unable to verify");
       }
       cryptoProvider = cryptoProvider || getCryptoProvider();
-      await this.signature.verifyHeaderAsync(payload, header, secret, tolerance ?? Webhook.DEFAULT_TOLERANCE, cryptoProvider, receivedAt);
-      return buildEvent(parsePayload(payload));
+      const decodedPayload = decodePayload(payload);
+      await this.signature.verifyHeaderAsync(decodedPayload, header, secret, tolerance ?? Webhook.DEFAULT_TOLERANCE, cryptoProvider, receivedAt);
+      return buildEvent(parsePayload(decodedPayload));
     },
     constructEventWithoutVerification(payload) {
       return buildEvent(maybeExtractFromCloudProviderEnvelope(payload));
@@ -95691,28 +97696,37 @@ function createWebhooks(platformFunctions) {
     EXPECTED_SCHEME: "v1",
     verifyHeader(encodedPayload, encodedHeader, secret, tolerance, cryptoProvider, receivedAt) {
       const { decodedHeader: header, decodedPayload: payload, details, suspectPayloadType } = parseEventDetails(encodedPayload, encodedHeader, this.EXPECTED_SCHEME);
-      if (!secret) {
+      if (isBlankWebhookSecret(secret)) {
         throw new StripeSignatureVerificationError(header, payload, {
           message: "No webhook secret value was provided. It should start with `whsec_`"
         });
       }
-      const secretContainsWhitespace = /\s/.test(secret);
-      cryptoProvider = cryptoProvider || getCryptoProvider();
-      const expectedSignature = cryptoProvider.computeHMACSignature(makeHMACContent(payload, details), secret);
-      validateComputedSignature(payload, header, details, expectedSignature, tolerance ?? Webhook.DEFAULT_TOLERANCE, suspectPayloadType, secretContainsWhitespace, receivedAt);
+      const provider = cryptoProvider || getCryptoProvider();
+      const expectedSignature = provider.computeHMACSignature(makeHMACContent(payload, details), secret);
+      const failure = validateComputedSignature(details, expectedSignature, tolerance ?? Webhook.DEFAULT_TOLERANCE, suspectPayloadType, receivedAt);
+      if (failure) {
+        throw new StripeSignatureVerificationError(header, payload, {
+          message: getSignatureVerificationErrorMessage(header, payload, secret, failure, provider)
+        });
+      }
       return true;
     },
     async verifyHeaderAsync(encodedPayload, encodedHeader, secret, tolerance, cryptoProvider, receivedAt) {
       const { decodedHeader: header, decodedPayload: payload, details, suspectPayloadType } = parseEventDetails(encodedPayload, encodedHeader, this.EXPECTED_SCHEME);
-      if (!secret) {
+      if (isBlankWebhookSecret(secret)) {
         throw new StripeSignatureVerificationError(header, payload, {
           message: "No webhook secret value was provided. It should start with `whsec_`"
         });
       }
-      const secretContainsWhitespace = /\s/.test(secret);
-      cryptoProvider = cryptoProvider || getCryptoProvider();
-      const expectedSignature = await cryptoProvider.computeHMACSignatureAsync(makeHMACContent(payload, details), secret);
-      return validateComputedSignature(payload, header, details, expectedSignature, tolerance ?? Webhook.DEFAULT_TOLERANCE, suspectPayloadType, secretContainsWhitespace, receivedAt);
+      const provider = cryptoProvider || getCryptoProvider();
+      const expectedSignature = await provider.computeHMACSignatureAsync(makeHMACContent(payload, details), secret);
+      const failure = validateComputedSignature(details, expectedSignature, tolerance ?? Webhook.DEFAULT_TOLERANCE, suspectPayloadType, receivedAt);
+      if (failure) {
+        throw new StripeSignatureVerificationError(header, payload, {
+          message: await getSignatureVerificationErrorMessageAsync(header, payload, secret, failure, provider)
+        });
+      }
+      return true;
     }
   };
   function makeHMACContent(payload, details) {
@@ -95729,7 +97743,7 @@ function createWebhooks(platformFunctions) {
     }
     const suspectPayloadType = typeof encodedPayload != "string" && !(encodedPayload instanceof Uint8Array);
     const textDecoder = new TextDecoder("utf8");
-    const decodedPayload = encodedPayload instanceof Uint8Array ? textDecoder.decode(encodedPayload) : encodedPayload;
+    const decodedPayload = decodePayload(encodedPayload);
     if (encodedHeader == null || encodedHeader == "") {
       throw new StripeSignatureVerificationError(encodedHeader, encodedPayload, {
         message: "No stripe-signature header value was provided."
@@ -95754,27 +97768,117 @@ function createWebhooks(platformFunctions) {
       suspectPayloadType
     };
   }
-  function validateComputedSignature(payload, header, details, expectedSignature, tolerance, suspectPayloadType, secretContainsWhitespace, receivedAt) {
-    const signatureFound = !!details.signatures.filter(platformFunctions.secureCompare.bind(platformFunctions, expectedSignature)).length;
-    const docsLocation = "\nLearn more about webhook signing and explore webhook integration examples for various frameworks at https://docs.stripe.com/webhooks/signature";
-    const whitespaceMessage = secretContainsWhitespace ? "\n\nNote: The provided signing secret contains whitespace. This often indicates an extra newline or space is in the value" : "";
-    if (!signatureFound) {
-      if (suspectPayloadType) {
-        throw new StripeSignatureVerificationError(header, payload, {
-          message: "Webhook payload must be provided as a string or a Buffer (https://nodejs.org/api/buffer.html) instance representing the _raw_ request body.Payload was provided as a parsed JavaScript object instead. \nSignature verification is impossible without access to the original signed material. \n" + docsLocation + "\n" + whitespaceMessage
-        });
-      }
-      throw new StripeSignatureVerificationError(header, payload, {
-        message: "No signatures found matching the expected signature for payload. Are you passing the raw request body you received from Stripe? \n If a webhook request is being forwarded by a third-party tool, ensure that the exact request body, including JSON formatting and new line style, is preserved.\n" + docsLocation + "\n" + whitespaceMessage
-      });
+  function validateComputedSignature(details, expectedSignature, tolerance, suspectPayloadType, receivedAt) {
+    const matchingSignatureFound = !!details.signatures.filter(platformFunctions.secureCompare.bind(platformFunctions, expectedSignature)).length;
+    if (!matchingSignatureFound) {
+      return suspectPayloadType ? "invalid_payload_type" : "signature_mismatch";
     }
     const timestampAge = Math.floor((typeof receivedAt === "number" ? receivedAt : Date.now()) / 1e3) - details.timestamp;
     if (tolerance > 0 && timestampAge > tolerance) {
-      throw new StripeSignatureVerificationError(header, payload, {
-        message: "Timestamp outside the tolerance zone"
-      });
+      return "timestamp_outside_tolerance";
     }
-    return true;
+    return null;
+  }
+  function getSignatureVerificationErrorMessage(header, payload, secret, failure, cryptoProvider) {
+    if (failure === "signature_mismatch") {
+      const metadata = getSignatureDebugMetadata(header);
+      let errorMessage = getMismatchedSecretErrorMessage(metadata, secret);
+      if (!errorMessage && metadata.payload) {
+        try {
+          const hash = cryptoProvider.computeSHA256(new TextEncoder().encode(payload));
+          errorMessage = getMismatchedPayloadErrorMessage(metadata.payload, hash);
+        } catch {
+        }
+      }
+      if (errorMessage) {
+        return errorMessage;
+      }
+    }
+    return getDefaultSignatureErrorMessage(failure, secret);
+  }
+  async function getSignatureVerificationErrorMessageAsync(header, payload, secret, failure, cryptoProvider) {
+    if (failure === "signature_mismatch") {
+      const metadata = getSignatureDebugMetadata(header);
+      let errorMessage = getMismatchedSecretErrorMessage(metadata, secret);
+      if (!errorMessage && metadata.payload) {
+        try {
+          const hash = await cryptoProvider.computeSHA256Async(new TextEncoder().encode(payload));
+          errorMessage = getMismatchedPayloadErrorMessage(metadata.payload, hash);
+        } catch {
+        }
+      }
+      if (errorMessage) {
+        return errorMessage;
+      }
+    }
+    return getDefaultSignatureErrorMessage(failure, secret);
+  }
+  function getMismatchedSecretErrorMessage(metadata, secret) {
+    const maskedSecret = metadata.secret || "";
+    const secretSuffix = secret.slice(-4);
+    if (maskedSecret.includes("*") && (secret.length !== maskedSecret.length || secretSuffix !== maskedSecret.slice(-4))) {
+      let dashboardUrl = "https://dashboard.stripe.com/webhooks";
+      if (metadata.destination) {
+        dashboardUrl += `/${encodeURIComponent(metadata.destination)}`;
+      }
+      return `Webhook signature verification failed. This request may not have originated from Stripe.
+
+The signing secret you provided is ${secret.length} characters long and ends in \`${secretSuffix}\`. However, the signing secret for this destination is ${maskedSecret.length} characters long and looks like \`${maskedSecret}\`. Ensure you're using the signing secret for this destination, as shown on the Dashboard: ${dashboardUrl}
+
+Learn more: https://docs.stripe.com/webhooks/signature`;
+    }
+    return null;
+  }
+  function getMismatchedPayloadErrorMessage(expectedHash, hash) {
+    const actualHash = Array.from(hash.slice(-4), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    if (expectedHash === actualHash) {
+      return null;
+    }
+    return `Webhook signature verification failed.
+
+The request body you passed to this function differs from the request body sent by Stripe to this webhook destination.
+The SHA-256 hash of the body should end in \`${expectedHash}\`. However, the SHA-256 hash of the body you provided ends in \`${actualHash}\`.
+
+Make sure your code does not reformat or otherwise alter the raw HTTP request body before passing it to this function.
+
+Learn more: https://docs.stripe.com/webhooks/signature`;
+  }
+  function getDefaultSignatureErrorMessage(failure, secret) {
+    if (failure === "timestamp_outside_tolerance") {
+      return "Timestamp outside the tolerance zone";
+    }
+    const docsLocation = "\nLearn more about webhook signing and explore webhook integration examples for various frameworks at https://docs.stripe.com/webhooks/signature";
+    const whitespaceMessage = /\s/.test(secret) ? "\n\nNote: The provided signing secret contains whitespace. This often indicates an extra newline or space is in the value" : "";
+    if (failure === "invalid_payload_type") {
+      return "Webhook payload must be provided as a string or a Buffer (https://nodejs.org/api/buffer.html) instance representing the _raw_ request body.Payload was provided as a parsed JavaScript object instead. \nSignature verification is impossible without access to the original signed material. \n" + docsLocation + "\n" + whitespaceMessage;
+    }
+    return "No signatures found matching the expected signature for payload. Are you passing the raw request body you received from Stripe?\nIf a webhook request is being forwarded by a third-party tool, ensure that the exact request body, including JSON formatting and new line style, is preserved.\n" + docsLocation + "\n" + whitespaceMessage;
+  }
+  function getSignatureDebugMetadata(header) {
+    const metadata = {};
+    for (const item of header.split(/,\s*/)) {
+      const separator = item.indexOf("=");
+      const key = separator === -1 ? item : item.slice(0, separator);
+      if ((key === "secret" || key === "destination" || key === "payload") && !Object.prototype.hasOwnProperty.call(metadata, key)) {
+        const value = separator === -1 ? null : item.slice(separator + 1);
+        metadata[key] = getSafeMetadataValue(value);
+      }
+    }
+    if (metadata.payload) {
+      metadata.payload = metadata.payload.length === 8 && /^[0-9a-fA-F]{8}$/.test(metadata.payload) ? metadata.payload.toLowerCase() : null;
+    }
+    return metadata;
+  }
+  function getSafeMetadataValue(value) {
+    if (value === null || value.length > 100) {
+      return null;
+    }
+    try {
+      encodeURIComponent(value);
+      return value.trim() || null;
+    } catch {
+      return null;
+    }
   }
   function parseHeader(header, scheme) {
     if (typeof header !== "string") {
@@ -95829,7 +97933,7 @@ function createWebhooks(platformFunctions) {
 }
 
 // node_modules/stripe/esm/apiVersion.js
-var ApiVersion = "2026-09-30.endive";
+var ApiVersion = "2026-12-16.endive";
 var ApiMajorVersion = "endive";
 
 // node_modules/stripe/esm/resources.js
@@ -95932,14 +98036,153 @@ function resourceNamespace(namespace, resources) {
   };
 }
 
+// node_modules/stripe/esm/resources/V2/Signals/AccountActivities.js
+var AccountActivityResource = class extends StripeResource {
+  /**
+   * Creates a new account activity to report account registration, login, or evaluation follow-up activity.
+   */
+  create(params, options) {
+    return this._makeRequest("POST", "/v2/signals/account_activities", params, options);
+  }
+  /**
+   * Deletes an AccountActivity by its ID.
+   */
+  del(id, params, options) {
+    return this._makeRequest("DELETE", `/v2/signals/account_activities/${encodeURIComponent(id)}`, params, options);
+  }
+  /**
+   * Retrieves an AccountActivity by its ID.
+   */
+  retrieve(id, params, options) {
+    return this._makeRequest("GET", `/v2/signals/account_activities/${encodeURIComponent(id)}`, params, options);
+  }
+};
+
+// node_modules/stripe/esm/resources/V2/Signals/AccountEvaluations.js
+var AccountEvaluationResource = class extends StripeResource {
+  /**
+   * Creates a new account evaluation to request signal evaluations on an account, customer, or inline account data.
+   */
+  create(params, options) {
+    return this._makeRequest("POST", "/v2/signals/account_evaluations", params, options, {
+      responseSchema: {
+        kind: "object",
+        fields: {
+          evaluated_signals: {
+            kind: "object",
+            fields: {
+              user_account_sharing: {
+                kind: "object",
+                fields: { score: { kind: "decimal_string" } }
+              },
+              user_multi_accounting: {
+                kind: "object",
+                fields: { score: { kind: "decimal_string" } }
+              }
+            }
+          }
+        }
+      }
+    });
+  }
+  /**
+   * Retrieves an AccountEvaluation by its ID for up to 180 days after creation. Evaluations more than 180 days old are inaccessible.
+   */
+  retrieve(id, params, options) {
+    return this._makeRequest("GET", `/v2/signals/account_evaluations/${encodeURIComponent(id)}`, params, options, {
+      responseSchema: {
+        kind: "object",
+        fields: {
+          evaluated_signals: {
+            kind: "object",
+            fields: {
+              user_account_sharing: {
+                kind: "object",
+                fields: { score: { kind: "decimal_string" } }
+              },
+              user_multi_accounting: {
+                kind: "object",
+                fields: { score: { kind: "decimal_string" } }
+              }
+            }
+          }
+        }
+      }
+    });
+  }
+};
+
 // node_modules/stripe/esm/resources/V2/Core/AccountLinks.js
 var AccountLinkResource = class extends StripeResource {
   /**
-   * Creates an AccountLink object that includes a single-use URL that an account can use to access a Stripe-hosted flow for collecting or updating required information.
+   * Creates an AccountLink object that includes a single-use URL that an account can use to access a Stripe-hosted flow for collecting or updating required information, or to access its Stripe-hosted Dashboard.
    * @throws Stripe.RateLimitError
    */
   create(params, options) {
     return this._makeRequest("POST", "/v2/core/account_links", params, options);
+  }
+};
+
+// node_modules/stripe/esm/resources/V2/Signals/AccountSignals.js
+var AccountSignalResource = class extends StripeResource {
+  /**
+   * Lists AccountSignals for a given account or customer, newest first. Signals more than 180 days old are omitted.
+   * By default, returns only the latest matching AccountSignal for each requested signal type.
+   * Set latest_per_type to false to include matching historical signals. Filtering and latest-per-type selection occur before pagination.
+   */
+  list(params, options) {
+    return this._makeRequest("GET", "/v2/signals/account_signals", params, options, {
+      methodType: "list",
+      responseSchema: {
+        kind: "object",
+        fields: {
+          data: {
+            kind: "array",
+            element: {
+              kind: "object",
+              fields: {
+                fraudulent_merchant: {
+                  kind: "object",
+                  fields: { probability: { kind: "decimal_string" } }
+                },
+                user_account_sharing: {
+                  kind: "object",
+                  fields: { score: { kind: "decimal_string" } }
+                },
+                user_multi_accounting: {
+                  kind: "object",
+                  fields: { score: { kind: "decimal_string" } }
+                }
+              }
+            }
+          }
+        }
+      }
+    });
+  }
+  /**
+   * Retrieves an AccountSignal by its ID for up to 180 days after creation. Signals more than 180 days old are inaccessible.
+   */
+  retrieve(id, params, options) {
+    return this._makeRequest("GET", `/v2/signals/account_signals/${encodeURIComponent(id)}`, params, options, {
+      responseSchema: {
+        kind: "object",
+        fields: {
+          fraudulent_merchant: {
+            kind: "object",
+            fields: { probability: { kind: "decimal_string" } }
+          },
+          user_account_sharing: {
+            kind: "object",
+            fields: { score: { kind: "decimal_string" } }
+          },
+          user_multi_accounting: {
+            kind: "object",
+            fields: { score: { kind: "decimal_string" } }
+          }
+        }
+      }
+    });
   }
 };
 
@@ -95949,8 +98192,8 @@ var AccountTokenResource = class extends StripeResource {
    * Create an account token with a publishable key and pass it to the Accounts v2 API to
    * create or update an account without its data touching your server.
    * Learn more about [account tokens](https://docs.stripe.com/connect/account-tokens).
-   * In live mode, you can only create account tokens with your application's publishable key.
-   * In test mode, you can create account tokens with your secret key or publishable key.
+   * In live mode, you must create account tokens using a live publishable key.
+   * In a sandbox, you can create account tokens with secret or publishable keys.
    * @throws Stripe.RateLimitError
    */
   create(params, options) {
@@ -96145,7 +98388,8 @@ var PersonResource = class extends StripeResource {
 var PersonTokenResource = class extends StripeResource {
   /**
    * Creates a single-use token that represents the details for a person. Use this when you create or update persons associated with an Account v2. Learn more about [account tokens](https://docs.stripe.com/connect/account-tokens).
-   * You can only create person tokens with your application's publishable key and in live mode. You can use your application's secret key to create person tokens only in test mode.
+   * In live mode, you must create person tokens using a live publishable key.
+   * In a sandbox, you can create person tokens with secret or publishable keys.
    * @throws Stripe.RateLimitError
    */
   create(accountId, params, options) {
@@ -96360,6 +98604,60 @@ var AccountResource2 = class extends StripeResource {
       }
     });
   }
+  /**
+   * Rejects an Account and prevents it from operating across its configurations.
+   * @throws Stripe.RateLimitError
+   */
+  reject(id, params, options) {
+    return this._makeRequest("POST", `/v2/core/accounts/${encodeURIComponent(id)}/reject`, params, options, {
+      responseSchema: {
+        kind: "object",
+        fields: {
+          identity: {
+            kind: "object",
+            fields: {
+              individual: {
+                kind: "object",
+                fields: {
+                  relationship: {
+                    kind: "object",
+                    fields: { percent_ownership: { kind: "decimal_string" } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    });
+  }
+  /**
+   * Reverses a platform rejection on an Account. Restrictions applied by Stripe or other risk controls remain in place.
+   * @throws Stripe.RateLimitError
+   */
+  unreject(id, params, options) {
+    return this._makeRequest("POST", `/v2/core/accounts/${encodeURIComponent(id)}/unreject`, params, options, {
+      responseSchema: {
+        kind: "object",
+        fields: {
+          identity: {
+            kind: "object",
+            fields: {
+              individual: {
+                kind: "object",
+                fields: {
+                  relationship: {
+                    kind: "object",
+                    fields: { percent_ownership: { kind: "decimal_string" } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    });
+  }
 };
 
 // node_modules/stripe/esm/resources/Entitlements/ActiveEntitlements.js
@@ -96377,6 +98675,24 @@ var ActiveEntitlementResource = class extends StripeResource {
    */
   retrieve(id, params, options) {
     return this._makeRequest("GET", `/v1/entitlements/active_entitlements/${encodeURIComponent(id)}`, params, options);
+  }
+};
+
+// node_modules/stripe/esm/resources/V2/MoneyManagement/Adjustments.js
+var AdjustmentResource = class extends StripeResource {
+  /**
+   * Returns a list of Adjustments that match the provided filters.
+   */
+  list(params, options) {
+    return this._makeRequest("GET", "/v2/money_management/adjustments", params, options, {
+      methodType: "list"
+    });
+  }
+  /**
+   * Retrieves the details of an Adjustment by ID.
+   */
+  retrieve(id, params, options) {
+    return this._makeRequest("GET", `/v2/money_management/adjustments/${encodeURIComponent(id)}`, params, options);
   }
 };
 
@@ -96409,7 +98725,7 @@ var AlertResource = class extends StripeResource {
     return this._makeRequest("POST", `/v1/billing/alerts/${encodeURIComponent(id)}/activate`, params, options);
   }
   /**
-   * Archives this alert, removing it from the list view and APIs. This is non-reversible.
+   * Archives this alert, removing it from the list view and list results. You can still retrieve an archived alert, but you can't reactivate it. This is non-reversible.
    */
   archive(id, params, options) {
     return this._makeRequest("POST", `/v1/billing/alerts/${encodeURIComponent(id)}/archive`, params, options);
@@ -97344,7 +99660,7 @@ var AuthorizationResource = class extends StripeResource {
 // node_modules/stripe/esm/resources/TestHelpers/Issuing/Authorizations.js
 var AuthorizationResource2 = class extends StripeResource {
   /**
-   * Create a test-mode authorization.
+   * Create an Authorization in a sandbox.
    */
   create(params, options) {
     return this._makeRequest("POST", "/v1/test_helpers/issuing/authorizations", params, options, {
@@ -97550,7 +99866,7 @@ var AuthorizationResource2 = class extends StripeResource {
     });
   }
   /**
-   * Capture a test-mode authorization.
+   * Capture an Authorization in a sandbox.
    */
   capture(id, params, options) {
     return this._makeRequest("POST", `/v1/test_helpers/issuing/authorizations/${encodeURIComponent(id)}/capture`, params, options, {
@@ -97772,7 +100088,7 @@ var AuthorizationResource2 = class extends StripeResource {
     });
   }
   /**
-   * Expire a test-mode Authorization.
+   * Expire an Authorization in a sandbox.
    */
   expire(id, params, options) {
     return this._makeRequest("POST", `/v1/test_helpers/issuing/authorizations/${encodeURIComponent(id)}/expire`, params, options, {
@@ -98147,7 +100463,7 @@ var AuthorizationResource2 = class extends StripeResource {
     });
   }
   /**
-   * Respond to a fraud challenge on a testmode Issuing authorization, simulating either a confirmation of fraud or a correction of legitimacy.
+   * Respond to a fraud challenge on an Issuing Authorization in a sandbox, simulating either a confirmation of fraud or a correction of legitimacy.
    */
   respond(id, params, options) {
     return this._makeRequest("POST", `/v1/test_helpers/issuing/authorizations/${encodeURIComponent(id)}/fraud_challenges/respond`, params, options, {
@@ -98316,7 +100632,7 @@ var AuthorizationResource2 = class extends StripeResource {
     });
   }
   /**
-   * Increment a test-mode Authorization.
+   * Increment an Authorization in a sandbox.
    */
   increment(id, params, options) {
     return this._makeRequest("POST", `/v1/test_helpers/issuing/authorizations/${encodeURIComponent(id)}/increment`, params, options, {
@@ -98485,7 +100801,7 @@ var AuthorizationResource2 = class extends StripeResource {
     });
   }
   /**
-   * Reverse a test-mode Authorization.
+   * Reverse an Authorization in a sandbox.
    */
   reverse(id, params, options) {
     return this._makeRequest("POST", `/v1/test_helpers/issuing/authorizations/${encodeURIComponent(id)}/reverse`, params, options, {
@@ -98773,6 +101089,33 @@ var CardResource2 = class extends StripeResource {
   }
 };
 
+// node_modules/stripe/esm/resources/V2/Core/ClaimableSandboxes.js
+var ClaimableSandboxResource = class extends StripeResource {
+  /**
+   * Create a claimable sandbox with prefilled data. The response includes an onboarding link that lets
+   * a user claim the sandbox into a new or existing Stripe account.
+   * @throws Stripe.RateLimitError
+   */
+  create(params, options) {
+    return this._makeRequest("POST", "/v2/core/claimable_sandboxes", params, options);
+  }
+  /**
+   * Retrieves the details of a claimable sandbox that was previously been created.
+   * Supply the unique claimable sandbox ID that was returned from your creation request,
+   * and Stripe will return the corresponding sandbox information.
+   */
+  retrieve(id, params, options) {
+    return this._makeRequest("GET", `/v2/core/claimable_sandboxes/${encodeURIComponent(id)}`, params, options);
+  }
+  /**
+   * Renew the claimable sandbox onboarding link. This invalidates the existing onboarding link.
+   * The endpoint only works on a claimable sandbox with status `unclaimed` or `claimed`.
+   */
+  renewOnboardingLink(id, params, options) {
+    return this._makeRequest("POST", `/v2/core/claimable_sandboxes/${encodeURIComponent(id)}/renew_onboarding_link`, params, options);
+  }
+};
+
 // node_modules/stripe/esm/resources/BillingPortal/Configurations.js
 var ConfigurationResource = class extends StripeResource {
   /**
@@ -98842,7 +101185,7 @@ var ConfigurationResource2 = class extends StripeResource {
 // node_modules/stripe/esm/resources/TestHelpers/ConfirmationTokens.js
 var ConfirmationTokenResource = class extends StripeResource {
   /**
-   * Creates a test mode Confirmation Token server side for your integration tests.
+   * Creates a test Confirmation Token server side for your integration tests.
    */
   create(params, options) {
     return this._makeRequest("POST", "/v1/test_helpers/confirmation_tokens", params, options);
@@ -98956,7 +101299,7 @@ var CreditReversalResource = class extends StripeResource {
 // node_modules/stripe/esm/resources/TestHelpers/Customers.js
 var CustomerResource = class extends StripeResource {
   /**
-   * Create an incoming testmode bank transfer
+   * Create a test incoming bank transfer
    */
   fundCashBalance(id, params, options) {
     return this._makeRequest("POST", `/v1/test_helpers/customers/${encodeURIComponent(id)}/fund_cash_balance`, params, options);
@@ -98984,6 +101327,162 @@ var DebitReversalResource = class extends StripeResource {
    */
   retrieve(id, params, options) {
     return this._makeRequest("GET", `/v1/treasury/debit_reversals/${encodeURIComponent(id)}`, params, options);
+  }
+};
+
+// node_modules/stripe/esm/resources/Terminal/DeployPlans.js
+var DeployPlanResource = class extends StripeResource {
+  /**
+   * Returns a list of DeployPlan objects.
+   */
+  list(params, options) {
+    return this._makeRequest("GET", "/v1/terminal/deploy_plans", params, options, {
+      methodType: "list"
+    });
+  }
+  /**
+   * Creates a new DeployPlan object.
+   */
+  create(params, options) {
+    return this._makeRequest("POST", "/v1/terminal/deploy_plans", params, options);
+  }
+  /**
+   * Retrieve a DeployPlan object.
+   */
+  retrieve(id, params, options) {
+    return this._makeRequest("GET", `/v1/terminal/deploy_plans/${encodeURIComponent(id)}`, params, options);
+  }
+  /**
+   * Moving DeployPlan to activated state.
+   */
+  activate(id, params, options) {
+    return this._makeRequest("POST", `/v1/terminal/deploy_plans/${encodeURIComponent(id)}/activate`, params, options);
+  }
+  /**
+   * Advancing progress DeployPlan object to next rollout stage.
+   */
+  advance(id, params, options) {
+    return this._makeRequest("POST", `/v1/terminal/deploy_plans/${encodeURIComponent(id)}/advance`, params, options);
+  }
+  /**
+   * Moving DeployPlan to paused state.
+   */
+  pause(id, params, options) {
+    return this._makeRequest("POST", `/v1/terminal/deploy_plans/${encodeURIComponent(id)}/pause`, params, options);
+  }
+};
+
+// node_modules/stripe/esm/resources/Terminal/DeviceAssetVersions.js
+var DeviceAssetVersionResource = class extends StripeResource {
+  /**
+   * Returns a list of DeviceAssetVersion objects.
+   */
+  list(params, options) {
+    return this._makeRequest("GET", "/v1/terminal/device_asset_versions", params, options, {
+      methodType: "list"
+    });
+  }
+  /**
+   * Creates a new DeviceAssetVersion object.
+   */
+  create(params, options) {
+    return this._makeRequest("POST", "/v1/terminal/device_asset_versions", params, options);
+  }
+  /**
+   * Retrieve a DeviceAssetVersion object.
+   */
+  retrieve(id, params, options) {
+    return this._makeRequest("GET", `/v1/terminal/device_asset_versions/${encodeURIComponent(id)}`, params, options);
+  }
+  /**
+   * Update a DeviceAssetVersion object.
+   */
+  update(id, params, options) {
+    return this._makeRequest("POST", `/v1/terminal/device_asset_versions/${encodeURIComponent(id)}`, params, options);
+  }
+  /**
+   * Archives a DeviceAssetVersion object.
+   */
+  archive(id, params, options) {
+    return this._makeRequest("POST", `/v1/terminal/device_asset_versions/${encodeURIComponent(id)}/archive`, params, options);
+  }
+  /**
+   * Unarchives a DeviceAssetVersion object.
+   */
+  unarchive(id, params, options) {
+    return this._makeRequest("POST", `/v1/terminal/device_asset_versions/${encodeURIComponent(id)}/unarchive`, params, options);
+  }
+};
+
+// node_modules/stripe/esm/resources/Terminal/DeviceAssets.js
+var DeviceAssetResource = class extends StripeResource {
+  /**
+   * Returns a list of DeviceAsset objects.
+   */
+  list(params, options) {
+    return this._makeRequest("GET", "/v1/terminal/device_assets", params, options, {
+      methodType: "list"
+    });
+  }
+  /**
+   * Creates a new DeviceAsset object.
+   */
+  create(params, options) {
+    return this._makeRequest("POST", "/v1/terminal/device_assets", params, options);
+  }
+  /**
+   * Retrieve a DeviceAsset object.
+   */
+  retrieve(id, params, options) {
+    return this._makeRequest("GET", `/v1/terminal/device_assets/${encodeURIComponent(id)}`, params, options);
+  }
+  /**
+   * Archives a DeviceAsset object.
+   */
+  archive(id, params, options) {
+    return this._makeRequest("POST", `/v1/terminal/device_assets/${encodeURIComponent(id)}/archive`, params, options);
+  }
+  /**
+   * Unarchives a DeviceAsset object.
+   */
+  unarchive(id, params, options) {
+    return this._makeRequest("POST", `/v1/terminal/device_assets/${encodeURIComponent(id)}/unarchive`, params, options);
+  }
+};
+
+// node_modules/stripe/esm/resources/Terminal/DeviceDeployGroups.js
+var DeviceDeployGroupResource = class extends StripeResource {
+  /**
+   * Deletes a DeviceDeployGroup object. Remove all location assignments from the deploy group before deleting it.
+   */
+  del(id, params, options) {
+    return this._makeRequest("DELETE", `/v1/terminal/device_deploy_groups/${encodeURIComponent(id)}`, params, options);
+  }
+  /**
+   * Retrieves a DeviceDeployGroup object.
+   */
+  retrieve(id, params, options) {
+    return this._makeRequest("GET", `/v1/terminal/device_deploy_groups/${encodeURIComponent(id)}`, params, options);
+  }
+  /**
+   * Updates a new DeviceDeployGroup object.
+   */
+  update(id, params, options) {
+    return this._makeRequest("POST", `/v1/terminal/device_deploy_groups/${encodeURIComponent(id)}`, params, options);
+  }
+  /**
+   * Returns a list of DeviceDeployGroup objects.
+   */
+  list(params, options) {
+    return this._makeRequest("GET", "/v1/terminal/device_deploy_groups", params, options, {
+      methodType: "list"
+    });
+  }
+  /**
+   * Creates a new DeviceDeployGroup object.
+   */
+  create(params, options) {
+    return this._makeRequest("POST", "/v1/terminal/device_deploy_groups", params, options);
   }
 };
 
@@ -99103,10 +101602,10 @@ var EventResource = class extends StripeResource {
    * List events, going back up to 30 days.
    */
   list(params, options) {
-    const transformResponseData = (response) => {
+    const transformResponseData = (response, authenticator) => {
       return {
         ...response,
-        data: response.data.map(this.addFetchRelatedObjectIfNeeded.bind(this))
+        data: response.data.map((event) => this.addFetchRelatedObjectIfNeeded(event, authenticator))
       };
     };
     return this._makeRequest("GET", "/v2/core/events", params, options, {
@@ -99119,8 +101618,8 @@ var EventResource = class extends StripeResource {
    * identifier of the event, which might have been delivered to your event destination.
    */
   retrieve(id, params, options) {
-    const transformResponseData = (response) => {
-      return this.addFetchRelatedObjectIfNeeded(response);
+    const transformResponseData = (response, authenticator) => {
+      return this.addFetchRelatedObjectIfNeeded(response, authenticator);
     };
     return this._makeRequest("GET", `/v2/core/events/${encodeURIComponent(id)}`, params, options, {
       transformResponseData
@@ -99132,21 +101631,26 @@ var EventResource = class extends StripeResource {
    * For internal use in stripe-node.
    *
    * @param pulledEvent The retrieved event object
+   * @param authenticator The per-request authenticator used to retrieve the event
    * @returns The retrieved event object with a fetchRelatedObject method,
    * if pulledEvent.related_object is valid (non-null and has a url)
    */
-  addFetchRelatedObjectIfNeeded(pulledEvent) {
+  addFetchRelatedObjectIfNeeded(pulledEvent, authenticator) {
     if (!pulledEvent.related_object || !pulledEvent.related_object.url) {
       return pulledEvent;
     }
     return {
       ...pulledEvent,
-      fetchRelatedObject: () => this._makeRequest("GET", pulledEvent.related_object.url, void 0, {
-        stripeContext: pulledEvent.context,
-        headers: {
-          "Stripe-Request-Trigger": `event=${pulledEvent.id}`
-        }
-      })
+      fetchRelatedObject: () => {
+        const eventClient = this._stripe.withStripeContext(pulledEvent.context);
+        return eventClient._requestSender._rawRequest("GET", pulledEvent.related_object.url, void 0, {
+          stripeContext: pulledEvent.context,
+          authenticator: authenticator ?? void 0,
+          headers: {
+            "Stripe-Request-Trigger": `event=${pulledEvent.id}`
+          }
+        });
+      }
     };
   }
 };
@@ -99262,6 +101766,111 @@ var FinancialAccountResource = class extends StripeResource {
    */
   retrieveFeatures(id, params, options) {
     return this._makeRequest("GET", `/v1/treasury/financial_accounts/${encodeURIComponent(id)}/features`, params, options);
+  }
+};
+
+// node_modules/stripe/esm/resources/V2/MoneyManagement/FinancialAccounts.js
+var FinancialAccountResource2 = class extends StripeResource {
+  /**
+   * Returns a list of FinancialAccounts in your account that match the provided filters.
+   */
+  list(params, options) {
+    return this._makeRequest("GET", "/v2/money_management/financial_accounts", params, options, {
+      methodType: "list"
+    });
+  }
+  /**
+   * Retrieves the details of an existing FinancialAccount.
+   */
+  retrieve(id, params, options) {
+    return this._makeRequest("GET", `/v2/money_management/financial_accounts/${encodeURIComponent(id)}`, params, options);
+  }
+  /**
+   * Updates an existing FinancialAccount using the provided parameters.
+   */
+  update(id, params, options) {
+    return this._makeRequest("POST", `/v2/money_management/financial_accounts/${encodeURIComponent(id)}`, params, options);
+  }
+};
+
+// node_modules/stripe/esm/resources/V2/MoneyManagement/FinancialAddresses.js
+var FinancialAddressResource = class extends StripeResource {
+  /**
+   * List all FinancialAddresses for a FinancialAccount (V2 shape).
+   */
+  list(params, options) {
+    return this._makeRequest("GET", "/v2/money_management/financial_addresses", params, options, {
+      methodType: "list"
+    });
+  }
+  /**
+   * Create a new FinancialAddress for a FinancialAccount (V2 shape).
+   * @throws Stripe.FinancialAccountNotOpenError
+   * @throws Stripe.FeatureNotEnabledError
+   */
+  create(params, options) {
+    return this._makeRequest("POST", "/v2/money_management/financial_addresses", params, options);
+  }
+  /**
+   * Retrieve a FinancialAddress (V2 shape).
+   */
+  retrieve(id, params, options) {
+    return this._makeRequest("GET", `/v2/money_management/financial_addresses/${encodeURIComponent(id)}`, params, options);
+  }
+};
+
+// node_modules/stripe/esm/resources/V2/MoneyManagement/TestHelpers/FinancialAddresses.js
+var FinancialAddressResource2 = class extends StripeResource {
+  /**
+   * Simulate crediting a FinancialAddress in a Sandbox environment. This can be used to add virtual funds and increase your balance for testing.
+   * @throws Stripe.FeatureNotEnabledError
+   */
+  credit(id, params, options) {
+    return this._makeRequest("POST", `/v2/money_management/test_helpers/financial_addresses/${encodeURIComponent(id)}/credit`, params, options);
+  }
+};
+
+// node_modules/stripe/esm/resources/V2/Core/Vault/GbBankAccounts.js
+var GbBankAccountResource = class extends StripeResource {
+  /**
+   * List objects that can be used as destinations for outbound money movement via OutboundPayment.
+   */
+  list(params, options) {
+    return this._makeRequest("GET", "/v2/core/vault/gb_bank_accounts", params, options, {
+      methodType: "list"
+    });
+  }
+  /**
+   * Create a GB bank account.
+   * @throws Stripe.BlockedByStripeError
+   * @throws Stripe.CannotProceedError
+   * @throws Stripe.InvalidVaultedCredentialError
+   * @throws Stripe.QuotaExceededError
+   */
+  create(params, options) {
+    return this._makeRequest("POST", "/v2/core/vault/gb_bank_accounts", params, options);
+  }
+  /**
+   * Retrieve a GB bank account.
+   */
+  retrieve(id, params, options) {
+    return this._makeRequest("GET", `/v2/core/vault/gb_bank_accounts/${encodeURIComponent(id)}`, params, options);
+  }
+  /**
+   * Archive a GBBankAccount object. Archived GBBankAccount objects cannot be used as outbound destinations
+   * and will not appear in the outbound destination list.
+   * @throws Stripe.CannotProceedError
+   * @throws Stripe.ControlledByAlternateResourceError
+   */
+  archive(id, params, options) {
+    return this._makeRequest("POST", `/v2/core/vault/gb_bank_accounts/${encodeURIComponent(id)}/archive`, params, options);
+  }
+  /**
+   * Unarchive a GBBankAccount object.
+   * @throws Stripe.ControlledByAlternateResourceError
+   */
+  unarchive(id, params, options) {
+    return this._makeRequest("POST", `/v2/core/vault/gb_bank_accounts/${encodeURIComponent(id)}/unarchive`, params, options);
   }
 };
 
@@ -99419,19 +102028,19 @@ var ImportResource = class extends StripeResource {
 // node_modules/stripe/esm/resources/TestHelpers/Treasury/InboundTransfers.js
 var InboundTransferResource = class extends StripeResource {
   /**
-   * Transitions a test mode created InboundTransfer to the failed status. The InboundTransfer must already be in the processing state.
+   * Transitions a test InboundTransfer to the failed status. The InboundTransfer must already be in the processing state.
    */
   fail(id, params, options) {
     return this._makeRequest("POST", `/v1/test_helpers/treasury/inbound_transfers/${encodeURIComponent(id)}/fail`, params, options);
   }
   /**
-   * Marks the test mode InboundTransfer object as returned and links the InboundTransfer to a ReceivedDebit. The InboundTransfer must already be in the succeeded state.
+   * Marks the test InboundTransfer object as returned and links the InboundTransfer to a ReceivedDebit. The InboundTransfer must already be in the succeeded state.
    */
   returnInboundTransfer(id, params, options) {
     return this._makeRequest("POST", `/v1/test_helpers/treasury/inbound_transfers/${encodeURIComponent(id)}/return`, params, options);
   }
   /**
-   * Transitions a test mode created InboundTransfer to the succeeded status. The InboundTransfer must already be in the processing state.
+   * Transitions a test InboundTransfer to the succeeded status. The InboundTransfer must already be in the processing state.
    */
   succeed(id, params, options) {
     return this._makeRequest("POST", `/v1/test_helpers/treasury/inbound_transfers/${encodeURIComponent(id)}/succeed`, params, options);
@@ -99468,10 +102077,35 @@ var InboundTransferResource2 = class extends StripeResource {
   }
 };
 
+// node_modules/stripe/esm/resources/V2/MoneyManagement/InboundTransfers.js
+var InboundTransferResource3 = class extends StripeResource {
+  /**
+   * Retrieves a list of InboundTransfers.
+   */
+  list(params, options) {
+    return this._makeRequest("GET", "/v2/money_management/inbound_transfers", params, options, {
+      methodType: "list"
+    });
+  }
+  /**
+   * Creates an InboundTransfer to pull funds from a bank account into a financial account. Per-transfer and rolling weekly limits vary by account and payment rail. See [transfer limits](https://docs.stripe.com/treasury/add-funds#transfer-limits).
+   * @throws Stripe.BlockedByStripeError
+   */
+  create(params, options) {
+    return this._makeRequest("POST", "/v2/money_management/inbound_transfers", params, options);
+  }
+  /**
+   * Retrieve an InboundTransfer by ID.
+   */
+  retrieve(id, params, options) {
+    return this._makeRequest("GET", `/v2/money_management/inbound_transfers/${encodeURIComponent(id)}`, params, options);
+  }
+};
+
 // node_modules/stripe/esm/resources/Apps/Installs.js
 var InstallResource = class extends StripeResource {
   /**
-   * Returns a list of app installs. An app developer or embedding platform filtering by its own app sees the installs across the accounts that installed it; other callers see the installs on their own account. The key selects the environment: a live key lists live installs, a sandbox API key lists the installs on that sandbox, and the key of an app's managed sandbox filtering by app lists that app's installs across every sandbox. For existing accounts that still use legacy test mode, a test mode key lists legacy test mode installs.
+   * Returns a list of app installs. An app developer filtering by its own app with its own key sees that app's installs across the accounts that installed it. An app developer acting on a connected account through Stripe-Account and filtering by its app sees that account's installs of the app, and an embedding platform acting on a connected account sees only the installs it created there. Other callers see the installs on their own account. A live key lists live installs and a test key lists test installs; the key of an app's managed sandbox filtering by app lists that app's installs across every sandbox, and also that app's legacy test mode installs when the developer has no legacy test mode.
    */
   list(params, options) {
     return this._makeRequest("GET", "/v1/apps/installs", params, options, {
@@ -99479,7 +102113,7 @@ var InstallResource = class extends StripeResource {
     });
   }
   /**
-   * Creates an app install. An account installs its own private app with its own key; public and testing installs are made from the Dashboard. An app developer or embedding platform acting on a connected account through Stripe-Account installs or reinstalls its app there. For a private app, creating an install installs the newest completed upload; when that version is already installed with nothing pending, the existing install is returned.
+   * Creates an app install. An account installs its own private app with its own key; public and testing installs are made from the Dashboard. An app developer acting on a connected account through Stripe-Account installs or reinstalls its app there, and an embedding platform can do the same once the app's developer approves its request to embed the app and the platform has accepted the Embedding Platform Terms and Conditions in the Dashboard. For a private app, creating an install installs the newest completed upload; when that version is already installed with nothing pending, the existing install is returned.
    */
   create(params, options) {
     return this._makeRequest("POST", "/v1/apps/installs", params, options);
@@ -99491,7 +102125,7 @@ var InstallResource = class extends StripeResource {
     return this._makeRequest("GET", `/v1/apps/installs/${encodeURIComponent(id)}`, params, options);
   }
   /**
-   * Reauthorizes an app install. The installer grants the permissions, content security policy entries, and endpoints that the version being installed requests. An account reauthorizes its own installs on any channel with its own key; app developers and embedding platforms reauthorize installs on connected accounts through Stripe-Account. For private apps, the version being installed is the newest completed upload.
+   * Reauthorizes an app install. The installer grants the permissions, content security policy entries, and endpoints that the version being installed requests. An account reauthorizes its own installs on any channel with its own key, which grants all of that access, so only give app_install_write to keys that may approve an app's access. App developers and embedding platforms reauthorize installs on connected accounts through Stripe-Account. An app developer can't grant new access. An embedding platform can grant new access only once the app's developer approves its request to embed the app. For private apps, the version being installed is the newest completed upload.
    */
   update(id, params, options) {
     return this._makeRequest("POST", `/v1/apps/installs/${encodeURIComponent(id)}`, params, options);
@@ -99682,10 +102316,21 @@ var MeterResource = class extends StripeResource {
   }
 };
 
+// node_modules/stripe/esm/resources/V2/TestHelpers/MoneyManagement.js
+var MoneyManagementResource = class extends StripeResource {
+  /**
+   * Creates a RecipientVerification with a specified match result for testing purposes in a Sandbox environment.
+   */
+  recipientVerifications(params, options) {
+    return this._makeRequest("POST", "/v2/test_helpers/money_management/recipient_verifications", params, options);
+  }
+};
+
 // node_modules/stripe/esm/resources/Terminal/OnboardingLinks.js
 var OnboardingLinkResource = class extends StripeResource {
   /**
    * Creates a new OnboardingLink object that contains a redirect_url used for onboarding onto Tap to Pay on iPhone.
+   * The returned URL expires 30 minutes after creation.
    */
   create(params, options) {
     return this._makeRequest("POST", "/v1/terminal/onboarding_links", params, options);
@@ -99772,25 +102417,25 @@ var OrderResource = class extends StripeResource {
 // node_modules/stripe/esm/resources/TestHelpers/Treasury/OutboundPayments.js
 var OutboundPaymentResource = class extends StripeResource {
   /**
-   * Updates a test mode created OutboundPayment with tracking details. The OutboundPayment must not be cancelable, and cannot be in the canceled or failed states.
+   * Updates a test OutboundPayment with tracking details. The OutboundPayment must not be cancelable, and can't be in the canceled or failed states.
    */
   update(id, params, options) {
     return this._makeRequest("POST", `/v1/test_helpers/treasury/outbound_payments/${encodeURIComponent(id)}`, params, options);
   }
   /**
-   * Transitions a test mode created OutboundPayment to the failed status. The OutboundPayment must already be in the processing state.
+   * Transitions a test OutboundPayment to the failed status. The OutboundPayment must already be in the processing state.
    */
   fail(id, params, options) {
     return this._makeRequest("POST", `/v1/test_helpers/treasury/outbound_payments/${encodeURIComponent(id)}/fail`, params, options);
   }
   /**
-   * Transitions a test mode created OutboundPayment to the posted status. The OutboundPayment must already be in the processing state.
+   * Transitions a test OutboundPayment to the posted status. The OutboundPayment must already be in the processing state.
    */
   post(id, params, options) {
     return this._makeRequest("POST", `/v1/test_helpers/treasury/outbound_payments/${encodeURIComponent(id)}/post`, params, options);
   }
   /**
-   * Transitions a test mode created OutboundPayment to the returned status. The OutboundPayment must already be in the processing state.
+   * Transitions a test OutboundPayment to the returned status. The OutboundPayment must already be in the posted state.
    */
   returnOutboundPayment(id, params, options) {
     return this._makeRequest("POST", `/v1/test_helpers/treasury/outbound_payments/${encodeURIComponent(id)}/return`, params, options);
@@ -99827,28 +102472,110 @@ var OutboundPaymentResource2 = class extends StripeResource {
   }
 };
 
+// node_modules/stripe/esm/resources/V2/MoneyManagement/OutboundPayments.js
+var OutboundPaymentResource3 = class extends StripeResource {
+  /**
+   * Returns a list of OutboundPayments that match the provided filters.
+   */
+  list(params, options) {
+    return this._makeRequest("GET", "/v2/money_management/outbound_payments", params, options, {
+      methodType: "list"
+    });
+  }
+  /**
+   * Creates an OutboundPayment.
+   * @throws Stripe.BlockedByStripeError
+   * @throws Stripe.InsufficientFundsError
+   * @throws Stripe.CapabilityNotEnabledError
+   * @throws Stripe.QuotaExceededError
+   * @throws Stripe.RecipientNotNotifiableError
+   * @throws Stripe.FeatureNotEnabledError
+   */
+  create(params, options) {
+    return this._makeRequest("POST", "/v2/money_management/outbound_payments", params, options);
+  }
+  /**
+   * Retrieves the details of an existing OutboundPayment by passing the unique OutboundPayment ID from either the OutboundPayment create or list response.
+   */
+  retrieve(id, params, options) {
+    return this._makeRequest("GET", `/v2/money_management/outbound_payments/${encodeURIComponent(id)}`, params, options);
+  }
+  /**
+   * Cancels an OutboundPayment. Only processing OutboundPayments can be canceled.
+   * @throws Stripe.AlreadyCanceledError
+   * @throws Stripe.NotCancelableError
+   */
+  cancel(id, params, options) {
+    return this._makeRequest("POST", `/v2/money_management/outbound_payments/${encodeURIComponent(id)}/cancel`, params, options);
+  }
+};
+
+// node_modules/stripe/esm/resources/V2/MoneyManagement/OutboundSetupIntents.js
+var OutboundSetupIntentResource = class extends StripeResource {
+  /**
+   * List the OutboundSetupIntent objects.
+   */
+  list(params, options) {
+    return this._makeRequest("GET", "/v2/money_management/outbound_setup_intents", params, options, {
+      methodType: "list"
+    });
+  }
+  /**
+   * Create an OutboundSetupIntent object.
+   * @throws Stripe.BlockedByStripeError
+   * @throws Stripe.CannotProceedError
+   * @throws Stripe.InvalidPayoutMethodError
+   * @throws Stripe.QuotaExceededError
+   * @throws Stripe.ControlledByAlternateResourceError
+   */
+  create(params, options) {
+    return this._makeRequest("POST", "/v2/money_management/outbound_setup_intents", params, options);
+  }
+  /**
+   * Retrieve an OutboundSetupIntent object.
+   */
+  retrieve(id, params, options) {
+    return this._makeRequest("GET", `/v2/money_management/outbound_setup_intents/${encodeURIComponent(id)}`, params, options);
+  }
+  /**
+   * Update an OutboundSetupIntent object.
+   * @throws Stripe.BlockedByStripeError
+   * @throws Stripe.InvalidPayoutMethodError
+   * @throws Stripe.ControlledByAlternateResourceError
+   */
+  update(id, params, options) {
+    return this._makeRequest("POST", `/v2/money_management/outbound_setup_intents/${encodeURIComponent(id)}`, params, options);
+  }
+  /**
+   * Cancel an OutboundSetupIntent object.
+   */
+  cancel(id, params, options) {
+    return this._makeRequest("POST", `/v2/money_management/outbound_setup_intents/${encodeURIComponent(id)}/cancel`, params, options);
+  }
+};
+
 // node_modules/stripe/esm/resources/TestHelpers/Treasury/OutboundTransfers.js
 var OutboundTransferResource = class extends StripeResource {
   /**
-   * Updates a test mode created OutboundTransfer with tracking details. The OutboundTransfer must not be cancelable, and cannot be in the canceled or failed states.
+   * Updates a test OutboundTransfer with tracking details. The OutboundTransfer must not be cancelable, and can't be in the canceled or failed states.
    */
   update(id, params, options) {
     return this._makeRequest("POST", `/v1/test_helpers/treasury/outbound_transfers/${encodeURIComponent(id)}`, params, options);
   }
   /**
-   * Transitions a test mode created OutboundTransfer to the failed status. The OutboundTransfer must already be in the processing state.
+   * Transitions a test OutboundTransfer to the failed status. The OutboundTransfer must already be in the processing state.
    */
   fail(id, params, options) {
     return this._makeRequest("POST", `/v1/test_helpers/treasury/outbound_transfers/${encodeURIComponent(id)}/fail`, params, options);
   }
   /**
-   * Transitions a test mode created OutboundTransfer to the posted status. The OutboundTransfer must already be in the processing state.
+   * Transitions a test OutboundTransfer to the posted status. The OutboundTransfer must already be in the processing state.
    */
   post(id, params, options) {
     return this._makeRequest("POST", `/v1/test_helpers/treasury/outbound_transfers/${encodeURIComponent(id)}/post`, params, options);
   }
   /**
-   * Transitions a test mode created OutboundTransfer to the returned status. The OutboundTransfer must already be in the processing state.
+   * Transitions a test OutboundTransfer to the returned status. The OutboundTransfer must already be in the posted state.
    */
   returnOutboundTransfer(id, params, options) {
     return this._makeRequest("POST", `/v1/test_helpers/treasury/outbound_transfers/${encodeURIComponent(id)}/return`, params, options);
@@ -99895,6 +102622,119 @@ var PaymentEvaluationResource = class extends StripeResource {
   }
 };
 
+// node_modules/stripe/esm/resources/V2/MoneyManagement/PayoutIntents.js
+var PayoutIntentResource = class extends StripeResource {
+  /**
+   * Returns a list of PayoutIntents.
+   */
+  list(params, options) {
+    return this._makeRequest("GET", "/v2/money_management/payout_intents", params, options, {
+      methodType: "list"
+    });
+  }
+  /**
+   * Creates a PayoutIntent.
+   * @throws Stripe.CapabilityNotEnabledError
+   * @throws Stripe.RecipientNotNotifiableError
+   * @throws Stripe.FeatureNotEnabledError
+   */
+  create(params, options) {
+    return this._makeRequest("POST", "/v2/money_management/payout_intents", params, options);
+  }
+  /**
+   * Retrieves the details of an existing PayoutIntent by passing the unique PayoutIntent ID.
+   */
+  retrieve(id, params, options) {
+    return this._makeRequest("GET", `/v2/money_management/payout_intents/${encodeURIComponent(id)}`, params, options);
+  }
+  /**
+   * Updates an editable PayoutIntent in the `pending` or `requires_action` state.
+   * @throws Stripe.CapabilityNotEnabledError
+   * @throws Stripe.RecipientNotNotifiableError
+   * @throws Stripe.FeatureNotEnabledError
+   */
+  update(id, params, options) {
+    return this._makeRequest("POST", `/v2/money_management/payout_intents/${encodeURIComponent(id)}`, params, options);
+  }
+  /**
+   * Cancels a PayoutIntent in the `pending` or `requires_action` state, or a `processing` PayoutIntent with a cancelable OutboundPayment.
+   * @throws Stripe.NotCancelableError
+   */
+  cancel(id, params, options) {
+    return this._makeRequest("POST", `/v2/money_management/payout_intents/${encodeURIComponent(id)}/cancel`, params, options);
+  }
+  /**
+   * Confirms a PayoutIntent in the `requires_action` state, transitioning it to `pending`.
+   * @throws Stripe.FxQuoteNeedsRefreshError
+   */
+  confirm(id, params, options) {
+    return this._makeRequest("POST", `/v2/money_management/payout_intents/${encodeURIComponent(id)}/confirm`, params, options);
+  }
+  /**
+   * Refreshes the FX quote for a PayoutIntent.
+   */
+  refreshFxQuote(id, params, options) {
+    return this._makeRequest("POST", `/v2/money_management/payout_intents/${encodeURIComponent(id)}/refresh_fx_quote`, params, options);
+  }
+  /**
+   * Refreshes the recipient verification for a PayoutIntent.
+   */
+  refreshRecipientVerification(id, params, options) {
+    return this._makeRequest("POST", `/v2/money_management/payout_intents/${encodeURIComponent(id)}/refresh_recipient_verification`, params, options);
+  }
+};
+
+// node_modules/stripe/esm/resources/V2/MoneyManagement/PayoutMethods.js
+var PayoutMethodResource = class extends StripeResource {
+  /**
+   * List objects that adhere to the PayoutMethod interface.
+   */
+  list(params, options) {
+    return this._makeRequest("GET", "/v2/money_management/payout_methods", params, options, {
+      methodType: "list"
+    });
+  }
+  /**
+   * Retrieve a PayoutMethod object.
+   * @throws Stripe.InvalidPayoutMethodError
+   */
+  retrieve(id, params, options) {
+    return this._makeRequest("GET", `/v2/money_management/payout_methods/${encodeURIComponent(id)}`, params, options);
+  }
+  /**
+   * Archive a `PayoutMethod`. Archiving prevents the Payout Method from being used for outbound payments
+   * or transfers and omits it from normal list results. To restore list visibility, use the
+   * [unarchive endpoint](https://docs.stripe.com/api/v2/money-management/payout-methods/unarchive).
+   * @throws Stripe.CannotProceedError
+   * @throws Stripe.InvalidPayoutMethodError
+   * @throws Stripe.ControlledByAlternateResourceError
+   */
+  archive(id, params, options) {
+    return this._makeRequest("POST", `/v2/money_management/payout_methods/${encodeURIComponent(id)}/archive`, params, options);
+  }
+  /**
+   * Unarchive a `PayoutMethod`. Unarchiving restores the Payout Method to normal list results and clears
+   * only its archived state. It doesn't guarantee that the Payout Method can be used.
+   * @throws Stripe.InvalidPayoutMethodError
+   * @throws Stripe.ControlledByAlternateResourceError
+   */
+  unarchive(id, params, options) {
+    return this._makeRequest("POST", `/v2/money_management/payout_methods/${encodeURIComponent(id)}/unarchive`, params, options);
+  }
+};
+
+// node_modules/stripe/esm/resources/V2/MoneyManagement/PayoutMethodsBankAccountSpec.js
+var PayoutMethodsBankAccountSpecResource = class extends StripeResource {
+  /**
+   * Fetch the specifications for a set of countries to know which
+   * credential fields are required, the validations for each fields, and how to translate these
+   * country-specific fields to the generic fields in the PayoutMethodBankAccount type.
+   */
+  retrieve(params, options) {
+    return this._makeRequest("GET", "/v2/money_management/payout_methods_bank_account_spec", params, options);
+  }
+};
+
 // node_modules/stripe/esm/resources/Issuing/PersonalizationDesigns.js
 var PersonalizationDesignResource = class extends StripeResource {
   /**
@@ -99928,19 +102768,19 @@ var PersonalizationDesignResource = class extends StripeResource {
 // node_modules/stripe/esm/resources/TestHelpers/Issuing/PersonalizationDesigns.js
 var PersonalizationDesignResource2 = class extends StripeResource {
   /**
-   * Updates the status of the specified testmode personalization design object to active.
+   * Updates the status of the specified personalization design object in a sandbox to active.
    */
   activate(id, params, options) {
     return this._makeRequest("POST", `/v1/test_helpers/issuing/personalization_designs/${encodeURIComponent(id)}/activate`, params, options);
   }
   /**
-   * Updates the status of the specified testmode personalization design object to inactive.
+   * Updates the status of the specified personalization design object in a sandbox to inactive.
    */
   deactivate(id, params, options) {
     return this._makeRequest("POST", `/v1/test_helpers/issuing/personalization_designs/${encodeURIComponent(id)}/deactivate`, params, options);
   }
   /**
-   * Updates the status of the specified testmode personalization design object to rejected.
+   * Updates the status of the specified personalization design object in a sandbox to rejected.
    */
   reject(id, params, options) {
     return this._makeRequest("POST", `/v1/test_helpers/issuing/personalization_designs/${encodeURIComponent(id)}/reject`, params, options);
@@ -100109,7 +102949,7 @@ var ReaderResource2 = class extends StripeResource {
 // node_modules/stripe/esm/resources/TestHelpers/Treasury/ReceivedCredits.js
 var ReceivedCreditResource = class extends StripeResource {
   /**
-   * Use this endpoint to simulate a test mode ReceivedCredit initiated by a third party. In live mode, you can't directly create ReceivedCredits initiated by third parties.
+   * Simulates a test ReceivedCredit initiated by a third party. In live mode, you can't directly create ReceivedCredit objects initiated by third parties.
    */
   create(params, options) {
     return this._makeRequest("POST", "/v1/test_helpers/treasury/received_credits", params, options);
@@ -100134,10 +102974,28 @@ var ReceivedCreditResource2 = class extends StripeResource {
   }
 };
 
+// node_modules/stripe/esm/resources/V2/MoneyManagement/ReceivedCredits.js
+var ReceivedCreditResource3 = class extends StripeResource {
+  /**
+   * Retrieves a list of ReceivedCredits.
+   */
+  list(params, options) {
+    return this._makeRequest("GET", "/v2/money_management/received_credits", params, options, {
+      methodType: "list"
+    });
+  }
+  /**
+   * Retrieve a ReceivedCredit by ID.
+   */
+  retrieve(id, params, options) {
+    return this._makeRequest("GET", `/v2/money_management/received_credits/${encodeURIComponent(id)}`, params, options);
+  }
+};
+
 // node_modules/stripe/esm/resources/TestHelpers/Treasury/ReceivedDebits.js
 var ReceivedDebitResource = class extends StripeResource {
   /**
-   * Use this endpoint to simulate a test mode ReceivedDebit initiated by a third party. In live mode, you can't directly create ReceivedDebits initiated by third parties.
+   * Simulates a test ReceivedDebit initiated by a third party. In live mode, you can't directly create ReceivedDebit objects initiated by third parties.
    */
   create(params, options) {
     return this._makeRequest("POST", "/v1/test_helpers/treasury/received_debits", params, options);
@@ -100159,6 +103017,28 @@ var ReceivedDebitResource2 = class extends StripeResource {
    */
   retrieve(id, params, options) {
     return this._makeRequest("GET", `/v1/treasury/received_debits/${encodeURIComponent(id)}`, params, options);
+  }
+};
+
+// node_modules/stripe/esm/resources/V2/MoneyManagement/RecipientVerifications.js
+var RecipientVerificationResource = class extends StripeResource {
+  /**
+   * Creates a RecipientVerification to verify the recipient you intend to send funds to.
+   */
+  create(params, options) {
+    return this._makeRequest("POST", "/v2/money_management/recipient_verifications", params, options);
+  }
+  /**
+   * Retrieves the details of an existing RecipientVerification by passing the unique RecipientVerification ID.
+   */
+  retrieve(id, params, options) {
+    return this._makeRequest("GET", `/v2/money_management/recipient_verifications/${encodeURIComponent(id)}`, params, options);
+  }
+  /**
+   * Acknowledges an existing RecipientVerification in the `awaiting_acknowledgement` state.
+   */
+  acknowledge(id, params, options) {
+    return this._makeRequest("POST", `/v2/money_management/recipient_verifications/${encodeURIComponent(id)}/acknowledge`, params, options);
   }
 };
 
@@ -100429,6 +103309,8 @@ var SessionResource2 = class extends StripeResource {
   }
   /**
    * Creates a Checkout Session object.
+   *
+   * Validate requests on your server and protect your application's Session-creation endpoint with access controls and limits on repeated creation. See [Protect your Session-creation endpoint](https://docs.stripe.com/payments/accept-a-payment?payment-ui=elements&api-integration=checkout#protect-session-creation).
    */
   create(params, options) {
     return this._makeRequest("POST", "/v1/checkout/sessions", params, options, {
@@ -100623,7 +103505,7 @@ var SessionResource2 = class extends StripeResource {
   /**
    * Updates a Checkout Session object.
    *
-   * Related guide: [Dynamically update a Checkout Session](https://docs.stripe.com/payments/advanced/dynamic-updates)
+   * Related guide: [Dynamically update a Checkout Session](https://docs.stripe.com/payments/checkout/dynamic-updates)
    */
   update(id, params, options) {
     return this._makeRequest("POST", `/v1/checkout/sessions/${encodeURIComponent(id)}`, params, options, {
@@ -100975,7 +103857,7 @@ var TestClockResource = class extends StripeResource {
     return this._makeRequest("POST", "/v1/test_helpers/test_clocks", params, options);
   }
   /**
-   * Starts advancing a test clock to a specified time in the future. Advancement is done when status changes to Ready.
+   * Starts advancing a test clock to a specified time in the future. Advancement is done when status changes to ready.
    */
   advance(id, params, options) {
     return this._makeRequest("POST", `/v1/test_helpers/test_clocks/${encodeURIComponent(id)}/advance`, params, options);
@@ -101403,6 +104285,24 @@ var TransactionEntryResource = class extends StripeResource {
   }
 };
 
+// node_modules/stripe/esm/resources/V2/MoneyManagement/TransactionEntries.js
+var TransactionEntryResource2 = class extends StripeResource {
+  /**
+   * Returns a list of TransactionEntries that match the provided filters.
+   */
+  list(params, options) {
+    return this._makeRequest("GET", "/v2/money_management/transaction_entries", params, options, {
+      methodType: "list"
+    });
+  }
+  /**
+   * Retrieves the details of a TransactionEntry by ID.
+   */
+  retrieve(id, params, options) {
+    return this._makeRequest("GET", `/v2/money_management/transaction_entries/${encodeURIComponent(id)}`, params, options);
+  }
+};
+
 // node_modules/stripe/esm/resources/FinancialConnections/Transactions.js
 var TransactionResource = class extends StripeResource {
   /**
@@ -101734,7 +104634,7 @@ var TransactionResource3 = class extends StripeResource {
 // node_modules/stripe/esm/resources/TestHelpers/Issuing/Transactions.js
 var TransactionResource4 = class extends StripeResource {
   /**
-   * Refund a test-mode Transaction.
+   * Refund a Transaction in a sandbox.
    */
   refund(id, params, options) {
     return this._makeRequest("POST", `/v1/test_helpers/issuing/transactions/${encodeURIComponent(id)}/refund`, params, options, {
@@ -102557,6 +105457,36 @@ var TransactionResource5 = class extends StripeResource {
   }
 };
 
+// node_modules/stripe/esm/resources/V2/MoneyManagement/Transactions.js
+var TransactionResource6 = class extends StripeResource {
+  /**
+   * Returns a list of Transactions that match the provided filters.
+   */
+  list(params, options) {
+    return this._makeRequest("GET", "/v2/money_management/transactions", params, options, {
+      methodType: "list"
+    });
+  }
+  /**
+   * Retrieves the details of a Transaction by ID.
+   */
+  retrieve(id, params, options) {
+    return this._makeRequest("GET", `/v2/money_management/transactions/${encodeURIComponent(id)}`, params, options);
+  }
+  /**
+   * Updates an existing Transaction. You can update its description and metadata.
+   */
+  update(id, params, options) {
+    return this._makeRequest("POST", `/v2/money_management/transactions/${encodeURIComponent(id)}`, params, options);
+  }
+  /**
+   * Creates a fresh hosted URL for a Transaction's regulatory receipt.
+   */
+  refreshRegulatoryReceipt(id, params, options) {
+    return this._makeRequest("POST", `/v2/money_management/transactions/${encodeURIComponent(id)}/refresh_regulatory_receipt`, params, options);
+  }
+};
+
 // node_modules/stripe/esm/resources/ProductCatalog/TrialOffers.js
 var TrialOfferResource = class extends StripeResource {
   /**
@@ -102584,6 +105514,79 @@ var TrialOfferResource = class extends StripeResource {
    */
   update(id, params, options) {
     return this._makeRequest("POST", `/v1/product_catalog/trial_offers/${encodeURIComponent(id)}`, params, options);
+  }
+};
+
+// node_modules/stripe/esm/resources/V2/Core/Vault/UsBankAccounts.js
+var UsBankAccountResource = class extends StripeResource {
+  /**
+   * List USBankAccount objects. Optionally filter by verification status.
+   */
+  list(params, options) {
+    return this._makeRequest("GET", "/v2/core/vault/us_bank_accounts", params, options, {
+      methodType: "list"
+    });
+  }
+  /**
+   * Create a USBankAccount object.
+   * @throws Stripe.BlockedByStripeError
+   * @throws Stripe.InvalidPaymentMethodError
+   * @throws Stripe.QuotaExceededError
+   * @throws Stripe.CannotProceedError
+   */
+  create(params, options) {
+    return this._makeRequest("POST", "/v2/core/vault/us_bank_accounts", params, options);
+  }
+  /**
+   * Retrieve a USBankAccount object.
+   */
+  retrieve(id, params, options) {
+    return this._makeRequest("GET", `/v2/core/vault/us_bank_accounts/${encodeURIComponent(id)}`, params, options);
+  }
+  /**
+   * Update a USBankAccount object. This is limited to supplying a previously empty `routing_number` or `fedwire_routing_number` field.
+   * @throws Stripe.BlockedByStripeError
+   * @throws Stripe.InvalidPaymentMethodError
+   * @throws Stripe.QuotaExceededError
+   * @throws Stripe.CannotProceedError
+   */
+  update(id, params, options) {
+    return this._makeRequest("POST", `/v2/core/vault/us_bank_accounts/${encodeURIComponent(id)}`, params, options);
+  }
+  /**
+   * Archive a USBankAccount object. USBankAccount objects will not be automatically archived by Stripe.
+   * Archived USBankAccount objects cannot be used as outbound destinations
+   * and will not appear in the outbound destination list.
+   * @throws Stripe.CannotProceedError
+   * @throws Stripe.ControlledByAlternateResourceError
+   */
+  archive(id, params, options) {
+    return this._makeRequest("POST", `/v2/core/vault/us_bank_accounts/${encodeURIComponent(id)}/archive`, params, options);
+  }
+  /**
+   * Confirm microdeposits amounts or descriptor code that you have received from the Send Microdeposits request. Once you correctly confirm this, this US Bank Account will be verified and eligible to transfer funds with.
+   * @throws Stripe.VerificationAttemptFailedError
+   * @throws Stripe.ControlledByAlternateResourceError
+   * @throws Stripe.VerificationNotInitiatedError
+   * @throws Stripe.VerificationExpiredError
+   */
+  confirmMicrodeposits(id, params, options) {
+    return this._makeRequest("POST", `/v2/core/vault/us_bank_accounts/${encodeURIComponent(id)}/confirm_microdeposits`, params, options);
+  }
+  /**
+   * Send microdeposits in order to verify your US Bank Account so it is eligible to transfer funds. This will start the verification process and you must Confirm Microdeposits to successfully verify your US Bank Account.
+   * @throws Stripe.ControlledByAlternateResourceError
+   * @throws Stripe.CannotProceedError
+   */
+  sendMicrodeposits(id, params, options) {
+    return this._makeRequest("POST", `/v2/core/vault/us_bank_accounts/${encodeURIComponent(id)}/send_microdeposits`, params, options);
+  }
+  /**
+   * Unarchive a USBankAccount object.
+   * @throws Stripe.ControlledByAlternateResourceError
+   */
+  unarchive(id, params, options) {
+    return this._makeRequest("POST", `/v2/core/vault/us_bank_accounts/${encodeURIComponent(id)}/unarchive`, params, options);
   }
 };
 
@@ -102686,7 +105689,7 @@ var VerificationSessionResource = class extends StripeResource {
    *
    * After the VerificationSession is created, display a verification modal using the session client_secret or send your users to the session's url.
    *
-   * If your API key is in test mode, verification checks won't actually process, though everything else will occur as if in live mode.
+   * If you use a sandbox API key, verification checks don't process, though everything else occurs as if in live mode.
    *
    * Related guide: [Verify your users' identity documents](https://docs.stripe.com/docs/identity/verify-identity-documents)
    */
@@ -102724,8 +105727,8 @@ var VerificationSessionResource = class extends StripeResource {
    * the VerificationSession and all objects related to it, including VerificationReports, Events,
    * request logs, etc.
    *
-   * A VerificationSession object can be redacted when it is in requires_input or verified
-   * [status](https://docs.stripe.com/docs/identity/how-sessions-work). Redacting a VerificationSession in requires_action
+   * A VerificationSession object can be redacted when it is in requires_input, verified or canceled
+   * [status](https://docs.stripe.com/docs/identity/how-sessions-work). Redacting a VerificationSession in requires_input
    * state will automatically cancel it.
    *
    * The redaction process may take up to four days. When the redaction process is in progress, the
@@ -102750,7 +105753,7 @@ var AccountResource3 = class extends StripeResource {
   /**
    * With [Connect](https://docs.stripe.com/connect), you can delete accounts you manage.
    *
-   * Test-mode accounts can be deleted at any time.
+   * Sandbox accounts can be deleted at any time.
    *
    * Live-mode accounts that have access to the standard dashboard and Stripe is responsible for negative account balances cannot be deleted, which includes Standard accounts. All other Live-mode accounts, can be deleted when all [balances](https://docs.stripe.com/api/balance/balance_object) are zero.
    *
@@ -103026,9 +106029,8 @@ var ApplicationFeeResource = class extends StripeResource {
    * You can optionally refund only part of an application fee.
    * You can do so multiple times, until the entire fee has been refunded.
    *
-   * Once entirely refunded, an application fee can't be refunded again.
-   * This method will raise an error when called on an already-refunded application fee,
-   * or when trying to refund more money than is left on an application fee.
+   * Once entirely refunded, an application fee can't be refunded further.
+   * This method raises an error when you pass an amount greater than what's left on the application fee.
    */
   createRefund(id, params, options) {
     return this._makeRequest("POST", `/v1/application_fees/${encodeURIComponent(id)}/refunds`, params, options);
@@ -104215,7 +107217,7 @@ var EphemeralKeyResource = class extends StripeResource {
 // node_modules/stripe/esm/resources/Events.js
 var EventResource2 = class extends StripeResource {
   /**
-   * List events, going back up to 30 days. Each event data is rendered according to Stripe API version at its creation time, specified in [event object](https://docs.stripe.com/api/events/object) api_version attribute (not according to your current Stripe API version or Stripe-Version header).
+   * List events, going back up to 30 days. Each event data is rendered according to Stripe API version at its creation time, specified in [event object api_version attribute (not according to your current Stripe API version or Stripe-Version header). The list includes only events for the account that makes the request. A platform's list doesn't include events from its connected accounts. To list a connected account's events, make the request <a href="https://docs.stripe.com/connect/authentication">as the connected account](https://docs.stripe.com/api/events/object) using the Stripe-Account header.
    */
   list(params, options) {
     return this._makeRequest("GET", "/v1/events", params, options, {
@@ -104428,7 +107430,7 @@ var InvoiceResource = class extends StripeResource {
     });
   }
   /**
-   * Draft invoices are fully editable. Once an invoice is [finalized](https://docs.stripe.com/docs/billing/invoices/workflow#finalized),
+   * Draft invoices are fully editable. Once an invoice is [finalized](https://docs.stripe.com/docs/invoicing/integration/workflow-transitions#finalized),
    * you can no longer change most of its details, including monetary values and collection_method. For most invoices,
    * this also includes description.
    *
@@ -104894,7 +107896,7 @@ var InvoiceResource = class extends StripeResource {
   /**
    * Stripe will automatically send invoices to customers according to your [subscriptions settings](https://dashboard.stripe.com/account/billing/automatic). However, if you'd like to manually send an invoice to your customer out of the normal schedule, you can do so. When sending invoices that have already been paid, there will be no reference to the payment in the email.
    *
-   * Requests made in test-mode result in no emails being sent, despite sending an invoice.sent event.
+   * Requests made in a sandbox result in no emails being sent, despite sending an invoice.sent event.
    */
   sendInvoice(id, params, options) {
     return this._makeRequest("POST", `/v1/invoices/${encodeURIComponent(id)}/send`, params, options, {
@@ -106303,7 +109305,7 @@ var PayoutResource = class extends StripeResource {
   /**
    * To send funds to your own bank account, create a new payout object. Your [Stripe balance](https://docs.stripe.com/api#balance) must cover the payout amount. If it doesn't, you receive an “Insufficient Funds” error.
    *
-   * If your API key is in test mode, money won't actually be sent, though every other action occurs as if you're in live mode.
+   * If you use a sandbox API key, Stripe doesn't send money, though every other action occurs as if you're in live mode.
    *
    * If you create a manual payout on a Stripe account that uses multiple payment source types, you need to specify the source type balance that the payout draws from. The [balance object](https://docs.stripe.com/api/balances/object) details available and pending amounts by source type.
    */
@@ -106495,7 +109497,7 @@ var PlanResource = class extends StripeResource {
 // node_modules/stripe/esm/resources/Prices.js
 var PriceResource = class extends StripeResource {
   /**
-   * Returns a list of your active prices, excluding [inline prices](https://docs.stripe.com/docs/products-prices/pricing-models#inline-pricing). For the list of inactive prices, set active to false.
+   * Returns a list of your active prices, excluding [inline prices](https://docs.stripe.com/docs/products-prices/how-products-and-prices-work#inline-pricing). For the list of inactive prices, set active to false.
    */
   list(params, options) {
     return this._makeRequest("GET", "/v1/prices", params, options, {
@@ -108086,7 +111088,7 @@ var SubscriptionResource = class extends StripeResource {
   /**
    * Cancels a customer's subscription immediately. The customer won't be charged again for the subscription. After it's canceled, the subscription is largely immutable. You can still update its [metadata](https://docs.stripe.com/metadata) and cancellation_details.
    *
-   * Any pending invoice items that you've created are still charged at the end of the period, unless manually [deleted](https://docs.stripe.com/api/invoiceitems/delete). If you've set the subscription to cancel at the end of the period, any pending prorations are also left in place and collected at the end of the period. But if the subscription is set to cancel immediately, pending prorations are removed if invoice_now and prorate are both set to false.
+   * Pending invoice items are included on a final invoice if you generate one. Otherwise, they remain pending and can be billed on another invoice for the customer. To prevent billing, manually [delete](https://docs.stripe.com/api/invoiceitems/delete) them. If you've set the subscription to cancel at the end of the period, any pending prorations are also left in place and collected at the end of the period. But if the subscription is set to cancel immediately, pending prorations are removed if invoice_now and prorate are both set to false.
    *
    * By default, upon subscription cancellation, Stripe stops automatic collection of all finalized invoices for the customer. This is intended to prevent unexpected payment attempts after the customer has canceled a subscription. However, you can resume automatic collection of the invoices manually after subscription cancellation to have us proceed. Or, you could check for unpaid invoices before allowing the customer to cancel the subscription at all.
    */
@@ -109961,6 +112963,10 @@ var Tax = resourceNamespace("tax", {
 var Terminal = resourceNamespace("terminal", {
   Configurations: ConfigurationResource2,
   ConnectionTokens: ConnectionTokenResource,
+  DeployPlans: DeployPlanResource,
+  DeviceAssetVersions: DeviceAssetVersionResource,
+  DeviceAssets: DeviceAssetResource,
+  DeviceDeployGroups: DeviceDeployGroupResource,
   Locations: LocationResource2,
   OnboardingLinks: OnboardingLinkResource,
   Readers: ReaderResource
@@ -110018,8 +113024,39 @@ var V2 = resourceNamespace("v2", {
     AccountLinks: AccountLinkResource,
     AccountTokens: AccountTokenResource,
     Accounts: AccountResource2,
+    ClaimableSandboxes: ClaimableSandboxResource,
     EventDestinations: EventDestinationResource,
-    Events: EventResource
+    Events: EventResource,
+    Vault: resourceNamespace("vault", {
+      GbBankAccounts: GbBankAccountResource,
+      UsBankAccounts: UsBankAccountResource
+    })
+  }),
+  MoneyManagement: resourceNamespace("moneyManagement", {
+    Adjustments: AdjustmentResource,
+    FinancialAccounts: FinancialAccountResource2,
+    FinancialAddresses: FinancialAddressResource,
+    InboundTransfers: InboundTransferResource3,
+    OutboundPayments: OutboundPaymentResource3,
+    OutboundSetupIntents: OutboundSetupIntentResource,
+    PayoutIntents: PayoutIntentResource,
+    PayoutMethods: PayoutMethodResource,
+    PayoutMethodsBankAccountSpec: PayoutMethodsBankAccountSpecResource,
+    ReceivedCredits: ReceivedCreditResource3,
+    RecipientVerifications: RecipientVerificationResource,
+    TransactionEntries: TransactionEntryResource2,
+    Transactions: TransactionResource6,
+    TestHelpers: resourceNamespace("testHelpers", {
+      FinancialAddresses: FinancialAddressResource2
+    })
+  }),
+  Signals: resourceNamespace("signals", {
+    AccountActivities: AccountActivityResource,
+    AccountEvaluations: AccountEvaluationResource,
+    AccountSignals: AccountSignalResource
+  }),
+  TestHelpers: resourceNamespace("testHelpers", {
+    MoneyManagement: MoneyManagementResource
   })
 });
 
@@ -110028,9 +113065,19 @@ var KNOWN_EVENT_TYPES = /* @__PURE__ */ new Set([
   // event-types: The beginning of the section generated from our OpenAPI spec
   "v1.account.application.authorized",
   "v1.account.application.deauthorized",
+  "v1.account.business_type_changed",
+  "v1.account.details_submitted",
   "v1.account.external_account.created",
+  "v1.account.external_account.default_for_currency_changed",
   "v1.account.external_account.deleted",
+  "v1.account.external_account.errored",
+  "v1.account.external_account.payout_method_added",
+  "v1.account.external_account.payout_method_removed",
+  "v1.account.external_account.tokenized_account_number_deactivated",
   "v1.account.external_account.updated",
+  "v1.account.external_account.verification_failed",
+  "v1.account.requirements_changed",
+  "v1.account.tos_acceptance_changed",
   "v1.account.updated",
   "v1.application_fee.created",
   "v1.application_fee.refund.updated",
@@ -110040,7 +113087,9 @@ var KNOWN_EVENT_TYPES = /* @__PURE__ */ new Set([
   "v1.billing.alert.triggered",
   "v1.billing.credit_balance_transaction.created",
   "v1.billing.credit_grant.created",
+  "v1.billing.credit_grant.expires_at_changed",
   "v1.billing.credit_grant.updated",
+  "v1.billing.credit_grant.voided",
   "v1.billing.meter.created",
   "v1.billing.meter.deactivated",
   "v1.billing.meter.error_report_triggered",
@@ -110048,19 +113097,46 @@ var KNOWN_EVENT_TYPES = /* @__PURE__ */ new Set([
   "v1.billing.meter.reactivated",
   "v1.billing.meter.updated",
   "v1.billing_portal.configuration.created",
+  "v1.billing_portal.configuration.deactivated",
+  "v1.billing_portal.configuration.features_changed",
+  "v1.billing_portal.configuration.reactivated",
   "v1.billing_portal.configuration.updated",
   "v1.billing_portal.session.created",
+  "v1.capability.active",
+  "v1.capability.inactive",
+  "v1.capability.requirements_changed",
+  "v1.capability.unrequested",
   "v1.capability.updated",
   "v1.cash_balance.funds_available",
+  "v1.charge.balance_transaction_created",
   "v1.charge.captured",
+  "v1.charge.dispute.appeal_needs_response",
+  "v1.charge.dispute.appeal_under_review",
   "v1.charge.dispute.closed",
   "v1.charge.dispute.created",
+  "v1.charge.dispute.enhanced_eligibility_changed",
+  "v1.charge.dispute.evidence_due_by_changed",
   "v1.charge.dispute.funds_reinstated",
   "v1.charge.dispute.funds_withdrawn",
+  "v1.charge.dispute.lost",
+  "v1.charge.dispute.needs_response",
+  "v1.charge.dispute.prevented",
+  "v1.charge.dispute.smart_disputes_available",
+  "v1.charge.dispute.smart_disputes_requires_evidence",
+  "v1.charge.dispute.smart_disputes_unavailable",
+  "v1.charge.dispute.under_review",
   "v1.charge.dispute.updated",
+  "v1.charge.dispute.warning_closed",
+  "v1.charge.dispute.warning_needs_response",
+  "v1.charge.dispute.warning_under_review",
+  "v1.charge.dispute.won",
+  "v1.charge.disputed",
   "v1.charge.expired",
   "v1.charge.failed",
+  "v1.charge.fraud_details_updated",
   "v1.charge.pending",
+  "v1.charge.reauthorization_failed",
+  "v1.charge.reauthorization_succeeded",
   "v1.charge.refund.updated",
   "v1.charge.refunded",
   "v1.charge.succeeded",
@@ -110068,6 +113144,7 @@ var KNOWN_EVENT_TYPES = /* @__PURE__ */ new Set([
   "v1.checkout.session.async_payment_failed",
   "v1.checkout.session.async_payment_succeeded",
   "v1.checkout.session.completed",
+  "v1.checkout.session.created",
   "v1.checkout.session.expired",
   "v1.climate.order.canceled",
   "v1.climate.order.created",
@@ -110082,36 +113159,80 @@ var KNOWN_EVENT_TYPES = /* @__PURE__ */ new Set([
   "v1.credit_note.created",
   "v1.credit_note.updated",
   "v1.credit_note.voided",
+  "v1.customer.address_changed",
   "v1.customer.created",
+  "v1.customer.default_source_changed",
   "v1.customer.deleted",
+  "v1.customer.delinquent",
   "v1.customer.discount.created",
   "v1.customer.discount.deleted",
+  "v1.customer.discount.source_changed",
   "v1.customer.discount.updated",
+  "v1.customer.invoice_settings_changed",
+  "v1.customer.no_longer_delinquent",
+  "v1.customer.no_longer_tax_exempt",
+  "v1.customer.source.errored",
+  "v1.customer.source.expiration_changed",
+  "v1.customer.source.tokenized_account_number_deactivated",
+  "v1.customer.source.validated",
+  "v1.customer.source.verification_failed",
+  "v1.customer.source.verified",
+  "v1.customer.subscription.active",
+  "v1.customer.subscription.cancel_at_changed",
   "v1.customer.subscription.created",
+  "v1.customer.subscription.default_payment_method_changed",
   "v1.customer.subscription.deleted",
+  "v1.customer.subscription.incomplete",
+  "v1.customer.subscription.incomplete_expired",
+  "v1.customer.subscription.item_added",
+  "v1.customer.subscription.item_price_changed",
+  "v1.customer.subscription.item_quantity_changed",
+  "v1.customer.subscription.item_removed",
+  "v1.customer.subscription.item_tax_rates_changed",
+  "v1.customer.subscription.past_due",
   "v1.customer.subscription.paused",
   "v1.customer.subscription.pending_update_applied",
   "v1.customer.subscription.pending_update_expired",
   "v1.customer.subscription.resumed",
+  "v1.customer.subscription.trial_end_changed",
   "v1.customer.subscription.trial_will_end",
+  "v1.customer.subscription.trialing",
+  "v1.customer.subscription.unpaid",
   "v1.customer.subscription.updated",
+  "v1.customer.tax_exempt",
+  "v1.customer.tax_exempt_reverse",
   "v1.customer.tax_id.created",
   "v1.customer.tax_id.deleted",
+  "v1.customer.tax_id.unavailable",
+  "v1.customer.tax_id.unverified",
   "v1.customer.tax_id.updated",
+  "v1.customer.tax_id.verified",
   "v1.customer.updated",
   "v1.customer_cash_balance_transaction.created",
+  "v1.entitlements.active_entitlement_summary.entitlement_added",
+  "v1.entitlements.active_entitlement_summary.entitlement_removed",
   "v1.entitlements.active_entitlement_summary.updated",
   "v1.file.created",
   "v1.financial_connections.account.account_numbers_updated",
+  "v1.financial_connections.account.balance_refresh_failed",
+  "v1.financial_connections.account.balance_refresh_succeeded",
   "v1.financial_connections.account.created",
   "v1.financial_connections.account.deactivated",
   "v1.financial_connections.account.disconnected",
   "v1.financial_connections.account.expected_deactivation_date_updated",
+  "v1.financial_connections.account.inferred_balances_refresh_failed",
+  "v1.financial_connections.account.inferred_balances_refresh_succeeded",
+  "v1.financial_connections.account.ownership_refresh_failed",
+  "v1.financial_connections.account.ownership_refresh_succeeded",
   "v1.financial_connections.account.reactivated",
   "v1.financial_connections.account.refreshed_balance",
   "v1.financial_connections.account.refreshed_ownership",
   "v1.financial_connections.account.refreshed_transactions",
+  "v1.financial_connections.account.risk_intelligence_refresh_failed",
+  "v1.financial_connections.account.risk_intelligence_refresh_succeeded",
   "v1.financial_connections.account.supported_payment_method_types_updated",
+  "v1.financial_connections.account.transactions_refresh_failed",
+  "v1.financial_connections.account.transactions_refresh_succeeded",
   "v1.financial_connections.account.upcoming_account_number_expiry",
   "v1.financial_connections.account.upcoming_deactivation",
   "v1.identity.verification_session.canceled",
@@ -110122,8 +113243,14 @@ var KNOWN_EVENT_TYPES = /* @__PURE__ */ new Set([
   "v1.identity.verification_session.verified",
   "v1.invoice.created",
   "v1.invoice.deleted",
+  "v1.invoice.discount_added",
+  "v1.invoice.discount_removed",
   "v1.invoice.finalization_failed",
   "v1.invoice.finalized",
+  "v1.invoice.line_item_added",
+  "v1.invoice.line_item_pricing_changed",
+  "v1.invoice.line_item_quantity_changed",
+  "v1.invoice.line_item_removed",
   "v1.invoice.marked_uncollectible",
   "v1.invoice.overdue",
   "v1.invoice.overpaid",
@@ -110137,32 +113264,83 @@ var KNOWN_EVENT_TYPES = /* @__PURE__ */ new Set([
   "v1.invoice.updated",
   "v1.invoice.voided",
   "v1.invoice.will_be_due",
+  "v1.invoice_payment.canceled",
+  "v1.invoice_payment.open",
   "v1.invoice_payment.paid",
+  "v1.invoiceitem.amount_changed",
   "v1.invoiceitem.created",
   "v1.invoiceitem.deleted",
+  "v1.invoiceitem.discount_added",
+  "v1.invoiceitem.discount_removed",
+  "v1.issuing_authorization.closed",
   "v1.issuing_authorization.created",
+  "v1.issuing_authorization.expired",
   "v1.issuing_authorization.request",
+  "v1.issuing_authorization.reversed",
   "v1.issuing_authorization.updated",
+  "v1.issuing_card.activated",
+  "v1.issuing_card.canceled",
+  "v1.issuing_card.card_delivered",
+  "v1.issuing_card.card_delivery_failed",
+  "v1.issuing_card.card_returned",
+  "v1.issuing_card.card_shipped",
   "v1.issuing_card.created",
+  "v1.issuing_card.deactivated",
+  "v1.issuing_card.offline_pin_active",
+  "v1.issuing_card.offline_pin_blocked",
+  "v1.issuing_card.offline_pin_updating",
+  "v1.issuing_card.online_pin_active",
+  "v1.issuing_card.online_pin_blocked",
+  "v1.issuing_card.replaced",
   "v1.issuing_card.updated",
+  "v1.issuing_cardholder.activated",
+  "v1.issuing_cardholder.billing_address_changed",
+  "v1.issuing_cardholder.blocked",
   "v1.issuing_cardholder.created",
+  "v1.issuing_cardholder.deactivated",
+  "v1.issuing_cardholder.requirements_changed",
+  "v1.issuing_cardholder.spending_controls_changed",
   "v1.issuing_cardholder.updated",
   "v1.issuing_dispute.closed",
   "v1.issuing_dispute.created",
+  "v1.issuing_dispute.expired",
   "v1.issuing_dispute.funds_reinstated",
   "v1.issuing_dispute.funds_rescinded",
+  "v1.issuing_dispute.lost",
   "v1.issuing_dispute.submitted",
   "v1.issuing_dispute.updated",
+  "v1.issuing_dispute.won",
   "v1.issuing_personalization_design.activated",
+  "v1.issuing_personalization_design.created",
   "v1.issuing_personalization_design.deactivated",
   "v1.issuing_personalization_design.rejected",
   "v1.issuing_personalization_design.updated",
+  "v1.issuing_token.activated",
   "v1.issuing_token.created",
+  "v1.issuing_token.deleted",
+  "v1.issuing_token.migrated",
+  "v1.issuing_token.suspended",
   "v1.issuing_token.updated",
   "v1.issuing_transaction.created",
+  "v1.issuing_transaction.dispute_linked",
   "v1.issuing_transaction.purchase_details_receipt_updated",
   "v1.issuing_transaction.updated",
+  "v1.mandate.active",
+  "v1.mandate.inactive",
+  "v1.mandate.pending",
   "v1.mandate.updated",
+  "v1.payment_attempt_record_entry.anomalous_guaranteed",
+  "v1.payment_attempt_record_entry.authenticated",
+  "v1.payment_attempt_record_entry.authorized",
+  "v1.payment_attempt_record_entry.canceled",
+  "v1.payment_attempt_record_entry.capture_initiated",
+  "v1.payment_attempt_record_entry.capture_settled",
+  "v1.payment_attempt_record_entry.failed",
+  "v1.payment_attempt_record_entry.guaranteed",
+  "v1.payment_attempt_record_entry.initiated",
+  "v1.payment_attempt_record_entry.refund_failed",
+  "v1.payment_attempt_record_entry.refund_initiated",
+  "v1.payment_attempt_record_entry.refunded",
   "v1.payment_intent.amount_capturable_updated",
   "v1.payment_intent.canceled",
   "v1.payment_intent.created",
@@ -110170,63 +113348,113 @@ var KNOWN_EVENT_TYPES = /* @__PURE__ */ new Set([
   "v1.payment_intent.payment_failed",
   "v1.payment_intent.processing",
   "v1.payment_intent.requires_action",
+  "v1.payment_intent.requires_capture",
+  "v1.payment_intent.requires_reauthorization",
   "v1.payment_intent.succeeded",
+  "v1.payment_link.activated",
   "v1.payment_link.created",
+  "v1.payment_link.deactivated",
   "v1.payment_link.updated",
+  "v1.payment_method.allow_redisplay_changed",
   "v1.payment_method.attached",
   "v1.payment_method.automatically_updated",
+  "v1.payment_method.created",
   "v1.payment_method.detached",
   "v1.payment_method.updated",
   "v1.payout.canceled",
   "v1.payout.created",
   "v1.payout.failed",
+  "v1.payout.in_transit",
   "v1.payout.paid",
   "v1.payout.reconciliation_completed",
   "v1.payout.updated",
+  "v1.person.address_changed",
   "v1.person.created",
   "v1.person.deleted",
+  "v1.person.id_number_changed",
+  "v1.person.relationship_changed",
+  "v1.person.requirements_changed",
   "v1.person.updated",
   "v1.plan.created",
   "v1.plan.deleted",
   "v1.plan.updated",
+  "v1.price.activated",
   "v1.price.created",
+  "v1.price.deactivated",
   "v1.price.deleted",
+  "v1.price.lookup_key_changed",
+  "v1.price.tax_behavior_changed",
   "v1.price.updated",
+  "v1.product.activated",
   "v1.product.created",
+  "v1.product.deactivated",
+  "v1.product.default_price_changed",
   "v1.product.deleted",
+  "v1.product.tax_code_changed",
   "v1.product.updated",
   "v1.promotion_code.created",
+  "v1.promotion_code.fully_redeemed",
   "v1.promotion_code.updated",
   "v1.quote.accepted",
   "v1.quote.canceled",
   "v1.quote.created",
   "v1.quote.finalized",
+  "v1.radar.early_fraud_warning.actionable_changed",
   "v1.radar.early_fraud_warning.created",
   "v1.radar.early_fraud_warning.updated",
+  "v1.refund.canceled",
   "v1.refund.created",
   "v1.refund.failed",
+  "v1.refund.pending",
+  "v1.refund.requires_action",
+  "v1.refund.succeeded",
   "v1.refund.updated",
+  "v1.reporting.report_type.data_available",
+  "v1.reserve.hold.release_schedule_changed",
+  "v1.reserve.plan.percent_changed",
+  "v1.review.approved",
   "v1.review.closed",
   "v1.review.opened",
   "v1.setup_intent.canceled",
   "v1.setup_intent.created",
+  "v1.setup_intent.processing",
   "v1.setup_intent.requires_action",
+  "v1.setup_intent.requires_confirmation",
+  "v1.setup_intent.requires_payment_method",
   "v1.setup_intent.setup_failed",
   "v1.setup_intent.succeeded",
   "v1.sigma.scheduled_query_run.created",
   "v1.source.canceled",
   "v1.source.chargeable",
+  "v1.source.consumed",
   "v1.source.failed",
+  "v1.source.mandate_notification.pending",
+  "v1.source.mandate_notification.submitted",
+  "v1.source.mandate_revoked",
+  "v1.source.pending",
   "v1.source.refund_attributes_required",
+  "v1.source.transaction.failed",
+  "v1.source.transaction.pending",
+  "v1.source.transaction.succeeded",
   "v1.subscription_schedule.aborted",
   "v1.subscription_schedule.canceled",
   "v1.subscription_schedule.completed",
   "v1.subscription_schedule.created",
   "v1.subscription_schedule.expiring",
+  "v1.subscription_schedule.phase_added",
+  "v1.subscription_schedule.phase_default_tax_rates_changed",
+  "v1.subscription_schedule.phase_end_date_changed",
+  "v1.subscription_schedule.phase_removed",
+  "v1.subscription_schedule.phase_started",
+  "v1.subscription_schedule.phase_trial_end_changed",
   "v1.subscription_schedule.released",
   "v1.subscription_schedule.updated",
+  "v1.tax.settings.active",
+  "v1.tax.settings.pending",
   "v1.tax.settings.updated",
+  "v1.tax_rate.activated",
   "v1.tax_rate.created",
+  "v1.tax_rate.deactivated",
   "v1.tax_rate.updated",
   "v1.terminal.reader.action_failed",
   "v1.terminal.reader.action_succeeded",
@@ -110244,12 +113472,16 @@ var KNOWN_EVENT_TYPES = /* @__PURE__ */ new Set([
   "v1.transfer.created",
   "v1.transfer.reversed",
   "v1.transfer.updated",
+  "v1.treasury.received_debit.failed",
+  "v1.treasury.received_debit.succeeded",
   "v2.commerce.product_catalog.imports.failed",
   "v2.commerce.product_catalog.imports.processing",
   "v2.commerce.product_catalog.imports.succeeded",
   "v2.commerce.product_catalog.imports.succeeded_with_errors",
   "v2.core.account.closed",
+  "v2.core.account.connected",
   "v2.core.account.created",
+  "v2.core.account.disconnected",
   "v2.core.account.updated",
   "v2.core.account[configuration.customer].capability_status_updated",
   "v2.core.account[configuration.customer].updated",
@@ -110265,7 +113497,50 @@ var KNOWN_EVENT_TYPES = /* @__PURE__ */ new Set([
   "v2.core.account_person.created",
   "v2.core.account_person.deleted",
   "v2.core.account_person.updated",
-  "v2.core.event_destination.ping"
+  "v2.core.claimable_sandbox.claimed",
+  "v2.core.claimable_sandbox.created",
+  "v2.core.claimable_sandbox.expired",
+  "v2.core.claimable_sandbox.expiring",
+  "v2.core.claimable_sandbox.updated",
+  "v2.core.event_destination.ping",
+  "v2.money_management.adjustment.created",
+  "v2.money_management.financial_account.created",
+  "v2.money_management.financial_account.updated",
+  "v2.money_management.financial_address.activated",
+  "v2.money_management.financial_address.failed",
+  "v2.money_management.inbound_transfer.available",
+  "v2.money_management.inbound_transfer.bank_debit_failed",
+  "v2.money_management.inbound_transfer.bank_debit_processing",
+  "v2.money_management.inbound_transfer.bank_debit_queued",
+  "v2.money_management.inbound_transfer.bank_debit_returned",
+  "v2.money_management.inbound_transfer.bank_debit_succeeded",
+  "v2.money_management.outbound_payment.canceled",
+  "v2.money_management.outbound_payment.created",
+  "v2.money_management.outbound_payment.failed",
+  "v2.money_management.outbound_payment.posted",
+  "v2.money_management.outbound_payment.returned",
+  "v2.money_management.outbound_payment.under_review",
+  "v2.money_management.outbound_payment.updated",
+  "v2.money_management.payout_intent.canceled",
+  "v2.money_management.payout_intent.created",
+  "v2.money_management.payout_intent.pending",
+  "v2.money_management.payout_intent.posted",
+  "v2.money_management.payout_intent.processing",
+  "v2.money_management.payout_intent.requires_action",
+  "v2.money_management.payout_intent.updated",
+  "v2.money_management.payout_method.created",
+  "v2.money_management.payout_method.updated",
+  "v2.money_management.received_credit.available",
+  "v2.money_management.received_credit.failed",
+  "v2.money_management.received_credit.returned",
+  "v2.money_management.received_credit.succeeded",
+  "v2.money_management.recipient_verification.created",
+  "v2.money_management.recipient_verification.updated",
+  "v2.money_management.transaction.created",
+  "v2.money_management.transaction.updated",
+  "v2.signals.account_evaluation.complete",
+  "v2.signals.account_signal.fraudulent_merchant_ready",
+  "v2.signals.account_signal.fraudulent_website_ready"
   // event-types: The end of the section generated from our OpenAPI spec
 ]);
 var BaseEventNotificationHandler = class {
@@ -110328,20 +113603,25 @@ var BaseEventNotificationHandler = class {
     }
   }
 };
+var webhookSecrets = /* @__PURE__ */ new WeakMap();
 var StripeEventNotificationHandler = class extends BaseEventNotificationHandler {
   constructor(client, webhookSecret, fallbackCallback) {
     super(client, fallbackCallback);
-    this.webhookSecret = webhookSecret;
-    if (!webhookSecret) {
+    if (isBlankWebhookSecret(webhookSecret)) {
       throw new Error("webhookSecret must be a non-empty string");
     }
+    webhookSecrets.set(this, webhookSecret);
   }
   static withoutVerification(client, fallbackCallback) {
     return new StripeEventNotificationHandlerWithoutVerification(client, fallbackCallback);
   }
   async handle(rawBody, signature) {
     this.hasHandledEvent = true;
-    return await this.dispatchEvent(this.client.parseEventNotification(rawBody, signature, this.webhookSecret));
+    const webhookSecret = webhookSecrets.get(this);
+    if (webhookSecret === void 0) {
+      throw new TypeError("Webhook secret is missing for this handler");
+    }
+    return await this.dispatchEvent(await this.client.parseEventNotificationAsync(rawBody, signature, webhookSecret));
   }
 };
 var StripeEventNotificationHandlerWithoutVerification = class extends BaseEventNotificationHandler {
@@ -110508,6 +113788,10 @@ var Terminal2 = class {
     this.stripe = stripe;
     this.configurations = new ConfigurationResource2(stripe);
     this.connectionTokens = new ConnectionTokenResource(stripe);
+    this.deployPlans = new DeployPlanResource(stripe);
+    this.deviceAssets = new DeviceAssetResource(stripe);
+    this.deviceAssetVersions = new DeviceAssetVersionResource(stripe);
+    this.deviceDeployGroups = new DeviceDeployGroupResource(stripe);
     this.locations = new LocationResource2(stripe);
     this.onboardingLinks = new OnboardingLinkResource(stripe);
     this.readers = new ReaderResource(stripe);
@@ -110611,6 +113895,15 @@ var Commerce = class {
   }
 };
 
+// node_modules/stripe/esm/resources/V2/Core/Vault/index.js
+var Vault = class {
+  constructor(stripe) {
+    this.stripe = stripe;
+    this.gbBankAccounts = new GbBankAccountResource(stripe);
+    this.usBankAccounts = new UsBankAccountResource(stripe);
+  }
+};
+
 // node_modules/stripe/esm/resources/V2/Core/index.js
 var Core = class {
   constructor(stripe) {
@@ -110618,8 +113911,57 @@ var Core = class {
     this.accounts = new AccountResource2(stripe);
     this.accountLinks = new AccountLinkResource(stripe);
     this.accountTokens = new AccountTokenResource(stripe);
+    this.claimableSandboxes = new ClaimableSandboxResource(stripe);
     this.events = new EventResource(stripe);
     this.eventDestinations = new EventDestinationResource(stripe);
+    this.vault = new Vault(stripe);
+  }
+};
+
+// node_modules/stripe/esm/resources/V2/MoneyManagement/TestHelpers/index.js
+var TestHelpers3 = class {
+  constructor(stripe) {
+    this.stripe = stripe;
+    this.financialAddresses = new FinancialAddressResource2(stripe);
+  }
+};
+
+// node_modules/stripe/esm/resources/V2/MoneyManagement/index.js
+var MoneyManagement = class {
+  constructor(stripe) {
+    this.stripe = stripe;
+    this.adjustments = new AdjustmentResource(stripe);
+    this.financialAccounts = new FinancialAccountResource2(stripe);
+    this.financialAddresses = new FinancialAddressResource(stripe);
+    this.inboundTransfers = new InboundTransferResource3(stripe);
+    this.outboundPayments = new OutboundPaymentResource3(stripe);
+    this.outboundSetupIntents = new OutboundSetupIntentResource(stripe);
+    this.payoutIntents = new PayoutIntentResource(stripe);
+    this.payoutMethods = new PayoutMethodResource(stripe);
+    this.payoutMethodsBankAccountSpecs = new PayoutMethodsBankAccountSpecResource(stripe);
+    this.receivedCredits = new ReceivedCreditResource3(stripe);
+    this.recipientVerifications = new RecipientVerificationResource(stripe);
+    this.transactions = new TransactionResource6(stripe);
+    this.transactionEntries = new TransactionEntryResource2(stripe);
+    this.testHelpers = new TestHelpers3(stripe);
+  }
+};
+
+// node_modules/stripe/esm/resources/V2/Signals/index.js
+var Signals = class {
+  constructor(stripe) {
+    this.stripe = stripe;
+    this.accountActivities = new AccountActivityResource(stripe);
+    this.accountEvaluations = new AccountEvaluationResource(stripe);
+    this.accountSignals = new AccountSignalResource(stripe);
+  }
+};
+
+// node_modules/stripe/esm/resources/V2/TestHelpers/index.js
+var TestHelpers4 = class {
+  constructor(stripe) {
+    this.stripe = stripe;
+    this.moneyManagements = new MoneyManagementResource(stripe);
   }
 };
 
@@ -110630,6 +113972,90 @@ var V22 = class {
     this.billing = new Billing3(stripe);
     this.commerce = new Commerce(stripe);
     this.core = new Core(stripe);
+    this.moneyManagement = new MoneyManagement(stripe);
+    this.signals = new Signals(stripe);
+    this.testHelpers = new TestHelpers4(stripe);
+  }
+};
+
+// node_modules/stripe/esm/resources/V1/index.js
+var V1 = class {
+  constructor(stripe) {
+    this.stripe = stripe;
+    this.accountLinks = new AccountLinkResource2(stripe);
+    this.accountSessions = new AccountSessionResource(stripe);
+    this.accounts = new AccountResource3(stripe);
+    this.applePayDomains = new ApplePayDomainResource(stripe);
+    this.applicationFees = new ApplicationFeeResource(stripe);
+    this.balance = new BalanceResource(stripe);
+    this.balanceSettings = new BalanceSettingResource(stripe);
+    this.balanceTransactions = new BalanceTransactionResource(stripe);
+    this.charges = new ChargeResource(stripe);
+    this.confirmationTokens = new ConfirmationTokenResource2(stripe);
+    this.countrySpecs = new CountrySpecResource(stripe);
+    this.coupons = new CouponResource(stripe);
+    this.creditNotes = new CreditNoteResource(stripe);
+    this.customerSessions = new CustomerSessionResource(stripe);
+    this.customers = new CustomerResource2(stripe);
+    this.disputes = new DisputeResource2(stripe);
+    this.ephemeralKeys = new EphemeralKeyResource(stripe);
+    this.events = new EventResource2(stripe);
+    this.exchangeRates = new ExchangeRateResource(stripe);
+    this.fileLinks = new FileLinkResource(stripe);
+    this.files = new FileResource(stripe);
+    this.invoiceItems = new InvoiceItemResource(stripe);
+    this.invoicePayments = new InvoicePaymentResource(stripe);
+    this.invoiceRenderingTemplates = new InvoiceRenderingTemplateResource(stripe);
+    this.invoices = new InvoiceResource(stripe);
+    this.mandates = new MandateResource(stripe);
+    this.paymentAttemptRecords = new PaymentAttemptRecordResource(stripe);
+    this.paymentIntents = new PaymentIntentResource(stripe);
+    this.paymentLinks = new PaymentLinkResource(stripe);
+    this.paymentMethodConfigurations = new PaymentMethodConfigurationResource(stripe);
+    this.paymentMethodDomains = new PaymentMethodDomainResource(stripe);
+    this.paymentMethods = new PaymentMethodResource(stripe);
+    this.paymentRecords = new PaymentRecordResource(stripe);
+    this.payouts = new PayoutResource(stripe);
+    this.plans = new PlanResource(stripe);
+    this.prices = new PriceResource(stripe);
+    this.products = new ProductResource2(stripe);
+    this.promotionCodes = new PromotionCodeResource(stripe);
+    this.quotes = new QuoteResource(stripe);
+    this.refunds = new RefundResource2(stripe);
+    this.reviews = new ReviewResource(stripe);
+    this.setupAttempts = new SetupAttemptResource(stripe);
+    this.setupIntents = new SetupIntentResource(stripe);
+    this.shippingRates = new ShippingRateResource(stripe);
+    this.sources = new SourceResource(stripe);
+    this.subscriptionItems = new SubscriptionItemResource(stripe);
+    this.subscriptionSchedules = new SubscriptionScheduleResource(stripe);
+    this.subscriptions = new SubscriptionResource(stripe);
+    this.taxCodes = new TaxCodeResource(stripe);
+    this.taxIds = new TaxIdResource(stripe);
+    this.taxRates = new TaxRateResource(stripe);
+    this.tokens = new TokenResource2(stripe);
+    this.topups = new TopupResource(stripe);
+    this.transfers = new TransferResource(stripe);
+    this.webhookEndpoints = new WebhookEndpointResource(stripe);
+    this.apps = new Apps2(stripe);
+    this.billing = new Billing2(stripe);
+    this.billingPortal = new BillingPortal2(stripe);
+    this.checkout = new Checkout2(stripe);
+    this.climate = new Climate2(stripe);
+    this.entitlements = new Entitlements2(stripe);
+    this.financialConnections = new FinancialConnections2(stripe);
+    this.forwarding = new Forwarding2(stripe);
+    this.identity = new Identity2(stripe);
+    this.issuing = new Issuing2(stripe);
+    this.productCatalog = new ProductCatalog2(stripe);
+    this.radar = new Radar2(stripe);
+    this.reporting = new Reporting2(stripe);
+    this.sigma = new Sigma2(stripe);
+    this.tax = new Tax2(stripe);
+    this.terminal = new Terminal2(stripe);
+    this.testHelpers = new TestHelpers2(stripe);
+    this.threeDSecure = new ThreeDSecure2(stripe);
+    this.treasury = new Treasury3(stripe);
   }
 };
 
@@ -110675,7 +114101,8 @@ var Stripe = class _Stripe {
     _Stripe.createNodeCryptoProvider = platformFunctions.createNodeCryptoProvider;
     _Stripe.createSubtleCryptoProvider = platformFunctions.createSubtleCryptoProvider;
     const env2 = platformFunctions.getEnv();
-    const runtimeVersion = platformFunctions.getRuntimeVersion();
+    const langVersion = platformFunctions.getRuntimeVersion();
+    const runtime = platformFunctions.getRuntime();
     if (env2?.CLAUDECODE || env2?.CLAUDE_CODE_CHILD_SESSION) {
       try {
         platformFunctions.writeStderr('<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />\n');
@@ -110688,7 +114115,9 @@ var Stripe = class _Stripe {
       bindings_version: _Stripe.PACKAGE_VERSION,
       lang: "node",
       typescript: false,
-      ...runtimeVersion ? { lang_version: runtimeVersion } : {},
+      ...langVersion ? { lang_version: langVersion } : {},
+      ...runtime ? { runtime: runtime.name } : {},
+      ...runtime?.version ? { runtime_version: runtime.version } : {},
       ..._Stripe.aiAgent ? { ai_agent: _Stripe.aiAgent } : {}
     };
   }
@@ -110736,81 +114165,82 @@ var Stripe = class _Stripe {
     this._enableTelemetry = props.telemetry !== false;
     this._emitEventBodies = props.emitEventBodies === true;
     this._requestSender = _Stripe._requestSenderFactory(this);
-    this.accountLinks = new AccountLinkResource2(this);
-    this.accountSessions = new AccountSessionResource(this);
-    this.accounts = new AccountResource3(this);
-    this.applePayDomains = new ApplePayDomainResource(this);
-    this.applicationFees = new ApplicationFeeResource(this);
-    this.balance = new BalanceResource(this);
-    this.balanceSettings = new BalanceSettingResource(this);
-    this.balanceTransactions = new BalanceTransactionResource(this);
-    this.charges = new ChargeResource(this);
-    this.confirmationTokens = new ConfirmationTokenResource2(this);
-    this.countrySpecs = new CountrySpecResource(this);
-    this.coupons = new CouponResource(this);
-    this.creditNotes = new CreditNoteResource(this);
-    this.customerSessions = new CustomerSessionResource(this);
-    this.customers = new CustomerResource2(this);
-    this.disputes = new DisputeResource2(this);
-    this.ephemeralKeys = new EphemeralKeyResource(this);
-    this.events = new EventResource2(this);
-    this.exchangeRates = new ExchangeRateResource(this);
-    this.fileLinks = new FileLinkResource(this);
-    this.files = new FileResource(this);
-    this.invoiceItems = new InvoiceItemResource(this);
-    this.invoicePayments = new InvoicePaymentResource(this);
-    this.invoiceRenderingTemplates = new InvoiceRenderingTemplateResource(this);
-    this.invoices = new InvoiceResource(this);
-    this.mandates = new MandateResource(this);
-    this.paymentAttemptRecords = new PaymentAttemptRecordResource(this);
-    this.paymentIntents = new PaymentIntentResource(this);
-    this.paymentLinks = new PaymentLinkResource(this);
-    this.paymentMethodConfigurations = new PaymentMethodConfigurationResource(this);
-    this.paymentMethodDomains = new PaymentMethodDomainResource(this);
-    this.paymentMethods = new PaymentMethodResource(this);
-    this.paymentRecords = new PaymentRecordResource(this);
-    this.payouts = new PayoutResource(this);
-    this.plans = new PlanResource(this);
-    this.prices = new PriceResource(this);
-    this.products = new ProductResource2(this);
-    this.promotionCodes = new PromotionCodeResource(this);
-    this.quotes = new QuoteResource(this);
-    this.refunds = new RefundResource2(this);
-    this.reviews = new ReviewResource(this);
-    this.setupAttempts = new SetupAttemptResource(this);
-    this.setupIntents = new SetupIntentResource(this);
-    this.shippingRates = new ShippingRateResource(this);
-    this.sources = new SourceResource(this);
-    this.subscriptionItems = new SubscriptionItemResource(this);
-    this.subscriptionSchedules = new SubscriptionScheduleResource(this);
-    this.subscriptions = new SubscriptionResource(this);
-    this.taxCodes = new TaxCodeResource(this);
-    this.taxIds = new TaxIdResource(this);
-    this.taxRates = new TaxRateResource(this);
-    this.tokens = new TokenResource2(this);
-    this.topups = new TopupResource(this);
-    this.transfers = new TransferResource(this);
-    this.webhookEndpoints = new WebhookEndpointResource(this);
-    this.apps = new Apps2(this);
-    this.billing = new Billing2(this);
-    this.billingPortal = new BillingPortal2(this);
-    this.checkout = new Checkout2(this);
-    this.climate = new Climate2(this);
-    this.entitlements = new Entitlements2(this);
-    this.financialConnections = new FinancialConnections2(this);
-    this.forwarding = new Forwarding2(this);
-    this.identity = new Identity2(this);
-    this.issuing = new Issuing2(this);
-    this.productCatalog = new ProductCatalog2(this);
-    this.radar = new Radar2(this);
-    this.reporting = new Reporting2(this);
-    this.sigma = new Sigma2(this);
-    this.tax = new Tax2(this);
-    this.terminal = new Terminal2(this);
-    this.testHelpers = new TestHelpers2(this);
-    this.threeDSecure = new ThreeDSecure2(this);
-    this.treasury = new Treasury3(this);
     this.v2 = new V22(this);
+    this.v1 = new V1(this);
+    this.accountLinks = this.v1.accountLinks;
+    this.accountSessions = this.v1.accountSessions;
+    this.accounts = this.v1.accounts;
+    this.applePayDomains = this.v1.applePayDomains;
+    this.applicationFees = this.v1.applicationFees;
+    this.balance = this.v1.balance;
+    this.balanceSettings = this.v1.balanceSettings;
+    this.balanceTransactions = this.v1.balanceTransactions;
+    this.charges = this.v1.charges;
+    this.confirmationTokens = this.v1.confirmationTokens;
+    this.countrySpecs = this.v1.countrySpecs;
+    this.coupons = this.v1.coupons;
+    this.creditNotes = this.v1.creditNotes;
+    this.customerSessions = this.v1.customerSessions;
+    this.customers = this.v1.customers;
+    this.disputes = this.v1.disputes;
+    this.ephemeralKeys = this.v1.ephemeralKeys;
+    this.events = this.v1.events;
+    this.exchangeRates = this.v1.exchangeRates;
+    this.fileLinks = this.v1.fileLinks;
+    this.files = this.v1.files;
+    this.invoiceItems = this.v1.invoiceItems;
+    this.invoicePayments = this.v1.invoicePayments;
+    this.invoiceRenderingTemplates = this.v1.invoiceRenderingTemplates;
+    this.invoices = this.v1.invoices;
+    this.mandates = this.v1.mandates;
+    this.paymentAttemptRecords = this.v1.paymentAttemptRecords;
+    this.paymentIntents = this.v1.paymentIntents;
+    this.paymentLinks = this.v1.paymentLinks;
+    this.paymentMethodConfigurations = this.v1.paymentMethodConfigurations;
+    this.paymentMethodDomains = this.v1.paymentMethodDomains;
+    this.paymentMethods = this.v1.paymentMethods;
+    this.paymentRecords = this.v1.paymentRecords;
+    this.payouts = this.v1.payouts;
+    this.plans = this.v1.plans;
+    this.prices = this.v1.prices;
+    this.products = this.v1.products;
+    this.promotionCodes = this.v1.promotionCodes;
+    this.quotes = this.v1.quotes;
+    this.refunds = this.v1.refunds;
+    this.reviews = this.v1.reviews;
+    this.setupAttempts = this.v1.setupAttempts;
+    this.setupIntents = this.v1.setupIntents;
+    this.shippingRates = this.v1.shippingRates;
+    this.sources = this.v1.sources;
+    this.subscriptionItems = this.v1.subscriptionItems;
+    this.subscriptionSchedules = this.v1.subscriptionSchedules;
+    this.subscriptions = this.v1.subscriptions;
+    this.taxCodes = this.v1.taxCodes;
+    this.taxIds = this.v1.taxIds;
+    this.taxRates = this.v1.taxRates;
+    this.tokens = this.v1.tokens;
+    this.topups = this.v1.topups;
+    this.transfers = this.v1.transfers;
+    this.webhookEndpoints = this.v1.webhookEndpoints;
+    this.apps = this.v1.apps;
+    this.billing = this.v1.billing;
+    this.billingPortal = this.v1.billingPortal;
+    this.checkout = this.v1.checkout;
+    this.climate = this.v1.climate;
+    this.entitlements = this.v1.entitlements;
+    this.financialConnections = this.v1.financialConnections;
+    this.forwarding = this.v1.forwarding;
+    this.identity = this.v1.identity;
+    this.issuing = this.v1.issuing;
+    this.productCatalog = this.v1.productCatalog;
+    this.radar = this.v1.radar;
+    this.reporting = this.v1.reporting;
+    this.sigma = this.v1.sigma;
+    this.tax = this.v1.tax;
+    this.terminal = this.v1.terminal;
+    this.testHelpers = this.v1.testHelpers;
+    this.threeDSecure = this.v1.threeDSecure;
+    this.treasury = this.v1.treasury;
     this.account = this.accounts;
     this.oauth = new OAuthResource(this);
   }
@@ -111008,8 +114438,8 @@ var Stripe = class _Stripe {
       return {};
     }
     const isString = typeof config === "string";
-    const isObject3 = config === Object(config) && !Array.isArray(config);
-    if (!isObject3 && !isString) {
+    const isObject4 = config === Object(config) && !Array.isArray(config);
+    if (!isObject4 && !isString) {
       throw new Error("Config must either be an object or a string");
     }
     if (isString) {
@@ -111045,7 +114475,8 @@ var Stripe = class _Stripe {
       parsed.context = StripeContext.parse(parsed.context);
     }
     parsed.fetchEvent = () => {
-      return this._requestSender._rawRequest(
+      const eventClient = this.withStripeContext(parsed.context);
+      return eventClient._requestSender._rawRequest(
         "GET",
         // `id` comes from the notification body, so encode it the way the
         // generated resources do -- otherwise it can inject path or query segments.
@@ -111064,7 +114495,8 @@ var Stripe = class _Stripe {
       if (!parsed.related_object) {
         return Promise.resolve(null);
       }
-      return this._requestSender._rawRequest("GET", parsed.related_object.url, void 0, {
+      const eventClient = this.withStripeContext(parsed.context);
+      return eventClient._requestSender._rawRequest("GET", parsed.related_object.url, void 0, {
         stripeContext: parsed.context,
         headers: {
           "Stripe-Request-Trigger": `event=${parsed.id}`
@@ -111077,8 +114509,9 @@ var Stripe = class _Stripe {
     if (!this.webhooks.signature) {
       throw new Error("ERR: missing signature helper, unable to verify");
     }
-    this.webhooks.signature.verifyHeader(payload, header, secret, tolerance || this.webhooks.DEFAULT_TOLERANCE, cryptoProvider || this._platformFunctions.createDefaultCryptoProvider(), receivedAt);
-    const eventNotification = payload instanceof Uint8Array ? JSON.parse(new TextDecoder("utf8").decode(payload)) : JSON.parse(payload);
+    const decodedPayload = decodePayload(payload);
+    this.webhooks.signature.verifyHeader(decodedPayload, header, secret, tolerance, cryptoProvider || this._platformFunctions.createDefaultCryptoProvider(), receivedAt);
+    const eventNotification = JSON.parse(decodedPayload);
     if (eventNotification.object === "event") {
       throw new Error("You passed a webhook payload to stripe.parseEventNotification, which expects an event notification. Use stripe.webhooks.constructEvent instead.");
     }
@@ -111091,8 +114524,9 @@ var Stripe = class _Stripe {
     if (!this.webhooks.signature) {
       throw new Error("ERR: missing signature helper, unable to verify");
     }
-    await this.webhooks.signature.verifyHeaderAsync(payload, header, secret, tolerance || this.webhooks.DEFAULT_TOLERANCE, cryptoProvider || this._platformFunctions.createDefaultCryptoProvider(), receivedAt);
-    const eventNotification = payload instanceof Uint8Array ? JSON.parse(new TextDecoder("utf8").decode(payload)) : JSON.parse(payload);
+    const decodedPayload = decodePayload(payload);
+    await this.webhooks.signature.verifyHeaderAsync(decodedPayload, header, secret, tolerance, cryptoProvider || this._platformFunctions.createDefaultCryptoProvider(), receivedAt);
+    const eventNotification = JSON.parse(decodedPayload);
     if (eventNotification && eventNotification.object === "event") {
       throw new Error("You passed a webhook payload to stripe.parseEventNotificationAsync, which expects an event notification. Use stripe.webhooks.constructEventAsync instead.");
     }
@@ -111154,7 +114588,7 @@ var Stripe = class _Stripe {
     return StripeEventNotificationHandler.withoutVerification(this, fallbackCallback);
   }
 };
-Stripe.PACKAGE_VERSION = "23.0.0";
+Stripe.PACKAGE_VERSION = "23.4.0";
 Stripe.API_VERSION = ApiVersion;
 Stripe.MAJOR_API_VERSION = ApiMajorVersion;
 Stripe.aiAgent = "";
@@ -112819,8 +116253,18 @@ function getCountrySpecificPortals(params) {
   const code = entry?.code || "";
   if (code === "ao") {
     portals.push(
-      { id: "jobartis", name: "Jobartis (Angola)", url: `https://www.jobartis.com/vagas?q=${encRole}&l=${encLoc}`, liveCount: null },
-      { id: "angoemprego", name: "AngoEmprego", url: `https://www.angoemprego.com/?s=${encRole}`, liveCount: null }
+      {
+        id: "jobartis",
+        name: "Jobartis (Angola)",
+        url: `https://www.jobartis.com/vagas-emprego?q%5Bsearch%5D=${encRole}`,
+        liveCount: sourceCounts.jobartis ?? null
+      },
+      {
+        id: "angoemprego",
+        name: "AngoEmprego",
+        url: `https://www.angoemprego.com/?s=${encRole}`,
+        liveCount: sourceCounts.angoemprego ?? null
+      }
     );
   } else if (code === "mz") {
     portals.push(
@@ -112927,6 +116371,709 @@ function getCountrySpecificPortals(params) {
     }
   );
   return portals;
+}
+
+// src/utils/seoManager.ts
+var SEO_ROUTE_CONFIGS = [
+  { tab: "home", path: "/", priority: "1.0", changefreq: "weekly", indexable: true },
+  { tab: "models-cv", path: "/modelos-cv", priority: "0.9", changefreq: "weekly", indexable: true },
+  { tab: "examples-cv", path: "/exemplos-cv", priority: "0.9", changefreq: "weekly", indexable: true },
+  { tab: "models-cover", path: "/modelos-carta", priority: "0.85", changefreq: "weekly", indexable: true },
+  { tab: "examples-cover", path: "/exemplos-carta", priority: "0.85", changefreq: "weekly", indexable: true },
+  { tab: "editor", path: "/editor", priority: "0.9", changefreq: "weekly", indexable: true },
+  { tab: "raw", path: "/importar-curriculo", priority: "0.8", changefreq: "monthly", indexable: true },
+  { tab: "ats", path: "/radar-ats", priority: "0.9", changefreq: "weekly", indexable: true },
+  { tab: "jobs", path: "/vagas", priority: "0.85", changefreq: "daily", indexable: true },
+  { tab: "ai", path: "/otimizador-ia", priority: "0.85", changefreq: "weekly", indexable: true },
+  { tab: "cover", path: "/carta-apresentacao", priority: "0.85", changefreq: "weekly", indexable: true },
+  { tab: "interview", path: "/simulador-entrevista", priority: "0.8", changefreq: "weekly", indexable: true },
+  { tab: "linkedin", path: "/otimizador-linkedin", priority: "0.85", changefreq: "weekly", indexable: true },
+  { tab: "profile", path: "/conta", priority: "0.2", changefreq: "monthly", indexable: false }
+];
+var OG_LOCALE_MAP = {
+  pt: "pt_PT",
+  en: "en_US",
+  es: "es_ES",
+  fr: "fr_FR",
+  de: "de_DE",
+  it: "it_IT"
+};
+var ALL_SITE_LANGS = ["pt", "en", "es", "fr", "de", "it"];
+var SEO_LOCALIZED_DATA = {
+  pt: {
+    brand: "ResumeSpec",
+    appCategory: "BusinessApplication",
+    featureList: [
+      "Modelos de Curr\xEDculo A4 Executivos, Harvard e Europass compat\xEDveis com ATS",
+      "Radar ATS em tempo real com pontua\xE7\xE3o contra Workday, Greenhouse e Taleo",
+      "Otimiza\xE7\xE3o com IA na f\xF3rmula Google XYZ e tradu\xE7\xE3o integral em 5 idiomas",
+      "Exporta\xE7\xE3o nativa edit\xE1vel em Word (.docx) e PDF de alta resolu\xE7\xE3o",
+      "Gerador de Carta de Apresenta\xE7\xE3o Executiva e Simulador de Entrevista STAR"
+    ],
+    routes: {
+      home: {
+        title: "ResumeSpec \u2014 Criar CV Online, Fazer Curr\xEDculo & Vagas",
+        description: "Crie o seu CV e curr\xEDculo profissional em minutos. Teste a compatibilidade ATS, adapte \xE0 vaga em 1 clique e exporte em Word (.docx) e PDF.",
+        keywords: "criar cv, criar curriculo, fazer curriculo online, criador de curriculo, modelo de curriculo, curriculo ats, modelo harvard cv, europass word docx, radar ats",
+        breadcrumb: "In\xEDcio"
+      },
+      "models-cv": {
+        title: "Modelos de CV & Curr\xEDculo ATS Harvard A4 \u2014 ResumeSpec",
+        description: "Explore 40+ modelos de CV e curr\xEDculo A4 aprovados em filtros ATS Workday, Greenhouse e Taleo. Formatos Harvard, Moderno e Europass em Word e PDF.",
+        keywords: "modelos de cv, modelos de curriculo, modelo harvard cv, modelo europass word, template curriculo ats, curriculo executivo a4",
+        breadcrumb: "Modelos de Curr\xEDculo"
+      },
+      "examples-cv": {
+        title: "Exemplos Reais de Curr\xEDculo Executivo \u2014 ResumeSpec",
+        description: "Veja exemplos reais de curr\xEDculos aprovados para Dire\xE7\xE3o, Tecnologia, Finan\xE7as, Sa\xFAde e Academia com m\xE9tricas quantific\xE1veis e estrutura Google XYZ.",
+        keywords: "exemplos de curriculo pronto, exemplo curriculo diretor, exemplo curriculo ti, curriculo com metricas xyz",
+        breadcrumb: "Exemplos de Curr\xEDculo"
+      },
+      "models-cover": {
+        title: "Modelos de Carta de Apresenta\xE7\xE3o A4 \u2014 ResumeSpec",
+        description: "Modelos de carta de apresenta\xE7\xE3o executiva e corporativa prontos a personalizar, traduzir em 5 idiomas e exportar em Word (.docx) e PDF.",
+        keywords: "modelo carta de apresentacao, cover letter executiva, carta de motivacao word, carta candidatura profissional",
+        breadcrumb: "Modelos de Carta"
+      },
+      "examples-cover": {
+        title: "Exemplos de Carta de Apresenta\xE7\xE3o \u2014 ResumeSpec",
+        description: "Inspire-se com exemplos prontos de carta de apresenta\xE7\xE3o para tecnologia, finan\xE7as, lideran\xE7a, mudan\xE7a de \xE1rea e primeiro emprego.",
+        keywords: "exemplos carta de apresentacao, carta motivacao pronta, carta apresentacao emprego",
+        breadcrumb: "Exemplos de Carta"
+      },
+      editor: {
+        title: "Criar CV & Editor de Curr\xEDculo A4 Online \u2014 ResumeSpec",
+        description: "Crie e edite o seu CV em folha A4 em tempo real com ajuste de densidade, tradu\xE7\xE3o em 5 idiomas e download direto em Word (.docx) e PDF.",
+        keywords: "criar cv online, editor de curriculo online, fazer curriculo a4, exportar curriculo word docx, editar cv ats",
+        breadcrumb: "Editor de Curr\xEDculo"
+      },
+      raw: {
+        title: "Importar LinkedIn ou Texto para CV \u2014 ResumeSpec",
+        description: "Transforme automaticamente o seu perfil do LinkedIn, PDF antigo ou texto livre num curr\xEDculo executivo estruturado e compat\xEDvel com sistemas ATS.",
+        keywords: "importar linkedin para curriculo, converter pdf em curriculo editavel, gerador cv com ia",
+        breadcrumb: "Importar Dados"
+      },
+      ats: {
+        title: "Radar ATS & Compatibilidade de Vaga \u2014 ResumeSpec",
+        description: "Analise o seu curr\xEDculo contra a descri\xE7\xE3o da vaga, descubra palavras-chave em falta e aumente a taxa de aprova\xE7\xE3o em filtros ATS como Workday e Taleo.",
+        keywords: "radar ats, testar curriculo ats, compatibilidade vaga curriculo, analisador ats online",
+        breadcrumb: "Radar ATS"
+      },
+      jobs: {
+        title: "Vagas Compat\xEDveis com o seu CV \u2014 ResumeSpec",
+        description: "Encontre vagas remotas e internacionais alinhadas com as compet\xEAncias do seu curr\xEDculo e adapte a candidatura com um clique.",
+        keywords: "vagas compativeis curriculo, vagas remotas internacionais, match vagas ia",
+        breadcrumb: "Vagas Compat\xEDveis"
+      },
+      ai: {
+        title: "Otimizador IA Google XYZ para CV \u2014 ResumeSpec",
+        description: "Reescreva responsabilidades em conquistas mensur\xE1veis usando verbos de a\xE7\xE3o executivos e a f\xF3rmula Google XYZ com intelig\xEAncia artificial.",
+        keywords: "otimizador curriculo ia, formula google xyz curriculo, melhorar conquistas cv",
+        breadcrumb: "Otimizador IA"
+      },
+      cover: {
+        title: "Gerador de Carta de Apresenta\xE7\xE3o IA \u2014 ResumeSpec",
+        description: "Gere cartas de apresenta\xE7\xE3o personalizadas para qualquer vaga em segundos, traduza em 5 idiomas e exporte em Word (.docx) e PDF.",
+        keywords: "gerador carta de apresentacao ia, carta motivacao personalizada, exportar carta word",
+        breadcrumb: "Carta de Apresenta\xE7\xE3o"
+      },
+      interview: {
+        title: "Simulador de Entrevista STAR com IA \u2014 ResumeSpec",
+        description: "Treine perguntas comportamentais e executivas baseadas no seu curr\xEDculo e receba feedback estruturado no m\xE9todo STAR.",
+        keywords: "simulador entrevista ia, metodo star entrevista, preparacao entrevista executiva",
+        breadcrumb: "Simulador de Entrevista"
+      },
+      linkedin: {
+        title: "Otimizador Completo de LinkedIn \u2014 ResumeSpec",
+        description: "Integre o seu LinkedIn, transforme o seu curr\xEDculo em todas as sec\xE7\xF5es do perfil e melhore cada sec\xE7\xE3o com IA.",
+        keywords: "otimizador linkedin ia, melhorar linkedin com curriculo, perfil linkedin executivo",
+        breadcrumb: "LinkedIn VIP"
+      },
+      profile: {
+        title: "Minha Conta & Prefer\xEAncias \u2014 ResumeSpec",
+        description: "Gerencie os seus curr\xEDculos guardados, assinatura, faturas e prefer\xEAncias de notifica\xE7\xE3o na sua conta ResumeSpec.",
+        keywords: "minha conta curriculo estrategico, gerir assinatura",
+        breadcrumb: "Minha Conta"
+      }
+    }
+  },
+  en: {
+    brand: "ResumeSpec",
+    appCategory: "BusinessApplication",
+    featureList: [
+      "Executive, Harvard & Europass A4 Resume Templates built for ATS parsers",
+      "Real-time ATS Radar scoring against Workday, Greenhouse & Taleo",
+      "AI bullet rewriting with Google XYZ formula and 5-language translation",
+      "Native editable Word (.docx) and high-resolution PDF exports",
+      "AI Cover Letter Builder and STAR Behavioral Interview Simulator"
+    ],
+    routes: {
+      home: {
+        title: "ResumeSpec \u2014 Create Resume Online, Resume Builder & ATS Match",
+        description: "Create a resume tailored to any job in 1 click. Check your ATS match score, pick 40+ Word (.docx) & PDF templates, and match live jobs.",
+        keywords: "create resume, resume builder, online resume maker, ats resume checker, tailored resume, executive resume template, harvard resume template, europass docx",
+        breadcrumb: "Home"
+      },
+      "models-cv": {
+        title: "ATS Resume Templates & Harvard Resume Builder \u2014 ResumeSpec",
+        description: "Browse 40+ ATS-verified executive A4 resume templates built for Workday, Greenhouse, and Taleo. Harvard, Modern, and Europass layouts in Word & PDF.",
+        keywords: "resume templates, ats resume templates, harvard resume template, europass resume template, executive resume layout, create resume template",
+        breadcrumb: "Resume Templates"
+      },
+      "examples-cv": {
+        title: "Executive Resume Examples by Sector \u2014 ResumeSpec",
+        description: "Inspect real-world executive resume examples across Tech, C-Suite, Finance, Healthcare, and Academia formatted with quantifiable Google XYZ metrics.",
+        keywords: "executive resume examples, c-level resume sample, tech director resume example, finance resume sample",
+        breadcrumb: "Resume Examples"
+      },
+      "models-cover": {
+        title: "Executive Cover Letter Templates \u2014 ResumeSpec",
+        description: "Clean A4 executive and ATS cover letter templates ready to tailor, translate into 5 languages, and export as Word (.docx) or PDF.",
+        keywords: "executive cover letter template, ats cover letter format, professional cover letter docx",
+        breadcrumb: "Cover Letter Templates"
+      },
+      "examples-cover": {
+        title: "Professional Cover Letter Examples \u2014 ResumeSpec",
+        description: "Explore proven cover letter samples for technology, finance, executive leadership, career transition, and entry-level roles.",
+        keywords: "cover letter examples, executive cover letter sample, career change cover letter",
+        breadcrumb: "Cover Letter Examples"
+      },
+      editor: {
+        title: "Create Resume & Live A4 Resume Builder Online \u2014 ResumeSpec",
+        description: "Create and edit your A4 resume with live page preview, typography spacing controls, 5-language AI translation, and instant Word (.docx) and PDF export.",
+        keywords: "create resume online, online resume editor, live a4 resume builder, export resume to word docx",
+        breadcrumb: "Resume Editor"
+      },
+      raw: {
+        title: "Import LinkedIn or PDF to Resume \u2014 ResumeSpec",
+        description: "Convert LinkedIn profiles, legacy PDFs, or raw career notes into a structured, ATS-compliant executive resume in seconds.",
+        keywords: "linkedin to resume converter, pdf to editable resume, ai resume parser",
+        breadcrumb: "Import Resume"
+      },
+      ats: {
+        title: "ATS Radar & Job Match Checker \u2014 ResumeSpec",
+        description: "Scan your resume against any job description, uncover missing keywords, and boost your ATS match score for Workday, Greenhouse, and Taleo.",
+        keywords: "ats resume checker, job match score, ats keyword analyzer, workday ats test",
+        breadcrumb: "ATS Radar"
+      },
+      jobs: {
+        title: "Matched Jobs for Your Resume \u2014 ResumeSpec",
+        description: "Discover remote and global job openings matched to your resume skills and tailor your application in one click.",
+        keywords: "matched remote jobs, resume job matching, executive job search",
+        breadcrumb: "Job Matches"
+      },
+      ai: {
+        title: "Google XYZ AI Resume Optimizer \u2014 ResumeSpec",
+        description: "Transform passive job duties into high-impact achievements using executive action verbs and the Google XYZ formula.",
+        keywords: "ai resume optimizer, google xyz formula bullets, executive resume writer",
+        breadcrumb: "AI Optimizer"
+      },
+      cover: {
+        title: "AI Executive Cover Letter Builder \u2014 ResumeSpec",
+        description: "Generate tailored executive cover letters matched to any job posting, translate across 5 languages, and export in Word (.docx) or PDF.",
+        keywords: "ai cover letter generator, executive motivation letter, cover letter word export",
+        breadcrumb: "Cover Letter"
+      },
+      interview: {
+        title: "AI STAR Interview Simulator \u2014 ResumeSpec",
+        description: "Practice behavioral and leadership interview questions tailored to your resume with structured STAR method feedback.",
+        keywords: "ai interview simulator, star method practice, executive interview prep",
+        breadcrumb: "Interview Simulator"
+      },
+      linkedin: {
+        title: "Complete LinkedIn Optimizer \u2014 ResumeSpec",
+        description: "Connect LinkedIn, transform your resume into every profile section, and refine each section individually with AI.",
+        keywords: "ai linkedin optimizer, resume to linkedin, executive linkedin profile",
+        breadcrumb: "LinkedIn VIP"
+      },
+      profile: {
+        title: "My Account & Settings \u2014 ResumeSpec",
+        description: "Manage saved resumes, subscription billing, and notification preferences in your ResumeSpec account.",
+        keywords: "account settings, saved resumes",
+        breadcrumb: "My Account"
+      }
+    }
+  },
+  es: {
+    brand: "ResumeSpec",
+    appCategory: "BusinessApplication",
+    featureList: [
+      "Plantillas de Curr\xEDculum A4 Ejecutivas, Harvard y Europass compatibles con ATS",
+      "Radar ATS en tiempo real frente a Workday, Greenhouse y Taleo",
+      "Optimizaci\xF3n IA con f\xF3rmula Google XYZ y traducci\xF3n en 5 idiomas",
+      "Exportaci\xF3n nativa editable a Word (.docx) y PDF de alta resoluci\xF3n",
+      "Generador de Carta de Presentaci\xF3n y Simulador de Entrevista STAR"
+    ],
+    routes: {
+      home: {
+        title: "ResumeSpec \u2014 Crear Curr\xEDculum Online con ATS",
+        description: "Crea tu curr\xEDculum adaptado a cada oferta en 1 clic. Verifica tu puntuaci\xF3n ATS, elige entre 40+ plantillas y descarga en Word (.docx) y PDF.",
+        keywords: "crear curriculum, hacer curriculum online, creador de curriculum, curriculum ats, plantilla harvard curriculum, europass word docx, radar ats",
+        breadcrumb: "Inicio"
+      },
+      "models-cv": {
+        title: "Plantillas de Curr\xEDculum ATS & Harvard \u2014 ResumeSpec",
+        description: "Explora plantillas de curr\xEDculum A4 aprobadas en filtros ATS Workday y Taleo. Formatos Harvard, Moderno y Europass listos para Word (.docx) y PDF.",
+        keywords: "plantillas curriculum ats, modelo harvard curriculum, plantilla europass word, curriculum ejecutivo a4",
+        breadcrumb: "Plantillas de Curr\xEDculum"
+      },
+      "examples-cv": {
+        title: "Ejemplos de Curr\xEDculum Ejecutivo \u2014 ResumeSpec",
+        description: "Consulta ejemplos reales de curr\xEDculums para Tecnolog\xEDa, Direcci\xF3n, Finanzas y Salud estructurados con m\xE9tricas cuantificables Google XYZ.",
+        keywords: "ejemplos curriculum vitae, ejemplo curriculum director, ejemplo curriculum tecnologia, curriculum con metricas",
+        breadcrumb: "Ejemplos de Curr\xEDculum"
+      },
+      "models-cover": {
+        title: "Plantillas de Carta de Presentaci\xF3n \u2014 ResumeSpec",
+        description: "Modelos de carta de presentaci\xF3n ejecutiva en formato A4 listos para personalizar, traducir en 5 idiomas y exportar en Word y PDF.",
+        keywords: "plantilla carta de presentacion, modelo carta motivacion word, cover letter ejecutiva",
+        breadcrumb: "Plantillas de Carta"
+      },
+      "examples-cover": {
+        title: "Ejemplos de Carta de Presentaci\xF3n \u2014 ResumeSpec",
+        description: "Insp\xEDrate con ejemplos reales de carta de presentaci\xF3n para tecnolog\xEDa, finanzas, liderazgo y cambio profesional.",
+        keywords: "ejemplos carta presentacion, carta motivacion profesional, carta candidatura",
+        breadcrumb: "Ejemplos de Carta"
+      },
+      editor: {
+        title: "Editor de Curr\xEDculum A4 en Tiempo Real \u2014 ResumeSpec",
+        description: "Edita tu curr\xEDculum A4 con vista previa instant\xE1nea, control de espaciado, traducci\xF3n en 5 idiomas y descarga nativa en Word (.docx) y PDF.",
+        keywords: "editor curriculum online, hacer curriculum a4, exportar curriculum word docx",
+        breadcrumb: "Editor de Curr\xEDculum"
+      },
+      raw: {
+        title: "Importar LinkedIn o PDF a Curr\xEDculum \u2014 ResumeSpec",
+        description: "Convierte tu perfil de LinkedIn, PDF antiguo o texto libre en un curr\xEDculum ejecutivo estructurado y compatible con ATS.",
+        keywords: "importar linkedin a curriculum, convertir pdf en curriculum editable, generador curriculum ia",
+        breadcrumb: "Importar Datos"
+      },
+      ats: {
+        title: "Radar ATS & Compatibilidad de Puesto \u2014 ResumeSpec",
+        description: "Analiza tu curr\xEDculum frente a cualquier oferta laboral, detecta palabras clave faltantes y supera filtros ATS como Workday y Taleo.",
+        keywords: "radar ats, comprobar curriculum ats, compatibilidad puesto curriculum",
+        breadcrumb: "Radar ATS"
+      },
+      jobs: {
+        title: "Ofertas Compatibles con tu curr\xEDculum \u2014 ResumeSpec",
+        description: "Encuentra vacantes remotas e internacionales alineadas con las competencias de tu curr\xEDculum y postula con mayor precisi\xF3n.",
+        keywords: "ofertas compatibles curriculum, empleo remoto internacional, match empleo ia",
+        breadcrumb: "Vacantes"
+      },
+      ai: {
+        title: "Optimizador IA Google XYZ para Curr\xEDculum \u2014 ResumeSpec",
+        description: "Reescribe responsabilidades en logros medibles usando verbos de acci\xF3n ejecutivos y la f\xF3rmula Google XYZ con inteligencia artificial.",
+        keywords: "optimizador curriculum ia, formula google xyz curriculum, mejorar logros curriculum",
+        breadcrumb: "Optimizador IA"
+      },
+      cover: {
+        title: "Generador de Carta de Presentaci\xF3n IA \u2014 ResumeSpec",
+        description: "Crea cartas de presentaci\xF3n personalizadas para cualquier vacante, trad\xFAcelas en 5 idiomas y exp\xF3rtalas en Word (.docx) y PDF.",
+        keywords: "generador carta presentacion ia, carta motivacion personalizada, exportar carta word",
+        breadcrumb: "Carta de Presentaci\xF3n"
+      },
+      interview: {
+        title: "Simulador de Entrevista STAR con IA \u2014 ResumeSpec",
+        description: "Practica preguntas conductuales y ejecutivas basadas en tu curr\xEDculum con retroalimentaci\xF3n guiada por el m\xE9todo STAR.",
+        keywords: "simulador entrevista ia, metodo star entrevista, preparacion entrevista ejecutiva",
+        breadcrumb: "Simulador de Entrevista"
+      },
+      linkedin: {
+        title: "Optimizador Completo de LinkedIn \u2014 ResumeSpec",
+        description: "Integra tu LinkedIn, convierte tu curr\xEDculum en todas las secciones del perfil y mejora cada bloque con IA.",
+        keywords: "optimizador linkedin ia, curriculum a linkedin, perfil linkedin ejecutivo",
+        breadcrumb: "LinkedIn VIP"
+      },
+      profile: {
+        title: "Mi Cuenta y Preferencias \u2014 ResumeSpec",
+        description: "Gestiona tus curr\xEDculums guardados, suscripci\xF3n y preferencias de notificaci\xF3n en ResumeSpec.",
+        keywords: "mi cuenta curriculum estrategico, gestionar suscripcion",
+        breadcrumb: "Mi Cuenta"
+      }
+    }
+  },
+  fr: {
+    brand: "ResumeSpec",
+    appCategory: "BusinessApplication",
+    featureList: [
+      "Mod\xE8les de CV A4 Ex\xE9cutifs, Harvard et Europass compatibles ATS",
+      "Radar ATS en temps r\xE9el face \xE0 Workday, Greenhouse et Taleo",
+      "Optimisation IA Google XYZ et traduction int\xE9grale en 5 langues",
+      "Export natif Word (.docx) modifiable et PDF haute r\xE9solution",
+      "G\xE9n\xE9rateur de Lettre de Motivation et Simulateur d\u2019Entretien STAR"
+    ],
+    routes: {
+      home: {
+        title: "ResumeSpec \u2014 Cr\xE9er un CV en Ligne & Score ATS",
+        description: "Cr\xE9ez un CV adapt\xE9 \xE0 chaque offre en 1 clic. V\xE9rifiez votre score ATS, choisissez parmi 40+ mod\xE8les A4 et exportez en Word (.docx) et PDF.",
+        keywords: "creer un cv, faire un cv en ligne, generateur cv ats, modele cv harvard, europass word docx, lettre de motivation ia",
+        breadcrumb: "Accueil"
+      },
+      "models-cv": {
+        title: "Mod\xE8les de CV ATS & Harvard A4 \u2014 ResumeSpec",
+        description: "Parcourez nos mod\xE8les de CV A4 valid\xE9s pour Workday, Greenhouse et Taleo. Formats Harvard, Moderne et Europass exportables en Word et PDF.",
+        keywords: "modeles de cv ats, modele cv harvard, modele cv europass word, cv cadre direction",
+        breadcrumb: "Mod\xE8les de CV"
+      },
+      "examples-cv": {
+        title: "Exemples de CV Ex\xE9cutifs par Secteur \u2014 ResumeSpec",
+        description: "Consultez des exemples r\xE9els de CV pour Tech, Direction, Finance et Sant\xE9 r\xE9dig\xE9s avec des r\xE9sultats chiffr\xE9s Google XYZ.",
+        keywords: "exemples de cv, exemple cv directeur, exemple cv informatique, cv chiffre xyz",
+        breadcrumb: "Exemples de CV"
+      },
+      "models-cover": {
+        title: "Mod\xE8les de Lettre de Motivation A4 \u2014 ResumeSpec",
+        description: "Mod\xE8les de lettres de motivation ex\xE9cutives A4 pr\xEAts \xE0 adapter, traduire en 5 langues et exporter en Word (.docx) et PDF.",
+        keywords: "modele lettre de motivation, lettre motivation cadre, cover letter word docx",
+        breadcrumb: "Mod\xE8les de Lettre"
+      },
+      "examples-cover": {
+        title: "Exemples de Lettres de Motivation \u2014 ResumeSpec",
+        description: "D\xE9couvrez des exemples de lettres de motivation pour la tech, la finance, le leadership et la reconversion professionnelle.",
+        keywords: "exemples lettre de motivation, lettre candidature cadre, lettre reconversion",
+        breadcrumb: "Exemples de Lettre"
+      },
+      editor: {
+        title: "\xC9diteur de CV A4 en Temps R\xE9el \u2014 ResumeSpec",
+        description: "\xC9ditez votre CV A4 avec aper\xE7u en direct, contr\xF4le d\u2019espacement, traduction en 5 langues et export direct Word (.docx) et PDF.",
+        keywords: "editeur cv en ligne, creer cv a4, exporter cv word docx",
+        breadcrumb: "\xC9diteur de CV"
+      },
+      raw: {
+        title: "Importer LinkedIn ou PDF vers CV \u2014 ResumeSpec",
+        description: "Transformez un profil LinkedIn, un ancien PDF ou du texte brut en un CV ex\xE9cutif structur\xE9 et compatible ATS.",
+        keywords: "importer linkedin en cv, convertir pdf en cv modifiable, generateur cv ia",
+        breadcrumb: "Importer des Donn\xE9es"
+      },
+      ats: {
+        title: "Radar ATS & Ad\xE9quation au Poste \u2014 ResumeSpec",
+        description: "Analysez votre CV face \xE0 une offre d\u2019emploi, identifiez les mots-cl\xE9s manquants et optimisez votre score ATS Workday et Taleo.",
+        keywords: "radar ats, tester cv ats, score compatibilite emploi, analyseur ats",
+        breadcrumb: "Radar ATS"
+      },
+      jobs: {
+        title: "Offres d\u2019Emploi Compatibles CV \u2014 ResumeSpec",
+        description: "Trouvez des postes en t\xE9l\xE9travail et internationaux align\xE9s avec les comp\xE9tences de votre CV et adaptez votre candidature.",
+        keywords: "offres emploi compatibles cv, emploi remote international, matching emploi ia",
+        breadcrumb: "Offres d\u2019Emploi"
+      },
+      ai: {
+        title: "Optimiseur IA Google XYZ pour CV \u2014 ResumeSpec",
+        description: "Transformez vos missions en r\xE9alisations mesurables gr\xE2ce aux verbes d\u2019action ex\xE9cutifs et \xE0 la formule Google XYZ.",
+        keywords: "optimiseur cv ia, methode google xyz cv, rediger realisations cv",
+        breadcrumb: "Optimiseur IA"
+      },
+      cover: {
+        title: "G\xE9n\xE9rateur de Lettre de Motivation IA \u2014 ResumeSpec",
+        description: "G\xE9n\xE9rez une lettre de motivation personnalis\xE9e pour chaque poste, traduisez-la en 5 langues et exportez en Word (.docx) ou PDF.",
+        keywords: "generateur lettre motivation ia, lettre motivation sur mesure, exporter lettre word",
+        breadcrumb: "Lettre de Motivation"
+      },
+      interview: {
+        title: "Simulateur d\u2019Entretien STAR avec IA \u2014 ResumeSpec",
+        description: "Entra\xEEnez-vous aux questions comportementales et de direction bas\xE9es sur votre CV avec \xE9valuation selon la m\xE9thode STAR.",
+        keywords: "simulateur entretien ia, methode star entretien, preparation entretien cadre",
+        breadcrumb: "Simulateur d\u2019Entretien"
+      },
+      linkedin: {
+        title: "Optimiseur Complet LinkedIn \u2014 ResumeSpec",
+        description: "Connectez LinkedIn, g\xE9n\xE9rez toutes les sections depuis votre CV et am\xE9liorez chaque section avec l\u2019IA.",
+        keywords: "optimiseur linkedin ia, cv vers linkedin, profil linkedin cadre",
+        breadcrumb: "LinkedIn VIP"
+      },
+      profile: {
+        title: "Mon Compte & Pr\xE9f\xE9rences \u2014 ResumeSpec",
+        description: "G\xE9rez vos CV enregistr\xE9s, votre abonnement et vos pr\xE9f\xE9rences de notification sur ResumeSpec.",
+        keywords: "mon compte, cv enregistres",
+        breadcrumb: "Mon Compte"
+      }
+    }
+  },
+  de: {
+    brand: "ResumeSpec",
+    appCategory: "BusinessApplication",
+    featureList: [
+      "A4-Lebenslauf-Vorlagen im Executive-, Harvard- und Europass-Stil (ATS-konform)",
+      "Echtzeit-ATS-Radar gegen Workday, Greenhouse und Taleo",
+      "KI-Optimierung nach Google-XYZ-Formel und \xDCbersetzung in 5 Sprachen",
+      "Nativer bearbeitbarer Word- (.docx) und hochaufl\xF6sender PDF-Export",
+      "KI-Anschreiben-Generator und STAR-Interview-Simulator"
+    ],
+    routes: {
+      home: {
+        title: "ResumeSpec \u2014 Lebenslauf Erstellen & ATS-Check",
+        description: "Erstellen Sie Ihren Lebenslauf passend zu jeder Stelle mit 1 Klick. Pr\xFCfen Sie Ihren ATS-Score und exportieren Sie als Word (.docx) und PDF.",
+        keywords: "lebenslauf erstellen, lebenslauf generator online, ats lebenslauf check, harvard lebenslauf, europass word docx",
+        breadcrumb: "Startseite"
+      },
+      "models-cv": {
+        title: "ATS & Harvard A4-Lebenslauf-Vorlagen \u2014 ResumeSpec",
+        description: "Entdecken Sie ATS-gepr\xFCfte A4-Lebenslauf-Vorlagen f\xFCr Workday, Greenhouse und Taleo. Harvard-, Modern- und Europass-Designs f\xFCr Word & PDF.",
+        keywords: "ats lebenslauf vorlagen, harvard lebenslauf vorlage, europass vorlage word, executive lebenslauf",
+        breadcrumb: "Lebenslauf-Vorlagen"
+      },
+      "examples-cv": {
+        title: "Executive-Lebenslauf-Beispiele \u2014 ResumeSpec",
+        description: "Sehen Sie praxisnahe Lebenslauf-Beispiele f\xFCr Tech, Gesch\xE4ftsf\xFChrung, Finanzen und Gesundheitswesen mit messbaren Google-XYZ-Erfolgen.",
+        keywords: "lebenslauf beispiele, executive lebenslauf muster, tech direktor lebenslauf",
+        breadcrumb: "Lebenslauf-Beispiele"
+      },
+      "models-cover": {
+        title: "Anschreiben-Vorlagen im A4-Format \u2014 ResumeSpec",
+        description: "Professionelle Executive-Anschreiben-Vorlagen im A4-Format zum Anpassen, \xDCbersetzen in 5 Sprachen und Exportieren als Word (.docx) oder PDF.",
+        keywords: "anschreiben vorlage, motivationsschreiben muster word, executive cover letter",
+        breadcrumb: "Anschreiben-Vorlagen"
+      },
+      "examples-cover": {
+        title: "Professionelle Anschreiben-Beispiele \u2014 ResumeSpec",
+        description: "\xDCberzeugende Anschreiben-Beispiele f\xFCr IT, Finanzen, Management, Quereinstieg und Berufseinstieg.",
+        keywords: "anschreiben beispiele, bewerbungsschreiben muster, quereinstieg anschreiben",
+        breadcrumb: "Anschreiben-Beispiele"
+      },
+      editor: {
+        title: "Live A4-Lebenslauf-Editor & Word-Export \u2014 ResumeSpec",
+        description: "Bearbeiten Sie Ihren A4-Lebenslauf mit Live-Vorschau, Abstandsregelung, 5-Sprachen-\xDCbersetzung und direktem Word- (.docx) und PDF-Export.",
+        keywords: "lebenslauf editor online, a4 lebenslauf erstellen, lebenslauf als word docx exportieren",
+        breadcrumb: "Lebenslauf-Editor"
+      },
+      raw: {
+        title: "LinkedIn oder PDF in Lebenslauf importieren \u2014 ResumeSpec",
+        description: "Verwandeln Sie Ihr LinkedIn-Profil, alte PDFs oder Rohtext in Sekunden in einen strukturierten, ATS-konformen Lebenslauf.",
+        keywords: "linkedin zu lebenslauf, pdf in bearbeitbaren lebenslauf umwandeln, ki lebenslauf parser",
+        breadcrumb: "Daten importieren"
+      },
+      ats: {
+        title: "ATS-Radar & Stellenabgleich \u2014 ResumeSpec",
+        description: "Pr\xFCfen Sie Ihren Lebenslauf gegen Stellenanzeigen, finden Sie fehlende Keywords und steigern Sie Ihren ATS-Score f\xFCr Workday und Taleo.",
+        keywords: "ats lebenslauf check, stellenabgleich lebenslauf, ats keyword analyse",
+        breadcrumb: "ATS-Radar"
+      },
+      jobs: {
+        title: "Passende Stellen f\xFCr Ihren Lebenslauf \u2014 ResumeSpec",
+        description: "Finden Sie internationale Remote- und F\xFChrungspositionen passend zu Ihren Kompetenzen im Lebenslauf.",
+        keywords: "passende jobs lebenslauf, remote stellen international, job matching ki",
+        breadcrumb: "Stellenangebote"
+      },
+      ai: {
+        title: "Google-XYZ KI-Lebenslauf-Optimierer \u2014 ResumeSpec",
+        description: "Formulieren Sie Aufgaben mit starken Aktionsverben und der Google-XYZ-Formel in messbare Executive-Erfolge um.",
+        keywords: "ki lebenslauf optimierer, google xyz formel lebenslauf, erfolge formulieren",
+        breadcrumb: "KI-Optimierer"
+      },
+      cover: {
+        title: "KI-Anschreiben-Generator \u2014 ResumeSpec",
+        description: "Erstellen Sie ma\xDFgeschneiderte Anschreiben f\xFCr jede Stelle, \xFCbersetzen Sie in 5 Sprachen und exportieren Sie als Word (.docx) oder PDF.",
+        keywords: "ki anschreiben generator, bewerbungsschreiben erstellen, anschreiben word export",
+        breadcrumb: "Anschreiben"
+      },
+      interview: {
+        title: "KI STAR-Interview-Simulator \u2014 ResumeSpec",
+        description: "Trainieren Sie Verhaltens- und F\xFChrungsfragen passend zu Ihrem Lebenslauf mit strukturiertem STAR-Feedback.",
+        keywords: "ki interview simulator, star methode vorstellungsgespraech, executive interview",
+        breadcrumb: "Interview-Simulator"
+      },
+      linkedin: {
+        title: "Kompletter LinkedIn-Optimierer \u2014 ResumeSpec",
+        description: "LinkedIn verbinden, alle Profilbereiche aus dem Lebenslauf erstellen und jeden Abschnitt einzeln mit KI verbessern.",
+        keywords: "ki linkedin optimierer, lebenslauf zu linkedin, executive linkedin profil",
+        breadcrumb: "LinkedIn VIP"
+      },
+      profile: {
+        title: "Mein Konto & Einstellungen \u2014 ResumeSpec",
+        description: "Verwalten Sie gespeicherte Lebensl\xE4ufe, Ihr Abonnement und Benachrichtigungen in Ihrem Konto.",
+        keywords: "mein konto, gespeicherte lebenslaeufe",
+        breadcrumb: "Mein Konto"
+      }
+    }
+  },
+  it: {
+    brand: "ResumeSpec",
+    appCategory: "BusinessApplication",
+    featureList: [
+      "Modelli di Curriculum A4 Executive, Harvard ed Europass compatibili con ATS",
+      "Radar ATS in tempo reale per Workday, Greenhouse e Taleo",
+      "Ottimizzazione IA Google XYZ e traduzione completa in 5 lingue",
+      "Esportazione nativa modificabile in Word (.docx) e PDF alta risoluzione",
+      "Generatore Lettera di Presentazione e Simulatore Colloquio STAR"
+    ],
+    routes: {
+      home: {
+        title: "ResumeSpec \u2014 Crea Curriculum Vitae Online & ATS",
+        description: "Crea un curriculum vitae su misura per ogni annuncio in 1 clic. Verifica il punteggio ATS ed esporta in Word (.docx) e PDF.",
+        keywords: "crea curriculum, creare curriculum online, generatore curriculum ats, modello curriculum harvard, europass word docx",
+        breadcrumb: "Home"
+      },
+      "models-cv": {
+        title: "Modelli Curriculum ATS & Harvard A4 \u2014 ResumeSpec",
+        description: "Esplora modelli di curriculum A4 ottimizzati per Workday, Greenhouse e Taleo. Layout Harvard, Moderno ed Europass pronti in Word e PDF.",
+        keywords: "modelli curriculum ats, modello curriculum harvard, modello europass word, curriculum executive a4",
+        breadcrumb: "Modelli Curriculum"
+      },
+      "examples-cv": {
+        title: "Esempi di Curriculum Executive per Settore \u2014 ResumeSpec",
+        description: "Scopri esempi reali di curriculum per Tech, Direzione, Finanza e Sanit\xE0 strutturati con metriche quantificabili Google XYZ.",
+        keywords: "esempi curriculum vitae, esempio curriculum dirigente, esempio curriculum it, curriculum con metriche",
+        breadcrumb: "Esempi Curriculum"
+      },
+      "models-cover": {
+        title: "Modelli Lettera di Presentazione A4 \u2014 ResumeSpec",
+        description: "Modelli di lettera di presentazione executive in formato A4 pronti da personalizzare, tradurre in 5 lingue ed esportare in Word e PDF.",
+        keywords: "modello lettera presentazione, lettera motivazionale word, cover letter executive",
+        breadcrumb: "Modelli Lettera"
+      },
+      "examples-cover": {
+        title: "Esempi di Lettera di Presentazione \u2014 ResumeSpec",
+        description: "Esempi efficaci di lettera di presentazione per tecnologia, finanza, leadership e cambio di carriera.",
+        keywords: "esempi lettera presentazione, lettera motivazionale lavoro, candidatura executive",
+        breadcrumb: "Esempi Lettera"
+      },
+      editor: {
+        title: "Editor Curriculum A4 in Tempo Reale \u2014 ResumeSpec",
+        description: "Modifica il tuo curriculum A4 con anteprima dal vivo, controllo spaziature, traduzione in 5 lingue ed export immediato in Word (.docx) e PDF.",
+        keywords: "editor curriculum online, creare curriculum a4, esportare curriculum word docx",
+        breadcrumb: "Editor Curriculum"
+      },
+      raw: {
+        title: "Importa LinkedIn o PDF in Curriculum \u2014 ResumeSpec",
+        description: "Trasforma il profilo LinkedIn, vecchi PDF o testo libero in un curriculum executive strutturato e compatibile con i sistemi ATS.",
+        keywords: "importare linkedin in curriculum, convertire pdf in curriculum modificabile, generatore curriculum ia",
+        breadcrumb: "Importa Dati"
+      },
+      ats: {
+        title: "Radar ATS & Compatibilit\xE0 Offerta \u2014 ResumeSpec",
+        description: "Analizza il tuo curriculum rispetto all\u2019annuncio di lavoro, individua le parole chiave mancanti e migliora il punteggio ATS su Workday e Taleo.",
+        keywords: "radar ats, verifica curriculum ats, compatibilita lavoro curriculum, analizzatore ats",
+        breadcrumb: "Radar ATS"
+      },
+      jobs: {
+        title: "Offerte Compatibili con il tuo curriculum \u2014 ResumeSpec",
+        description: "Scopri posizioni remote e internazionali in linea con le competenze del tuo curriculum e adatta la candidatura in un clic.",
+        keywords: "offerte lavoro compatibili curriculum, lavoro remoto internazionale, matching lavoro ia",
+        breadcrumb: "Offerte di Lavoro"
+      },
+      ai: {
+        title: "Ottimizzatore IA Google XYZ per Curriculum \u2014 ResumeSpec",
+        description: "Trasforma le mansioni in risultati misurabili usando verbi d\u2019azione executive e la formula Google XYZ con intelligenza artificiale.",
+        keywords: "ottimizzatore curriculum ia, formula google xyz curriculum, migliorare risultati curriculum",
+        breadcrumb: "Ottimizzatore IA"
+      },
+      cover: {
+        title: "Generatore Lettera di Presentazione IA \u2014 ResumeSpec",
+        description: "Genera lettere di presentazione su misura per ogni annuncio, traducile in 5 lingue ed esportale in Word (.docx) e PDF.",
+        keywords: "generatore lettera presentazione ia, lettera motivazionale personalizzata, export word",
+        breadcrumb: "Lettera di Presentazione"
+      },
+      interview: {
+        title: "Simulatore Colloquio STAR con IA \u2014 ResumeSpec",
+        description: "Esercitati su domande comportamentali ed executive basate sul tuo curriculum con feedback strutturato secondo il metodo STAR.",
+        keywords: "simulatore colloquio ia, metodo star colloquio, preparazione colloquio executive",
+        breadcrumb: "Simulatore Colloquio"
+      },
+      linkedin: {
+        title: "Ottimizzatore Completo LinkedIn \u2014 ResumeSpec",
+        description: "Collega LinkedIn, trasforma il curriculum in tutte le sezioni del profilo e migliora ogni blocco con l\u2019IA.",
+        keywords: "ottimizzatore linkedin ia, curriculum linkedin, profilo linkedin executive",
+        breadcrumb: "LinkedIn VIP"
+      },
+      profile: {
+        title: "Il Mio Account & Preferenze \u2014 ResumeSpec",
+        description: "Gestisci i tuoi curriculum salvati, l\u2019abbonamento e le preferenze di notifica nel tuo account ResumeSpec.",
+        keywords: "mio account, curriculum salvati",
+        breadcrumb: "Il Mio Account"
+      }
+    }
+  }
+};
+function getRouteConfigForTab(tab) {
+  return SEO_ROUTE_CONFIGS.find((r2) => r2.tab === tab) || SEO_ROUTE_CONFIGS[0];
+}
+var SEO_PATH_ALIASES = {
+  "/create-resume": "editor",
+  "/resume-builder": "editor",
+  "/create-cv": "editor",
+  "/criar-cv": "editor",
+  "/criar-curriculo": "editor",
+  "/fazer-curriculo": "editor",
+  "/crear-curriculum": "editor",
+  "/creer-cv": "editor",
+  "/lebenslauf-erstellen": "editor",
+  "/crea-curriculum": "editor",
+  "/resume-templates": "models-cv",
+  "/cv-templates": "models-cv",
+  "/ats-checker": "ats"
+};
+function getTabFromPathname(pathname) {
+  const normalized = pathname === "/" ? "/" : pathname.replace(/\/+$/, "").toLowerCase();
+  if (SEO_PATH_ALIASES[normalized]) {
+    return SEO_PATH_ALIASES[normalized];
+  }
+  const match2 = SEO_ROUTE_CONFIGS.find((r2) => r2.path === normalized);
+  return match2 ? match2.tab : "home";
+}
+function escapeHtmlAttrValue(value) {
+  return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+function renderRouteSeoHtml({
+  rawHtml,
+  pathname,
+  language,
+  origin = "https://www.resumespec.com",
+  canonicalPathOverride
+}) {
+  const rawLang = String(language || "").toLowerCase();
+  const lang = ALL_SITE_LANGS.includes(rawLang) ? rawLang : "en";
+  const normalizedPath = pathname === "/" ? "/" : pathname.replace(/\/+$/, "").toLowerCase();
+  const tab = getTabFromPathname(normalizedPath);
+  const routeConfig = getRouteConfigForTab(tab);
+  const langData = SEO_LOCALIZED_DATA[lang] || SEO_LOCALIZED_DATA.en;
+  const routeMeta = langData.routes[tab] || langData.routes.home;
+  const resolvedOrigin = origin && origin.startsWith("http") ? origin.replace(/\/+$/, "") : "https://www.resumespec.com";
+  const targetPath = canonicalPathOverride || routeConfig.path;
+  const canonicalUrl = lang === "en" ? `${resolvedOrigin}${targetPath}` : `${resolvedOrigin}${targetPath}?lang=${lang}`;
+  const ogLocale = OG_LOCALE_MAP[lang] || "en_US";
+  const robotsDirective = routeConfig.indexable ? "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" : "noindex, nofollow";
+  const escapedTitle = escapeHtmlAttrValue(routeMeta.title);
+  const escapedDesc = escapeHtmlAttrValue(routeMeta.description);
+  const escapedKeywords = escapeHtmlAttrValue(routeMeta.keywords);
+  const escapedUrl = escapeHtmlAttrValue(canonicalUrl);
+  const escapedRobots = escapeHtmlAttrValue(robotsDirective);
+  const hreflangLines = [
+    ...ALL_SITE_LANGS.map((code) => {
+      const href = code === "en" ? `${resolvedOrigin}${targetPath}` : `${resolvedOrigin}${targetPath}?lang=${code}`;
+      return `    <link rel="alternate" hreflang="${code}" href="${escapeHtmlAttrValue(href)}" />`;
+    }),
+    `    <link rel="alternate" hreflang="x-default" href="${escapeHtmlAttrValue(`${resolvedOrigin}${targetPath}`)}" />`
+  ].join("\n");
+  let html = rawHtml.replace(/<html lang="[^"]*">/i, `<html lang="${lang}">`).replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapedTitle}</title>`).replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i, `<meta name="description" content="${escapedDesc}" />`).replace(/<meta\s+name="keywords"\s+content="[^"]*"\s*\/?>/i, `<meta name="keywords" content="${escapedKeywords}" />`).replace(/<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/i, `<meta name="robots" content="${escapedRobots}" />`).replace(/<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:title" content="${escapedTitle}" />`).replace(/<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:description" content="${escapedDesc}" />`).replace(/<meta\s+property="og:locale"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:locale" content="${ogLocale}" />`).replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:url" content="${escapedUrl}" />`).replace(/<meta\s+property="og:image:alt"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:image:alt" content="${escapedTitle}" />`).replace(/<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:title" content="${escapedTitle}" />`).replace(/<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:description" content="${escapedDesc}" />`).replace(/<meta\s+name="twitter:image:alt"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:image:alt" content="${escapedTitle}" />`).replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${escapedUrl}" />`);
+  html = html.replace(
+    /(\s*<link\s+rel="alternate"\s+hreflang="[^"]*"\s+href="[^"]*"\s*\/?>\s*)+/i,
+    `
+${hreflangLines}
+`
+  );
+  html = html.replace(
+    /(<script\s+id="seo-jsonld-graph"\s+type="application\/ld\+json">)([\s\S]*?)(<\/script>)/i,
+    (match2, openTag, jsonText, closeTag) => {
+      try {
+        const parsed = JSON.parse(jsonText);
+        if (Array.isArray(parsed?.["@graph"])) {
+          for (const node of parsed["@graph"]) {
+            if (node && node["@type"] === "WebApplication") {
+              node.name = routeMeta.title;
+              node.description = routeMeta.description;
+              node.url = canonicalUrl;
+              node.inLanguage = lang;
+            }
+          }
+        }
+        return `${openTag}
+${JSON.stringify(parsed, null, 2)}
+    ${closeTag}`;
+      } catch {
+        return match2;
+      }
+    }
+  );
+  return html;
 }
 
 // server.ts
@@ -113163,7 +117310,60 @@ function createApiApp() {
     }).finally(() => next());
   });
   function getClientIp(req) {
-    return String(req.ip || req.socket.remoteAddress || "local").slice(0, 128);
+    const xff = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
+    const cfIp = String(req.headers["cf-connecting-ip"] || "").trim();
+    const realIp = String(req.headers["x-real-ip"] || "").trim();
+    const raw = xff || cfIp || realIp || String(req.ip || req.socket.remoteAddress || "local");
+    const clean = raw.replace(/^::ffff:/i, "").replace(/[^0-9a-fA-F:.,]/g, "").trim();
+    return (clean || "local").slice(0, 64);
+  }
+  function resolveClientGeo(req, tzCountryHint) {
+    const headerCountryRaw = String(
+      req.headers["x-vercel-ip-country"] || req.headers["cf-ipcountry"] || req.headers["x-appengine-country"] || req.headers["x-geo-country"] || req.headers["x-country-code"] || ""
+    ).trim().toUpperCase();
+    const headerCityRaw = String(
+      req.headers["x-vercel-ip-city"] || req.headers["cf-ipcity"] || req.headers["x-appengine-city"] || ""
+    ).trim();
+    let city = "";
+    if (headerCityRaw) {
+      try {
+        city = decodeURIComponent(headerCityRaw).replace(/[<>"'`]/g, "").trim().slice(0, 64);
+      } catch {
+        city = headerCityRaw.replace(/[<>"'`]/g, "").trim().slice(0, 64);
+      }
+    }
+    if (/^[A-Z]{2}$/.test(headerCountryRaw) && !["XX", "T1", "ZZ"].includes(headerCountryRaw)) {
+      return { country: headerCountryRaw, countrySource: "header", city };
+    }
+    const hint = String(tzCountryHint || "").trim().toUpperCase();
+    if (/^[A-Z]{2}$/.test(hint) && !["XX", "T1", "ZZ"].includes(hint)) {
+      return { country: hint, countrySource: "timezone", city };
+    }
+    return { country: "XX", countrySource: "unknown", city };
+  }
+  function classifyTrafficSource(referrerRaw, utmSourceRaw) {
+    const utm = String(utmSourceRaw || "").trim().toLowerCase().replace(/[^a-z0-9_.\-]/g, "").slice(0, 40);
+    if (utm) return `utm:${utm}`;
+    const ref = String(referrerRaw || "").trim().toLowerCase();
+    if (!ref) return "Direto";
+    try {
+      const host = new URL(ref).hostname.replace(/^www\./, "");
+      if (!host) return "Direto";
+      if (host.includes("google.")) return "Google";
+      if (host.includes("bing.")) return "Bing";
+      if (host.includes("youtube.") || host === "youtu.be") return "YouTube";
+      if (host.includes("instagram.") || host === "l.instagram.com") return "Instagram";
+      if (host.includes("facebook.") || host === "fb.com" || host === "l.facebook.com" || host === "m.facebook.com") return "Facebook";
+      if (host.includes("whatsapp.") || host === "wa.me") return "WhatsApp";
+      if (host.includes("linkedin.") || host === "lnkd.in") return "LinkedIn";
+      if (host.includes("tiktok.")) return "TikTok";
+      if (host.includes("t.me") || host.includes("telegram.")) return "Telegram";
+      if (host.includes("twitter.") || host === "x.com" || host === "t.co") return "X / Twitter";
+      if (host.includes("chatgpt.") || host.includes("openai.") || host.includes("perplexity.")) return "IA Search";
+      return host.slice(0, 40);
+    } catch {
+      return "Direto";
+    }
   }
   function createRateLimiter(maxRequests, windowMs) {
     const store = /* @__PURE__ */ new Map();
@@ -113189,7 +117389,8 @@ function createApiApp() {
   const checkUploadRateLimit = createRateLimiter(15, 6e4);
   const checkProxyRateLimit = createRateLimiter(45, 6e4);
   const checkPaymentRateLimit = createRateLimiter(25, 6e4);
-  const checkTelemetryRateLimit = createRateLimiter(25, 6e4);
+  const checkVerifySessionRateLimit = createRateLimiter(60, 6e4);
+  const checkTelemetryRateLimit = createRateLimiter(180, 6e4);
   const checkJobsRateLimit = createRateLimiter(30, 6e4);
   function aiRateLimitMiddleware(req, res, next) {
     if (!checkAiRateLimit(req)) {
@@ -113380,6 +117581,44 @@ function createApiApp() {
     }
     return raw;
   }
+  const ONLINE_WINDOW_MS = 3 * 60 * 1e3;
+  const activeVisitorsMap = /* @__PURE__ */ new Map();
+  function buildLivePresenceSnapshot() {
+    const nowMs = Date.now();
+    for (const [sid, entry] of activeVisitorsMap.entries()) {
+      if (nowMs - entry.lastSeenMs > ONLINE_WINDOW_MS) {
+        activeVisitorsMap.delete(sid);
+      }
+    }
+    const activeVisitors = Array.from(activeVisitorsMap.values()).sort((a, b) => b.lastSeenMs - a.lastSeenMs).slice(0, 100).map(({ lastSeenMs: _ignored, ...rest2 }) => ({ ...rest2, isOnline: true }));
+    let onlineGuests = 0;
+    let onlineFree = 0;
+    let onlinePaid = 0;
+    let onlineAdmins = 0;
+    const onlineByCountry = {};
+    const onlineByPage = {};
+    for (const v of activeVisitors) {
+      if (v.userType === "admin") onlineAdmins += 1;
+      else if (v.userType === "paid") onlinePaid += 1;
+      else if (v.userType === "free" || v.registered) onlineFree += 1;
+      else onlineGuests += 1;
+      const cc = v.country && v.country !== "XX" ? v.country : "XX";
+      onlineByCountry[cc] = (onlineByCountry[cc] || 0) + 1;
+      const pg = v.currentPage || v.lastStage || "home";
+      onlineByPage[pg] = (onlineByPage[pg] || 0) + 1;
+    }
+    return {
+      onlineNow: activeVisitors.length,
+      onlineGuests,
+      onlineFree,
+      onlinePaid,
+      onlineAdmins,
+      onlineByCountry,
+      onlineByPage,
+      activeVisitors,
+      updatedAt: new Date(nowMs).toISOString()
+    };
+  }
   function createEmptyTelemetry() {
     return {
       resumesStartedCount: 0,
@@ -113390,6 +117629,9 @@ function createApiApp() {
       pdfExportsCount: 0,
       siteVisitsCount: 0,
       uniqueVisitorsCount: 0,
+      guestSessionsCount: 0,
+      registeredSessionsCount: 0,
+      totalClicksCount: 0,
       aiCallsCount: 0,
       todayAiCallsDate: (/* @__PURE__ */ new Date()).toISOString().slice(0, 10),
       todayAiCallsCount: 0,
@@ -113403,6 +117645,17 @@ function createApiApp() {
       },
       operatingSystems: {},
       browsers: {},
+      countries: {},
+      topCities: {},
+      trafficSources: {},
+      utmCampaigns: {},
+      pageViews: {},
+      clickEvents: {},
+      recentClicks: [],
+      hourlyTraffic: {},
+      dailyTraffic: {},
+      blockedMaliciousUploads: 0,
+      recentBlockedUploads: [],
       funnelSteps: {
         home: 0,
         rawImport: 0,
@@ -113454,6 +117707,10 @@ function createApiApp() {
     t2.pdfExportsCount = Number(t2.pdfExportsCount) || 0;
     t2.siteVisitsCount = Number(t2.siteVisitsCount) || 0;
     t2.uniqueVisitorsCount = Number(t2.uniqueVisitorsCount) || 0;
+    t2.guestSessionsCount = Number(t2.guestSessionsCount) || 0;
+    t2.registeredSessionsCount = Number(t2.registeredSessionsCount) || 0;
+    t2.totalClicksCount = Number(t2.totalClicksCount) || 0;
+    t2.blockedMaliciousUploads = Number(t2.blockedMaliciousUploads) || 0;
     t2.aiCallsCount = Number(t2.aiCallsCount) || 0;
     t2.estimatedTokensUsed = Number(t2.estimatedTokensUsed) || 0;
     if (!t2.templateSelections || typeof t2.templateSelections !== "object") t2.templateSelections = {};
@@ -113464,6 +117721,16 @@ function createApiApp() {
     t2.devices.tablet = Number(t2.devices.tablet) || 0;
     if (!t2.operatingSystems || typeof t2.operatingSystems !== "object") t2.operatingSystems = {};
     if (!t2.browsers || typeof t2.browsers !== "object") t2.browsers = {};
+    if (!t2.countries || typeof t2.countries !== "object") t2.countries = {};
+    if (!t2.topCities || typeof t2.topCities !== "object") t2.topCities = {};
+    if (!t2.trafficSources || typeof t2.trafficSources !== "object") t2.trafficSources = {};
+    if (!t2.utmCampaigns || typeof t2.utmCampaigns !== "object") t2.utmCampaigns = {};
+    if (!t2.pageViews || typeof t2.pageViews !== "object") t2.pageViews = {};
+    if (!t2.clickEvents || typeof t2.clickEvents !== "object") t2.clickEvents = {};
+    if (!Array.isArray(t2.recentClicks)) t2.recentClicks = [];
+    if (!t2.hourlyTraffic || typeof t2.hourlyTraffic !== "object") t2.hourlyTraffic = {};
+    if (!t2.dailyTraffic || typeof t2.dailyTraffic !== "object") t2.dailyTraffic = {};
+    if (!Array.isArray(t2.recentBlockedUploads)) t2.recentBlockedUploads = [];
     if (!t2.funnelSteps || typeof t2.funnelSteps !== "object") {
       t2.funnelSteps = { ...empty.funnelSteps };
     } else {
@@ -113499,6 +117766,61 @@ function createApiApp() {
     }
     return t2;
   }
+  function buildTelemetrySnapshotWithPresence() {
+    const tel = ensureServerTelemetry();
+    const livePresence = buildLivePresenceSnapshot();
+    const enrichedSessions = tel.recentSessions.map((s2) => ({
+      ...s2,
+      isOnline: activeVisitorsMap.has(s2.sessionId)
+    }));
+    return {
+      ...tel,
+      recentSessions: enrichedSessions,
+      livePresence
+    };
+  }
+  function recordBlockedUploadAttempt(req, info) {
+    try {
+      const tel = ensureServerTelemetry();
+      const ip = req ? getClientIp(req) : "unknown";
+      const geo = req ? resolveClientGeo(req) : { country: "XX", countrySource: "unknown", city: "" };
+      const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+      tel.blockedMaliciousUploads = (tel.blockedMaliciousUploads || 0) + 1;
+      tel.recentBlockedUploads = [
+        {
+          id: `blk_${Date.now()}_${import_crypto.default.randomBytes(2).toString("hex")}`,
+          timestamp: nowIso,
+          ip,
+          country: geo.country,
+          reason: String(info.reason || "Ficheiro suspeito bloqueado").slice(0, 200),
+          mimeType: String(info.mimeType || "unknown").slice(0, 60),
+          fileName: info.fileName ? String(info.fileName).slice(0, 100) : void 0
+        },
+        ...tel.recentBlockedUploads || []
+      ].slice(0, 25);
+      tel.lastUpdated = nowIso;
+      persistAuthStore();
+      if (req) {
+        appendServerAuditLog(req, {
+          actorUserId: "upload_guard",
+          actorEmail: "anonymous",
+          actorRole: "anonymous",
+          action: "unauthorized_access_attempt",
+          category: "security",
+          severity: "critical",
+          status: "blocked",
+          targetResource: "proof_upload_scanner",
+          details: `Comprovativo suspeito bloqueado pelo antiv\xEDrus: ${info.reason} (${info.mimeType}, pa\xEDs=${geo.country}).`,
+          metadata: {
+            mimeType: String(info.mimeType || "").slice(0, 40),
+            country: geo.country,
+            fileName: String(info.fileName || "").slice(0, 60)
+          }
+        });
+      }
+    } catch {
+    }
+  }
   function parseUserAgentFallback(uaRaw) {
     const ua = String(uaRaw || "");
     const isTablet = /iPad|Tablet|PlayBook|Silk|(Android(?!.*Mobile))/i.test(ua);
@@ -113529,49 +117851,179 @@ function createApiApp() {
     if (stage === "step4Finish") return "drop_step4_finish";
     return "drop_home_before_start";
   }
+  function touchTimeBuckets(tel, kind, isRegistered) {
+    const now = /* @__PURE__ */ new Date();
+    const hourKey = now.toISOString().slice(0, 13);
+    const dayKey = now.toISOString().slice(0, 10);
+    if (!tel.hourlyTraffic) tel.hourlyTraffic = {};
+    if (!tel.dailyTraffic) tel.dailyTraffic = {};
+    const h2 = tel.hourlyTraffic[hourKey] || { visits: 0, clicks: 0, guests: 0, registered: 0, checkouts: 0, exports: 0 };
+    const d = tel.dailyTraffic[dayKey] || { visits: 0, clicks: 0, guests: 0, registered: 0, checkouts: 0, exports: 0 };
+    if (kind === "visit") {
+      h2.visits += 1;
+      d.visits += 1;
+      if (isRegistered) {
+        h2.registered += 1;
+        d.registered += 1;
+      } else {
+        h2.guests += 1;
+        d.guests += 1;
+      }
+    } else if (kind === "click") {
+      h2.clicks += 1;
+      d.clicks += 1;
+    } else if (kind === "checkout") {
+      h2.checkouts = (h2.checkouts || 0) + 1;
+      d.checkouts = (d.checkouts || 0) + 1;
+    } else if (kind === "export") {
+      h2.exports = (h2.exports || 0) + 1;
+      d.exports = (d.exports || 0) + 1;
+    }
+    tel.hourlyTraffic[hourKey] = h2;
+    tel.dailyTraffic[dayKey] = d;
+    const hourKeys = Object.keys(tel.hourlyTraffic).sort();
+    if (hourKeys.length > 48) {
+      for (const old of hourKeys.slice(0, hourKeys.length - 48)) delete tel.hourlyTraffic[old];
+    }
+    const dayKeys = Object.keys(tel.dailyTraffic).sort();
+    if (dayKeys.length > 35) {
+      for (const old of dayKeys.slice(0, dayKeys.length - 35)) delete tel.dailyTraffic[old];
+    }
+  }
+  function touchCountryStat(tel, countryCode, city, visitorId, kind, isGuest) {
+    const code = countryCode && /^[A-Z]{2}$/.test(countryCode) ? countryCode : "XX";
+    if (!tel.countries) tel.countries = {};
+    const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+    const cur = tel.countries[code] || {
+      code,
+      visits: 0,
+      uniqueVisitors: 0,
+      guests: 0,
+      registered: 0,
+      checkouts: 0,
+      exports: 0,
+      lastVisitAt: nowIso
+    };
+    cur.lastVisitAt = nowIso;
+    if (kind === "visit") {
+      cur.visits += 1;
+      if (isGuest) cur.guests += 1;
+      else cur.registered += 1;
+      if (visitorId) {
+        if (!authStore.telemetryCountryVisitors) authStore.telemetryCountryVisitors = {};
+        const arr = authStore.telemetryCountryVisitors[code] || [];
+        if (!arr.includes(visitorId)) {
+          cur.uniqueVisitors += 1;
+          arr.push(visitorId);
+          authStore.telemetryCountryVisitors[code] = arr.slice(-1500);
+        }
+      }
+      if (city) {
+        if (!tel.topCities) tel.topCities = {};
+        const cityKey = `${city}, ${code}`;
+        tel.topCities[cityKey] = (tel.topCities[cityKey] || 0) + 1;
+        cur.topCity = city;
+      }
+    } else if (kind === "registered") {
+      cur.registered += 1;
+    } else if (kind === "checkout") {
+      cur.checkouts += 1;
+    } else if (kind === "export") {
+      cur.exports += 1;
+    }
+    tel.countries[code] = cur;
+  }
   function upsertTelemetrySession(tel, sessionIdRaw, defaults) {
     const sid = String(sessionIdRaw || "").trim().slice(0, 80);
     const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+    const nowMs = Date.now();
     let idx = tel.recentSessions.findIndex((s2) => s2.sessionId === sid);
+    let session;
     if (idx === -1) {
-      const created = {
+      session = {
         sessionId: sid,
         visitorId: String(defaults.visitorId || "anon").slice(0, 80),
+        userType: defaults.userType || (defaults.registered ? "free" : "guest"),
+        userEmail: defaults.userEmail ? String(defaults.userEmail).slice(0, 120) : void 0,
+        userName: defaults.userName ? String(defaults.userName).slice(0, 80) : void 0,
+        ip: defaults.ip ? String(defaults.ip).slice(0, 64) : void 0,
+        country: defaults.country ? String(defaults.country).slice(0, 4) : "XX",
+        countrySource: defaults.countrySource || "unknown",
+        city: defaults.city ? String(defaults.city).slice(0, 64) : void 0,
+        language: defaults.language ? String(defaults.language).slice(0, 16) : void 0,
+        source: defaults.source ? String(defaults.source).slice(0, 48) : void 0,
+        referrer: defaults.referrer ? String(defaults.referrer).slice(0, 180) : void 0,
+        utmCampaign: defaults.utmCampaign ? String(defaults.utmCampaign).slice(0, 64) : void 0,
         device: defaults.device || "desktop",
         os: String(defaults.os || "Outro").slice(0, 32),
         browser: String(defaults.browser || "Outro").slice(0, 32),
         startedAt: nowIso,
         lastActiveAt: nowIso,
         lastStage: String(defaults.lastStage || "home").slice(0, 48),
+        currentPage: String(defaults.currentPage || defaults.lastStage || "home").slice(0, 48),
+        lastAction: defaults.lastAction ? String(defaults.lastAction).slice(0, 80) : void 0,
         stagesReached: Array.isArray(defaults.stagesReached) ? defaults.stagesReached : ["home"],
+        pageViewsCount: Number(defaults.pageViewsCount) || 1,
+        clicksCount: Number(defaults.clicksCount) || 0,
+        recentClicks: Array.isArray(defaults.recentClicks) ? defaults.recentClicks : [],
         registered: Boolean(defaults.registered),
         startedCv: Boolean(defaults.startedCv),
         completedCv: Boolean(defaults.completedCv),
         exportedWord: Boolean(defaults.exportedWord),
         exportedPdf: Boolean(defaults.exportedPdf),
+        openedCheckout: Boolean(defaults.openedCheckout),
         abandoned: Boolean(defaults.abandoned),
         durationSec: Math.max(0, Number(defaults.durationSec) || 0)
       };
-      tel.recentSessions = [created, ...tel.recentSessions].slice(0, 100);
-      return created;
+      tel.recentSessions = [session, ...tel.recentSessions].slice(0, 400);
+    } else {
+      session = tel.recentSessions[idx];
+      session.lastActiveAt = nowIso;
+      if (defaults.userType && (defaults.userType !== "guest" || !session.registered)) {
+        session.userType = defaults.userType;
+      }
+      if (defaults.userEmail) session.userEmail = String(defaults.userEmail).slice(0, 120);
+      if (defaults.userName) session.userName = String(defaults.userName).slice(0, 80);
+      if (defaults.ip && defaults.ip !== "local") session.ip = String(defaults.ip).slice(0, 64);
+      else if (!session.ip && defaults.ip) session.ip = String(defaults.ip).slice(0, 64);
+      if (defaults.country && defaults.country !== "XX") {
+        session.country = String(defaults.country).slice(0, 4);
+        if (defaults.countrySource) session.countrySource = defaults.countrySource;
+      }
+      if (defaults.city) session.city = String(defaults.city).slice(0, 64);
+      if (defaults.language) session.language = String(defaults.language).slice(0, 16);
+      if (defaults.source && !session.source) session.source = String(defaults.source).slice(0, 48);
+      if (defaults.referrer && !session.referrer) session.referrer = String(defaults.referrer).slice(0, 180);
+      if (defaults.utmCampaign && !session.utmCampaign) session.utmCampaign = String(defaults.utmCampaign).slice(0, 64);
+      if (defaults.device) session.device = defaults.device;
+      if (defaults.os) session.os = String(defaults.os).slice(0, 32);
+      if (defaults.browser) session.browser = String(defaults.browser).slice(0, 32);
+      if (defaults.lastStage) session.lastStage = String(defaults.lastStage).slice(0, 48);
+      if (defaults.currentPage) session.currentPage = String(defaults.currentPage).slice(0, 48);
+      if (defaults.lastAction) session.lastAction = String(defaults.lastAction).slice(0, 80);
+      if (defaults.registered) {
+        session.registered = true;
+        if (!session.userType || session.userType === "guest") session.userType = "free";
+      }
+      if (defaults.startedCv) session.startedCv = true;
+      if (defaults.completedCv) session.completedCv = true;
+      if (defaults.exportedWord) session.exportedWord = true;
+      if (defaults.exportedPdf) session.exportedPdf = true;
+      if (defaults.openedCheckout) session.openedCheckout = true;
+      if (typeof defaults.durationSec === "number" && defaults.durationSec > session.durationSec) {
+        session.durationSec = Math.min(86400, Math.round(defaults.durationSec));
+      }
+      if (defaults.dropOffReason) session.dropOffReason = String(defaults.dropOffReason).slice(0, 64);
+      if (defaults.abandoned !== void 0) session.abandoned = defaults.abandoned;
     }
-    const cur = tel.recentSessions[idx];
-    cur.lastActiveAt = nowIso;
-    if (defaults.device) cur.device = defaults.device;
-    if (defaults.os) cur.os = String(defaults.os).slice(0, 32);
-    if (defaults.browser) cur.browser = String(defaults.browser).slice(0, 32);
-    if (defaults.lastStage) cur.lastStage = String(defaults.lastStage).slice(0, 48);
-    if (defaults.registered) cur.registered = true;
-    if (defaults.startedCv) cur.startedCv = true;
-    if (defaults.completedCv) cur.completedCv = true;
-    if (defaults.exportedWord) cur.exportedWord = true;
-    if (defaults.exportedPdf) cur.exportedPdf = true;
-    if (typeof defaults.durationSec === "number" && defaults.durationSec > cur.durationSec) {
-      cur.durationSec = Math.min(86400, Math.round(defaults.durationSec));
+    if (sid) {
+      activeVisitorsMap.set(sid, { ...session, lastSeenMs: nowMs });
+      if (activeVisitorsMap.size > 400) {
+        const oldestKey = activeVisitorsMap.keys().next().value;
+        if (oldestKey) activeVisitorsMap.delete(oldestKey);
+      }
     }
-    if (defaults.dropOffReason) cur.dropOffReason = String(defaults.dropOffReason).slice(0, 64);
-    if (defaults.abandoned !== void 0) cur.abandoned = defaults.abandoned;
-    return cur;
+    return session;
   }
   function recordServerTelemetry(event) {
     try {
@@ -113579,8 +118031,11 @@ function createApiApp() {
       if (event.type === "visit") {
         const sid = String(event.sessionId || `sess_${Date.now()}`).slice(0, 80);
         const alreadyRecordedVisit = tel.recentSessions.some((s2) => s2.sessionId === sid);
+        const isReg = Boolean(event.userType && event.userType !== "guest");
         if (!alreadyRecordedVisit) {
           tel.siteVisitsCount += 1;
+          if (isReg) tel.registeredSessionsCount = (tel.registeredSessionsCount || 0) + 1;
+          else tel.guestSessionsCount = (tel.guestSessionsCount || 0) + 1;
           const dev = event.device === "mobile" || event.device === "tablet" || event.device === "desktop" ? event.device : "desktop";
           tel.devices[dev] = (tel.devices[dev] || 0) + 1;
           const osKey = String(event.os || "Outro").slice(0, 32);
@@ -113599,14 +118054,133 @@ function createApiApp() {
               }
             }
           }
+          const src = String(event.source || "Direto").slice(0, 48);
+          if (!tel.trafficSources) tel.trafficSources = {};
+          tel.trafficSources[src] = (tel.trafficSources[src] || 0) + 1;
+          if (event.utmCampaign) {
+            if (!tel.utmCampaigns) tel.utmCampaigns = {};
+            const ck = String(event.utmCampaign).slice(0, 64);
+            tel.utmCampaigns[ck] = (tel.utmCampaigns[ck] || 0) + 1;
+          }
+          touchCountryStat(tel, event.country, event.city, vid || void 0, "visit", !isReg);
+          touchTimeBuckets(tel, "visit", isReg);
+        }
+        const pg = String(event.currentPage || "home").slice(0, 48);
+        if (!alreadyRecordedVisit) {
+          if (!tel.pageViews) tel.pageViews = {};
+          tel.pageViews[pg] = (tel.pageViews[pg] || 0) + 1;
+        }
+        upsertTelemetrySession(tel, sid, {
+          visitorId: String(event.visitorId || "anon").slice(0, 80),
+          userType: event.userType || "guest",
+          userEmail: event.userEmail,
+          userName: event.userName,
+          ip: event.ip,
+          country: event.country,
+          countrySource: event.countrySource,
+          city: event.city,
+          language: event.language,
+          source: event.source,
+          referrer: event.referrer,
+          utmCampaign: event.utmCampaign,
+          device: event.device,
+          os: event.os,
+          browser: event.browser,
+          currentPage: pg,
+          lastStage: pg,
+          registered: isReg,
+          stagesReached: ["home"]
+        });
+      } else if (event.type === "heartbeat") {
+        const sid = String(event.sessionId || "").trim().slice(0, 80);
+        if (sid) {
           upsertTelemetrySession(tel, sid, {
-            visitorId: vid || "anon",
-            device: dev,
-            os: osKey,
-            browser: brKey,
-            lastStage: "home",
-            stagesReached: ["home"]
+            visitorId: event.visitorId,
+            userType: event.userType,
+            userEmail: event.userEmail,
+            userName: event.userName,
+            ip: event.ip,
+            country: event.country,
+            countrySource: event.countrySource,
+            city: event.city,
+            language: event.language,
+            device: event.device,
+            os: event.os,
+            browser: event.browser,
+            currentPage: event.currentPage,
+            durationSec: event.durationSec,
+            registered: Boolean(event.userType && event.userType !== "guest")
           });
+        }
+        return;
+      } else if (event.type === "page_view") {
+        const pg = String(event.page || "home").replace(/[^a-zA-Z0-9_\-\/]/g, "").slice(0, 48) || "home";
+        if (!tel.pageViews) tel.pageViews = {};
+        tel.pageViews[pg] = (tel.pageViews[pg] || 0) + 1;
+        if (event.sessionId) {
+          const sess = upsertTelemetrySession(tel, event.sessionId, {
+            visitorId: event.visitorId,
+            userType: event.userType,
+            userEmail: event.userEmail,
+            userName: event.userName,
+            ip: event.ip,
+            country: event.country,
+            countrySource: event.countrySource,
+            city: event.city,
+            currentPage: pg,
+            lastAction: `Abriu: ${pg}`
+          });
+          sess.pageViewsCount = (Number(sess.pageViewsCount) || 0) + 1;
+        }
+      } else if (event.type === "click") {
+        const label = String(event.label || event.target || "Bot\xE3o").replace(/[<>]/g, "").trim().slice(0, 80);
+        const category = String(event.category || "ui").replace(/[^a-zA-Z0-9_\-]/g, "").slice(0, 32) || "ui";
+        const page = String(event.page || "home").replace(/[^a-zA-Z0-9_\-\/]/g, "").slice(0, 48) || "home";
+        const target = String(event.target || label).replace(/[<>]/g, "").trim().slice(0, 80);
+        const aggKey = `${category}:${target}`.slice(0, 100);
+        const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+        tel.totalClicksCount = (tel.totalClicksCount || 0) + 1;
+        if (!tel.clickEvents) tel.clickEvents = {};
+        const agg = tel.clickEvents[aggKey] || { count: 0, category, label, lastClickedAt: nowIso };
+        agg.count += 1;
+        agg.lastClickedAt = nowIso;
+        tel.clickEvents[aggKey] = agg;
+        const clickKeys = Object.keys(tel.clickEvents);
+        if (clickKeys.length > 220) {
+          const sortedLow = clickKeys.sort((a, b) => tel.clickEvents[a].count - tel.clickEvents[b].count);
+          for (const k of sortedLow.slice(0, clickKeys.length - 200)) delete tel.clickEvents[k];
+        }
+        const clickEntry = {
+          id: `clk_${Date.now().toString(36)}_${import_crypto.default.randomBytes(2).toString("hex")}`,
+          timestamp: nowIso,
+          sessionId: String(event.sessionId || "anon").slice(0, 80),
+          visitorId: String(event.visitorId || "anon").slice(0, 80),
+          userType: event.userType || "guest",
+          userEmail: event.userEmail ? String(event.userEmail).slice(0, 120) : void 0,
+          ip: String(event.ip || "local").slice(0, 64),
+          country: String(event.country || "XX").slice(0, 4),
+          city: event.city ? String(event.city).slice(0, 64) : void 0,
+          target,
+          category,
+          page,
+          label
+        };
+        if (!Array.isArray(tel.recentClicks)) tel.recentClicks = [];
+        tel.recentClicks = [clickEntry, ...tel.recentClicks].slice(0, 400);
+        touchTimeBuckets(tel, "click", Boolean(event.userType && event.userType !== "guest"));
+        if (event.sessionId) {
+          const sess = upsertTelemetrySession(tel, event.sessionId, {
+            visitorId: event.visitorId,
+            userType: event.userType,
+            userEmail: event.userEmail,
+            ip: event.ip,
+            country: event.country,
+            city: event.city,
+            currentPage: page,
+            lastAction: `Clicou: ${label}`
+          });
+          sess.clicksCount = (Number(sess.clicksCount) || 0) + 1;
+          sess.recentClicks = [label, ...sess.recentClicks || []].slice(0, 25);
         }
       } else if (event.type === "stage") {
         const stage = String(event.stage || "").trim().slice(0, 48);
@@ -113616,7 +118190,13 @@ function createApiApp() {
           if (sid) {
             const session = upsertTelemetrySession(tel, sid, {
               visitorId: event.visitorId,
+              ip: event.ip,
+              country: event.country,
+              city: event.city,
+              userType: event.userType,
+              userEmail: event.userEmail,
               lastStage: stage,
+              currentPage: stage,
               startedCv: event.startedCv,
               completedCv: event.completedCv,
               registered: event.registered
@@ -113645,24 +118225,46 @@ function createApiApp() {
         }
       } else if (event.type === "session_registered") {
         if (event.sessionId) {
+          const prev = tel.recentSessions.find((s2) => s2.sessionId === event.sessionId);
+          const wasReg = Boolean(prev?.registered);
           upsertTelemetrySession(tel, event.sessionId, {
             visitorId: event.visitorId,
+            ip: event.ip,
+            country: event.country,
+            city: event.city,
+            userType: event.userType || "free",
+            userEmail: event.userEmail,
+            userName: event.userName,
             registered: true
           });
+          if (!wasReg) {
+            tel.registeredSessionsCount = (tel.registeredSessionsCount || 0) + 1;
+            touchCountryStat(tel, event.country || prev?.country, event.city || prev?.city, event.visitorId, "registered", false);
+          }
         }
       } else if (event.type === "resume_started") {
         tel.resumesStartedCount += 1;
         if (event.sessionId) {
           upsertTelemetrySession(tel, event.sessionId, {
+            ip: event.ip,
+            country: event.country,
+            city: event.city,
             startedCv: true,
             lastStage: "step1Personal"
           });
         }
       } else if (event.type === "checkout_opened") {
         tel.checkoutOpenedCount += 1;
+        touchTimeBuckets(tel, "checkout", false);
+        touchCountryStat(tel, event.country, event.city, void 0, "checkout", false);
         if (event.sessionId) {
           const session = upsertTelemetrySession(tel, event.sessionId, {
-            lastStage: "checkoutOpened"
+            ip: event.ip,
+            country: event.country,
+            city: event.city,
+            openedCheckout: true,
+            lastStage: "checkoutOpened",
+            lastAction: "Abriu Planos / Checkout"
           });
           const stages = session.stagesReached || [];
           if (!stages.includes("checkoutOpened")) {
@@ -113676,14 +118278,20 @@ function createApiApp() {
       } else if (event.type === "word_exported") {
         tel.wordExportsCount += 1;
         tel.funnelSteps.wordExported += 1;
+        touchTimeBuckets(tel, "export", false);
+        touchCountryStat(tel, event.country, event.city, void 0, "export", false);
         if (event.templateStyle) {
           const k = String(event.templateStyle).slice(0, 60);
           tel.templateSelections[k] = (tel.templateSelections[k] || 0) + 1;
         }
         if (event.sessionId) {
           const session = upsertTelemetrySession(tel, event.sessionId, {
+            ip: event.ip,
+            country: event.country,
+            city: event.city,
             exportedWord: true,
             lastStage: "wordExported",
+            lastAction: "Exportou Word (.docx)",
             abandoned: false
           });
           if (!session.completedCv) {
@@ -113698,14 +118306,20 @@ function createApiApp() {
       } else if (event.type === "pdf_exported") {
         tel.pdfExportsCount += 1;
         tel.funnelSteps.pdfExported += 1;
+        touchTimeBuckets(tel, "export", false);
+        touchCountryStat(tel, event.country, event.city, void 0, "export", false);
         if (event.templateStyle) {
           const k = String(event.templateStyle).slice(0, 60);
           tel.templateSelections[k] = (tel.templateSelections[k] || 0) + 1;
         }
         if (event.sessionId) {
           const session = upsertTelemetrySession(tel, event.sessionId, {
+            ip: event.ip,
+            country: event.country,
+            city: event.city,
             exportedPdf: true,
             lastStage: "pdfExported",
+            lastAction: "Exportou PDF (.pdf)",
             abandoned: false
           });
           if (!session.completedCv) {
@@ -113882,6 +118496,17 @@ function createApiApp() {
       fallbackModel: typeof src.fallbackModel === "string" ? src.fallbackModel : void 0
     };
   }
+  const DAILY_AI_LIMIT_BY_PLAN = {
+    free: 0,
+    pro: 5,
+    executive: 50
+  };
+  function getPlanDailyAiLimit(plan, isAdmin) {
+    if (isAdmin) return null;
+    if (plan === "executive") return DAILY_AI_LIMIT_BY_PLAN.executive;
+    if (plan === "pro") return DAILY_AI_LIMIT_BY_PLAN.pro;
+    return DAILY_AI_LIMIT_BY_PLAN.free;
+  }
   function hasRequestActivePaidPlan(req) {
     try {
       const token = extractTokenFromRequest(req);
@@ -113907,21 +118532,51 @@ function createApiApp() {
       return { authenticated: false, paid: false };
     }
   }
-  function trackAuthenticatedAiUsage(req, featureKey) {
+  function trackAuthenticatedAiUsage(req, featureKey, options) {
     try {
       const token = extractTokenFromRequest(req);
       const payload = token ? verifySessionToken(token) : null;
-      if (!payload?.uid) return {};
+      if (!payload?.uid) {
+        return {
+          authRequired: true,
+          quotaExceeded: true,
+          dailyLimit: 0,
+          dailyUsed: 0,
+          dailyRemaining: 0,
+          message: "Inicie sess\xE3o e ative um plano pago para utilizar os recursos de IA."
+        };
+      }
       const record = resolveAuthenticatedUserRecord(payload);
       if (!record || record.status === "suspended") {
         return {
+          suspended: true,
           quotaExceeded: true,
+          dailyLimit: 0,
+          dailyUsed: 0,
+          dailyRemaining: 0,
           message: "Conta inv\xE1lida ou suspensa."
         };
       }
+      applySyncSubscriptionExpiration(record);
       const isAdmin = record.role === "admin" || ADMIN_EMAILS_BACKEND.has(record.email.toLowerCase());
       const planQuota = getServerPlanQuota(record.plan || "free");
-      const gov = authStore.adminConfig?.platformGovernance || {};
+      const isPaidTier = record.plan === "pro" || record.plan === "executive";
+      const isSubscriptionTimeValid = Boolean(
+        !record.subscriptionExpiresAt || Number.isFinite(Date.parse(record.subscriptionExpiresAt)) && Date.parse(record.subscriptionExpiresAt) > Date.now()
+      );
+      if (!isAdmin && (!isPaidTier || !isSubscriptionTimeValid)) {
+        return {
+          planRequired: true,
+          featureBlocked: true,
+          quotaExceeded: true,
+          dailyLimit: 0,
+          dailyUsed: 0,
+          dailyRemaining: 0,
+          plan: "free",
+          creditsRemaining: record.creditsRemaining,
+          message: "Os recursos de IA est\xE3o dispon\xEDveis apenas para assinantes (Plano Pro: 5 usos/dia \xB7 Executivo VIP: 50 usos/dia)."
+        };
+      }
       if (!isAdmin && featureKey) {
         const featureMap = {
           aiTailor: Boolean(planQuota?.allowAiTailor),
@@ -113930,51 +118585,107 @@ function createApiApp() {
           interviewSim: Boolean(planQuota?.allowInterviewSim)
         };
         if (featureMap[featureKey] === false) {
+          const fallbackDailyLimit = getPlanDailyAiLimit(record.plan, false);
           return {
             featureBlocked: true,
+            dailyLimit: fallbackDailyLimit,
+            dailyUsed: record.dailyAiCallsCount || 0,
+            dailyRemaining: fallbackDailyLimit !== null ? Math.max(0, fallbackDailyLimit - (record.dailyAiCallsCount || 0)) : null,
+            plan: record.plan,
             creditsRemaining: record.creditsRemaining,
             message: `Este recurso de IA n\xE3o est\xE1 inclu\xEDdo no plano atual (${planQuota?.planName || record.plan}). Fa\xE7a upgrade para desbloquear.`
           };
         }
       }
-      const isPaid = record.plan === "pro" || record.plan === "executive";
-      const isUnlimited = isAdmin || Boolean(planQuota?.unlimited) || isPaid && Number(planQuota?.monthlyCredits) >= 9999;
       const todayYmd = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
       if (record.dailyAiCallsDate !== todayYmd) {
         record.dailyAiCallsDate = todayYmd;
         record.dailyAiCallsCount = 0;
       }
-      if (!isUnlimited) {
-        if (record.plan === "free" && typeof gov.maxDailyFreeAiCalls === "number" && gov.maxDailyFreeAiCalls >= 0) {
-          if ((record.dailyAiCallsCount || 0) >= gov.maxDailyFreeAiCalls) {
-            return {
-              quotaExceeded: true,
-              dailyLimitReached: true,
-              creditsRemaining: record.creditsRemaining ?? 0,
-              message: `O limite di\xE1rio gratuito de ${gov.maxDailyFreeAiCalls} chamadas de IA foi atingido. Volte amanh\xE3 ou fa\xE7a upgrade.`
-            };
-          }
-        }
-        const defaultCredits = getFreePlanDefaultCredits();
-        const remaining = typeof record.creditsRemaining === "number" ? record.creditsRemaining : defaultCredits;
-        if (remaining <= 0) {
-          return {
-            quotaExceeded: true,
-            creditsRemaining: 0,
-            message: "Os seus cr\xE9ditos de IA esgotaram. Fa\xE7a upgrade para Pro ou Executivo VIP para uso ilimitado."
-          };
-        }
-        record.creditsRemaining = remaining - 1;
+      const dailyLimit = getPlanDailyAiLimit(record.plan, isAdmin);
+      const currentUsed = Math.max(0, record.dailyAiCallsCount || 0);
+      if (!isAdmin && dailyLimit !== null && currentUsed >= dailyLimit) {
+        return {
+          quotaExceeded: true,
+          dailyLimitReached: true,
+          dailyLimit,
+          dailyUsed: currentUsed,
+          dailyRemaining: 0,
+          plan: record.plan,
+          creditsRemaining: record.creditsRemaining,
+          message: record.plan === "pro" ? "Atingiu o limite di\xE1rio do Plano Pro (5 utiliza\xE7\xF5es de IA por dia, entre chat e ferramentas). Volte amanh\xE3 ou fa\xE7a upgrade para o Executivo VIP (50/dia)." : `Atingiu o limite di\xE1rio do Plano Executivo VIP (${dailyLimit} utiliza\xE7\xF5es de IA por dia). O limite renova amanh\xE3.`
+        };
       }
-      record.dailyAiCallsCount = (record.dailyAiCallsCount || 0) + 1;
+      if (options?.dryRun) {
+        return {
+          dailyLimit,
+          dailyUsed: currentUsed,
+          dailyRemaining: dailyLimit === null ? null : Math.max(0, dailyLimit - currentUsed),
+          plan: record.plan,
+          isAdmin,
+          creditsRemaining: record.creditsRemaining
+        };
+      }
+      const nextUsed = currentUsed + 1;
+      record.dailyAiCallsCount = nextUsed;
       record.creditsUsed = (record.creditsUsed || 0) + 1;
       record.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
       persistAuthStore();
-      return { creditsRemaining: record.creditsRemaining };
+      return {
+        dailyLimit,
+        dailyUsed: nextUsed,
+        dailyRemaining: dailyLimit === null ? null : Math.max(0, dailyLimit - nextUsed),
+        plan: record.plan,
+        isAdmin,
+        creditsRemaining: record.creditsRemaining
+      };
     } catch {
-      return {};
+      return {
+        authRequired: true,
+        quotaExceeded: true,
+        message: "N\xE3o foi poss\xEDvel validar a sua sess\xE3o para utilizar os recursos de IA."
+      };
     }
   }
+  function sendAiUsageBlockedResponse(res, usage) {
+    const status = usage.authRequired ? 401 : usage.suspended || usage.featureBlocked ? 403 : usage.dailyLimitReached ? 429 : 402;
+    return res.status(status).json({
+      error: usage.message || "Inicie sess\xE3o e ative um plano pago para utilizar os recursos de IA.",
+      authRequired: Boolean(usage.authRequired),
+      planRequired: Boolean(usage.planRequired),
+      featureBlocked: Boolean(usage.featureBlocked),
+      quotaExceeded: Boolean(usage.quotaExceeded),
+      dailyLimitReached: Boolean(usage.dailyLimitReached),
+      dailyLimit: usage.dailyLimit ?? 0,
+      dailyUsed: usage.dailyUsed ?? 0,
+      dailyRemaining: usage.dailyRemaining ?? 0,
+      plan: usage.plan || "free",
+      fallback: false
+    });
+  }
+  app.get("/api/ai/usage", (req, res) => {
+    const status = trackAuthenticatedAiUsage(req, void 0, { dryRun: true });
+    if (status.authRequired) {
+      return res.status(200).json({
+        authenticated: false,
+        hasActivePlan: false,
+        plan: "free",
+        isAdmin: false,
+        dailyLimit: 0,
+        dailyUsed: 0,
+        dailyRemaining: 0
+      });
+    }
+    return res.status(200).json({
+      authenticated: true,
+      hasActivePlan: !status.planRequired && !status.suspended,
+      plan: status.plan || "free",
+      isAdmin: Boolean(status.isAdmin),
+      dailyLimit: status.dailyLimit ?? null,
+      dailyUsed: status.dailyUsed ?? 0,
+      dailyRemaining: status.dailyRemaining ?? null
+    });
+  });
   const apiKey = process.env.GEMINI_API_KEY;
   let ai = null;
   if (apiKey) {
@@ -114203,6 +118914,15 @@ function createApiApp() {
       timestamp: (/* @__PURE__ */ new Date()).toISOString()
     });
   });
+  app.get("/api/geo", (req, res) => {
+    const rawCountry = req.headers["x-vercel-ip-country"] || req.headers["cf-ipcountry"] || req.headers["x-geo-country"] || req.headers["x-country-code"] || "";
+    const cleanCountry = String(Array.isArray(rawCountry) ? rawCountry[0] : rawCountry).trim().toUpperCase();
+    const countryCode = /^[A-Z]{2}$/.test(cleanCountry) && cleanCountry !== "XX" && cleanCountry !== "T1" ? cleanCountry : null;
+    const rawAccept = req.headers["accept-language"];
+    const acceptLanguage = rawAccept ? String(Array.isArray(rawAccept) ? rawAccept[0] : rawAccept).slice(0, 120) : null;
+    res.setHeader("Cache-Control", "no-store, private");
+    return res.json({ countryCode, acceptLanguage });
+  });
   app.post("/api/extract-document", async (req, res) => {
     try {
       if (!checkUploadRateLimit(req)) {
@@ -114238,21 +118958,24 @@ function createApiApp() {
           console.warn("Aviso pdf-parse:", pdfErr);
         }
         if (extractedText.length < 30 && ai) {
-          try {
-            const geminiResp = await generateContentWithRetry([
-              {
-                inlineData: {
-                  data: cleanBase64,
-                  mimeType: "application/pdf"
-                }
-              },
-              "Extraia todo o texto deste documento PDF de forma fiel, preservando par\xE1grafos, listas e sec\xE7\xF5es, sem adicionar coment\xE1rios."
-            ]);
-            if (geminiResp.text) {
-              extractedText = geminiResp.text.trim();
+          const ocrUsage = trackAuthenticatedAiUsage(req);
+          if (!ocrUsage.authRequired && !ocrUsage.planRequired && !ocrUsage.featureBlocked && !ocrUsage.quotaExceeded) {
+            try {
+              const geminiResp = await generateContentWithRetry([
+                {
+                  inlineData: {
+                    data: cleanBase64,
+                    mimeType: "application/pdf"
+                  }
+                },
+                "Extraia todo o texto deste documento PDF de forma fiel, preservando par\xE1grafos, listas e sec\xE7\xF5es, sem adicionar coment\xE1rios."
+              ]);
+              if (geminiResp.text) {
+                extractedText = geminiResp.text.trim();
+              }
+            } catch (ocrErr) {
+              console.warn("Fallback OCR Gemini falhou:", ocrErr);
             }
-          } catch (ocrErr) {
-            console.warn("Fallback OCR Gemini falhou:", ocrErr);
           }
         }
       } else if (ext === ".docx") {
@@ -114377,13 +119100,8 @@ function createApiApp() {
         });
       }
       const usageCheck = trackAuthenticatedAiUsage(req, "aiTailor");
-      if (usageCheck.featureBlocked || usageCheck.quotaExceeded) {
-        return res.status(usageCheck.featureBlocked ? 403 : 402).json({
-          error: usageCheck.message || "Os seus cr\xE9ditos gratuitos de avalia\xE7\xE3o esgotaram. Fa\xE7a upgrade para Pro ou Executivo VIP para uso ilimitado.",
-          quotaExceeded: Boolean(usageCheck.quotaExceeded),
-          featureBlocked: Boolean(usageCheck.featureBlocked),
-          fallback: true
-        });
+      if (usageCheck.authRequired || usageCheck.suspended || usageCheck.featureBlocked || usageCheck.quotaExceeded) {
+        return sendAiUsageBlockedResponse(res, usageCheck);
       }
       const resolvedPromptConfig = resolveServerPromptConfig("experienceOptimizer", adminPromptConfig);
       const safeJobDescription = typeof jobDescription === "string" ? jobDescription.slice(0, 12e3) : "";
@@ -114478,12 +119196,8 @@ Responda ESTRITAMENTE em formato JSON v\xE1lido com esta estrutura:
         return res.status(503).json({ error: "Chave GEMINI_API_KEY n\xE3o configurada no servidor." });
       }
       const usageCheck = trackAuthenticatedAiUsage(req, "aiTailor");
-      if (usageCheck.featureBlocked || usageCheck.quotaExceeded) {
-        return res.status(usageCheck.featureBlocked ? 403 : 402).json({
-          error: usageCheck.message || "Limite de IA atingido. Fa\xE7a upgrade para continuar.",
-          quotaExceeded: Boolean(usageCheck.quotaExceeded),
-          featureBlocked: Boolean(usageCheck.featureBlocked)
-        });
+      if (usageCheck.authRequired || usageCheck.suspended || usageCheck.featureBlocked || usageCheck.quotaExceeded) {
+        return sendAiUsageBlockedResponse(res, usageCheck);
       }
       const langNames = {
         pt: "Portugu\xEAs",
@@ -114563,6 +119277,10 @@ Responda APENAS JSON v\xE1lido: { "competencies": [{ "category": "Nome da Catego
           error: "A an\xE1lise de vagas e adapta\xE7\xE3o de CV est\xE1 dispon\xEDvel apenas no plano pago.",
           featureBlocked: true
         });
+      }
+      const preQuota = trackAuthenticatedAiUsage(req, "aiTailor", { dryRun: true });
+      if (preQuota.authRequired || preQuota.suspended || preQuota.featureBlocked || preQuota.quotaExceeded) {
+        return sendAiUsageBlockedResponse(res, preQuota);
       }
       const { jobUrl, pastedJobText, cvData, language, adaptCv } = req.body || {};
       if (!cvData) {
@@ -114681,12 +119399,8 @@ Responda APENAS JSON v\xE1lido: { "competencies": [{ "category": "Nome da Catego
         return res.status(503).json({ error: "Chave GEMINI_API_KEY n\xE3o configurada no servidor." });
       }
       const usageCheck = trackAuthenticatedAiUsage(req, "aiTailor");
-      if (usageCheck.featureBlocked || usageCheck.quotaExceeded) {
-        return res.status(usageCheck.featureBlocked ? 403 : 402).json({
-          error: usageCheck.message || "Limite de IA atingido. Fa\xE7a upgrade para continuar.",
-          quotaExceeded: Boolean(usageCheck.quotaExceeded),
-          featureBlocked: Boolean(usageCheck.featureBlocked)
-        });
+      if (usageCheck.authRequired || usageCheck.suspended || usageCheck.featureBlocked || usageCheck.quotaExceeded) {
+        return sendAiUsageBlockedResponse(res, usageCheck);
       }
       const langNames = {
         pt: "Portugu\xEAs",
@@ -114786,12 +119500,8 @@ Responda APENAS JSON v\xE1lido com esta estrutura:
         });
       }
       const usageCheck = trackAuthenticatedAiUsage(req);
-      if (usageCheck.quotaExceeded) {
-        return res.status(402).json({
-          error: usageCheck.message || "Os seus cr\xE9ditos gratuitos esgotaram. Fa\xE7a upgrade para gerar novos curr\xEDculos com IA ilimitada.",
-          quotaExceeded: true,
-          fallback: true
-        });
+      if (usageCheck.authRequired || usageCheck.suspended || usageCheck.featureBlocked || usageCheck.quotaExceeded) {
+        return sendAiUsageBlockedResponse(res, usageCheck);
       }
       const cleanJobDesc = typeof jobDescription === "string" ? jobDescription.trim().slice(0, 12e3) : "";
       const isStandardMode = generationMode === "standard" || !cleanJobDesc;
@@ -115023,13 +119733,8 @@ Responda ESTRITAMENTE em formato JSON com esta estrutura exata:
         });
       }
       const usageCheck = trackAuthenticatedAiUsage(req, "coverLetter");
-      if (usageCheck.featureBlocked || usageCheck.quotaExceeded) {
-        return res.status(usageCheck.featureBlocked ? 403 : 402).json({
-          error: usageCheck.message || "Os seus cr\xE9ditos gratuitos esgotaram. Fa\xE7a upgrade para continuar.",
-          quotaExceeded: Boolean(usageCheck.quotaExceeded),
-          featureBlocked: Boolean(usageCheck.featureBlocked),
-          fallback: true
-        });
+      if (usageCheck.authRequired || usageCheck.suspended || usageCheck.featureBlocked || usageCheck.quotaExceeded) {
+        return sendAiUsageBlockedResponse(res, usageCheck);
       }
       const resolvedCoverPrompt = resolveServerPromptConfig("coverLetter", adminPromptConfig);
       const candidateName = cvData?.personalDetails?.name || cvData?.name || "Candidato Executivo";
@@ -115124,13 +119829,8 @@ Responda ESTRITAMENTE em JSON:
         });
       }
       const usageCheck = trackAuthenticatedAiUsage(req, "coverLetter");
-      if (usageCheck.featureBlocked || usageCheck.quotaExceeded) {
-        return res.status(usageCheck.featureBlocked ? 403 : 402).json({
-          error: usageCheck.message || "Os seus cr\xE9ditos gratuitos esgotaram. Fa\xE7a upgrade para continuar.",
-          quotaExceeded: Boolean(usageCheck.quotaExceeded),
-          featureBlocked: Boolean(usageCheck.featureBlocked),
-          fallback: true
-        });
+      if (usageCheck.authRequired || usageCheck.suspended || usageCheck.featureBlocked || usageCheck.quotaExceeded) {
+        return sendAiUsageBlockedResponse(res, usageCheck);
       }
       const resolvedTranslatePrompt = resolveServerPromptConfig("translateDoc", adminPromptConfig);
       const langMap = {
@@ -115217,12 +119917,8 @@ Respond STRICTLY in valid JSON:
         });
       }
       const usageCheck = trackAuthenticatedAiUsage(req);
-      if (usageCheck.quotaExceeded) {
-        return res.status(402).json({
-          error: usageCheck.message || "Os seus cr\xE9ditos gratuitos esgotaram. Fa\xE7a upgrade para continuar.",
-          quotaExceeded: true,
-          fallback: true
-        });
+      if (usageCheck.authRequired || usageCheck.suspended || usageCheck.featureBlocked || usageCheck.quotaExceeded) {
+        return sendAiUsageBlockedResponse(res, usageCheck);
       }
       const resolvedTranslatePrompt = resolveServerPromptConfig("translateDoc", adminPromptConfig);
       const cvForTranslation = {
@@ -115333,22 +120029,135 @@ Respond STRICTLY in valid JSON matching the exact CVData schema at top-level (wi
       return res.status(500).json({ error: sanitizeAiErrorMessage(err, "Falha ao traduzir o curr\xEDculo.") });
     }
   });
-  app.post("/api/cv-assistant-chat", aiRateLimitMiddleware, async (req, res) => {
+  const CHAT_MAX_HISTORY_MESSAGES = 8;
+  function isInvalidApiKeyError(err) {
+    const msg = String(err?.message || "").toUpperCase();
+    const status = Number(err?.status || err?.code || 0);
+    return status === 401 || status === 403 || status === 400 && (msg.includes("API KEY") || msg.includes("API_KEY")) || msg.includes("API_KEY_INVALID") || msg.includes("INVALID API KEY") || msg.includes("API KEY NOT VALID");
+  }
+  async function callGeminiFlashLite(params) {
+    const client = new GoogleGenAI2({
+      apiKey: params.apiKey,
+      httpOptions: {
+        headers: {
+          "User-Agent": "aistudio-build"
+        }
+      }
+    });
+    const config = {};
+    if (params.wantJson) {
+      config.responseMimeType = "application/json";
+      if (params.responseSchema) {
+        config.responseSchema = params.responseSchema;
+      }
+    }
+    const timeoutMs = params.timeoutMs ?? 15e3;
+    let timer = null;
+    try {
+      const result2 = await Promise.race([
+        client.models.generateContent({
+          model: "gemini-2.5-flash-lite",
+          contents: params.prompt,
+          config: Object.keys(config).length > 0 ? config : void 0
+        }),
+        new Promise((_3, reject2) => {
+          timer = setTimeout(() => reject2(new Error(`Timeout (${timeoutMs}ms) calling gemini-2.5-flash-lite`)), timeoutMs);
+        })
+      ]);
+      const text = typeof result2?.text === "string" ? result2.text.trim() : "";
+      if (!text) throw new Error("Resposta vazia do gemini-2.5-flash-lite.");
+      return text;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+  async function callOpenAiCompatibleChat(params) {
+    const payloadMessages = [
+      { role: "system", content: params.systemPrompt },
+      ...params.messages.map((m2) => ({
+        role: m2.role,
+        content: m2.text
+      }))
+    ];
+    const doFetch = async (useJsonFormat) => {
+      const body = {
+        model: params.model,
+        messages: payloadMessages,
+        temperature: 0.5,
+        max_tokens: 1200
+      };
+      if (useJsonFormat) {
+        body.response_format = { type: "json_object" };
+      }
+      const resp = await fetch(params.url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${params.apiKey}`,
+          ...params.extraHeaders || {}
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(15e3)
+      });
+      if (!resp.ok) {
+        const errBody = await resp.text().catch(() => "");
+        const err = new Error(`${params.model} HTTP ${resp.status}: ${errBody.slice(0, 220)}`);
+        err.status = resp.status;
+        throw err;
+      }
+      const json2 = await resp.json();
+      const content = json2?.choices?.[0]?.message?.content;
+      if (typeof content !== "string" || !content.trim()) {
+        throw new Error(`Resposta vazia de ${params.model}.`);
+      }
+      return content.trim();
+    };
+    try {
+      return await doFetch(Boolean(params.wantJson && params.allowResponseFormat));
+    } catch (err) {
+      if (params.wantJson && params.allowResponseFormat && err?.status === 400) {
+        return await doFetch(false);
+      }
+      throw err;
+    }
+  }
+  function safeParseChatJson(rawText) {
+    const cleaned = String(rawText || "").trim();
+    if (!cleaned) return null;
+    try {
+      const parsed = parseAiJson(cleaned);
+      if (parsed && typeof parsed === "object") return parsed;
+    } catch {
+    }
+    const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      try {
+        const parsed = JSON.parse(jsonMatch[0]);
+        if (parsed && typeof parsed === "object") return parsed;
+      } catch {
+      }
+    }
+    return null;
+  }
+  async function handleChatRequest(req, res) {
     try {
       const { messages, cvData, jobDescription, language } = req.body || {};
       if (!Array.isArray(messages) || messages.length === 0) {
         return res.status(400).json({ error: "Envie pelo menos uma mensagem para conversar com o assistente." });
       }
-      if (!cvData || typeof cvData !== "object") {
-        return res.status(400).json({ error: "Dados atuais do curr\xEDculo n\xE3o fornecidos." });
-      }
-      const sanitizedMessages = messages.slice(-16).filter((m2) => m2 && (m2.role === "user" || m2.role === "assistant") && typeof m2.text === "string" && m2.text.trim()).map((m2) => ({
+      const sanitizedMessages = messages.slice(-CHAT_MAX_HISTORY_MESSAGES).filter(
+        (m2) => m2 && (m2.role === "user" || m2.role === "assistant") && typeof (m2.text ?? m2.content) === "string" && String(m2.text ?? m2.content).trim()
+      ).map((m2) => ({
         role: m2.role,
-        text: String(m2.text).trim().slice(0, 3e3)
+        text: String(m2.text ?? m2.content).trim().slice(0, 3e3)
       }));
       const lastUserMessage = [...sanitizedMessages].reverse().find((m2) => m2.role === "user");
       if (!lastUserMessage) {
         return res.status(400).json({ error: "A mensagem do utilizador est\xE1 vazia." });
+      }
+      const preUsageCheck = trackAuthenticatedAiUsage(req, void 0, { dryRun: true });
+      if (preUsageCheck.authRequired || preUsageCheck.suspended || preUsageCheck.featureBlocked || preUsageCheck.quotaExceeded) {
+        return sendAiUsageBlockedResponse(res, preUsageCheck);
       }
       if (isAiGloballyPaused()) {
         return res.status(503).json({
@@ -115356,19 +120165,9 @@ Respond STRICTLY in valid JSON matching the exact CVData schema at top-level (wi
           aiPaused: true
         });
       }
-      if (!ai) {
-        return res.status(503).json({
-          error: "Servi\xE7o de IA indispon\xEDvel no momento (GEMINI_API_KEY n\xE3o configurada no servidor)."
-        });
-      }
-      const usageCheck = trackAuthenticatedAiUsage(req);
-      if (usageCheck.featureBlocked || usageCheck.quotaExceeded) {
-        return res.status(usageCheck.featureBlocked ? 403 : 402).json({
-          error: usageCheck.message || "Os seus cr\xE9ditos de IA esgotaram. Fa\xE7a upgrade para continuar a usar o assistente.",
-          quotaExceeded: Boolean(usageCheck.quotaExceeded),
-          featureBlocked: Boolean(usageCheck.featureBlocked)
-        });
-      }
+      const rawUserGeminiKey = req.headers["x-user-gemini-api-key"];
+      const userGeminiKey = typeof rawUserGeminiKey === "string" && rawUserGeminiKey.trim().length >= 15 ? rawUserGeminiKey.trim().slice(0, 200) : "";
+      const wantCvStructured = Boolean(cvData && typeof cvData === "object");
       const langNames = {
         pt: "Portugu\xEAs",
         en: "English",
@@ -115379,179 +120178,281 @@ Respond STRICTLY in valid JSON matching the exact CVData schema at top-level (wi
       };
       const fallbackLang = langNames[String(language || "pt")] || "Portugu\xEAs";
       const safeJobDescription = typeof jobDescription === "string" ? jobDescription.trim().slice(0, 6e3) : "";
-      const safePersonal = cvData.personalDetails && typeof cvData.personalDetails === "object" ? {
-        name: String(cvData.personalDetails.name || "").slice(0, 200),
-        title: String(cvData.personalDetails.title || "").slice(0, 200),
-        location: String(cvData.personalDetails.location || "").slice(0, 200),
-        phone: String(cvData.personalDetails.phone || "").slice(0, 80),
-        email: String(cvData.personalDetails.email || "").slice(0, 160),
-        linkedin: String(cvData.personalDetails.linkedin || "").slice(0, 200),
-        website: String(cvData.personalDetails.website || "").slice(0, 200)
-      } : {};
-      const compactCvSnapshot = {
-        personalDetails: safePersonal,
-        summary: typeof cvData.summary === "string" ? cvData.summary.slice(0, 3e3) : "",
-        competencies: Array.isArray(cvData.competencies) ? cvData.competencies.slice(0, 15) : [],
-        experiences: Array.isArray(cvData.experiences) ? cvData.experiences.slice(0, 12) : [],
-        educations: Array.isArray(cvData.educations) ? cvData.educations.slice(0, 10) : [],
-        trainings: Array.isArray(cvData.trainings) ? cvData.trainings.slice(0, 15) : [],
-        languages: Array.isArray(cvData.languages) ? cvData.languages.slice(0, 12) : [],
-        referencesCount: Array.isArray(cvData.references) ? cvData.references.length : 0
-      };
       const conversationHistoryText = sanitizedMessages.map((m2) => `${m2.role === "user" ? "UTILIZADOR" : "ASSISTENTE"}: ${m2.text}`).join("\n\n");
-      const systemPrompt = `
-Voc\xEA \xE9 o Assistente Estrat\xE9gico de Carreira e Curr\xEDculos do Resume2Job \u2014 um especialista s\xE9nior em recrutamento, sistemas ATS e posicionamento profissional, com conversa natural, clara e colaborativa.
+      let systemPrompt = "";
+      let geminiFullPrompt = "";
+      let responseSchema = void 0;
+      if (wantCvStructured) {
+        const safePersonal = cvData.personalDetails && typeof cvData.personalDetails === "object" ? {
+          name: String(cvData.personalDetails.name || "").slice(0, 200),
+          title: String(cvData.personalDetails.title || "").slice(0, 200),
+          location: String(cvData.personalDetails.location || "").slice(0, 200),
+          phone: String(cvData.personalDetails.phone || "").slice(0, 80),
+          email: String(cvData.personalDetails.email || "").slice(0, 160),
+          linkedin: String(cvData.personalDetails.linkedin || "").slice(0, 200),
+          website: String(cvData.personalDetails.website || "").slice(0, 200)
+        } : {};
+        const compactCvSnapshot = {
+          personalDetails: safePersonal,
+          summary: typeof cvData.summary === "string" ? cvData.summary.slice(0, 3e3) : "",
+          competencies: Array.isArray(cvData.competencies) ? cvData.competencies.slice(0, 15) : [],
+          experiences: Array.isArray(cvData.experiences) ? cvData.experiences.slice(0, 12) : [],
+          educations: Array.isArray(cvData.educations) ? cvData.educations.slice(0, 10) : [],
+          trainings: Array.isArray(cvData.trainings) ? cvData.trainings.slice(0, 15) : [],
+          languages: Array.isArray(cvData.languages) ? cvData.languages.slice(0, 12) : [],
+          referencesCount: Array.isArray(cvData.references) ? cvData.references.length : 0
+        };
+        systemPrompt = `
+Voc\xEA \xE9 o Assistente Estrat\xE9gico de Carreira e Curr\xEDculos do ResumeSpec \u2014 um especialista s\xE9nior em recrutamento, sistemas ATS e posicionamento profissional, com conversa natural, clara e colaborativa.
 
 IDIOMA:
 - Responda no mesmo idioma da \xFAltima mensagem do utilizador (se amb\xEDguo, use ${fallbackLang}).
 
 SUA MISS\xC3O NA CONVERSA:
 1. Conversar livremente com o utilizador sobre a vaga que deseja candidatar-se, \xE1rea/fun\xE7\xE3o, empresa, objetivos, experi\xEAncias ou d\xFAvidas de carreira.
-2. Analisar o curr\xEDculo atual do utilizador e a vaga alvo (se j\xE1 existir ou tiver sido descrita agora) para:
-   - Sugerir ativamente o que preencher a seguir, qual sec\xE7\xE3o est\xE1 vazia/fraca ou qual otimizar primeiro para a vaga em discuss\xE3o.
-   - Fazer 1 ou 2 perguntas diretas e \xFAteis quando faltarem informa\xE7\xF5es reais (ex.: ferramentas que domina, resultados quantific\xE1veis, per\xEDodo de trabalho, idiomas, forma\xE7\xE3o) \u2014 SEM inventar factos, datas, empresas ou m\xE9tricas falsas!
-3. Aplicar altera\xE7\xF5es reais ao curr\xEDculo (via \`cvPatch\`) SEMPRE que:
-   - O utilizador fornecer novos dados pessoais, experi\xEAncias, forma\xE7\xE3o, cursos, idiomas, compet\xEAncias ou descri\xE7\xE3o de vaga; OU
-   - O utilizador pedir para reescrever, melhorar, resumir ou adaptar o CV (ou alguma sec\xE7\xE3o espec\xEDfica) para a vaga/fun\xE7\xE3o em discuss\xE3o.
-4. Se o utilizador estiver apenas a fazer perguntas explorat\xF3rias ou ainda a explicar o contexto sem pedir altera\xE7\xE3o nem dar novos dados para preencher, defina \`cvPatch.hasChanges = false\` e oriente/pergunte o pr\xF3ximo passo.
+2. Analisar o curr\xEDculo atual do utilizador e a vaga alvo (se j\xE1 existir ou tiver sido descrita agora) para sugerir o que preencher/otimizar a seguir e fazer 1 ou 2 perguntas diretas quando faltarem factos reais (SEM inventar datas, empresas ou m\xE9tricas falsas).
+3. Aplicar altera\xE7\xF5es reais ao curr\xEDculo (via \`cvPatch\`) quando o utilizador fornecer novos dados ou pedir para reescrever/melhorar/adaptar o CV.
+4. Se for apenas conversa explorat\xF3ria sem pedido de altera\xE7\xE3o, defina \`cvPatch.hasChanges = false\`.
 
-REGRAS PARA \`cvPatch\`:
-- \`hasChanges\`: boolean (\`true\` apenas quando houver altera\xE7\xF5es concretas para aplicar no CV ou em \`jobDescription\`).
-- \`changeSummary\`: lista curta (1 a 4 itens claros) explicando exatamente o que foi atualizado no CV.
-- \`jobDescription\`: preencha se o utilizador informou ou colou uma nova vaga/fun\xE7\xE3o/requisitos alvo nesta conversa (para guardar a vaga no est\xFAdio).
-- \`personalDetails\`: inclua apenas os campos que devem ser atualizados (ex.: \`title\` alinhado \xE0 vaga, \`name\`, \`location\`, \`email\`, \`phone\`, \`linkedin\`, \`website\`). Nunca apague dados existentes.
-- \`summary\`: texto completo do novo resumo profissional se for criado/melhorado/adaptado.
-- \`competenciesAction\`: \`'keep'\`, \`'merge'\` (adiciona ou atualiza categorias mantendo as atuais) ou \`'replace'\` (quando reorganizar todas as compet\xEAncias).
-- \`experiencesAction\`:
-  - \`'keep'\` se n\xE3o mexer nas experi\xEAncias;
-  - \`'append'\` para adicionar novas experi\xEAncias fornecidas pelo utilizador;
-  - \`'update'\` para melhorar/atualizar experi\xEAncias existentes (PRESERVE o \`id\`, \`company\`, \`role\`, \`period\` originais de cada item alterado!);
-  - \`'replace'\` apenas quando o utilizador pedir substitui\xE7\xE3o completa.
-- \`educationsAction\`: \`'keep' | 'append' | 'replace'\`.
-- \`trainingsAction\`: \`'keep' | 'append' | 'replace'\`.
-- \`languagesAction\`: \`'keep' | 'merge' | 'replace'\`.
-- \`suggestedNextSection\`: indique qual sec\xE7\xE3o faz mais sentido trabalhar a seguir (\`'jobTarget' | 'personalDetails' | 'summary' | 'competencies' | 'experiences' | 'educations' | 'trainings' | 'languages' | 'references' | 'none'\`).
-- \`quickReplies\`: 2 ou 3 respostas/pedidos curtos (m\xE1x. 45 caracteres cada) que o utilizador pode clicar para continuar a conversa.
+FORMATO DE RESPOSTA:
+Responda EXCLUSIVAMENTE com JSON v\xE1lido contendo as chaves:
+- \`reply\`: string com a sua resposta ao utilizador.
+- \`suggestedNextSection\`: 'jobTarget' | 'personalDetails' | 'summary' | 'competencies' | 'experiences' | 'educations' | 'trainings' | 'languages' | 'references' | 'none'.
+- \`quickReplies\`: array com 2 ou 3 sugest\xF5es curtas (m\xE1x. 45 caracteres cada).
+- \`cvPatch\`: objeto com \`hasChanges\` (boolean), \`changeSummary\` (array de strings) e, apenas quando aplic\xE1vel, \`jobDescription\`, \`personalDetails\`, \`summary\`, \`competenciesAction\` ('keep'|'merge'|'replace'), \`competencies\`, \`experiencesAction\` ('keep'|'append'|'update'|'replace'), \`experiences\`, \`educationsAction\` ('keep'|'append'|'replace'), \`educations\`, \`trainingsAction\` ('keep'|'append'|'replace'), \`trainings\`, \`languagesAction\` ('keep'|'merge'|'replace'), \`languages\`.
 
-ESTADO ATUAL DO CURR\xCDCULO DO UTILIZADOR (JSON):
+ESTADO ATUAL DO CURR\xCDCULO (JSON):
 ${JSON.stringify(compactCvSnapshot, null, 2)}
 
-DESCRI\xC7\xC3O/OBJETIVO DA VAGA ATUAL NO EST\xDADIO:
-${safeJobDescription || "(Nenhuma vaga espec\xEDfica definida ainda \u2014 pergunte ou sugira definir a vaga alvo se fizer sentido)"}
+VAGA ATUAL:
+${safeJobDescription || "(Nenhuma vaga espec\xEDfica definida ainda)"}
+        `.trim();
+        geminiFullPrompt = `${systemPrompt}
 
 HIST\xD3RICO DA CONVERSA:
-${conversationHistoryText}
-      `.trim();
-      const responseSchema = {
-        type: Type.OBJECT,
-        properties: {
-          reply: { type: Type.STRING },
-          suggestedNextSection: { type: Type.STRING },
-          quickReplies: {
-            type: Type.ARRAY,
-            items: { type: Type.STRING }
-          },
-          cvPatch: {
-            type: Type.OBJECT,
-            properties: {
-              hasChanges: { type: Type.BOOLEAN },
-              changeSummary: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING }
-              },
-              jobDescription: { type: Type.STRING },
-              personalDetails: {
-                type: Type.OBJECT,
-                properties: {
-                  name: { type: Type.STRING },
-                  title: { type: Type.STRING },
-                  location: { type: Type.STRING },
-                  phone: { type: Type.STRING },
-                  email: { type: Type.STRING },
-                  linkedin: { type: Type.STRING },
-                  website: { type: Type.STRING }
-                }
-              },
-              summary: { type: Type.STRING },
-              competenciesAction: { type: Type.STRING },
-              competencies: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    category: { type: Type.STRING },
-                    description: { type: Type.STRING }
-                  },
-                  required: ["category", "description"]
-                }
-              },
-              experiencesAction: { type: Type.STRING },
-              experiences: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    id: { type: Type.STRING },
-                    company: { type: Type.STRING },
-                    role: { type: Type.STRING },
-                    period: { type: Type.STRING },
-                    location: { type: Type.STRING },
-                    donor: { type: Type.STRING },
-                    highlights: {
-                      type: Type.ARRAY,
-                      items: { type: Type.STRING }
-                    }
-                  },
-                  required: ["company", "role", "period", "highlights"]
-                }
-              },
-              educationsAction: { type: Type.STRING },
-              educations: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    degree: { type: Type.STRING },
-                    institution: { type: Type.STRING },
-                    period: { type: Type.STRING },
-                    gpaOrHonors: { type: Type.STRING }
-                  },
-                  required: ["degree", "institution", "period"]
-                }
-              },
-              trainingsAction: { type: Type.STRING },
-              trainings: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING }
-              },
-              languagesAction: { type: Type.STRING },
-              languages: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    language: { type: Type.STRING },
-                    level: { type: Type.STRING }
-                  },
-                  required: ["language", "level"]
-                }
-              }
+${conversationHistoryText}`;
+        responseSchema = {
+          type: Type.OBJECT,
+          properties: {
+            reply: { type: Type.STRING },
+            suggestedNextSection: { type: Type.STRING },
+            quickReplies: {
+              type: Type.ARRAY,
+              items: { type: Type.STRING }
             },
-            required: ["hasChanges", "changeSummary"]
+            cvPatch: {
+              type: Type.OBJECT,
+              properties: {
+                hasChanges: { type: Type.BOOLEAN },
+                changeSummary: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING }
+                },
+                jobDescription: { type: Type.STRING },
+                personalDetails: {
+                  type: Type.OBJECT,
+                  properties: {
+                    name: { type: Type.STRING },
+                    title: { type: Type.STRING },
+                    location: { type: Type.STRING },
+                    phone: { type: Type.STRING },
+                    email: { type: Type.STRING },
+                    linkedin: { type: Type.STRING },
+                    website: { type: Type.STRING }
+                  }
+                },
+                summary: { type: Type.STRING },
+                competenciesAction: { type: Type.STRING },
+                competencies: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      category: { type: Type.STRING },
+                      description: { type: Type.STRING }
+                    },
+                    required: ["category", "description"]
+                  }
+                },
+                experiencesAction: { type: Type.STRING },
+                experiences: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      id: { type: Type.STRING },
+                      company: { type: Type.STRING },
+                      role: { type: Type.STRING },
+                      period: { type: Type.STRING },
+                      location: { type: Type.STRING },
+                      donor: { type: Type.STRING },
+                      highlights: {
+                        type: Type.ARRAY,
+                        items: { type: Type.STRING }
+                      }
+                    },
+                    required: ["company", "role", "period", "highlights"]
+                  }
+                },
+                educationsAction: { type: Type.STRING },
+                educations: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      degree: { type: Type.STRING },
+                      institution: { type: Type.STRING },
+                      period: { type: Type.STRING },
+                      gpaOrHonors: { type: Type.STRING }
+                    },
+                    required: ["degree", "institution", "period"]
+                  }
+                },
+                trainingsAction: { type: Type.STRING },
+                trainings: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING }
+                },
+                languagesAction: { type: Type.STRING },
+                languages: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      language: { type: Type.STRING },
+                      level: { type: Type.STRING }
+                    },
+                    required: ["language", "level"]
+                  }
+                }
+              },
+              required: ["hasChanges", "changeSummary"]
+            }
+          },
+          required: ["reply", "suggestedNextSection", "quickReplies", "cvPatch"]
+        };
+      } else {
+        systemPrompt = `Voc\xEA \xE9 um assistente de carreira, curr\xEDculos e recrutamento do ResumeSpec. Responda de forma clara, objetiva e \xFAtil no mesmo idioma da \xFAltima mensagem do utilizador (padr\xE3o: ${fallbackLang}).`;
+        geminiFullPrompt = `${systemPrompt}
+
+HIST\xD3RICO DA CONVERSA:
+${conversationHistoryText}`;
+      }
+      let rawOutputText = "";
+      let usedProvider = "";
+      let usedModel = "";
+      if (userGeminiKey) {
+        try {
+          rawOutputText = await callGeminiFlashLite({
+            apiKey: userGeminiKey,
+            prompt: geminiFullPrompt,
+            responseSchema,
+            wantJson: wantCvStructured
+          });
+          usedProvider = "gemini-user";
+          usedModel = "gemini-2.5-flash-lite";
+        } catch (err) {
+          if (isInvalidApiKeyError(err)) {
+            return res.status(400).json({
+              error: "A sua API Key pessoal do Gemini parece inv\xE1lida ou sem permiss\xE3o. Verifique-a nas configura\xE7\xF5es do chat ou remova-a para usar o servi\xE7o gratuito.",
+              invalidUserKey: true
+            });
           }
-        },
-        required: ["reply", "suggestedNextSection", "quickReplies", "cvPatch"]
-      };
-      const response = await generateContentWithRetry(
-        systemPrompt,
-        {
-          responseMimeType: "application/json",
-          responseSchema
-        },
-        { preferredModel: "gemini-4-hydrogen" }
-      );
-      const parsed = parseAiJson(response.text);
-      const safeReply = typeof parsed?.reply === "string" && parsed.reply.trim() ? parsed.reply.trim() : "Recebi a sua mensagem. Diga-me qual a vaga ou sec\xE7\xE3o do curr\xEDculo gostaria de melhorar agora.";
+          console.warn("[chat] BYOK Gemini failed transiently; falling back to server providers.");
+        }
+      }
+      const serverGeminiKey = (process.env.GEMINI_API_KEY || "").trim();
+      if (!rawOutputText && serverGeminiKey) {
+        try {
+          rawOutputText = await callGeminiFlashLite({
+            apiKey: serverGeminiKey,
+            prompt: geminiFullPrompt,
+            responseSchema,
+            wantJson: wantCvStructured
+          });
+          usedProvider = "gemini";
+          usedModel = "gemini-2.5-flash-lite";
+        } catch (err) {
+          console.warn(
+            `[chat] Gemini fallback triggered (${err?.status || "err"}):`,
+            String(err?.message || "").slice(0, 140)
+          );
+        }
+      }
+      const groqApiKey = (process.env.GROQ_API_KEY || "").trim();
+      if (!rawOutputText && groqApiKey) {
+        try {
+          rawOutputText = await callOpenAiCompatibleChat({
+            url: "https://api.groq.com/openai/v1/chat/completions",
+            apiKey: groqApiKey,
+            model: "llama-3.1-8b-instant",
+            systemPrompt,
+            messages: sanitizedMessages,
+            wantJson: wantCvStructured,
+            allowResponseFormat: true
+          });
+          usedProvider = "groq";
+          usedModel = "llama-3.1-8b-instant";
+        } catch (err) {
+          console.warn(
+            `[chat] Groq fallback triggered (${err?.status || "err"}):`,
+            String(err?.message || "").slice(0, 140)
+          );
+        }
+      }
+      const openRouterApiKey = (process.env.OPENROUTER_API_KEY || "").trim();
+      if (!rawOutputText && openRouterApiKey) {
+        try {
+          rawOutputText = await callOpenAiCompatibleChat({
+            url: "https://openrouter.ai/api/v1/chat/completions",
+            apiKey: openRouterApiKey,
+            model: "meta-llama/llama-3.2-3b-instruct:free",
+            systemPrompt,
+            messages: sanitizedMessages,
+            wantJson: wantCvStructured,
+            allowResponseFormat: false,
+            extraHeaders: {
+              "HTTP-Referer": "https://www.resumespec.com",
+              "X-Title": "ResumeSpec"
+            }
+          });
+          usedProvider = "openrouter";
+          usedModel = "meta-llama/llama-3.2-3b-instruct:free";
+        } catch (err) {
+          console.warn(
+            `[chat] OpenRouter fallback failed (${err?.status || "err"}):`,
+            String(err?.message || "").slice(0, 140)
+          );
+        }
+      }
+      if (!rawOutputText) {
+        return res.status(429).json({
+          error: "O limite gratuito de IA foi atingido temporariamente em todos os servidores. Por favor, aguarde 1 minuto e tente novamente.",
+          allProvidersFailed: true
+        });
+      }
+      const committedUsage = trackAuthenticatedAiUsage(req);
+      const effectiveDailyLimit = committedUsage.dailyLimit ?? preUsageCheck.dailyLimit ?? null;
+      const effectiveDailyUsed = committedUsage.dailyUsed ?? (preUsageCheck.dailyUsed || 0) + 1;
+      const remainingToday = committedUsage.dailyRemaining ?? null;
+      recordServerTelemetry({
+        type: "ai_called",
+        feature: "aiTailor",
+        tokens: Math.ceil((geminiFullPrompt.length + rawOutputText.length) / 4)
+      });
+      if (!wantCvStructured) {
+        return res.json({
+          reply: rawOutputText,
+          provider: usedProvider,
+          model: usedModel,
+          dailyLimit: effectiveDailyLimit,
+          dailyUsed: effectiveDailyUsed,
+          remainingToday,
+          usedOwnKey: usedProvider === "gemini-user"
+        });
+      }
+      const parsed = safeParseChatJson(rawOutputText);
+      const safeReply = typeof parsed?.reply === "string" && parsed.reply.trim() ? parsed.reply.trim() : rawOutputText.trim() || "Recebi a sua mensagem. Diga-me qual a vaga ou sec\xE7\xE3o do curr\xEDculo gostaria de melhorar agora.";
       const rawPatch = parsed?.cvPatch && typeof parsed.cvPatch === "object" ? parsed.cvPatch : {};
       const normalizedPatch = {
         hasChanges: Boolean(rawPatch.hasChanges),
@@ -115570,25 +120471,27 @@ ${conversationHistoryText}
         languagesAction: ["keep", "merge", "replace"].includes(rawPatch.languagesAction) ? rawPatch.languagesAction : "keep",
         ...Array.isArray(rawPatch.languages) ? { languages: rawPatch.languages } : {}
       };
-      recordServerTelemetry({
-        type: "ai_called",
-        feature: "aiTailor",
-        tokens: Math.ceil((systemPrompt.length + (response.text?.length || 0)) / 4)
-      });
       return res.json({
         reply: safeReply,
         suggestedNextSection: typeof parsed?.suggestedNextSection === "string" ? parsed.suggestedNextSection : "none",
         quickReplies: Array.isArray(parsed?.quickReplies) ? parsed.quickReplies.filter((q) => typeof q === "string" && q.trim()).slice(0, 3) : [],
         cvPatch: normalizedPatch,
-        creditsRemaining: usageCheck.creditsRemaining
+        provider: usedProvider,
+        model: usedModel,
+        dailyLimit: effectiveDailyLimit,
+        dailyUsed: effectiveDailyUsed,
+        remainingToday,
+        usedOwnKey: usedProvider === "gemini-user"
       });
     } catch (err) {
-      console.error("Erro na rota /api/cv-assistant-chat:", err);
-      return res.status(500).json({
-        error: sanitizeAiErrorMessage(err, "N\xE3o foi poss\xEDvel obter resposta do assistente agora.")
+      console.error("Erro na rota /api/chat:", String(err?.message || err));
+      return res.status(429).json({
+        error: "O limite gratuito de IA foi atingido temporariamente. Por favor, aguarde 1 minuto e tente novamente."
       });
     }
-  });
+  }
+  app.post("/api/chat", aiRateLimitMiddleware, handleChatRequest);
+  app.post("/api/cv-assistant-chat", aiRateLimitMiddleware, handleChatRequest);
   function normalizeLinkedInUrl(rawInput) {
     let trimmed = String(rawInput || "").trim().slice(0, 500);
     if (!trimmed) return { normalizedUrl: "", slug: "" };
@@ -115754,6 +120657,10 @@ ${conversationHistoryText}
       if (!url && !rawText) {
         return res.status(400).json({ error: "URL do perfil do LinkedIn ou texto/PDF do perfil n\xE3o fornecido." });
       }
+      const lkPreUsage = trackAuthenticatedAiUsage(req, void 0, { dryRun: true });
+      if (lkPreUsage.authRequired || lkPreUsage.suspended || lkPreUsage.featureBlocked || lkPreUsage.quotaExceeded) {
+        return sendAiUsageBlockedResponse(res, lkPreUsage);
+      }
       const { normalizedUrl, slug } = normalizeLinkedInUrl(String(url || ""));
       const usernameSlug = slug || "perfil-profissional";
       const cleanUrl = normalizedUrl || String(url || "").trim().slice(0, 500);
@@ -115872,12 +120779,8 @@ ${boundedRawText}`);
       if (ai && !isAiGloballyPaused()) {
         try {
           const lkUsage = trackAuthenticatedAiUsage(req);
-          if (lkUsage.quotaExceeded) {
-            return res.status(402).json({
-              error: lkUsage.message || "Os seus cr\xE9ditos gratuitos esgotaram. Fa\xE7a upgrade para importar perfis com IA.",
-              quotaExceeded: true,
-              fallback: true
-            });
+          if (lkUsage.authRequired || lkUsage.suspended || lkUsage.featureBlocked || lkUsage.quotaExceeded) {
+            return sendAiUsageBlockedResponse(res, lkUsage);
           }
           const outLangHint = language === "en" ? "English (preserve original proper nouns, translate/format section descriptions cleanly in English)" : language === "es" ? "Espa\xF1ol" : language === "fr" ? "Fran\xE7ais" : language === "de" ? "Deutsch" : language === "it" ? "Italiano" : "Portugu\xEAs (ou idioma predominante dos dados reais do perfil)";
           const synthesisPrompt = `
@@ -116125,13 +121028,8 @@ Retorne ESTRITAMENTE JSON v\xE1lido com esta estrutura exata:
     try {
       const { jobDescription, cvData, adminPromptConfig } = req.body;
       const interviewUsage = trackAuthenticatedAiUsage(req, "interviewSim");
-      if (interviewUsage.featureBlocked || interviewUsage.quotaExceeded) {
-        return res.status(interviewUsage.featureBlocked ? 403 : 402).json({
-          error: interviewUsage.message || "O Simulador de Entrevista STAR requer um plano habilitado ou cr\xE9ditos dispon\xEDveis.",
-          quotaExceeded: Boolean(interviewUsage.quotaExceeded),
-          featureBlocked: Boolean(interviewUsage.featureBlocked),
-          fallback: true
-        });
+      if (interviewUsage.authRequired || interviewUsage.suspended || interviewUsage.featureBlocked || interviewUsage.quotaExceeded) {
+        return sendAiUsageBlockedResponse(res, interviewUsage);
       }
       if (!ai || isAiGloballyPaused()) {
         return res.json({
@@ -116248,13 +121146,8 @@ Gere 5 perguntas com a seguinte estrutura em formato JSON:
         });
       }
       const scoreUsage = trackAuthenticatedAiUsage(req, "interviewSim");
-      if (scoreUsage.featureBlocked || scoreUsage.quotaExceeded) {
-        return res.status(scoreUsage.featureBlocked ? 403 : 402).json({
-          error: scoreUsage.message || "O Simulador de Entrevista STAR requer um plano habilitado ou cr\xE9ditos dispon\xEDveis.",
-          quotaExceeded: Boolean(scoreUsage.quotaExceeded),
-          featureBlocked: Boolean(scoreUsage.featureBlocked),
-          fallback: true
-        });
+      if (scoreUsage.authRequired || scoreUsage.suspended || scoreUsage.featureBlocked || scoreUsage.quotaExceeded) {
+        return sendAiUsageBlockedResponse(res, scoreUsage);
       }
       if (!ai || isAiGloballyPaused()) {
         const hasNumbers = /\d+%|\$\d+|\b\d+\b/.test(answer);
@@ -116331,6 +121224,260 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
       console.error("Erro na rota /api/interview/score-answer:", err);
       return res.status(500).json({
         error: sanitizeAiErrorMessage(err, "Falha ao avaliar resposta da entrevista.")
+      });
+    }
+  });
+  const buildLinkedInFallback = (cvData, targetRole, linkedinUrl, lang) => {
+    const pd = cvData?.personalDetails || {};
+    const name = String(pd.name || "Candidate").trim();
+    const role = String(targetRole || pd.title || "Senior Leader").trim();
+    const location = String(pd.location || "").trim();
+    const summary = String(cvData?.summary || "").trim();
+    const isPt = lang === "pt";
+    const rawSlug = name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    const customUrl = linkedinUrl?.includes("linkedin.com/in/") ? linkedinUrl.trim() : `https://www.linkedin.com/in/${rawSlug || "professional-profile"}`;
+    const exps = Array.isArray(cvData?.experiences) ? cvData.experiences : [];
+    const edus = Array.isArray(cvData?.educations) ? cvData.educations : [];
+    const comps = Array.isArray(cvData?.competencies) ? cvData.competencies : [];
+    const langs = Array.isArray(cvData?.languages) ? cvData.languages : [];
+    const certs = Array.isArray(cvData?.trainings) ? cvData.trainings : [];
+    const allSkills = comps.map((c) => String(c?.category || c?.name || "").trim()).filter(Boolean);
+    return {
+      headlines: [
+        `${role}${location ? ` | ${location}` : ""} | Driving Measurable Growth & Strategy`,
+        `${role} \xB7 ${allSkills.slice(0, 3).join(" \xB7 ") || "Strategy \xB7 Execution \xB7 Leadership"}`,
+        isPt ? `${role} | Transforma\xE7\xE3o Digital, Resultados & Lideran\xE7a de Equipas` : `${role} | Scaling Operations, Digital Impact & Cross-Functional Teams`
+      ],
+      about: summary || (isPt ? `Profissional focado em ${role}, com hist\xF3rico comprovado em lideran\xE7a, execu\xE7\xE3o estrat\xE9gica e entrega de resultados mensur\xE1veis.
+
+Principais compet\xEAncias:
+\u2022 ${allSkills.slice(0, 5).join("\n\u2022 ") || "Lideran\xE7a Estrat\xE9gica"}
+
+Aberto a conex\xF5es e oportunidades de impacto internacional.` : `Results-driven ${role} with a track record of strategic leadership, cross-functional execution, and measurable business outcomes.
+
+Core strengths:
+\u2022 ${allSkills.slice(0, 5).join("\n\u2022 ") || "Strategic Leadership"}
+
+Always open to connecting with leaders and exploring high-impact opportunities.`),
+      experiences: exps.map((exp) => ({
+        role: String(exp?.role || "").trim(),
+        company: String(exp?.company || "").trim(),
+        period: String(exp?.period || "").trim(),
+        location: String(exp?.location || "").trim(),
+        description: Array.isArray(exp?.highlights) ? exp.highlights.map((h2) => `\u2022 ${String(h2).replace(/^[•\-\*]\s*/, "")}`).join("\n") : "",
+        skills: allSkills.slice(0, 4)
+      })),
+      education: edus.map((edu) => ({
+        degree: String(edu?.degree || "").trim(),
+        institution: String(edu?.institution || "").trim(),
+        period: String(edu?.period || "").trim(),
+        notes: String(edu?.gpaOrHonors || "").trim()
+      })),
+      pinnedSkills: allSkills.slice(0, 5),
+      recommendedSkills: allSkills.slice(5, 20),
+      certifications: certs.map((c) => String(c || "").trim()).filter(Boolean),
+      languages: langs.map((l) => ({
+        language: String(l?.language || "").trim(),
+        proficiency: String(l?.level || "").trim()
+      })).filter((l) => l.language),
+      featured: isPt ? [
+        `Resumo executivo ou portf\xF3lio em destaque focado em ${role}`,
+        "Estudo de caso com m\xE9tricas reais de impacto (antes e depois)",
+        "Publica\xE7\xE3o ou certifica\xE7\xE3o principal que reforce autoridade na \xE1rea"
+      ] : [
+        `Executive one-pager or portfolio highlighting ${role} outcomes`,
+        "Flagship case study with verified before/after business metrics",
+        "Key certification, talk, or article proving domain authority"
+      ],
+      customUrl,
+      recommendationTemplate: isPt ? `Ol\xE1 [Nome], foi um prazer trabalharmos juntos em [Projeto/Empresa]. Estou a atualizar o meu perfil LinkedIn focado em ${role} e ficaria muito grato se pudesses deixar uma breve recomenda\xE7\xE3o destacando o nosso trabalho em [tema]. Se precisares, tamb\xE9m escrevo uma para ti!` : `Hi [Name], it was a pleasure working together on [Project/Company]. I'm updating my LinkedIn profile around ${role} and would truly appreciate a short recommendation highlighting our work on [focus]. Happy to write one for you in return!`,
+      checklist: isPt ? [
+        "Use foto profissional n\xEDtida com fundo neutro e banner alinhado \xE0 sua \xE1rea",
+        'Ative o modo "Open to Work" apenas para recrutadores se estiver empregado',
+        "Fixe as 5 compet\xEAncias mais pesquisadas no topo da sec\xE7\xE3o de Compet\xEAncias",
+        "Personalize o URL removendo n\xFAmeros aleat\xF3rios no final"
+      ] : [
+        "Use a sharp headshot with neutral lighting plus a custom industry banner",
+        'Enable "Open to Work" for recruiters only if currently employed',
+        "Pin your top 5 recruiter-searched skills at the top of the Skills section",
+        "Claim a clean custom URL without trailing random numbers"
+      ]
+    };
+  };
+  app.post("/api/linkedin/optimize", aiRateLimitMiddleware, async (req, res) => {
+    try {
+      const {
+        cvData,
+        targetRole = "",
+        currentProfileText = "",
+        linkedinUrl = "",
+        language = "pt"
+      } = req.body || {};
+      const usage = trackAuthenticatedAiUsage(req, "interviewSim");
+      if (usage.authRequired || usage.suspended || usage.featureBlocked || usage.quotaExceeded) {
+        return sendAiUsageBlockedResponse(res, usage);
+      }
+      if (!usage.isAdmin && usage.plan !== "executive") {
+        return res.status(403).json({
+          error: "O Otimizador Completo de LinkedIn \xE9 exclusivo do plano Executivo VIP.",
+          featureBlocked: true,
+          requiredPlan: "executive"
+        });
+      }
+      if (!ai || isAiGloballyPaused()) {
+        return res.json(buildLinkedInFallback(cvData, targetRole, linkedinUrl, language));
+      }
+      const langNames = {
+        pt: "Portuguese",
+        en: "English",
+        es: "Spanish",
+        fr: "French",
+        de: "German",
+        it: "Italian"
+      };
+      const outLang = langNames[String(language)] || "Portuguese";
+      const resolvedPrompt = resolveServerPromptConfig("interviewSim");
+      const prompt = `
+You are an executive LinkedIn branding strategist and global recruiter SEO expert.
+Transform the candidate's CV (and optional existing LinkedIn profile text) into a COMPLETE, recruiter-ready LinkedIn profile with ALL sections populated and written strictly in ${outLang}.
+
+Rules:
+- Never invent employers, degrees, dates, or fake metrics not supported by the CV or provided profile text.
+- Use strong action verbs, scannable formatting, recruiter-searched keywords, and natural phrasing (avoid clich\xE9s like "rockstar" or "passionate guru").
+- Write dates cleanly (e.g., "Jan 2022 \u2013 Present", not "CURRENT").
+- Avoid unnecessary personal info (date of birth, gender, marital status).
+- About section should have a hook, core value proposition, key quantified achievements, core skills, and a subtle CTA (under 2,400 characters).
+- Headline options should each be under 220 characters.
+
+TARGET ROLE / INDUSTRY: ${String(targetRole || cvData?.personalDetails?.title || "").slice(0, 180)}
+LINKEDIN URL: ${String(linkedinUrl || cvData?.personalDetails?.linkedin || "").slice(0, 220)}
+CURRENT LINKEDIN PROFILE TEXT (if any):
+${String(currentProfileText || "").slice(0, 6e3)}
+
+CANDIDATE CV JSON:
+${JSON.stringify({
+        personalDetails: {
+          name: cvData?.personalDetails?.name || "",
+          title: cvData?.personalDetails?.title || "",
+          location: cvData?.personalDetails?.location || "",
+          linkedin: cvData?.personalDetails?.linkedin || ""
+        },
+        summary: cvData?.summary || "",
+        competencies: cvData?.competencies || [],
+        experiences: cvData?.experiences || [],
+        educations: cvData?.educations || [],
+        trainings: cvData?.trainings || [],
+        languages: cvData?.languages || []
+      }).slice(0, 12e3)}
+
+Return ONLY valid JSON with this exact shape:
+{
+  "headlines": ["option 1", "option 2", "option 3"],
+  "about": "complete LinkedIn About section with line breaks",
+  "experiences": [
+    { "role": "", "company": "", "period": "", "location": "", "description": "scannable bullets with \\n", "skills": ["skill1", "skill2"] }
+  ],
+  "education": [
+    { "degree": "", "institution": "", "period": "", "notes": "" }
+  ],
+  "pinnedSkills": ["top 5 skills"],
+  "recommendedSkills": ["10-15 additional SEO skills"],
+  "certifications": ["cert 1", "cert 2"],
+  "languages": [{ "language": "", "proficiency": "Native / Full professional / Professional working / Limited working" }],
+  "featured": ["idea 1", "idea 2", "idea 3"],
+  "customUrl": "https://www.linkedin.com/in/clean-slug",
+  "recommendationTemplate": "ready-to-send message asking for a LinkedIn recommendation",
+  "checklist": ["actionable tip 1", "actionable tip 2", "actionable tip 3", "actionable tip 4"]
+}
+      `.trim();
+      const response = await generateContentWithRetry(
+        prompt,
+        { responseMimeType: "application/json" },
+        resolvedPrompt
+      );
+      const parsed = parseAiJson(response.text);
+      recordServerTelemetry({
+        type: "ai_called",
+        feature: "interviewSim",
+        tokens: Math.ceil((prompt.length + (response.text?.length || 0)) / 4)
+      });
+      return res.json(parsed);
+    } catch (err) {
+      console.error("Error in /api/linkedin/optimize:", err);
+      return res.status(500).json({
+        error: sanitizeAiErrorMessage(err, "Falha ao otimizar o perfil LinkedIn.")
+      });
+    }
+  });
+  app.post("/api/linkedin/improve-section", aiRateLimitMiddleware, async (req, res) => {
+    try {
+      const {
+        sectionName = "",
+        currentContent = "",
+        instruction = "",
+        targetRole = "",
+        language = "pt"
+      } = req.body || {};
+      const usage = trackAuthenticatedAiUsage(req, "interviewSim");
+      if (usage.authRequired || usage.suspended || usage.featureBlocked || usage.quotaExceeded) {
+        return sendAiUsageBlockedResponse(res, usage);
+      }
+      if (!usage.isAdmin && usage.plan !== "executive") {
+        return res.status(403).json({
+          error: "A melhoria individual de sec\xE7\xF5es do LinkedIn \xE9 exclusiva do plano Executivo VIP.",
+          featureBlocked: true,
+          requiredPlan: "executive"
+        });
+      }
+      if (!String(currentContent).trim()) {
+        return res.status(400).json({ error: "Conte\xFAdo da sec\xE7\xE3o vazio." });
+      }
+      if (!ai || isAiGloballyPaused()) {
+        return res.json({ improvedText: String(currentContent).trim() });
+      }
+      const langNames = {
+        pt: "Portuguese",
+        en: "English",
+        es: "Spanish",
+        fr: "French",
+        de: "German",
+        it: "Italian"
+      };
+      const outLang = langNames[String(language)] || "Portuguese";
+      const resolvedPrompt = resolveServerPromptConfig("interviewSim");
+      const prompt = `
+You are an executive LinkedIn copywriter. Improve ONLY the provided LinkedIn section text while keeping all facts truthful.
+Write strictly in ${outLang}.
+- Never invent fake metrics, employers, or credentials.
+- Strengthen clarity, recruiter SEO keywords, executive tone, and scannability.
+- If the section is "Headline", keep it under 220 characters.
+- If the section is "About", keep it under 2,500 characters.
+
+SECTION: ${String(sectionName).slice(0, 120)}
+TARGET ROLE: ${String(targetRole).slice(0, 180)}
+USER INSTRUCTION: ${String(instruction || "Make it sharper, more impactful, and recruiter-friendly.").slice(0, 500)}
+
+CURRENT CONTENT:
+${String(currentContent).slice(0, 6e3)}
+
+Return ONLY valid JSON: { "improvedText": "..." }
+      `.trim();
+      const response = await generateContentWithRetry(
+        prompt,
+        { responseMimeType: "application/json" },
+        resolvedPrompt
+      );
+      const parsed = parseAiJson(response.text);
+      recordServerTelemetry({
+        type: "ai_called",
+        feature: "interviewSim",
+        tokens: Math.ceil((prompt.length + (response.text?.length || 0)) / 4)
+      });
+      return res.json({ improvedText: String(parsed?.improvedText || currentContent).trim() });
+    } catch (err) {
+      console.error("Error in /api/linkedin/improve-section:", err);
+      return res.status(500).json({
+        error: sanitizeAiErrorMessage(err, "Falha ao melhorar a sec\xE7\xE3o do LinkedIn.")
       });
     }
   });
@@ -116466,6 +121613,11 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
       if (params.customerId) params.user.stripeCustomerId = params.customerId;
       if (params.subscriptionId) params.user.stripeSubscriptionId = params.subscriptionId;
       params.user.stripeStatus = "active";
+      params.user.cancelAtPeriodEnd = false;
+      params.user.canceledAt = void 0;
+      params.user.syncStatus = "ok";
+      params.user.syncError = void 0;
+      params.user.lastSyncAt = nowIso;
       params.user.status = "active";
       params.user.planUpdatedAt = nowMs;
       params.user.updatedAt = nowIso;
@@ -116492,6 +121644,7 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
       record.plan = "free";
       record.creditsRemaining = Math.min(record.creditsRemaining ?? freeDefault, freeDefault);
       record.stripeStatus = "canceled";
+      record.cancelAtPeriodEnd = false;
       record.subscriptionExpiresAt = void 0;
       record.monthsPaid = 0;
       record.planUpdatedAt = nowMs;
@@ -116509,7 +121662,7 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
     if (!stripeClient) throw new Error("Processador de cart\xE3o indispon\xEDvel.");
     const existingCached = cachedGatewayProductIds[plan];
     if (existingCached) return existingCached;
-    const targetName = plan === "executive" ? "Resume2Job - Plano Executivo VIP" : "Resume2Job - Plano Profissional Pro";
+    const targetName = plan === "executive" ? "ResumeSpec - Plano Executivo VIP" : "ResumeSpec - Plano Profissional Pro";
     const list = await stripeClient.products.list({ active: true, limit: 25 });
     const found = list.data.find((p) => p.metadata?.saasPlanId === plan || p.name === targetName);
     if (found) {
@@ -116523,6 +121676,120 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
     });
     cachedGatewayProductIds[plan] = created.id;
     return created.id;
+  }
+  function normalizeCouponRecord(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const id = String(raw.id || "").trim().slice(0, 128);
+    const code = String(raw.code || "").trim().toUpperCase().slice(0, 40);
+    if (!id || !code) return null;
+    const rawPct = Number(raw.discountPercent);
+    const discountPercent = Number.isFinite(rawPct) ? Math.min(100, Math.max(0, rawPct)) : 0;
+    const rawMax = Number(raw.maxUses);
+    const maxUses = Number.isFinite(rawMax) && rawMax >= 0 ? Math.floor(rawMax) : 100;
+    const rawUsed = Number(raw.usedCount);
+    const usedCount = Number.isFinite(rawUsed) && rawUsed >= 0 ? Math.floor(rawUsed) : 0;
+    const expiresAtRaw = typeof raw.expiresAt === "string" ? raw.expiresAt.trim().slice(0, 50) : "";
+    const expiresAt = expiresAtRaw && Number.isFinite(Date.parse(expiresAtRaw)) ? expiresAtRaw : "";
+    const redeemedOrderIds = Array.isArray(raw.redeemedOrderIds) ? raw.redeemedOrderIds.map((v) => String(v)).filter(Boolean).slice(-500) : [];
+    return {
+      id,
+      code,
+      discountPercent,
+      maxUses,
+      usedCount,
+      expiresAt,
+      active: Boolean(raw.active),
+      createdAt: typeof raw.createdAt === "string" && raw.createdAt ? raw.createdAt.slice(0, 50) : (/* @__PURE__ */ new Date()).toISOString(),
+      ...typeof raw.updatedAt === "string" && raw.updatedAt ? { updatedAt: raw.updatedAt.slice(0, 50) } : {},
+      ...redeemedOrderIds.length > 0 ? { redeemedOrderIds } : {}
+    };
+  }
+  function sanitizePublicCoupon(raw) {
+    const norm = normalizeCouponRecord(raw);
+    if (!norm) return null;
+    return {
+      id: norm.id,
+      code: norm.code,
+      discountPercent: norm.discountPercent,
+      maxUses: norm.maxUses,
+      usedCount: norm.usedCount,
+      expiresAt: norm.expiresAt,
+      active: norm.active,
+      createdAt: norm.createdAt
+    };
+  }
+  function evaluateCouponCandidate(couponCode) {
+    const codeClean = String(couponCode || "").trim().toUpperCase();
+    if (!codeClean) {
+      return { status: "none", coupon: null, discountPercent: 0 };
+    }
+    const matches = (authStore.coupons || []).filter(
+      (c) => String(c?.code || "").trim().toUpperCase() === codeClean
+    );
+    if (matches.length === 0) {
+      return {
+        status: "invalid",
+        coupon: null,
+        discountPercent: 0,
+        error: "Cupom inv\xE1lido ou n\xE3o encontrado. Verifique o c\xF3digo digitado."
+      };
+    }
+    const now = Date.now();
+    const checkCoupon = (c) => {
+      const isActive = Boolean(c?.active);
+      const expMs = c?.expiresAt ? Date.parse(String(c.expiresAt)) : NaN;
+      const isExpired = Number.isFinite(expMs) && expMs < now;
+      const maxUses = Number(c?.maxUses) || 0;
+      const usedCount = Number(c?.usedCount) || 0;
+      const isLimitReached = maxUses > 0 && usedCount >= maxUses;
+      const pct = Math.min(100, Math.max(0, Number(c?.discountPercent) || 0));
+      return { isActive, isExpired, isLimitReached, pct };
+    };
+    const activeMatches = matches.filter((c) => c?.active);
+    if (activeMatches.length === 0) {
+      return {
+        status: "invalid",
+        coupon: null,
+        discountPercent: 0,
+        error: "Este cupom est\xE1 pausado ou desativado."
+      };
+    }
+    const validMatch = activeMatches.find((c) => {
+      const st = checkCoupon(c);
+      return !st.isExpired && !st.isLimitReached && st.pct > 0;
+    });
+    if (validMatch) {
+      const st = checkCoupon(validMatch);
+      return {
+        status: "applied",
+        coupon: validMatch,
+        discountPercent: st.pct
+      };
+    }
+    const first2 = activeMatches[0];
+    const firstState = checkCoupon(first2);
+    if (firstState.isExpired) {
+      return {
+        status: "expired",
+        coupon: null,
+        discountPercent: 0,
+        error: "Este cupom j\xE1 expirou."
+      };
+    }
+    if (firstState.isLimitReached) {
+      return {
+        status: "limit_reached",
+        coupon: null,
+        discountPercent: 0,
+        error: "Este cupom atingiu o limite m\xE1ximo de utiliza\xE7\xF5es."
+      };
+    }
+    return {
+      status: "invalid",
+      coupon: null,
+      discountPercent: 0,
+      error: "Cupom inv\xE1lido ou sem desconto configurado."
+    };
   }
   function resolveServerPlanPricing(rawPlan, rawCycle, couponCode) {
     const plan = rawPlan === "executive" ? "executive" : "pro";
@@ -116539,22 +121806,9 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
     } else if (billingCycle === "yearly") {
       baseUSD = Number(matchedPlan?.priceYearlyValue) > 0 ? Number(matchedPlan.priceYearlyValue) : Math.round(monthlyUSD * 12 * 0.75 * 100) / 100;
     }
-    let validDiscountPct = 0;
-    let appliedCoupon = null;
-    if (couponCode && String(couponCode).trim()) {
-      const codeClean = String(couponCode).trim().toUpperCase();
-      const foundCoupon = (authStore.coupons || []).find(
-        (c) => String(c?.code || "").trim().toUpperCase() === codeClean && c?.active
-      );
-      if (foundCoupon) {
-        const notExpired = !foundCoupon.expiresAt || new Date(foundCoupon.expiresAt).getTime() >= Date.now();
-        const withinLimit = !(Number(foundCoupon.maxUses) > 0 && Number(foundCoupon.usedCount) >= Number(foundCoupon.maxUses));
-        if (notExpired && withinLimit) {
-          validDiscountPct = Math.min(100, Math.max(0, Number(foundCoupon.discountPercent) || 0));
-          appliedCoupon = foundCoupon;
-        }
-      }
-    }
+    const couponEval = evaluateCouponCandidate(couponCode);
+    const validDiscountPct = couponEval.status === "applied" ? couponEval.discountPercent : 0;
+    const appliedCoupon = couponEval.status === "applied" ? couponEval.coupon : null;
     const finalPriceUSD = Math.max(0, Math.round(baseUSD * (1 - validDiscountPct / 100) * 100) / 100);
     return {
       plan,
@@ -116564,6 +121818,8 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
       baseUSD,
       discountRate: validDiscountPct,
       appliedCoupon,
+      couponStatus: couponEval.status,
+      couponError: couponEval.error,
       finalPriceUSD,
       planLabel: plan === "executive" ? "Executivo VIP" : "Profissional Pro"
     };
@@ -116706,7 +121962,7 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
         pixBeneficiaryName: String(gov.pixBeneficiaryName || process.env.PIX_BENEFICIARY_NAME || "CURRICULO ESTRATEGICO").trim(),
         pixCity: String(gov.pixCity || process.env.PIX_CITY || "SAO PAULO").trim(),
         pixStaticQrImage: typeof gov.pixStaticQrImage === "string" ? gov.pixStaticQrImage : "",
-        pixActivationHours: typeof gov.pixActivationHours === "string" && gov.pixActivationHours.trim() ? gov.pixActivationHours : typeof process.env.PIX_ACTIVATION_HOURS === "string" && process.env.PIX_ACTIVATION_HOURS.trim() ? process.env.PIX_ACTIVATION_HOURS.trim() : "Ativa\xE7\xE3o em at\xE9 30 minutos durante o hor\xE1rio comercial (Seg\u2013Sex 08h\u201320h, S\xE1b 09h\u201314h)",
+        pixActivationHours: typeof gov.pixActivationHours === "string" && gov.pixActivationHours.trim() ? gov.pixActivationHours.replace(", S\xE1b 09h\u201314h", "").replace("(Seg\u2013Sex 08h\u201320h)", "(Segunda a Sexta, 08h\u201320h)") : typeof process.env.PIX_ACTIVATION_HOURS === "string" && process.env.PIX_ACTIVATION_HOURS.trim() ? process.env.PIX_ACTIVATION_HOURS.trim() : "Ativa\xE7\xE3o em at\xE9 30 minutos no hor\xE1rio comercial (Segunda a Sexta, 08h\u201320h). Suporte fechado aos fins de semana.",
         pixSupportWhatsApp: typeof gov.pixSupportWhatsApp === "string" ? gov.pixSupportWhatsApp.trim() : ""
       },
       ibanConfig: {
@@ -116935,7 +122191,7 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          from: process.env.NOTIFICATION_FROM_EMAIL || "Resume2Job <noreply@resume2job.vercel.app>",
+          from: process.env.NOTIFICATION_FROM_EMAIL || "ResumeSpec <noreply@resumespec.com>",
           to: [adminRecipient],
           subject: `[${methodLabel} Pendente] ${order.orderNumber} \xB7 ${amountStr}`,
           text: [
@@ -116955,10 +122211,74 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
     } catch {
     }
   }
-  app.get("/api/payments/pix/status/:orderId", (req, res) => {
+  async function resolvePaymentUserFromRequest(req) {
+    const token = extractTokenFromRequest(req);
+    const hmacPayload = token ? verifySessionToken(token) : null;
+    if (hmacPayload?.uid) {
+      const sessionUser = resolveAuthenticatedUserRecord(hmacPayload);
+      if (sessionUser?.status === "suspended") {
+        return { errorStatus: 403, errorMessage: "Esta conta encontra-se suspensa." };
+      }
+      const cleanEmail = String(sessionUser?.email || hmacPayload.email || "").trim().toLowerCase();
+      const role = sessionUser?.role === "admin" || ADMIN_EMAILS_BACKEND.has(cleanEmail) ? "admin" : "user";
+      return {
+        payload: {
+          uid: sessionUser?.id || hmacPayload.uid,
+          email: cleanEmail,
+          role
+        },
+        userRecord: sessionUser
+      };
+    }
+    const fbHeader = String(req.headers["x-firebase-id-token"] || "").trim();
+    const candidateFbToken = fbHeader && fbHeader.split(".").length === 3 ? fbHeader : token && token.split(".").length === 3 ? token : "";
+    if (candidateFbToken) {
+      const verified = await verifyFirebaseIdToken(candidateFbToken);
+      if (verified?.sub) {
+        let existing = authStore.users[verified.sub] || Object.values(authStore.users).find((u) => u?.firebaseUid === verified.sub) || (verified.email_verified && verified.email ? findBackendUserByEmail(verified.email) : void 0);
+        if (existing?.status === "suspended") {
+          return { errorStatus: 403, errorMessage: "Esta conta encontra-se suspensa." };
+        }
+        const isVerifiedAdmin = Boolean(verified.email_verified && ADMIN_EMAILS_BACKEND.has(verified.email));
+        if (!existing) {
+          const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+          existing = {
+            id: verified.sub,
+            firebaseUid: verified.sub,
+            name: verified.name || verified.email.split("@")[0] || "Cliente",
+            email: verified.email,
+            avatarUrl: verified.picture,
+            role: isVerifiedAdmin ? "admin" : "user",
+            status: "active",
+            plan: "free",
+            creditsRemaining: 0,
+            creditsUsed: 0,
+            totalCvGenerated: 0,
+            billingCycle: "monthly",
+            authProviders: ["google"],
+            createdAt: nowIso,
+            updatedAt: nowIso
+          };
+          authStore.users[existing.id] = existing;
+          persistAuthStore();
+        }
+        const cleanEmail = String(existing.email || verified.email || "").trim().toLowerCase();
+        return {
+          payload: {
+            uid: existing.id,
+            email: cleanEmail,
+            role: existing.role === "admin" || isVerifiedAdmin ? "admin" : "user"
+          },
+          userRecord: existing
+        };
+      }
+    }
+    return {};
+  }
+  app.get("/api/payments/pix/status/:orderId", async (req, res) => {
     try {
-      const token = extractTokenFromRequest(req);
-      const payload = token ? verifySessionToken(token) : null;
+      const authCtx = await resolvePaymentUserFromRequest(req);
+      const payload = authCtx.payload || null;
       const pollTokenParam = String(req.query.pt || req.headers["x-pix-poll-token"] || "").trim();
       const orderId = String(req.params.orderId || "").trim();
       if (!/^[a-zA-Z0-9_-]{3,80}$/.test(orderId)) {
@@ -116971,7 +122291,7 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
       let order = null;
       let sessionUser;
       if (payload?.uid) {
-        sessionUser = resolveAuthenticatedUserRecord(payload);
+        sessionUser = authCtx.userRecord;
         const userOrders = getCombinedUserOrders(sessionUser || payload.uid);
         order = userOrders.find((o) => o?.id === orderId || o?.orderNumber === orderId) || null;
       } else if (validPollToken) {
@@ -117019,12 +122339,12 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
       if (!checkPaymentRateLimit(req)) {
         return res.status(429).json({ error: "Demasiadas tentativas de pagamento. Aguarde um minuto." });
       }
-      const token = extractTokenFromRequest(req);
-      const payload = token ? verifySessionToken(token) : null;
-      const sessionUser = payload?.uid ? resolveAuthenticatedUserRecord(payload) : void 0;
-      if (sessionUser?.status === "suspended") {
-        return res.status(403).json({ error: "Esta conta encontra-se suspensa." });
+      const authCtx = await resolvePaymentUserFromRequest(req);
+      if (authCtx.errorStatus) {
+        return res.status(authCtx.errorStatus).json({ error: authCtx.errorMessage });
       }
+      const payload = authCtx.payload || null;
+      const sessionUser = authCtx.userRecord;
       const body = req.body || {};
       const rawMethod = String(forcedMethod || body.paymentMethod || "pix").toLowerCase().trim();
       const paymentMethod = rawMethod === "multicaixa" ? "multicaixa" : rawMethod === "transfer" ? "transfer" : "pix";
@@ -117035,7 +122355,24 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
       const plan = body.plan === "executive" ? "executive" : "pro";
       const billingCycle = normalizeServerCycle(body.billingCycle);
       const couponCode = typeof body.couponCode === "string" ? body.couponCode.trim() : void 0;
+      if (couponCode) {
+        const fbToken = extractFirebaseIdTokenFromRequest(req);
+        if (fbToken) {
+          await syncCouponsFromFirestore(fbToken, false);
+        }
+        if (evaluateCouponCandidate(couponCode).status === "invalid" && fbToken) {
+          await syncCouponsFromFirestore(fbToken, true);
+        }
+      }
       const pricing = resolveServerPlanPricing(plan, billingCycle, couponCode);
+      if (couponCode && pricing.couponStatus !== "applied") {
+        return res.status(400).json({ error: pricing.couponError || "Cupom inv\xE1lido ou indispon\xEDvel." });
+      }
+      if (pricing.finalPriceUSD === 0 && pricing.appliedCoupon) {
+        return res.status(400).json({
+          error: "Cupons de 100% ativam o plano na hora sem precisar enviar comprovativo. Clique no bot\xE3o de ativa\xE7\xE3o imediata."
+        });
+      }
       const isPix = paymentMethod === "pix";
       const currency = isPix ? "BRL" : String(body.currency || "USD").toUpperCase() === "BRL" ? "BRL" : "USD";
       const computedAmount = currency === "BRL" ? Math.round(pricing.finalPriceUSD * 5.4 * 100) / 100 : pricing.finalPriceUSD;
@@ -117059,18 +122396,24 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
       let receiptUrl;
       let storedMime;
       let storedSize;
+      let storedSha256;
+      let storedFileName;
+      let storedScannedAt;
       const hasAttachment = typeof body.receiptBase64Data === "string" && body.receiptBase64Data.trim().length > 0;
       if (hasAttachment) {
         if (!checkUploadRateLimit(req)) {
           return res.status(429).json({ error: "Demasiados uploads de comprovativo. Aguarde um minuto." });
         }
-        const stored = storePixReceiptFile(orderId, body.receiptMimeType, body.receiptBase64Data);
+        const stored = storePixReceiptFile(orderId, body.receiptMimeType, body.receiptBase64Data, req, body.receiptFileName);
         if (!stored.ok) {
-          return res.status(400).json({ error: stored.error || "Comprovativo inv\xE1lido." });
+          return res.status(400).json({ error: stored.error || "Comprovativo inv\xE1lido ou bloqueado pela verifica\xE7\xE3o de seguran\xE7a." });
         }
         receiptUrl = stored.receiptUrl;
         storedMime = stored.mimeType;
         storedSize = stored.size;
+        storedSha256 = stored.sha256;
+        storedFileName = stored.fileName;
+        storedScannedAt = stored.scannedAt;
       }
       const methodLabel = paymentMethod === "multicaixa" ? "Multicaixa Express" : paymentMethod === "transfer" ? "Transfer\xEAncia IBAN" : "Pix";
       const gov = authStore.adminConfig?.platformGovernance || {};
@@ -117085,8 +122428,8 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
         `E-mail: ${rawEmail}`,
         `Plano: ${cycleText}`,
         txId ? `Hora/TxID: ${txId}` : "",
-        pricing.appliedCoupon ? `Cupom: ${pricing.appliedCoupon}` : "",
-        receiptUrl ? "Comprovativo anexado" : "Comprovativo a enviar no Suporte"
+        pricing.appliedCoupon ? `Cupom: ${pricing.appliedCoupon.code} (-${pricing.discountRate}%)` : "",
+        receiptUrl ? "Comprovativo verificado (limpo) e anexado" : "Comprovativo a enviar no Suporte"
       ].filter(Boolean).join(" | ").slice(0, 500);
       const pendingOrder = {
         id: orderId,
@@ -117103,6 +122446,18 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
         status: "pending",
         stripePaymentIntentId: pixRefCode,
         receiptUrl,
+        ...receiptUrl ? {
+          receiptMimeType: storedMime,
+          receiptFileName: storedFileName,
+          receiptSize: storedSize,
+          receiptSha256: storedSha256,
+          receiptScanStatus: "clean",
+          receiptScannedAt: storedScannedAt
+        } : {},
+        ...pricing.appliedCoupon ? {
+          couponCode: pricing.appliedCoupon.code,
+          discountPercent: pricing.discountRate
+        } : {},
         createdAt: now.toISOString(),
         notes
       };
@@ -117124,6 +122479,7 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
           const appended = appendSupportChatAttachmentMessage({
             userRec: sessionUser,
             text: supportText,
+            req,
             attachment: {
               name: originalFileName,
               mimeType: String(body.receiptMimeType || storedMime || ""),
@@ -117198,15 +122554,15 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
       if (!checkPaymentRateLimit(req)) {
         return res.status(429).json({ error: "Demasiadas tentativas de pagamento. Aguarde um minuto." });
       }
-      const token = extractTokenFromRequest(req);
-      const payload = token ? verifySessionToken(token) : null;
+      const authCtx = await resolvePaymentUserFromRequest(req);
+      if (authCtx.errorStatus) {
+        return res.status(authCtx.errorStatus).json({ error: authCtx.errorMessage });
+      }
+      const payload = authCtx.payload;
       if (!payload?.uid) {
         return res.status(401).json({ error: "Inicie sess\xE3o na sua conta antes de concluir a subscri\xE7\xE3o." });
       }
-      const sessionUser = resolveAuthenticatedUserRecord(payload);
-      if (sessionUser?.status === "suspended") {
-        return res.status(403).json({ error: "Esta conta encontra-se suspensa." });
-      }
+      const sessionUser = authCtx.userRecord;
       const {
         plan: rawPlan = "pro",
         billingCycle: rawCycle = "monthly",
@@ -117214,7 +122570,20 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
         couponCode,
         currency: rawCurrency = "USD"
       } = req.body || {};
-      const pricing = resolveServerPlanPricing(rawPlan, rawCycle, couponCode);
+      const cleanCouponCode = typeof couponCode === "string" ? couponCode.trim() : "";
+      const callerFbToken = extractFirebaseIdTokenFromRequest(req);
+      if (cleanCouponCode) {
+        if (callerFbToken) {
+          await syncCouponsFromFirestore(callerFbToken, false);
+        }
+        if (evaluateCouponCandidate(cleanCouponCode).status === "invalid" && callerFbToken) {
+          await syncCouponsFromFirestore(callerFbToken, true);
+        }
+      }
+      const pricing = resolveServerPlanPricing(rawPlan, rawCycle, cleanCouponCode);
+      if (cleanCouponCode && pricing.couponStatus !== "applied") {
+        return res.status(400).json({ error: pricing.couponError || "Cupom inv\xE1lido ou indispon\xEDvel." });
+      }
       const cleanEmail = String(sessionUser?.email || payload.email || "").trim().toLowerCase();
       const verifiedUserId = sessionUser?.id || payload.uid;
       if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
@@ -117244,6 +122613,8 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
           paymentMethod: "card",
           status: "paid",
           stripeSubscriptionId: promoSubId,
+          couponCode: pricing.appliedCoupon.code,
+          discountPercent: 100,
           createdAt: now.toISOString(),
           notes: `Assinatura ${pricing.spec.label.toLowerCase()} (${pricing.spec.months} ${pricing.spec.months === 1 ? "m\xEAs" : "meses"}) ativada com cupom 100% (${pricing.appliedCoupon.code}).`
         };
@@ -117256,8 +122627,28 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
           subscriptionId: promoSubId,
           stackRemaining: true
         });
+        await redeemCouponOnceOnServer(pricing.appliedCoupon.code, promoOrder.id, payload.role === "admin" ? callerFbToken : void 0);
         upsertUserOrder(verifiedUserId, promoOrder);
         persistAuthStore();
+        let refreshedToken;
+        if (sessionUser) {
+          const issuedAt = Date.now();
+          sessionUser.lastTokenIat = issuedAt;
+          refreshedToken = signSessionToken({
+            uid: sessionUser.id,
+            email: sessionUser.email,
+            role: sessionUser.role,
+            name: sessionUser.name,
+            plan: sessionUser.plan,
+            creditsRemaining: sessionUser.creditsRemaining,
+            subscriptionExpiresAt: sessionUser.subscriptionExpiresAt,
+            stripeStatus: sessionUser.stripeStatus,
+            planUpdatedAt: sessionUser.planUpdatedAt,
+            iat: issuedAt,
+            exp: issuedAt + 30 * 24 * 60 * 60 * 1e3
+          });
+          setSessionCookie(req, res, refreshedToken, true);
+        }
         return res.json({
           success: true,
           mode: "coupon_100",
@@ -117270,10 +122661,16 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
           currency: targetCurrency.toUpperCase(),
           nextBillingDate: activation.subscriptionExpiresAt,
           order: promoOrder,
+          ...refreshedToken ? { token: refreshedToken } : {},
           user: sessionUser ? sanitizeUser(sessionUser) : void 0
         });
       }
       if (!stripeClient) {
+        if (pricing.appliedCoupon) {
+          return res.status(503).json({
+            error: `O checkout autom\xE1tico por cart\xE3o est\xE1 indispon\xEDvel neste momento. Para garantir o seu desconto (${pricing.appliedCoupon.code} -${pricing.discountRate}%), finalize via Pix ou Multicaixa Express / IBAN.`
+          });
+        }
         const configuredLinks = getConfiguredStripePaymentLinks();
         const fallbackUrl = configuredLinks[`${pricing.plan}_${pricing.billingCycle}`];
         if (fallbackUrl) {
@@ -117394,12 +122791,15 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
       if (!checkPaymentRateLimit(req)) {
         return res.status(429).json({ verified: false, error: "Demasiadas tentativas. Aguarde um minuto." });
       }
-      const token = extractTokenFromRequest(req);
-      const payload = token ? verifySessionToken(token) : null;
+      const authCtx = await resolvePaymentUserFromRequest(req);
+      if (authCtx.errorStatus) {
+        return res.status(authCtx.errorStatus).json({ verified: false, error: authCtx.errorMessage });
+      }
+      const payload = authCtx.payload;
       if (!payload?.uid) {
         return res.status(401).json({ verified: false, error: "Sess\xE3o inv\xE1lida ou expirada." });
       }
-      const callerUser = resolveAuthenticatedUserRecord(payload);
+      const callerUser = authCtx.userRecord;
       const {
         subscriptionId,
         paymentIntentId,
@@ -117529,6 +122929,25 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
       }
       upsertUserOrder(uidKey, order);
       persistAuthStore();
+      let refreshedToken;
+      if (targetUser) {
+        const issuedAt = Date.now();
+        targetUser.lastTokenIat = issuedAt;
+        refreshedToken = signSessionToken({
+          uid: targetUser.id,
+          email: targetUser.email,
+          role: targetUser.role,
+          name: targetUser.name,
+          plan: targetUser.plan,
+          creditsRemaining: targetUser.creditsRemaining,
+          subscriptionExpiresAt: targetUser.subscriptionExpiresAt,
+          stripeStatus: targetUser.stripeStatus,
+          planUpdatedAt: targetUser.planUpdatedAt,
+          iat: issuedAt,
+          exp: issuedAt + 30 * 24 * 60 * 60 * 1e3
+        });
+        setSessionCookie(req, res, refreshedToken, true);
+      }
       return res.json({
         verified: true,
         subscriptionId: subscription.id,
@@ -117544,7 +122963,8 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
         nextBillingDate: activation.subscriptionExpiresAt,
         receiptUrl,
         order,
-        user: targetUser ? sanitizeUser(targetUser) : void 0
+        user: targetUser ? sanitizeUser(targetUser) : void 0,
+        ...refreshedToken ? { token: refreshedToken } : {}
       });
     } catch (err) {
       console.error("Erro ao confirmar assinatura por cart\xE3o:", err);
@@ -117559,15 +122979,15 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
       if (!checkPaymentRateLimit(req)) {
         return res.status(429).json({ error: "Demasiadas tentativas de pagamento. Aguarde um minuto." });
       }
-      const token = extractTokenFromRequest(req);
-      const payload = token ? verifySessionToken(token) : null;
+      const authCtx = await resolvePaymentUserFromRequest(req);
+      if (authCtx.errorStatus) {
+        return res.status(authCtx.errorStatus).json({ error: authCtx.errorMessage });
+      }
+      const payload = authCtx.payload;
       if (!payload?.uid) {
         return res.status(401).json({ error: "Inicie sess\xE3o antes de prosseguir com o pagamento." });
       }
-      const sessionUser = resolveAuthenticatedUserRecord(payload);
-      if (sessionUser?.status === "suspended") {
-        return res.status(403).json({ error: "Esta conta encontra-se suspensa." });
-      }
+      const sessionUser = authCtx.userRecord;
       const {
         plan: rawPlan = "pro",
         billingCycle: rawCycle = "monthly",
@@ -117579,7 +122999,20 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
       const verifiedUserId = sessionUser?.id || payload.uid;
       const verifiedUserEmail = String(sessionUser?.email || payload.email || "").trim().toLowerCase();
       const verifiedUserName = String(userName || sessionUser?.name || "Cliente").slice(0, 120);
-      const pricing = resolveServerPlanPricing(rawPlan, rawCycle, couponCode);
+      const cleanCouponCode = typeof couponCode === "string" ? couponCode.trim() : "";
+      const callerFbToken = extractFirebaseIdTokenFromRequest(req);
+      if (cleanCouponCode) {
+        if (callerFbToken) {
+          await syncCouponsFromFirestore(callerFbToken, false);
+        }
+        if (evaluateCouponCandidate(cleanCouponCode).status === "invalid" && callerFbToken) {
+          await syncCouponsFromFirestore(callerFbToken, true);
+        }
+      }
+      const pricing = resolveServerPlanPricing(rawPlan, rawCycle, cleanCouponCode);
+      if (cleanCouponCode && pricing.couponStatus !== "applied") {
+        return res.status(400).json({ error: pricing.couponError || "Cupom inv\xE1lido ou indispon\xEDvel." });
+      }
       const targetCurrency = String(rawCurrency || "USD").toUpperCase() === "BRL" ? "brl" : "usd";
       const chargeAmount = targetCurrency === "brl" ? Math.round(pricing.finalPriceUSD * 5.4 * 100) / 100 : pricing.finalPriceUSD;
       const unitAmountCents = Math.round(chargeAmount * 100);
@@ -117609,6 +123042,11 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
         });
       }
       if (!stripeClient) {
+        if (pricing.appliedCoupon) {
+          return res.status(503).json({
+            error: `O checkout autom\xE1tico por cart\xE3o est\xE1 indispon\xEDvel neste momento. Para garantir o seu desconto (${pricing.appliedCoupon.code} -${pricing.discountRate}%), finalize via Pix ou Multicaixa Express / IBAN.`
+          });
+        }
         const configuredLinks = getConfiguredStripePaymentLinks();
         const fallbackUrl = configuredLinks[`${pricing.plan}_${pricing.billingCycle}`];
         if (fallbackUrl) {
@@ -117667,7 +123105,7 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
             price_data: {
               currency: targetCurrency,
               product_data: {
-                name: `Resume2Job - Plano ${pricing.planLabel} (${pricing.spec.label})`,
+                name: `ResumeSpec - Plano ${pricing.planLabel} (${pricing.spec.label})`,
                 description: `Assinatura recorrente ${pricing.spec.label.toLowerCase()} (a cada ${pricing.spec.months} ${pricing.spec.months === 1 ? "m\xEAs" : "meses"}). Exporta\xE7\xF5es Word (.docx) e PDF ilimitadas, IA completa e an\xE1lise ATS.`
               },
               unit_amount: unitAmountCents,
@@ -117698,8 +123136,11 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
   });
   app.post("/api/stripe/process-subscription", async (req, res) => {
     try {
-      const token = extractTokenFromRequest(req);
-      const payload = token ? verifySessionToken(token) : null;
+      const authCtx = await resolvePaymentUserFromRequest(req);
+      if (authCtx.errorStatus) {
+        return res.status(authCtx.errorStatus).json({ error: authCtx.errorMessage });
+      }
+      const payload = authCtx.payload;
       if (!payload?.uid) {
         return res.status(401).json({ error: "Sess\xE3o inv\xE1lida." });
       }
@@ -117736,15 +123177,19 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
   });
   app.post("/api/stripe/verify-session", async (req, res) => {
     try {
-      if (!checkPaymentRateLimit(req)) {
-        return res.status(429).json({ verified: false, error: "Demasiadas tentativas. Aguarde um minuto." });
+      if (!checkVerifySessionRateLimit(req)) {
+        res.setHeader("Retry-After", "15");
+        return res.status(429).json({ verified: false, error: "Muitas verifica\xE7\xF5es seguidas. Aguarde alguns segundos e tente novamente." });
       }
-      const token = extractTokenFromRequest(req);
-      const payload = token ? verifySessionToken(token) : null;
+      const authCtx = await resolvePaymentUserFromRequest(req);
+      if (authCtx.errorStatus) {
+        return res.status(authCtx.errorStatus).json({ verified: false, error: authCtx.errorMessage });
+      }
+      const payload = authCtx.payload;
       if (!payload?.uid) {
         return res.status(401).json({ verified: false, error: "Sess\xE3o n\xE3o autenticada." });
       }
-      const callerUser = resolveAuthenticatedUserRecord(payload);
+      const callerUser = authCtx.userRecord;
       const { sessionId } = req.body || {};
       if (!sessionId || typeof sessionId !== "string") {
         return res.status(400).json({ verified: false, error: "Identificador da sess\xE3o obrigat\xF3rio." });
@@ -117785,6 +123230,8 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
             paymentMethod: "card",
             status: "paid",
             stripeSubscriptionId: promo.subscriptionId,
+            couponCode: promo.couponCode,
+            discountPercent: 100,
             createdAt: now.toISOString(),
             notes: `Assinatura ${promoSpec.label.toLowerCase()} (${promoSpec.months} ${promoSpec.months === 1 ? "m\xEAs" : "meses"}) ativada via Checkout com cupom 100% (${promo.couponCode}).`
           };
@@ -117798,6 +123245,14 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
           subscriptionId: promo.subscriptionId,
           stackRemaining: true
         });
+        if (promo.couponCode) {
+          const callerFbToken = extractFirebaseIdTokenFromRequest(req);
+          await redeemCouponOnceOnServer(
+            promo.couponCode,
+            order2.id,
+            payload.role === "admin" ? callerFbToken : void 0
+          );
+        }
         upsertUserOrder(uidKey2, order2);
         persistAuthStore();
         return res.json({
@@ -117904,11 +123359,44 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
         subscriptionId,
         stackRemaining: !sub
       });
+      const appliedStripeCoupon = String(
+        session.metadata?.couponCode || sub?.metadata?.couponCode || ""
+      ).trim().toUpperCase();
+      if (appliedStripeCoupon && order && !order.couponCode) {
+        order.couponCode = appliedStripeCoupon;
+      }
       if (!order.notes?.includes("Vig\xEAncia at\xE9:")) {
         order.notes = `${order.notes} Vig\xEAncia at\xE9: ${activation.subscriptionExpiresAt.slice(0, 10)}.`;
       }
+      if (appliedStripeCoupon && order) {
+        const callerFbToken = extractFirebaseIdTokenFromRequest(req);
+        await redeemCouponOnceOnServer(
+          appliedStripeCoupon,
+          order.id,
+          payload.role === "admin" ? callerFbToken : void 0
+        );
+      }
       upsertUserOrder(uidKey, order);
       persistAuthStore();
+      let refreshedToken;
+      if (targetUser) {
+        const issuedAt = Date.now();
+        targetUser.lastTokenIat = issuedAt;
+        refreshedToken = signSessionToken({
+          uid: targetUser.id,
+          email: targetUser.email,
+          role: targetUser.role,
+          name: targetUser.name,
+          plan: targetUser.plan,
+          creditsRemaining: targetUser.creditsRemaining,
+          subscriptionExpiresAt: targetUser.subscriptionExpiresAt,
+          stripeStatus: targetUser.stripeStatus,
+          planUpdatedAt: targetUser.planUpdatedAt,
+          iat: issuedAt,
+          exp: issuedAt + 30 * 24 * 60 * 60 * 1e3
+        });
+        setSessionCookie(req, res, refreshedToken, true);
+      }
       return res.json({
         verified: true,
         mode: "live",
@@ -117925,7 +123413,8 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
         nextBillingDate: activation.subscriptionExpiresAt,
         receiptUrl,
         order,
-        user: targetUser ? sanitizeUser(targetUser) : void 0
+        user: targetUser ? sanitizeUser(targetUser) : void 0,
+        ...refreshedToken ? { token: refreshedToken } : {}
       });
     } catch (err) {
       console.error("Erro ao verificar sess\xE3o de pagamento:", err);
@@ -117937,8 +123426,11 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
       if (!checkPaymentRateLimit(req)) {
         return res.status(429).json({ error: "Demasiadas tentativas. Aguarde um minuto." });
       }
-      const token = extractTokenFromRequest(req);
-      const payload = token ? verifySessionToken(token) : null;
+      const authCtx = await resolvePaymentUserFromRequest(req);
+      if (authCtx.errorStatus) {
+        return res.status(authCtx.errorStatus).json({ error: authCtx.errorMessage });
+      }
+      const payload = authCtx.payload;
       if (!payload?.uid) {
         appendServerAuditLog(req, {
           action: "unauthorized_access_attempt",
@@ -117951,7 +123443,7 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
         });
         return res.status(401).json({ error: "Autentica\xE7\xE3o necess\xE1ria para aceder ao portal de fatura\xE7\xE3o." });
       }
-      const userRec = authStore.users[payload.uid] || findBackendUserByEmail(payload.email);
+      const userRec = authCtx.userRecord || authStore.users[payload.uid] || findBackendUserByEmail(payload.email);
       const { customerId, returnUrl } = req.body || {};
       const resolvedCustomerId = typeof customerId === "string" ? customerId.trim() : userRec?.stripeCustomerId || "";
       const isAdmin = userRec?.role === "admin" || ADMIN_EMAILS_BACKEND.has(String(payload.email || "").toLowerCase());
@@ -117997,8 +123489,11 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
       if (!checkPaymentRateLimit(req)) {
         return res.status(429).json({ error: "Demasiadas tentativas. Aguarde um minuto." });
       }
-      const token = extractTokenFromRequest(req);
-      const payload = token ? verifySessionToken(token) : null;
+      const authCtx = await resolvePaymentUserFromRequest(req);
+      if (authCtx.errorStatus) {
+        return res.status(authCtx.errorStatus).json({ error: authCtx.errorMessage });
+      }
+      const payload = authCtx.payload;
       if (!payload?.uid) {
         appendServerAuditLog(req, {
           action: "unauthorized_access_attempt",
@@ -118011,11 +123506,11 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
         });
         return res.status(401).json({ error: "Autentica\xE7\xE3o necess\xE1ria para cancelar subscri\xE7\xE3o." });
       }
-      const { subscriptionId } = req.body || {};
-      if (!subscriptionId || typeof subscriptionId !== "string") {
+      const userRec = authCtx.userRecord || authStore.users[payload.uid] || findBackendUserByEmail(payload.email);
+      const subscriptionId = typeof req.body?.subscriptionId === "string" && req.body.subscriptionId.trim() ? req.body.subscriptionId.trim() : userRec?.stripeSubscriptionId || "";
+      if (!subscriptionId) {
         return res.status(400).json({ error: "Identificador de assinatura obrigat\xF3rio." });
       }
-      const userRec = resolveAuthenticatedUserRecord(payload);
       const isAdmin = userRec?.role === "admin" || ADMIN_EMAILS_BACKEND.has(String(payload.email || "").toLowerCase());
       const userOrders = getCombinedUserOrders(userRec || payload.uid);
       const ownsSub = userRec?.stripeSubscriptionId === subscriptionId || userOrders.some((o) => o?.stripeSubscriptionId === subscriptionId);
@@ -118034,36 +123529,50 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
         });
         return res.status(403).json({ error: "N\xE3o tem permiss\xE3o para cancelar esta subscri\xE7\xE3o." });
       }
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+      let periodEndIso = userRec?.subscriptionExpiresAt;
+      let stripeStatusOut = "canceled";
+      let cancelAtPeriodEndOut = true;
+      let canceledAtIso = nowIso;
       if (stripeClient && subscriptionId.startsWith("sub_") && !subscriptionId.startsWith("sub_promo_")) {
-        const canceled = await stripeClient.subscriptions.cancel(subscriptionId);
-        if (userRec && userRec.stripeSubscriptionId === subscriptionId) {
-          userRec.stripeStatus = "canceled";
-          userRec.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
-          syncDuplicateBackendUsers(userRec);
-          persistAuthStore();
-        }
-        appendServerAuditLog(req, {
-          actorUserId: payload.uid,
-          actorEmail: payload.email,
-          actorRole: isAdmin ? "admin" : "user",
-          action: "subscription_canceled",
-          category: "subscription",
-          severity: "warning",
-          status: "success",
-          targetResource: `subscriptions/${subscriptionId.slice(0, 64)}`,
-          details: "Renova\xE7\xE3o autom\xE1tica da subscri\xE7\xE3o cancelada pelo titular."
+        const updated = await stripeClient.subscriptions.update(subscriptionId, {
+          cancel_at_period_end: true
         });
-        return res.json({
-          success: true,
-          status: canceled.status,
-          message: "Renova\xE7\xE3o autom\xE1tica cancelada com sucesso."
-        });
+        const extractedEnd = extractStripeSubPeriodEndIso(updated);
+        if (extractedEnd) periodEndIso = extractedEnd;
+        cancelAtPeriodEndOut = Boolean(updated.cancel_at_period_end);
+        canceledAtIso = updated.canceled_at ? new Date(updated.canceled_at * 1e3).toISOString() : nowIso;
+        stripeStatusOut = updated.status === "canceled" ? "canceled" : "canceled";
       }
-      if (userRec && userRec.stripeSubscriptionId === subscriptionId) {
+      let refreshedToken;
+      if (userRec && (userRec.stripeSubscriptionId === subscriptionId || isAdmin)) {
         userRec.stripeStatus = "canceled";
-        userRec.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+        userRec.cancelAtPeriodEnd = cancelAtPeriodEndOut;
+        userRec.canceledAt = canceledAtIso;
+        if (periodEndIso) userRec.subscriptionExpiresAt = periodEndIso;
+        userRec.syncStatus = "ok";
+        userRec.syncError = void 0;
+        userRec.lastSyncAt = nowIso;
+        userRec.planUpdatedAt = nowMs;
+        userRec.lastTokenIat = nowMs;
+        userRec.updatedAt = nowIso;
         syncDuplicateBackendUsers(userRec);
         persistAuthStore();
+        refreshedToken = signSessionToken({
+          uid: userRec.id,
+          email: userRec.email,
+          role: userRec.role,
+          name: userRec.name,
+          plan: userRec.plan,
+          creditsRemaining: userRec.creditsRemaining,
+          subscriptionExpiresAt: userRec.subscriptionExpiresAt,
+          stripeStatus: userRec.stripeStatus,
+          planUpdatedAt: userRec.planUpdatedAt,
+          iat: nowMs,
+          exp: nowMs + 30 * 24 * 60 * 60 * 1e3
+        });
+        setSessionCookie(req, res, refreshedToken, true);
       }
       appendServerAuditLog(req, {
         actorUserId: payload.uid,
@@ -118074,16 +123583,364 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
         severity: "warning",
         status: "success",
         targetResource: `subscriptions/${subscriptionId.slice(0, 64)}`,
-        details: "Subscri\xE7\xE3o cancelada pelo titular."
+        details: periodEndIso ? `Renova\xE7\xE3o autom\xE1tica cancelada. Acesso pago mantido at\xE9 ${periodEndIso.slice(0, 10)}.` : "Renova\xE7\xE3o autom\xE1tica da subscri\xE7\xE3o cancelada pelo titular."
       });
+      const endDateLabel = periodEndIso ? new Date(periodEndIso).toLocaleDateString("pt-PT") : null;
       return res.json({
         success: true,
-        status: "canceled",
-        message: "Assinatura cancelada com sucesso."
+        status: stripeStatusOut,
+        cancelAtPeriodEnd: cancelAtPeriodEndOut,
+        canceledAt: canceledAtIso,
+        subscriptionExpiresAt: periodEndIso,
+        user: userRec ? sanitizeUser(userRec) : void 0,
+        token: refreshedToken,
+        message: endDateLabel ? `Renova\xE7\xE3o autom\xE1tica cancelada. O seu plano pago continua ativo at\xE9 ${endDateLabel} sem novas cobran\xE7as e os seus CVs permanecem guardados.` : "Renova\xE7\xE3o autom\xE1tica cancelada com sucesso. N\xE3o haver\xE1 novas cobran\xE7as e os seus CVs permanecem guardados."
       });
     } catch (err) {
       console.error("Erro ao cancelar assinatura:", err);
-      return res.status(500).json({ error: "N\xE3o foi poss\xEDvel cancelar a assinatura neste momento." });
+      return res.status(500).json({ error: "N\xE3o foi poss\xEDvel cancelar a renova\xE7\xE3o autom\xE1tica neste momento." });
+    }
+  });
+  app.post("/api/stripe/reactivate-subscription", async (req, res) => {
+    try {
+      if (!checkPaymentRateLimit(req)) {
+        return res.status(429).json({ error: "Demasiadas tentativas. Aguarde um minuto." });
+      }
+      const authCtx = await resolvePaymentUserFromRequest(req);
+      if (authCtx.errorStatus) {
+        return res.status(authCtx.errorStatus).json({ error: authCtx.errorMessage });
+      }
+      const payload = authCtx.payload;
+      if (!payload?.uid) {
+        return res.status(401).json({ error: "Autentica\xE7\xE3o necess\xE1ria para reativar a renova\xE7\xE3o." });
+      }
+      const userRec = authCtx.userRecord || authStore.users[payload.uid] || findBackendUserByEmail(payload.email);
+      const subscriptionId = typeof req.body?.subscriptionId === "string" && req.body.subscriptionId.trim() ? req.body.subscriptionId.trim() : userRec?.stripeSubscriptionId || "";
+      if (!subscriptionId) {
+        return res.status(400).json({ error: "Nenhuma subscri\xE7\xE3o eleg\xEDvel encontrada para reativa\xE7\xE3o." });
+      }
+      const isAdmin = userRec?.role === "admin" || ADMIN_EMAILS_BACKEND.has(String(payload.email || "").toLowerCase());
+      const userOrders = getCombinedUserOrders(userRec || payload.uid);
+      const ownsSub = userRec?.stripeSubscriptionId === subscriptionId || userOrders.some((o) => o?.stripeSubscriptionId === subscriptionId);
+      if (!isAdmin && !ownsSub) {
+        return res.status(403).json({ error: "N\xE3o tem permiss\xE3o para reativar esta subscri\xE7\xE3o." });
+      }
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+      let periodEndIso = userRec?.subscriptionExpiresAt;
+      if (stripeClient && subscriptionId.startsWith("sub_") && !subscriptionId.startsWith("sub_promo_")) {
+        const currentSub = await stripeClient.subscriptions.retrieve(subscriptionId);
+        if (currentSub.status === "canceled" || currentSub.status === "incomplete_expired") {
+          return res.status(409).json({
+            error: "Esta subscri\xE7\xE3o j\xE1 terminou definitivamente. Escolha um plano para iniciar uma nova subscri\xE7\xE3o."
+          });
+        }
+        const updated = await stripeClient.subscriptions.update(subscriptionId, {
+          cancel_at_period_end: false
+        });
+        const extractedEnd = extractStripeSubPeriodEndIso(updated);
+        if (extractedEnd) periodEndIso = extractedEnd;
+      } else if (periodEndIso && Date.parse(periodEndIso) <= nowMs) {
+        return res.status(409).json({
+          error: "O per\xEDodo contratado j\xE1 expirou. Escolha um plano para reativar o acesso."
+        });
+      }
+      let refreshedToken;
+      if (userRec) {
+        userRec.stripeStatus = "active";
+        userRec.cancelAtPeriodEnd = false;
+        userRec.canceledAt = void 0;
+        if (periodEndIso) userRec.subscriptionExpiresAt = periodEndIso;
+        userRec.syncStatus = "ok";
+        userRec.syncError = void 0;
+        userRec.lastSyncAt = nowIso;
+        userRec.planUpdatedAt = nowMs;
+        userRec.lastTokenIat = nowMs;
+        userRec.updatedAt = nowIso;
+        syncDuplicateBackendUsers(userRec);
+        persistAuthStore();
+        refreshedToken = signSessionToken({
+          uid: userRec.id,
+          email: userRec.email,
+          role: userRec.role,
+          name: userRec.name,
+          plan: userRec.plan,
+          creditsRemaining: userRec.creditsRemaining,
+          subscriptionExpiresAt: userRec.subscriptionExpiresAt,
+          stripeStatus: userRec.stripeStatus,
+          planUpdatedAt: userRec.planUpdatedAt,
+          iat: nowMs,
+          exp: nowMs + 30 * 24 * 60 * 60 * 1e3
+        });
+        setSessionCookie(req, res, refreshedToken, true);
+      }
+      appendServerAuditLog(req, {
+        actorUserId: payload.uid,
+        actorEmail: payload.email,
+        actorRole: isAdmin ? "admin" : "user",
+        action: "subscription_upgraded",
+        category: "subscription",
+        severity: "info",
+        status: "success",
+        targetResource: `subscriptions/${subscriptionId.slice(0, 64)}`,
+        details: "Renova\xE7\xE3o autom\xE1tica reativada pelo titular antes do fim do per\xEDodo pago."
+      });
+      return res.json({
+        success: true,
+        status: "active",
+        cancelAtPeriodEnd: false,
+        subscriptionExpiresAt: periodEndIso,
+        user: userRec ? sanitizeUser(userRec) : void 0,
+        token: refreshedToken,
+        message: "Renova\xE7\xE3o autom\xE1tica reativada com sucesso. O seu plano continuar\xE1 ativo sem interrup\xE7\xF5es."
+      });
+    } catch (err) {
+      console.error("Erro ao reativar assinatura:", err);
+      return res.status(500).json({ error: "N\xE3o foi poss\xEDvel reativar a renova\xE7\xE3o autom\xE1tica neste momento." });
+    }
+  });
+  app.get("/api/stripe/subscription-details", async (req, res) => {
+    try {
+      if (!checkPaymentRateLimit(req)) {
+        return res.status(429).json({ error: "Demasiadas tentativas. Aguarde um minuto." });
+      }
+      const authCtx = await resolvePaymentUserFromRequest(req);
+      if (authCtx.errorStatus) {
+        return res.status(authCtx.errorStatus).json({ error: authCtx.errorMessage });
+      }
+      const payload = authCtx.payload;
+      if (!payload?.uid) {
+        return res.status(401).json({ error: "Autentica\xE7\xE3o necess\xE1ria para consultar detalhes da subscri\xE7\xE3o." });
+      }
+      const userRec = authCtx.userRecord || authStore.users[payload.uid] || findBackendUserByEmail(payload.email);
+      if (!userRec) {
+        return res.status(404).json({ error: "Utilizador n\xE3o encontrado." });
+      }
+      const fallbackPricing = userRec.plan === "free" ? { baseUSD: 0, currency: "USD" } : { baseUSD: resolveServerPlanPricing(userRec.plan, userRec.billingCycle).baseUSD, currency: "USD" };
+      const responseData = {
+        plan: userRec.plan,
+        billingCycle: userRec.billingCycle,
+        priceAmount: fallbackPricing.baseUSD,
+        currency: fallbackPricing.currency,
+        status: userRec.cancelAtPeriodEnd ? "cancel_scheduled" : userRec.stripeStatus || (userRec.plan !== "free" ? "active" : "free"),
+        stripeStatus: userRec.stripeStatus || null,
+        cancelAtPeriodEnd: Boolean(userRec.cancelAtPeriodEnd),
+        canceledAt: userRec.canceledAt || null,
+        currentPeriodEnd: userRec.subscriptionExpiresAt || null,
+        nextBillingDate: userRec.cancelAtPeriodEnd ? null : userRec.subscriptionExpiresAt || null,
+        hasActiveSubscription: Boolean(
+          userRec.plan !== "free" && userRec.subscriptionExpiresAt && Date.parse(userRec.subscriptionExpiresAt) > Date.now()
+        ),
+        stripeCustomerId: userRec.stripeCustomerId || null,
+        stripeSubscriptionId: userRec.stripeSubscriptionId || null,
+        paymentMethods: [],
+        invoices: [],
+        portalAvailable: Boolean(stripeClient && userRec.stripeCustomerId?.startsWith("cus_"))
+      };
+      if (stripeClient) {
+        let cusId = userRec.stripeCustomerId?.startsWith("cus_") ? userRec.stripeCustomerId : "";
+        if (!cusId && userRec.email) {
+          const cusList = await stripeClient.customers.list({ email: userRec.email.trim().toLowerCase(), limit: 1 }).catch(() => null);
+          cusId = cusList?.data?.[0]?.id || "";
+          if (cusId) {
+            userRec.stripeCustomerId = cusId;
+            responseData.stripeCustomerId = cusId;
+            responseData.portalAvailable = true;
+          }
+        }
+        if (cusId) {
+          const [cusObj, pmList, subsList, invList] = await Promise.all([
+            stripeClient.customers.retrieve(cusId).catch(() => null),
+            stripeClient.paymentMethods.list({ customer: cusId, type: "card", limit: 20 }).catch(() => null),
+            stripeClient.subscriptions.list({ customer: cusId, status: "all", limit: 10, expand: ["data.items.data.price"] }).catch(() => null),
+            stripeClient.invoices.list({ customer: cusId, limit: 30 }).catch(() => null)
+          ]);
+          const activeSub = subsList?.data?.find((s2) => s2.id === userRec.stripeSubscriptionId && ["active", "trialing", "past_due"].includes(s2.status)) || subsList?.data?.find((s2) => ["active", "trialing", "past_due"].includes(s2.status)) || subsList?.data?.[0] || null;
+          const cusDefaultPm = cusObj && !("deleted" in cusObj) ? typeof cusObj.invoice_settings?.default_payment_method === "string" ? cusObj.invoice_settings.default_payment_method : cusObj.invoice_settings?.default_payment_method?.id || "" : "";
+          const subDefaultPm = activeSub ? typeof activeSub.default_payment_method === "string" ? activeSub.default_payment_method : activeSub.default_payment_method?.id || "" : "";
+          const defaultPmId = subDefaultPm || cusDefaultPm;
+          if (pmList?.data) {
+            responseData.paymentMethods = pmList.data.filter((pm) => pm.card).map((pm) => ({
+              id: pm.id,
+              brand: String(pm.card?.brand || "card").toUpperCase(),
+              last4: String(pm.card?.last4 || ""),
+              expMonth: Number(pm.card?.exp_month || 0),
+              expYear: Number(pm.card?.exp_year || 0),
+              isDefault: pm.id === defaultPmId || !defaultPmId && pmList.data.length === 1
+            }));
+            const defaultCard = responseData.paymentMethods.find((p) => p.isDefault) || responseData.paymentMethods[0];
+            if (defaultCard) {
+              userRec.cardBrand = defaultCard.brand;
+              userRec.cardLast4 = defaultCard.last4;
+              userRec.cardExpMonth = defaultCard.expMonth;
+              userRec.cardExpYear = defaultCard.expYear;
+            }
+          }
+          if (activeSub) {
+            const firstPrice = activeSub.items?.data?.[0]?.price;
+            const periodEndIso = extractStripeSubPeriodEndIso(activeSub) || userRec.subscriptionExpiresAt || null;
+            const isCancelScheduled = Boolean(activeSub.cancel_at_period_end);
+            responseData.stripeSubscriptionId = activeSub.id;
+            responseData.stripeStatus = activeSub.status;
+            responseData.cancelAtPeriodEnd = isCancelScheduled;
+            responseData.canceledAt = activeSub.canceled_at ? new Date(activeSub.canceled_at * 1e3).toISOString() : userRec.canceledAt || null;
+            responseData.currentPeriodEnd = periodEndIso;
+            responseData.nextBillingDate = isCancelScheduled || ["canceled", "incomplete_expired"].includes(activeSub.status) ? null : periodEndIso;
+            responseData.hasActiveSubscription = ["active", "trialing"].includes(activeSub.status);
+            responseData.status = isCancelScheduled ? "cancel_scheduled" : activeSub.status;
+            if (firstPrice?.unit_amount) {
+              responseData.priceAmount = Math.round(firstPrice.unit_amount / 100 * 100) / 100;
+              responseData.currency = String(firstPrice.currency || "usd").toUpperCase();
+            }
+            userRec.stripeSubscriptionId = activeSub.id;
+            userRec.cancelAtPeriodEnd = isCancelScheduled;
+            if (activeSub.canceled_at) {
+              userRec.canceledAt = new Date(activeSub.canceled_at * 1e3).toISOString();
+            }
+            userRec.syncStatus = "ok";
+            userRec.syncError = void 0;
+            userRec.lastSyncAt = (/* @__PURE__ */ new Date()).toISOString();
+            syncDuplicateBackendUsers(userRec);
+            persistAuthStore();
+          }
+          if (invList?.data) {
+            responseData.invoices = invList.data.map((inv) => ({
+              id: inv.id,
+              number: inv.number || makeDeterministicOrderNumber(inv.id, Number(inv.created || 0) * 1e3),
+              amount: Math.round(Number(inv.amount_paid || inv.total || 0) / 100 * 100) / 100,
+              currency: String(inv.currency || "usd").toUpperCase(),
+              status: inv.status === "paid" ? "paid" : inv.status === "open" ? "pending" : inv.status === "uncollectible" ? "failed" : String(inv.status || "pending"),
+              createdAt: new Date(Number(inv.created || Date.now() / 1e3) * 1e3).toISOString(),
+              hostedInvoiceUrl: inv.hosted_invoice_url || null,
+              invoicePdfUrl: inv.invoice_pdf || null,
+              plan: userRec.plan,
+              billingCycle: userRec.billingCycle
+            }));
+          }
+        }
+      }
+      return res.json(responseData);
+    } catch (err) {
+      console.error("Erro em GET /api/stripe/subscription-details:", err);
+      return res.status(500).json({ error: "N\xE3o foi poss\xEDvel carregar os detalhes da subscri\xE7\xE3o." });
+    }
+  });
+  app.post("/api/stripe/set-default-payment-method", async (req, res) => {
+    try {
+      if (!checkPaymentRateLimit(req)) {
+        return res.status(429).json({ error: "Demasiadas tentativas. Aguarde um minuto." });
+      }
+      const authCtx = await resolvePaymentUserFromRequest(req);
+      if (authCtx.errorStatus) {
+        return res.status(authCtx.errorStatus).json({ error: authCtx.errorMessage });
+      }
+      const payload = authCtx.payload;
+      if (!payload?.uid) {
+        return res.status(401).json({ error: "Autentica\xE7\xE3o necess\xE1ria." });
+      }
+      if (!stripeClient) {
+        return res.status(503).json({ error: "Gest\xE3o de cart\xF5es indispon\xEDvel neste momento." });
+      }
+      const userRec = authCtx.userRecord || authStore.users[payload.uid] || findBackendUserByEmail(payload.email);
+      const paymentMethodId = typeof req.body?.paymentMethodId === "string" ? req.body.paymentMethodId.trim() : "";
+      if (!paymentMethodId.startsWith("pm_")) {
+        return res.status(400).json({ error: "Identificador de cart\xE3o inv\xE1lido." });
+      }
+      if (!userRec?.stripeCustomerId?.startsWith("cus_")) {
+        return res.status(400).json({ error: "Nenhuma conta de pagamento associada a este utilizador." });
+      }
+      const pm = await stripeClient.paymentMethods.retrieve(paymentMethodId);
+      const pmCustomer = typeof pm.customer === "string" ? pm.customer : pm.customer?.id;
+      const isAdmin = userRec.role === "admin" || ADMIN_EMAILS_BACKEND.has(String(payload.email || "").toLowerCase());
+      if (!isAdmin && pmCustomer !== userRec.stripeCustomerId) {
+        return res.status(403).json({ error: "N\xE3o tem permiss\xE3o para alterar este cart\xE3o." });
+      }
+      await stripeClient.customers.update(userRec.stripeCustomerId, {
+        invoice_settings: { default_payment_method: paymentMethodId }
+      });
+      if (userRec.stripeSubscriptionId?.startsWith("sub_") && !userRec.stripeSubscriptionId.startsWith("sub_promo_")) {
+        await stripeClient.subscriptions.update(userRec.stripeSubscriptionId, { default_payment_method: paymentMethodId }).catch(() => null);
+      }
+      if (pm.card) {
+        userRec.cardBrand = String(pm.card.brand || "card").toUpperCase();
+        userRec.cardLast4 = String(pm.card.last4 || "");
+        userRec.cardExpMonth = Number(pm.card.exp_month || 0);
+        userRec.cardExpYear = Number(pm.card.exp_year || 0);
+        userRec.lastSyncAt = (/* @__PURE__ */ new Date()).toISOString();
+        syncDuplicateBackendUsers(userRec);
+        persistAuthStore();
+      }
+      return res.json({
+        success: true,
+        message: "Cart\xE3o principal atualizado com sucesso.",
+        cardBrand: userRec.cardBrand,
+        cardLast4: userRec.cardLast4
+      });
+    } catch (err) {
+      console.error("Erro ao definir cart\xE3o principal:", err);
+      return res.status(500).json({ error: "N\xE3o foi poss\xEDvel definir o cart\xE3o principal." });
+    }
+  });
+  app.post("/api/stripe/detach-payment-method", async (req, res) => {
+    try {
+      if (!checkPaymentRateLimit(req)) {
+        return res.status(429).json({ error: "Demasiadas tentativas. Aguarde um minuto." });
+      }
+      const authCtx = await resolvePaymentUserFromRequest(req);
+      if (authCtx.errorStatus) {
+        return res.status(authCtx.errorStatus).json({ error: authCtx.errorMessage });
+      }
+      const payload = authCtx.payload;
+      if (!payload?.uid) {
+        return res.status(401).json({ error: "Autentica\xE7\xE3o necess\xE1ria." });
+      }
+      if (!stripeClient) {
+        return res.status(503).json({ error: "Gest\xE3o de cart\xF5es indispon\xEDvel neste momento." });
+      }
+      const userRec = authCtx.userRecord || authStore.users[payload.uid] || findBackendUserByEmail(payload.email);
+      const paymentMethodId = typeof req.body?.paymentMethodId === "string" ? req.body.paymentMethodId.trim() : "";
+      const forceRemove = Boolean(req.body?.forceRemove);
+      if (!paymentMethodId.startsWith("pm_")) {
+        return res.status(400).json({ error: "Identificador de cart\xE3o inv\xE1lido." });
+      }
+      if (!userRec?.stripeCustomerId?.startsWith("cus_")) {
+        return res.status(400).json({ error: "Nenhuma conta de pagamento associada a este utilizador." });
+      }
+      const pm = await stripeClient.paymentMethods.retrieve(paymentMethodId);
+      const pmCustomer = typeof pm.customer === "string" ? pm.customer : pm.customer?.id;
+      const isAdmin = userRec.role === "admin" || ADMIN_EMAILS_BACKEND.has(String(payload.email || "").toLowerCase());
+      if (!isAdmin && pmCustomer !== userRec.stripeCustomerId) {
+        return res.status(403).json({ error: "N\xE3o tem permiss\xE3o para remover este cart\xE3o." });
+      }
+      const [subsList, allPms] = await Promise.all([
+        stripeClient.subscriptions.list({ customer: userRec.stripeCustomerId, status: "active", limit: 10 }).catch(() => null),
+        stripeClient.paymentMethods.list({ customer: userRec.stripeCustomerId, type: "card", limit: 20 }).catch(() => null)
+      ]);
+      const renewingSub = subsList?.data?.find((s2) => !s2.cancel_at_period_end);
+      const isSubDefault = renewingSub && ((typeof renewingSub.default_payment_method === "string" ? renewingSub.default_payment_method : renewingSub.default_payment_method?.id) === paymentMethodId || (allPms?.data?.length || 0) <= 1);
+      if (isSubDefault && !forceRemove) {
+        return res.status(409).json({
+          requiresConfirmation: true,
+          warning: "Este cart\xE3o est\xE1 associado \xE0 sua subscri\xE7\xE3o ativa com renova\xE7\xE3o autom\xE1tica. Se o remover sem definir outro cart\xE3o principal, a pr\xF3xima renova\xE7\xE3o poder\xE1 falhar e o plano reverter\xE1 para Free no final do per\xEDodo pago."
+        });
+      }
+      await stripeClient.paymentMethods.detach(paymentMethodId);
+      const remaining = (allPms?.data || []).filter((p) => p.id !== paymentMethodId && p.card);
+      const nextCard = remaining[0]?.card;
+      userRec.cardBrand = nextCard ? String(nextCard.brand || "card").toUpperCase() : void 0;
+      userRec.cardLast4 = nextCard ? String(nextCard.last4 || "") : void 0;
+      userRec.cardExpMonth = nextCard ? Number(nextCard.exp_month || 0) : void 0;
+      userRec.cardExpYear = nextCard ? Number(nextCard.exp_year || 0) : void 0;
+      userRec.lastSyncAt = (/* @__PURE__ */ new Date()).toISOString();
+      syncDuplicateBackendUsers(userRec);
+      persistAuthStore();
+      return res.json({
+        success: true,
+        message: "Cart\xE3o removido com sucesso da sua conta."
+      });
+    } catch (err) {
+      console.error("Erro ao remover cart\xE3o:", err);
+      return res.status(500).json({ error: "N\xE3o foi poss\xEDvel remover o cart\xE3o neste momento." });
     }
   });
   app.post("/api/stripe/webhook", async (req, res) => {
@@ -118104,7 +123961,12 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
         console.warn("Webhook Stripe rejeitado por assinatura inv\xE1lida:", err?.message);
         return res.status(400).json({ error: "Assinatura Stripe inv\xE1lida." });
       }
+      const processedList = Array.isArray(authStore.processedWebhookEventIds) ? authStore.processedWebhookEventIds : [];
+      if (event.id && processedList.includes(event.id)) {
+        return res.json({ received: true, duplicate: true });
+      }
       const obj = event.data.object;
+      const nowIsoWh = (/* @__PURE__ */ new Date()).toISOString();
       if (event.type === "checkout.session.completed") {
         const isPaid = obj?.payment_status === "paid" || obj?.payment_status === "no_payment_required";
         if (isPaid) {
@@ -118133,9 +123995,7 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
             if (!order) {
               order = {
                 id: `ord-wh-${obj.id}`,
-                orderNumber: `INV-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}-${String(
-                  Math.floor(1e3 + Math.random() * 9e3)
-                )}`,
+                orderNumber: makeDeterministicOrderNumber(obj.id, now.getTime()),
                 userId: userRec.id,
                 userName: userRec.name || obj?.customer_details?.name || "Assinante",
                 userEmail: userRec.email,
@@ -118148,6 +124008,7 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
                 status: "paid",
                 stripeSubscriptionId: subscriptionId,
                 stripePaymentIntentId: obj.id,
+                syncStatus: "ok",
                 createdAt: now.toISOString(),
                 notes: `${isPaymentLink ? "Payment Link" : "Checkout"} confirmado automaticamente via webhook (${billingCycle} \xB7 ${monthsPaid} ${monthsPaid === 1 ? "m\xEAs" : "meses"}).`
               };
@@ -118163,6 +124024,15 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
               subscriptionId,
               stackRemaining: !expandedSub
             });
+            const whCouponCode = String(
+              obj?.metadata?.couponCode || expandedSub?.metadata?.couponCode || ""
+            ).trim().toUpperCase();
+            if (whCouponCode && order && !order.couponCode) {
+              order.couponCode = whCouponCode;
+            }
+            if (whCouponCode && order) {
+              await redeemCouponOnceOnServer(whCouponCode, order.id);
+            }
             upsertUserOrder(userRec.id, order);
             persistAuthStore();
           }
@@ -118188,15 +124058,13 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
           const explicitExpiresAtIso = extractStripeSubPeriodEndIso(subObj);
           const invoiceRef = typeof obj?.id === "string" ? obj.id : void 0;
           let invoiceOrder = invoiceRef ? getCombinedUserOrders(userRec).find(
-            (o) => o?.stripePaymentIntentId === invoiceRef || o?.id === `ord-wh-${invoiceRef}`
+            (o) => o?.stripePaymentIntentId === invoiceRef || o?.id === `ord-wh-${invoiceRef}` || o?.id === `ord-st-inv-${invoiceRef}`
           ) : void 0;
           if (!invoiceOrder && Number(obj?.amount_paid || 0) >= 0) {
             const now = /* @__PURE__ */ new Date();
             invoiceOrder = {
               id: `ord-wh-${invoiceRef || Date.now()}`,
-              orderNumber: `INV-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}-${String(
-                Math.floor(1e3 + Math.random() * 9e3)
-              )}`,
+              orderNumber: obj?.number || makeDeterministicOrderNumber(invoiceRef || String(now.getTime()), now.getTime()),
               userId: userRec.id,
               userName: userRec.name || "Assinante",
               userEmail: userRec.email,
@@ -118210,9 +124078,18 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
               stripeSubscriptionId: subscriptionId,
               stripePaymentIntentId: invoiceRef,
               receiptUrl: obj?.hosted_invoice_url || obj?.invoice_pdf || void 0,
+              invoicePdfUrl: obj?.invoice_pdf || void 0,
+              cardBrand: userRec.cardBrand,
+              cardLast4: userRec.cardLast4,
+              syncStatus: "ok",
               createdAt: now.toISOString(),
               notes: `Fatura paga via Cart\xE3o (${billingCycle} \xB7 ${spec.months} ${spec.months === 1 ? "m\xEAs" : "meses"}).`
             };
+          } else if (invoiceOrder) {
+            invoiceOrder.receiptUrl = invoiceOrder.receiptUrl || obj?.hosted_invoice_url || obj?.invoice_pdf || void 0;
+            invoiceOrder.invoicePdfUrl = invoiceOrder.invoicePdfUrl || obj?.invoice_pdf || void 0;
+            invoiceOrder.syncStatus = "ok";
+            invoiceOrder.syncError = void 0;
           }
           activateUserSubscriptionForCycle({
             user: userRec,
@@ -118232,7 +124109,7 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
         }
       } else if (event.type === "invoice.payment_failed") {
         const customerId = typeof obj.customer === "string" ? obj.customer : obj.customer?.id;
-        const subscriptionId = typeof obj.subscription === "string" ? obj.subscription : obj.subscription?.id;
+        const subscriptionId = typeof obj.subscription === "string" ? obj.subscription : obj.subscription?.id || obj.parent?.subscription_details?.subscription;
         const userRec = findUserByStripeRefs({
           email: obj?.customer_email,
           customerId,
@@ -118240,9 +124117,83 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
         });
         if (userRec) {
           userRec.stripeStatus = "past_due";
-          userRec.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+          userRec.syncStatus = "error";
+          userRec.syncError = "Falha na cobran\xE7a autom\xE1tica da fatura.";
+          userRec.lastSyncAt = nowIsoWh;
+          userRec.updatedAt = nowIsoWh;
+          syncDuplicateBackendUsers(userRec);
+          const failedRef = typeof obj?.id === "string" ? obj.id : `fail-${Date.now()}`;
+          const existingFailed = getCombinedUserOrders(userRec).find(
+            (o) => o?.stripePaymentIntentId === failedRef
+          );
+          if (!existingFailed) {
+            const failedOrder = {
+              id: `ord-wh-fail-${failedRef}`,
+              orderNumber: obj?.number || makeDeterministicOrderNumber(failedRef, Date.now()),
+              userId: userRec.id,
+              userName: userRec.name || "Cliente",
+              userEmail: userRec.email,
+              plan: userRec.plan !== "free" ? userRec.plan : "pro",
+              billingCycle: userRec.billingCycle || "monthly",
+              amount: Math.round(Number(obj?.amount_due || 0) / 100 * 100) / 100,
+              currency: String(obj?.currency || "usd").toUpperCase(),
+              paymentMethod: "card",
+              status: "failed",
+              stripeSubscriptionId: subscriptionId,
+              stripePaymentIntentId: failedRef,
+              receiptUrl: obj?.hosted_invoice_url || void 0,
+              syncStatus: "error",
+              syncError: "Pagamento recusado pela operadora.",
+              createdAt: nowIsoWh,
+              notes: "Pagamento falhado reportado pela Stripe. Nenhum plano pago foi ativado por esta tentativa."
+            };
+            upsertUserOrder(userRec.id, failedOrder);
+          }
+          persistAuthStore();
+        }
+      } else if (event.type === "charge.refunded") {
+        const customerId = typeof obj.customer === "string" ? obj.customer : obj.customer?.id;
+        const piId = typeof obj.payment_intent === "string" ? obj.payment_intent : obj.payment_intent?.id;
+        const invId = typeof obj.invoice === "string" ? obj.invoice : obj.invoice?.id;
+        const userRec = findUserByStripeRefs({
+          email: obj?.billing_details?.email || obj?.receipt_email,
+          customerId
+        });
+        if (userRec) {
+          const userOrders = getCombinedUserOrders(userRec);
+          const matchedOrder = userOrders.find(
+            (o) => piId && o?.stripePaymentIntentId === piId || invId && o?.stripePaymentIntentId === invId || obj?.id && o?.stripePaymentIntentId === obj.id
+          );
+          if (matchedOrder) {
+            matchedOrder.status = "refunded";
+            matchedOrder.syncStatus = "ok";
+            matchedOrder.notes = `${matchedOrder.notes ? `${matchedOrder.notes} | ` : ""}Reembolso confirmado via webhook em ${nowIsoWh.slice(0, 10)}.`;
+            upsertUserOrder(userRec.id, matchedOrder);
+          }
+          const isFullRefund = Boolean(obj?.refunded);
+          if (isFullRefund && userRec.plan !== "free" && !userRec.stripeSubscriptionId) {
+            userRec.plan = "free";
+            userRec.creditsRemaining = getFreePlanDefaultCredits();
+            userRec.stripeStatus = "canceled";
+            userRec.cancelAtPeriodEnd = false;
+            userRec.subscriptionExpiresAt = void 0;
+            userRec.monthsPaid = 0;
+          }
+          userRec.lastSyncAt = nowIsoWh;
+          userRec.updatedAt = nowIsoWh;
           syncDuplicateBackendUsers(userRec);
           persistAuthStore();
+          appendServerAuditLog(req, {
+            actorUserId: "stripe_webhook",
+            actorEmail: "stripe@webhook",
+            actorRole: "system",
+            action: "payment_order_status_changed",
+            category: "subscription",
+            severity: "warning",
+            status: "success",
+            targetResource: `charges/${String(obj?.id || "").slice(0, 64)}`,
+            details: `Reembolso processado para ${userRec.email} (${isFullRefund ? "total" : "parcial"}).`
+          });
         }
       } else if (event.type === "customer.subscription.updated" || event.type === "customer.subscription.deleted") {
         const customerId = typeof obj.customer === "string" ? obj.customer : obj.customer?.id;
@@ -118259,11 +124210,16 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
             userRec.plan = "free";
             userRec.creditsRemaining = getFreePlanDefaultCredits();
             userRec.stripeStatus = "canceled";
+            userRec.cancelAtPeriodEnd = false;
+            userRec.canceledAt = obj?.canceled_at ? new Date(obj.canceled_at * 1e3).toISOString() : nowIsoWh;
             userRec.subscriptionExpiresAt = void 0;
             userRec.monthsPaid = 0;
           } else {
-            const stripeState = obj?.status === "past_due" ? "past_due" : obj?.status === "trialing" ? "trialing" : "active";
+            const isCancelScheduled = Boolean(obj?.cancel_at_period_end);
+            const stripeState = obj?.status === "past_due" ? "past_due" : isCancelScheduled ? "canceled" : obj?.status === "trialing" ? "trialing" : "active";
             userRec.stripeStatus = stripeState;
+            userRec.cancelAtPeriodEnd = isCancelScheduled;
+            userRec.canceledAt = isCancelScheduled ? obj?.canceled_at ? new Date(obj.canceled_at * 1e3).toISOString() : userRec.canceledAt || nowIsoWh : void 0;
             if (obj?.metadata?.plan === "pro" || obj?.metadata?.plan === "executive") {
               userRec.plan = obj.metadata.plan;
               userRec.creditsRemaining = 9999;
@@ -118276,16 +124232,757 @@ Forne\xE7a uma avalia\xE7\xE3o rigorosa, construtiva e realista em formato JSON:
               userRec.subscriptionExpiresAt = new Date(periodEndSec * 1e3).toISOString();
             }
           }
+          userRec.syncStatus = "ok";
+          userRec.syncError = void 0;
+          userRec.lastSyncAt = nowIsoWh;
           userRec.planUpdatedAt = nowMs;
           userRec.updatedAt = new Date(nowMs).toISOString();
           syncDuplicateBackendUsers(userRec);
           persistAuthStore();
         }
       }
+      if (event.id) {
+        if (!Array.isArray(authStore.processedWebhookEventIds)) {
+          authStore.processedWebhookEventIds = [];
+        }
+        authStore.processedWebhookEventIds.push(event.id);
+        if (authStore.processedWebhookEventIds.length > 500) {
+          authStore.processedWebhookEventIds = authStore.processedWebhookEventIds.slice(-500);
+        }
+        persistAuthStore();
+      }
       return res.json({ received: true });
     } catch (err) {
       console.error("Erro ao processar webhook Stripe:", err);
       return res.status(500).json({ error: "Falha ao processar evento Stripe." });
+    }
+  });
+  const stripeUserReconcileCooldown = /* @__PURE__ */ new Map();
+  function inferPlanAndCycleFromStripeSubOrInvoice(input) {
+    const sub = input.sub || null;
+    const inv = input.invoice || null;
+    const firstItem = sub?.items?.data?.[0];
+    const subPrice = firstItem?.price;
+    const subProduct = subPrice?.product && typeof subPrice.product === "object" ? subPrice.product : null;
+    const invLine = inv?.lines?.data?.[0];
+    const invPrice = invLine?.price;
+    const invProduct = invPrice?.product && typeof invPrice.product === "object" ? invPrice.product : null;
+    const product = subProduct || invProduct;
+    const price = subPrice || invPrice;
+    const qty = Math.max(1, Number(firstItem?.quantity || invLine?.quantity || 1));
+    const metaPlan = String(sub?.metadata?.plan || inv?.subscription_details?.metadata?.plan || inv?.metadata?.plan || product?.metadata?.saasPlanId || "").toLowerCase();
+    const textHint = `${product?.name || ""} ${invLine?.description || ""} ${price?.nickname || ""}`.toLowerCase();
+    const amountTotal = Number(inv?.amount_paid ?? inv?.total ?? price?.unit_amount ?? 0) / 100;
+    let plan = "pro";
+    if (metaPlan === "executive" || /executivo|executive|\bvip\b/i.test(textHint)) {
+      plan = "executive";
+    } else if (metaPlan === "pro" || /professional|profissional|\bpro\b/i.test(textHint)) {
+      plan = "pro";
+    } else if (amountTotal >= 11 && amountTotal <= 18) {
+      plan = "executive";
+    }
+    const metaCycle = String(sub?.metadata?.billingCycle || inv?.subscription_details?.metadata?.billingCycle || inv?.metadata?.billingCycle || "").toLowerCase();
+    let billingCycle = "monthly";
+    if (["monthly", "quarterly", "semiannual", "yearly"].includes(metaCycle)) {
+      billingCycle = normalizeServerCycle(metaCycle);
+    } else if (price?.recurring?.interval === "year") {
+      billingCycle = "yearly";
+    } else if (price?.recurring?.interval === "month") {
+      const count = Number(price.recurring.interval_count) || 1;
+      if (count >= 12) billingCycle = "yearly";
+      else if (count >= 6) billingCycle = "semiannual";
+      else if (count >= 3) billingCycle = "quarterly";
+      else billingCycle = "monthly";
+    } else if (/anual|yearly|annual|12\s*(meses|months)/i.test(textHint)) {
+      billingCycle = "yearly";
+    } else if (/semestral|semiannual|semi-annual|6\s*(meses|months)/i.test(textHint)) {
+      billingCycle = "semiannual";
+    } else if (/trimestral|quarterly|3\s*(meses|months)/i.test(textHint)) {
+      billingCycle = "quarterly";
+    }
+    const spec = getServerCycleSpec(billingCycle);
+    const explicitMonths = Number(sub?.metadata?.monthsPaid || product?.metadata?.months || price?.metadata?.months || 0);
+    const monthsPaid = (explicitMonths > 0 ? Math.max(1, Math.round(explicitMonths)) : spec.months) * qty;
+    return { plan, billingCycle, monthsPaid };
+  }
+  function makeDeterministicOrderNumber(refId, createdMs) {
+    const dt = new Date(Number.isFinite(createdMs) && createdMs > 0 ? createdMs : Date.now());
+    const ym = `${dt.getUTCFullYear()}${String(dt.getUTCMonth() + 1).padStart(2, "0")}`;
+    const suffix = refId.replace(/[^a-zA-Z0-9]/g, "").slice(-6).toUpperCase() || "000000";
+    return `INV-${ym}-${suffix}`;
+  }
+  function findExistingOrderByStripeIds(ordersList, refs) {
+    return ordersList.find((o) => {
+      if (!o) return false;
+      if (refs.invoiceId && (o.id === `ord-st-inv-${refs.invoiceId}` || o.id === `ord-wh-${refs.invoiceId}` || o.stripePaymentIntentId === refs.invoiceId)) {
+        return true;
+      }
+      if (refs.sessionId && (o.id === `ord-st-cs-${refs.sessionId}` || o.id === `ord-wh-${refs.sessionId}` || o.stripePaymentIntentId === refs.sessionId)) {
+        return true;
+      }
+      if (refs.paymentIntentId && o.stripePaymentIntentId === refs.paymentIntentId) {
+        return true;
+      }
+      if (!refs.invoiceId && refs.subscriptionId && o.stripeSubscriptionId === refs.subscriptionId && o.status === "paid") {
+        return true;
+      }
+      return false;
+    });
+  }
+  function getAllStoreOrdersFlat() {
+    const map2 = /* @__PURE__ */ new Map();
+    Object.values(authStore.ordersByUser || {}).forEach((arr) => {
+      if (Array.isArray(arr)) {
+        arr.forEach((o) => {
+          if (o?.id) map2.set(o.id, o);
+        });
+      }
+    });
+    return Array.from(map2.values());
+  }
+  function ensureBackendUserForEmail(params) {
+    const cleanEmail = params.email.trim().toLowerCase();
+    const existing = findUserByStripeRefs({
+      userId: params.userId,
+      email: cleanEmail,
+      customerId: params.customerId
+    });
+    if (existing) {
+      if (params.customerId && !existing.stripeCustomerId) {
+        existing.stripeCustomerId = params.customerId;
+      }
+      if (params.name && (!existing.name || existing.name === "Utilizador" || existing.name === "Assinante")) {
+        existing.name = params.name.trim().slice(0, 120);
+      }
+      return existing;
+    }
+    const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+    const uid = params.userId && !params.userId.startsWith("pending_") && !params.userId.startsWith("guest") ? params.userId.trim().slice(0, 128) : `usr-st-${import_crypto.default.createHash("sha1").update(cleanEmail).digest("hex").slice(0, 14)}`;
+    const isAdmin = ADMIN_EMAILS_BACKEND.has(cleanEmail);
+    const created = {
+      id: uid,
+      email: cleanEmail,
+      name: (params.name || cleanEmail.split("@")[0] || "Assinante").trim().slice(0, 120),
+      role: isAdmin ? "admin" : "user",
+      status: "active",
+      plan: isAdmin ? "executive" : "free",
+      creditsRemaining: isAdmin ? 9999 : getFreePlanDefaultCredits(),
+      creditsUsed: 0,
+      totalCvGenerated: 0,
+      billingCycle: "monthly",
+      monthsPaid: 0,
+      stripeCustomerId: params.customerId,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      authProviders: []
+    };
+    authStore.users[uid] = created;
+    return created;
+  }
+  function applyStrongestActiveSubscription(params) {
+    const expMs = Date.parse(params.expiresAtIso);
+    if (!Number.isFinite(expMs) || expMs <= Date.now()) return false;
+    const currentExpMs = params.user.subscriptionExpiresAt ? Date.parse(params.user.subscriptionExpiresAt) : 0;
+    const currentIsActivePaid = params.user.plan !== "free" && (params.user.stripeStatus === "active" || params.user.stripeStatus === "trialing") && Number.isFinite(currentExpMs) && currentExpMs > Date.now();
+    const rank = (p) => p === "executive" ? 2 : p === "pro" ? 1 : 0;
+    const shouldReplace = !currentIsActivePaid || rank(params.plan) > rank(params.user.plan) || rank(params.plan) === rank(params.user.plan) && expMs > currentExpMs;
+    if (!shouldReplace) {
+      if (params.customerId && !params.user.stripeCustomerId) params.user.stripeCustomerId = params.customerId;
+      if (params.subscriptionId && !params.user.stripeSubscriptionId) params.user.stripeSubscriptionId = params.subscriptionId;
+      return false;
+    }
+    const nowMs = Date.now();
+    params.user.plan = params.plan;
+    params.user.billingCycle = params.billingCycle;
+    params.user.monthsPaid = Math.max(1, params.monthsPaid);
+    params.user.creditsRemaining = 9999;
+    params.user.subscriptionExpiresAt = new Date(expMs).toISOString();
+    params.user.stripeStatus = params.status || "active";
+    params.user.status = "active";
+    if (params.customerId) params.user.stripeCustomerId = params.customerId;
+    if (params.subscriptionId) params.user.stripeSubscriptionId = params.subscriptionId;
+    params.user.planUpdatedAt = nowMs;
+    params.user.updatedAt = new Date(nowMs).toISOString();
+    syncDuplicateBackendUsers(params.user);
+    return true;
+  }
+  async function reconcileStripeForUserRecord(userRec, options) {
+    const cleanEmail = String(userRec.email || "").trim().toLowerCase();
+    const existingOrders = getCombinedUserOrders(userRec);
+    if (!stripeClient || !cleanEmail) {
+      return { activePlanFound: userRec.plan !== "free", upgraded: false, orders: existingOrders };
+    }
+    const lastRun = stripeUserReconcileCooldown.get(cleanEmail) || 0;
+    if (!options?.force && Date.now() - lastRun < 25e3) {
+      return { activePlanFound: userRec.plan !== "free", upgraded: false, orders: existingOrders };
+    }
+    stripeUserReconcileCooldown.set(cleanEmail, Date.now());
+    let upgraded = false;
+    let activePlanFound = false;
+    const customerIds = /* @__PURE__ */ new Set();
+    if (userRec.stripeCustomerId && userRec.stripeCustomerId.startsWith("cus_")) {
+      customerIds.add(userRec.stripeCustomerId);
+    }
+    try {
+      const cusList = await stripeClient.customers.list({ email: cleanEmail, limit: 10 }).catch(() => null);
+      if (cusList?.data) {
+        cusList.data.forEach((c) => {
+          if (c?.id) customerIds.add(c.id);
+        });
+      }
+      if (customerIds.size === 0 && userRec.email !== cleanEmail) {
+        const cusList2 = await stripeClient.customers.list({ email: userRec.email, limit: 5 }).catch(() => null);
+        cusList2?.data?.forEach((c) => {
+          if (c?.id) customerIds.add(c.id);
+        });
+      }
+      const candidateSubs = [];
+      const candidateInvoices = [];
+      const candidateSessions = [];
+      for (const cusId of Array.from(customerIds)) {
+        const [subsRes, invsRes, sessRes] = await Promise.all([
+          stripeClient.subscriptions.list({
+            customer: cusId,
+            status: "all",
+            limit: 20,
+            expand: ["data.latest_invoice", "data.items.data.price.product"]
+          }).catch(() => null),
+          stripeClient.invoices.list({ customer: cusId, status: "paid", limit: 30 }).catch(() => null),
+          stripeClient.checkout.sessions.list({ customer: cusId, limit: 25, expand: ["data.subscription", "data.line_items.data.price.product"] }).catch(() => null)
+        ]);
+        if (subsRes?.data) candidateSubs.push(...subsRes.data);
+        if (invsRes?.data) candidateInvoices.push(...invsRes.data);
+        if (sessRes?.data) candidateSessions.push(...sessRes.data);
+      }
+      const recentSessions = await stripeClient.checkout.sessions.list({ limit: 50, expand: ["data.subscription", "data.line_items.data.price.product"] }).catch(() => null);
+      if (recentSessions?.data) {
+        for (const s2 of recentSessions.data) {
+          const sEmail = String(s2.customer_details?.email || s2.customer_email || s2.metadata?.userEmail || "").trim().toLowerCase();
+          const refMatches = s2.client_reference_id === userRec.id || userRec.firebaseUid && s2.client_reference_id === userRec.firebaseUid || s2.metadata?.userId === userRec.id || userRec.firebaseUid && s2.metadata?.userId === userRec.firebaseUid;
+          if (sEmail && sEmail === cleanEmail || refMatches) {
+            if (!candidateSessions.some((cs) => cs.id === s2.id)) {
+              candidateSessions.push(s2);
+            }
+          }
+        }
+      }
+      const workingOrders = [...getCombinedUserOrders(userRec)];
+      for (const sub of candidateSubs) {
+        const subCusId = typeof sub.customer === "string" ? sub.customer : sub.customer?.id;
+        const { plan, billingCycle, monthsPaid } = inferPlanAndCycleFromStripeSubOrInvoice({ sub });
+        const periodEndIso = extractStripeSubPeriodEndIso(sub) || addServerCalendarMonths(Number(sub.start_date || sub.created || Date.now() / 1e3) * 1e3, monthsPaid);
+        if (sub.status === "active" || sub.status === "trialing") {
+          activePlanFound = true;
+          const changed = applyStrongestActiveSubscription({
+            user: userRec,
+            plan,
+            billingCycle,
+            monthsPaid,
+            expiresAtIso: periodEndIso,
+            customerId: subCusId,
+            subscriptionId: sub.id,
+            status: sub.status === "trialing" ? "trialing" : "active"
+          });
+          if (sub.cancel_at_period_end) {
+            userRec.cancelAtPeriodEnd = true;
+            userRec.stripeStatus = "canceled";
+            userRec.canceledAt = sub.canceled_at ? new Date(sub.canceled_at * 1e3).toISOString() : userRec.canceledAt || (/* @__PURE__ */ new Date()).toISOString();
+          } else {
+            userRec.cancelAtPeriodEnd = false;
+            userRec.canceledAt = void 0;
+          }
+          userRec.syncStatus = "ok";
+          userRec.syncError = void 0;
+          userRec.lastSyncAt = (/* @__PURE__ */ new Date()).toISOString();
+          syncDuplicateBackendUsers(userRec);
+          if (changed) upgraded = true;
+        }
+      }
+      for (const inv of candidateInvoices) {
+        if (inv.status !== "paid") continue;
+        const rawInvSub = inv.subscription ?? inv.parent?.subscription_details?.subscription;
+        const subId = typeof rawInvSub === "string" ? rawInvSub : rawInvSub?.id;
+        const subObj = (rawInvSub && typeof rawInvSub === "object" ? rawInvSub : null) || (subId ? candidateSubs.find((s2) => s2.id === subId) || null : null);
+        const cusId = typeof inv.customer === "string" ? inv.customer : inv.customer?.id;
+        const piId = typeof inv.payment_intent === "string" ? inv.payment_intent : inv.payment_intent?.id;
+        const { plan, billingCycle, monthsPaid } = inferPlanAndCycleFromStripeSubOrInvoice({ sub: subObj, invoice: inv });
+        const paidAtMs = Number(inv.status_transitions?.paid_at || inv.created || Date.now() / 1e3) * 1e3;
+        const periodEndSec = Number(inv.lines?.data?.[0]?.period?.end || 0);
+        const expiresAtIso = Number.isFinite(periodEndSec) && periodEndSec * 1e3 > paidAtMs ? new Date(periodEndSec * 1e3).toISOString() : addServerCalendarMonths(paidAtMs, monthsPaid);
+        const existing = findExistingOrderByStripeIds(workingOrders, {
+          invoiceId: inv.id,
+          paymentIntentId: piId,
+          subscriptionId: subId
+        });
+        const amountPaid = Math.round(Number(inv.amount_paid || 0) / 100 * 100) / 100;
+        const orderObj = existing ? {
+          ...existing,
+          status: "paid",
+          amount: existing.amount > 0 ? existing.amount : amountPaid,
+          currency: existing.currency || String(inv.currency || "usd").toUpperCase(),
+          stripeSubscriptionId: existing.stripeSubscriptionId || subId,
+          stripePaymentIntentId: existing.stripePaymentIntentId || inv.id,
+          receiptUrl: existing.receiptUrl || inv.hosted_invoice_url || inv.invoice_pdf || void 0,
+          invoicePdfUrl: existing.invoicePdfUrl || inv.invoice_pdf || void 0,
+          syncStatus: "ok",
+          syncError: void 0,
+          monthsPaid: existing.monthsPaid || monthsPaid,
+          subscriptionExpiresAt: existing.subscriptionExpiresAt || expiresAtIso
+        } : {
+          id: `ord-st-inv-${inv.id}`,
+          orderNumber: inv.number || makeDeterministicOrderNumber(inv.id, paidAtMs),
+          userId: userRec.id,
+          userName: inv.customer_name || userRec.name || cleanEmail,
+          userEmail: cleanEmail,
+          plan,
+          billingCycle,
+          monthsPaid,
+          amount: amountPaid,
+          currency: String(inv.currency || "usd").toUpperCase(),
+          paymentMethod: "card",
+          status: "paid",
+          stripeSubscriptionId: subId,
+          stripePaymentIntentId: inv.id,
+          receiptUrl: inv.hosted_invoice_url || inv.invoice_pdf || void 0,
+          invoicePdfUrl: inv.invoice_pdf || void 0,
+          cardBrand: userRec.cardBrand,
+          cardLast4: userRec.cardLast4,
+          syncStatus: "ok",
+          createdAt: new Date(paidAtMs).toISOString(),
+          activatedAt: new Date(paidAtMs).toISOString(),
+          subscriptionExpiresAt: expiresAtIso,
+          notes: `Fatura sincronizada automaticamente via Cart\xE3o (${getServerCycleSpec(billingCycle).label} \xB7 ${monthsPaid} ${monthsPaid === 1 ? "m\xEAs" : "meses"}). Vig\xEAncia at\xE9: ${expiresAtIso.slice(0, 10)}.`
+        };
+        upsertUserOrder(userRec.id, orderObj);
+        const idx = workingOrders.findIndex((o) => o.id === orderObj.id);
+        if (idx >= 0) workingOrders[idx] = orderObj;
+        else workingOrders.unshift(orderObj);
+        if (Date.parse(expiresAtIso) > Date.now() && (!subObj || ["active", "trialing"].includes(subObj.status))) {
+          activePlanFound = true;
+          const changed = applyStrongestActiveSubscription({
+            user: userRec,
+            plan,
+            billingCycle,
+            monthsPaid,
+            expiresAtIso,
+            customerId: cusId,
+            subscriptionId: subId,
+            status: "active"
+          });
+          if (changed) upgraded = true;
+        }
+      }
+      for (const session of candidateSessions) {
+        const isPaid = session.status === "complete" && (session.payment_status === "paid" || session.payment_status === "no_payment_required");
+        if (!isPaid) continue;
+        const subObj = session.subscription && typeof session.subscription === "object" ? session.subscription : null;
+        const subId = typeof session.subscription === "string" ? session.subscription : subObj?.id;
+        const cusId = typeof session.customer === "string" ? session.customer : session.customer?.id;
+        const piId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
+        const { plan, billingCycle, monthsPaid } = await inferPlanAndCycleFromStripeSession(session, subObj);
+        const paidAtMs = Number(session.created || Date.now() / 1e3) * 1e3;
+        const expiresAtIso = extractStripeSubPeriodEndIso(subObj) || addServerCalendarMonths(paidAtMs, monthsPaid);
+        const existing = findExistingOrderByStripeIds(workingOrders, {
+          sessionId: session.id,
+          paymentIntentId: piId,
+          subscriptionId: subId
+        });
+        if (!existing) {
+          const orderObj = {
+            id: `ord-st-cs-${session.id}`,
+            orderNumber: makeDeterministicOrderNumber(session.id, paidAtMs),
+            userId: userRec.id,
+            userName: session.customer_details?.name || session.metadata?.userName || userRec.name || cleanEmail,
+            userEmail: cleanEmail,
+            plan,
+            billingCycle,
+            monthsPaid,
+            amount: session.amount_total ? Math.round(session.amount_total / 100 * 100) / 100 : resolveServerPlanPricing(plan, billingCycle).baseUSD,
+            currency: String(session.currency || "usd").toUpperCase(),
+            paymentMethod: "card",
+            status: "paid",
+            stripeSubscriptionId: subId,
+            stripePaymentIntentId: session.id,
+            createdAt: new Date(paidAtMs).toISOString(),
+            activatedAt: new Date(paidAtMs).toISOString(),
+            subscriptionExpiresAt: expiresAtIso,
+            notes: `Checkout sincronizado automaticamente via Cart\xE3o (${getServerCycleSpec(billingCycle).label} \xB7 ${monthsPaid} ${monthsPaid === 1 ? "m\xEAs" : "meses"}). Vig\xEAncia at\xE9: ${expiresAtIso.slice(0, 10)}.`
+          };
+          upsertUserOrder(userRec.id, orderObj);
+          workingOrders.unshift(orderObj);
+        }
+        if (Date.parse(expiresAtIso) > Date.now() && (!subObj || ["active", "trialing"].includes(subObj.status))) {
+          activePlanFound = true;
+          const changed = applyStrongestActiveSubscription({
+            user: userRec,
+            plan,
+            billingCycle,
+            monthsPaid,
+            expiresAtIso,
+            customerId: cusId,
+            subscriptionId: subId,
+            status: "active"
+          });
+          if (changed) upgraded = true;
+        }
+      }
+      persistAuthStore();
+      return {
+        activePlanFound,
+        upgraded,
+        orders: getCombinedUserOrders(userRec)
+      };
+    } catch (err) {
+      userRec.syncStatus = "error";
+      userRec.syncError = String(err?.message || "Erro ao sincronizar com a Stripe").slice(0, 200);
+      userRec.lastSyncAt = (/* @__PURE__ */ new Date()).toISOString();
+      persistAuthStore();
+      console.warn("Aviso ao reconciliar pagamentos Stripe do utilizador:", err);
+      return {
+        activePlanFound: userRec.plan !== "free",
+        upgraded: false,
+        orders: getCombinedUserOrders(userRec)
+      };
+    }
+  }
+  async function reconcileAllStripeRecords() {
+    const reconciledAt = (/* @__PURE__ */ new Date()).toISOString();
+    const touchedUsers = /* @__PURE__ */ new Map();
+    const upgradedEmails = /* @__PURE__ */ new Set();
+    const allOrdersFlat = getAllStoreOrdersFlat();
+    let subsFound = 0;
+    let sessionsFound = 0;
+    let invoicesFound = 0;
+    if (stripeClient) {
+      const [subsRes, sessRes, invsRes] = await Promise.all([
+        stripeClient.subscriptions.list({
+          status: "all",
+          limit: 100,
+          expand: ["data.customer", "data.latest_invoice", "data.items.data.price.product"]
+        }).catch(() => null),
+        stripeClient.checkout.sessions.list({
+          limit: 100,
+          expand: ["data.customer", "data.subscription", "data.line_items.data.price.product"]
+        }).catch(() => null),
+        stripeClient.invoices.list({
+          status: "paid",
+          limit: 100,
+          expand: ["data.customer"]
+        }).catch(() => null)
+      ]);
+      const subs = subsRes?.data || [];
+      const sessions = sessRes?.data || [];
+      const invoices = invsRes?.data || [];
+      subsFound = subs.length;
+      sessionsFound = sessions.length;
+      invoicesFound = invoices.length;
+      for (const sub of subs) {
+        const cusObj = sub.customer && typeof sub.customer === "object" ? sub.customer : null;
+        const cusId = typeof sub.customer === "string" ? sub.customer : cusObj?.id;
+        const email = String(cusObj?.email || sub.metadata?.userEmail || "").trim().toLowerCase();
+        if (!email) continue;
+        const userRec = ensureBackendUserForEmail({
+          email,
+          name: cusObj?.name || sub.metadata?.userName,
+          userId: sub.metadata?.userId,
+          customerId: cusId
+        });
+        touchedUsers.set(email, userRec);
+        const { plan, billingCycle, monthsPaid } = inferPlanAndCycleFromStripeSubOrInvoice({ sub });
+        const periodEndIso = extractStripeSubPeriodEndIso(sub) || addServerCalendarMonths(Number(sub.start_date || sub.created || Date.now() / 1e3) * 1e3, monthsPaid);
+        if (sub.status === "active" || sub.status === "trialing") {
+          const changed = applyStrongestActiveSubscription({
+            user: userRec,
+            plan,
+            billingCycle,
+            monthsPaid,
+            expiresAtIso: periodEndIso,
+            customerId: cusId,
+            subscriptionId: sub.id,
+            status: sub.status === "trialing" ? "trialing" : "active"
+          });
+          if (sub.cancel_at_period_end) {
+            userRec.cancelAtPeriodEnd = true;
+            userRec.stripeStatus = "canceled";
+            userRec.canceledAt = sub.canceled_at ? new Date(sub.canceled_at * 1e3).toISOString() : userRec.canceledAt || reconciledAt;
+          } else {
+            userRec.cancelAtPeriodEnd = false;
+            userRec.canceledAt = void 0;
+          }
+          userRec.syncStatus = "ok";
+          userRec.syncError = void 0;
+          userRec.lastSyncAt = reconciledAt;
+          syncDuplicateBackendUsers(userRec);
+          if (changed) upgradedEmails.add(email);
+        }
+      }
+      for (const inv of invoices) {
+        if (inv.status !== "paid") continue;
+        const cusObj = inv.customer && typeof inv.customer === "object" ? inv.customer : null;
+        const cusId = typeof inv.customer === "string" ? inv.customer : cusObj?.id;
+        const rawInvSub = inv.subscription ?? inv.parent?.subscription_details?.subscription;
+        const subId = typeof rawInvSub === "string" ? rawInvSub : rawInvSub?.id;
+        const subObj = (rawInvSub && typeof rawInvSub === "object" ? rawInvSub : null) || (subId ? subs.find((s2) => s2.id === subId) || null : null);
+        const email = String(inv.customer_email || cusObj?.email || subObj?.metadata?.userEmail || "").trim().toLowerCase();
+        if (!email) continue;
+        const userRec = ensureBackendUserForEmail({
+          email,
+          name: inv.customer_name || cusObj?.name || subObj?.metadata?.userName,
+          userId: subObj?.metadata?.userId,
+          customerId: cusId
+        });
+        touchedUsers.set(email, userRec);
+        const { plan, billingCycle, monthsPaid } = inferPlanAndCycleFromStripeSubOrInvoice({ sub: subObj, invoice: inv });
+        const paidAtMs = Number(inv.status_transitions?.paid_at || inv.created || Date.now() / 1e3) * 1e3;
+        const periodEndSec = Number(inv.lines?.data?.[0]?.period?.end || 0);
+        const expiresAtIso = Number.isFinite(periodEndSec) && periodEndSec * 1e3 > paidAtMs ? new Date(periodEndSec * 1e3).toISOString() : addServerCalendarMonths(paidAtMs, monthsPaid);
+        const piId = typeof inv.payment_intent === "string" ? inv.payment_intent : inv.payment_intent?.id;
+        const existing = findExistingOrderByStripeIds(allOrdersFlat, {
+          invoiceId: inv.id,
+          paymentIntentId: piId,
+          subscriptionId: subId
+        });
+        const amountPaid = Math.round(Number(inv.amount_paid || 0) / 100 * 100) / 100;
+        const orderObj = existing ? {
+          ...existing,
+          userId: userRec.id,
+          userEmail: email,
+          status: "paid",
+          amount: existing.amount > 0 ? existing.amount : amountPaid,
+          currency: existing.currency || String(inv.currency || "usd").toUpperCase(),
+          stripeSubscriptionId: existing.stripeSubscriptionId || subId,
+          stripePaymentIntentId: existing.stripePaymentIntentId || inv.id,
+          receiptUrl: existing.receiptUrl || inv.hosted_invoice_url || inv.invoice_pdf || void 0,
+          invoicePdfUrl: existing.invoicePdfUrl || inv.invoice_pdf || void 0,
+          syncStatus: "ok",
+          syncError: void 0,
+          monthsPaid: existing.monthsPaid || monthsPaid,
+          subscriptionExpiresAt: existing.subscriptionExpiresAt || expiresAtIso
+        } : {
+          id: `ord-st-inv-${inv.id}`,
+          orderNumber: inv.number || makeDeterministicOrderNumber(inv.id, paidAtMs),
+          userId: userRec.id,
+          userName: inv.customer_name || cusObj?.name || userRec.name || email,
+          userEmail: email,
+          plan,
+          billingCycle,
+          monthsPaid,
+          amount: amountPaid,
+          currency: String(inv.currency || "usd").toUpperCase(),
+          paymentMethod: "card",
+          status: "paid",
+          stripeSubscriptionId: subId,
+          stripePaymentIntentId: inv.id,
+          receiptUrl: inv.hosted_invoice_url || inv.invoice_pdf || void 0,
+          invoicePdfUrl: inv.invoice_pdf || void 0,
+          cardBrand: userRec.cardBrand,
+          cardLast4: userRec.cardLast4,
+          syncStatus: "ok",
+          createdAt: new Date(paidAtMs).toISOString(),
+          activatedAt: new Date(paidAtMs).toISOString(),
+          subscriptionExpiresAt: expiresAtIso,
+          notes: `Fatura sincronizada automaticamente via Cart\xE3o (${getServerCycleSpec(billingCycle).label} \xB7 ${monthsPaid} ${monthsPaid === 1 ? "m\xEAs" : "meses"}). Vig\xEAncia at\xE9: ${expiresAtIso.slice(0, 10)}.`
+        };
+        upsertUserOrder(userRec.id, orderObj);
+        const existingIdx = allOrdersFlat.findIndex((o) => o.id === orderObj.id);
+        if (existingIdx >= 0) allOrdersFlat[existingIdx] = orderObj;
+        else allOrdersFlat.unshift(orderObj);
+        if (Date.parse(expiresAtIso) > Date.now() && (!subObj || ["active", "trialing"].includes(subObj.status))) {
+          const changed = applyStrongestActiveSubscription({
+            user: userRec,
+            plan,
+            billingCycle,
+            monthsPaid,
+            expiresAtIso,
+            customerId: cusId,
+            subscriptionId: subId,
+            status: "active"
+          });
+          if (changed) upgradedEmails.add(email);
+        }
+      }
+      for (const session of sessions) {
+        const isPaid = session.status === "complete" && (session.payment_status === "paid" || session.payment_status === "no_payment_required");
+        if (!isPaid) continue;
+        const cusObj = session.customer && typeof session.customer === "object" ? session.customer : null;
+        const cusId = typeof session.customer === "string" ? session.customer : cusObj?.id;
+        const subObj = session.subscription && typeof session.subscription === "object" ? session.subscription : null;
+        const subId = typeof session.subscription === "string" ? session.subscription : subObj?.id;
+        const email = String(
+          session.customer_details?.email || session.customer_email || cusObj?.email || session.metadata?.userEmail || ""
+        ).trim().toLowerCase();
+        if (!email) continue;
+        const userRec = ensureBackendUserForEmail({
+          email,
+          name: session.customer_details?.name || session.metadata?.userName || cusObj?.name,
+          userId: session.metadata?.userId || session.client_reference_id || void 0,
+          customerId: cusId
+        });
+        touchedUsers.set(email, userRec);
+        const { plan, billingCycle, monthsPaid } = await inferPlanAndCycleFromStripeSession(session, subObj);
+        const paidAtMs = Number(session.created || Date.now() / 1e3) * 1e3;
+        const expiresAtIso = extractStripeSubPeriodEndIso(subObj) || addServerCalendarMonths(paidAtMs, monthsPaid);
+        const piId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
+        const existing = findExistingOrderByStripeIds(allOrdersFlat, {
+          sessionId: session.id,
+          paymentIntentId: piId,
+          subscriptionId: subId
+        });
+        if (!existing) {
+          const orderObj = {
+            id: `ord-st-cs-${session.id}`,
+            orderNumber: makeDeterministicOrderNumber(session.id, paidAtMs),
+            userId: userRec.id,
+            userName: session.customer_details?.name || session.metadata?.userName || userRec.name || email,
+            userEmail: email,
+            plan,
+            billingCycle,
+            monthsPaid,
+            amount: session.amount_total ? Math.round(session.amount_total / 100 * 100) / 100 : resolveServerPlanPricing(plan, billingCycle).baseUSD,
+            currency: String(session.currency || "usd").toUpperCase(),
+            paymentMethod: "card",
+            status: "paid",
+            stripeSubscriptionId: subId,
+            stripePaymentIntentId: session.id,
+            createdAt: new Date(paidAtMs).toISOString(),
+            activatedAt: new Date(paidAtMs).toISOString(),
+            subscriptionExpiresAt: expiresAtIso,
+            notes: `Checkout sincronizado automaticamente via Cart\xE3o (${getServerCycleSpec(billingCycle).label} \xB7 ${monthsPaid} ${monthsPaid === 1 ? "m\xEAs" : "meses"}). Vig\xEAncia at\xE9: ${expiresAtIso.slice(0, 10)}.`
+          };
+          upsertUserOrder(userRec.id, orderObj);
+          allOrdersFlat.unshift(orderObj);
+        }
+        if (Date.parse(expiresAtIso) > Date.now() && (!subObj || ["active", "trialing"].includes(subObj.status))) {
+          const changed = applyStrongestActiveSubscription({
+            user: userRec,
+            plan,
+            billingCycle,
+            monthsPaid,
+            expiresAtIso,
+            customerId: cusId,
+            subscriptionId: subId,
+            status: "active"
+          });
+          if (changed) upgradedEmails.add(email);
+        }
+      }
+    }
+    for (const order of getAllStoreOrdersFlat()) {
+      if (order?.status !== "paid" || !["pro", "executive"].includes(order?.plan)) continue;
+      const email = String(order.userEmail || "").trim().toLowerCase();
+      if (!email) continue;
+      const userRec = ensureBackendUserForEmail({ email, name: order.userName, userId: order.userId });
+      touchedUsers.set(email, userRec);
+      const cycle = normalizeServerCycle(order.billingCycle);
+      const monthsPaid = Math.max(1, Number(order.monthsPaid) || getServerCycleSpec(cycle).months);
+      const orderCreatedMs = Date.parse(order.activatedAt || order.createdAt || "") || Date.now();
+      const expiresAtIso = order.subscriptionExpiresAt && Number.isFinite(Date.parse(order.subscriptionExpiresAt)) ? order.subscriptionExpiresAt : addServerCalendarMonths(orderCreatedMs, monthsPaid);
+      if (Date.parse(expiresAtIso) > Date.now()) {
+        const changed = applyStrongestActiveSubscription({
+          user: userRec,
+          plan: order.plan,
+          billingCycle: cycle,
+          monthsPaid,
+          expiresAtIso,
+          subscriptionId: order.stripeSubscriptionId,
+          status: "active"
+        });
+        if (changed) upgradedEmails.add(email);
+      }
+    }
+    persistAuthStore();
+    const finalOrders = getAllStoreOrdersFlat().sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+    const paidUsers = Array.from(touchedUsers.values()).map((u) => sanitizeUser(u));
+    return {
+      stripeConfigured: Boolean(stripeClient),
+      reconciledAt,
+      summary: {
+        stripeSubscriptionsFound: subsFound,
+        stripeSessionsFound: sessionsFound,
+        stripeInvoicesFound: invoicesFound,
+        paidUsersCount: paidUsers.length,
+        ordersCount: finalOrders.length,
+        upgradedUsersCount: upgradedEmails.size
+      },
+      users: paidUsers,
+      orders: finalOrders
+    };
+  }
+  app.post("/api/stripe/reconcile-my-plan", async (req, res) => {
+    try {
+      const authCtx = await resolvePaymentUserFromRequest(req);
+      if (authCtx.errorStatus) {
+        return res.status(authCtx.errorStatus).json({ error: authCtx.errorMessage });
+      }
+      const payload = authCtx.payload;
+      if (!payload?.uid || !payload?.email) {
+        return res.status(401).json({ error: "Sess\xE3o n\xE3o autenticada." });
+      }
+      const userRec = authCtx.userRecord || ensureBackendUserForEmail({
+        email: payload.email,
+        name: payload.email.split("@")[0],
+        userId: payload.uid
+      });
+      const force = Boolean(req.body?.force);
+      const result2 = await reconcileStripeForUserRecord(userRec, { force });
+      const issuedAt = Date.now();
+      userRec.lastTokenIat = issuedAt;
+      syncDuplicateBackendUsers(userRec);
+      persistAuthStore();
+      const refreshedToken = signSessionToken({
+        uid: userRec.id,
+        email: userRec.email,
+        role: userRec.role,
+        name: userRec.name,
+        plan: userRec.plan,
+        creditsRemaining: userRec.creditsRemaining,
+        subscriptionExpiresAt: userRec.subscriptionExpiresAt,
+        stripeStatus: userRec.stripeStatus,
+        planUpdatedAt: userRec.planUpdatedAt,
+        iat: issuedAt,
+        exp: issuedAt + 30 * 24 * 60 * 60 * 1e3
+      });
+      setSessionCookie(req, res, refreshedToken, true);
+      return res.json({
+        success: true,
+        activePlanFound: result2.activePlanFound,
+        upgraded: result2.upgraded,
+        user: sanitizeUser(userRec),
+        orders: result2.orders,
+        token: refreshedToken
+      });
+    } catch (err) {
+      console.error("Erro em POST /api/stripe/reconcile-my-plan:", err);
+      return res.status(500).json({ error: "N\xE3o foi poss\xEDvel verificar pagamentos da conta." });
+    }
+  });
+  app.post("/api/admin/stripe/reconcile-all", async (req, res) => {
+    try {
+      const authCtx = await resolvePaymentUserFromRequest(req);
+      const cleanEmail = String(authCtx.payload?.email || authCtx.userRecord?.email || "").trim().toLowerCase();
+      const isRootAdmin = Boolean(cleanEmail && ADMIN_EMAILS_BACKEND.has(cleanEmail));
+      const isAdmin = isRootAdmin || (authCtx.userRecord ? authCtx.userRecord.role === "admin" : authCtx.payload?.role === "admin");
+      if (!authCtx.payload?.uid || !isAdmin || authCtx.userRecord?.status === "suspended") {
+        return res.status(403).json({ error: "Acesso restrito a administradores." });
+      }
+      const report = await reconcileAllStripeRecords();
+      appendServerAuditLog(req, {
+        actorUserId: authCtx.payload.uid,
+        actorEmail: cleanEmail,
+        actorRole: "admin",
+        action: "admin_user_modified",
+        category: "admin",
+        severity: "info",
+        status: "success",
+        targetResource: "stripe/reconcile-all",
+        details: `Reconcilia\xE7\xE3o de pagamentos: ${report.summary.paidUsersCount} utilizadores pagos e ${report.summary.ordersCount} faturas verificadas.`
+      });
+      return res.json({ success: true, ...report });
+    } catch (err) {
+      console.error("Erro em POST /api/admin/stripe/reconcile-all:", err);
+      return res.status(500).json({ error: err?.message || "Falha ao reconciliar pagamentos." });
     }
   });
   app.post("/api/admin/test-prompt", async (req, res) => {
@@ -118559,6 +125256,134 @@ ${sampleInput || "Gerente de Opera\xE7\xF5es com 10 anos de experi\xEAncia em lo
     return publicConfigSyncPromise;
   }
   publicConfigHydrateFn = syncPublicConfigFromFirestore;
+  function extractFirebaseIdTokenFromRequest(req) {
+    const fbHeader = String(req.headers["x-firebase-id-token"] || "").trim();
+    if (fbHeader && fbHeader.split(".").length === 3) return fbHeader;
+    const token = extractTokenFromRequest(req);
+    if (token && token.split(".").length === 3) return token;
+    return "";
+  }
+  let lastCouponsSyncAt = 0;
+  let couponsSyncPromise = null;
+  async function syncCouponsFromFirestore(firebaseIdToken, force = false) {
+    if (!firebaseIdToken || firebaseIdToken.split(".").length !== 3) return;
+    const now = Date.now();
+    if (!force && now - lastCouponsSyncAt < 15e3) return;
+    if (couponsSyncPromise) return couponsSyncPromise;
+    couponsSyncPromise = (async () => {
+      try {
+        const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_PROJECT_ID)}/databases/${encodeURIComponent(FIREBASE_DATABASE_ID)}/documents:runQuery`;
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 3500);
+        const resp = await fetch(url, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${firebaseIdToken}`
+          },
+          body: JSON.stringify({
+            structuredQuery: {
+              from: [{ collectionId: "coupons" }],
+              limit: 200
+            }
+          }),
+          signal: controller.signal
+        }).finally(() => clearTimeout(timer));
+        if (!resp.ok) {
+          lastCouponsSyncAt = Date.now();
+          return;
+        }
+        const json2 = await resp.json().catch(() => null);
+        if (!Array.isArray(json2)) {
+          lastCouponsSyncAt = Date.now();
+          return;
+        }
+        const localById = /* @__PURE__ */ new Map();
+        for (const existing of authStore.coupons || []) {
+          if (existing?.id) localById.set(String(existing.id), existing);
+        }
+        const remoteIds = /* @__PURE__ */ new Set();
+        const merged = [];
+        for (const row of json2) {
+          const docName = row?.document?.name || "";
+          const docIdFromPath = docName ? docName.split("/").pop() || "" : "";
+          const decoded = decodeFirestoreDocFields(row?.document?.fields);
+          if (!decoded) continue;
+          const norm = normalizeCouponRecord({ ...decoded, id: decoded.id || docIdFromPath });
+          if (!norm) continue;
+          remoteIds.add(norm.id);
+          const local = localById.get(norm.id);
+          if (local) {
+            const localUpdatedMs = local.updatedAt ? Date.parse(String(local.updatedAt)) : 0;
+            const remoteUpdatedMs = norm.updatedAt ? Date.parse(String(norm.updatedAt)) : 0;
+            const mergedRedeemed = Array.from(
+              /* @__PURE__ */ new Set([
+                ...Array.isArray(local.redeemedOrderIds) ? local.redeemedOrderIds : [],
+                ...Array.isArray(norm.redeemedOrderIds) ? norm.redeemedOrderIds : []
+              ])
+            ).slice(-500);
+            const usedCount = Math.max(Number(local.usedCount) || 0, Number(norm.usedCount) || 0);
+            const active = Number.isFinite(localUpdatedMs) && Number.isFinite(remoteUpdatedMs) && localUpdatedMs > remoteUpdatedMs ? Boolean(local.active) : Boolean(norm.active);
+            merged.push({
+              ...norm,
+              active,
+              usedCount,
+              ...mergedRedeemed.length > 0 ? { redeemedOrderIds: mergedRedeemed } : {}
+            });
+          } else {
+            merged.push(norm);
+          }
+        }
+        for (const local of authStore.coupons || []) {
+          if (!local?.id || remoteIds.has(String(local.id))) continue;
+          const createdMs = local.createdAt ? Date.parse(String(local.createdAt)) : 0;
+          if (Number.isFinite(createdMs) && Date.now() - createdMs < 15e3) {
+            merged.push(local);
+          }
+        }
+        const prevSig = JSON.stringify(authStore.coupons || []);
+        const nextSig = JSON.stringify(merged);
+        if (prevSig !== nextSig) {
+          authStore.coupons = merged;
+          persistAuthStore();
+        }
+        lastCouponsSyncAt = Date.now();
+      } catch {
+        lastCouponsSyncAt = Date.now();
+      } finally {
+        couponsSyncPromise = null;
+      }
+    })();
+    return couponsSyncPromise;
+  }
+  async function redeemCouponOnceOnServer(couponCode, orderId, adminFirebaseIdToken) {
+    const codeClean = String(couponCode || "").trim().toUpperCase();
+    const cleanOrderId = String(orderId || "").trim();
+    if (!codeClean || !cleanOrderId) return { ok: false };
+    const list = authStore.coupons || [];
+    const idx = list.findIndex((c) => String(c?.code || "").trim().toUpperCase() === codeClean && c?.active);
+    const fallbackIdx = idx >= 0 ? idx : list.findIndex((c) => String(c?.code || "").trim().toUpperCase() === codeClean);
+    if (fallbackIdx < 0) return { ok: false };
+    const target = list[fallbackIdx];
+    const redeemed = Array.isArray(target.redeemedOrderIds) ? target.redeemedOrderIds : [];
+    if (redeemed.includes(cleanOrderId)) {
+      return { ok: true, coupon: target };
+    }
+    const nextUsed = (Number(target.usedCount) || 0) + 1;
+    const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+    target.usedCount = nextUsed;
+    target.updatedAt = nowIso;
+    target.redeemedOrderIds = [...redeemed, cleanOrderId].slice(-500);
+    persistAuthStore();
+    if (adminFirebaseIdToken && target.id && /^[a-zA-Z0-9_\-]{1,128}$/.test(String(target.id))) {
+      await patchFirestoreDoc(
+        `coupons/${encodeURIComponent(String(target.id))}`,
+        { usedCount: nextUsed, updatedAt: nowIso },
+        adminFirebaseIdToken
+      ).catch(() => null);
+    }
+    return { ok: true, coupon: target };
+  }
   let runtimeFallbackSecret = null;
   function ensureAuthSecret() {
     if (process.env.AUTH_SECRET && process.env.AUTH_SECRET.length >= 16) {
@@ -118676,7 +125501,8 @@ ${sampleInput || "Gerente de Opera\xE7\xF5es com 10 anos de experi\xEAncia em lo
             supportChats: parsed.supportChats && typeof parsed.supportChats === "object" ? parsed.supportChats : {},
             promoSessions: parsed.promoSessions && typeof parsed.promoSessions === "object" ? parsed.promoSessions : {},
             telemetry: parsed.telemetry && typeof parsed.telemetry === "object" ? parsed.telemetry : createEmptyTelemetry(),
-            telemetryVisitorIds: Array.isArray(parsed.telemetryVisitorIds) ? parsed.telemetryVisitorIds : []
+            telemetryVisitorIds: Array.isArray(parsed.telemetryVisitorIds) ? parsed.telemetryVisitorIds : [],
+            processedWebhookEventIds: Array.isArray(parsed.processedWebhookEventIds) ? parsed.processedWebhookEventIds.slice(-500) : []
           };
         }
       }
@@ -118699,7 +125525,8 @@ ${sampleInput || "Gerente de Opera\xE7\xF5es com 10 anos de experi\xEAncia em lo
       supportChats: {},
       promoSessions: {},
       telemetry: createEmptyTelemetry(),
-      telemetryVisitorIds: []
+      telemetryVisitorIds: [],
+      processedWebhookEventIds: []
     };
   }
   const authStore = loadAuthStore();
@@ -118717,6 +125544,7 @@ ${sampleInput || "Gerente de Opera\xE7\xF5es com 10 anos de experi\xEAncia em lo
   if (!authStore.promoSessions) authStore.promoSessions = {};
   if (!authStore.telemetry) authStore.telemetry = createEmptyTelemetry();
   if (!Array.isArray(authStore.telemetryVisitorIds)) authStore.telemetryVisitorIds = [];
+  if (!Array.isArray(authStore.processedWebhookEventIds)) authStore.processedWebhookEventIds = [];
   function persistAuthStore() {
     try {
       if (!import_fs2.default.existsSync(AUTH_DATA_DIR)) {
@@ -118918,6 +125746,9 @@ ${sampleInput || "Gerente de Opera\xE7\xF5es com 10 anos de experi\xEAncia em lo
   }
   function sanitizeUser(record) {
     const resumesCount = getCombinedUserResumes(record).length;
+    const todayYmd = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+    const isAdmin = record.role === "admin" || ADMIN_EMAILS_BACKEND.has(record.email.toLowerCase());
+    const dailyUsedToday = record.dailyAiCallsDate === todayYmd ? Math.max(0, record.dailyAiCallsCount || 0) : 0;
     return {
       id: record.id,
       name: record.name,
@@ -118932,6 +125763,9 @@ ${sampleInput || "Gerente de Opera\xE7\xF5es com 10 anos de experi\xEAncia em lo
       avatarUrl: record.avatarUrl,
       creditsRemaining: record.creditsRemaining,
       creditsUsed: record.creditsUsed,
+      dailyAiCallsDate: todayYmd,
+      dailyAiCallsCount: dailyUsedToday,
+      dailyAiLimit: getPlanDailyAiLimit(record.plan, isAdmin),
       totalCvGenerated: Math.max(record.totalCvGenerated || 0, resumesCount),
       billingCycle: record.billingCycle,
       monthsPaid: record.monthsPaid,
@@ -118939,6 +125773,15 @@ ${sampleInput || "Gerente de Opera\xE7\xF5es com 10 anos de experi\xEAncia em lo
       stripeCustomerId: record.stripeCustomerId,
       stripeSubscriptionId: record.stripeSubscriptionId,
       stripeStatus: record.stripeStatus,
+      cancelAtPeriodEnd: record.cancelAtPeriodEnd,
+      canceledAt: record.canceledAt,
+      cardBrand: record.cardBrand,
+      cardLast4: record.cardLast4,
+      cardExpMonth: record.cardExpMonth,
+      cardExpYear: record.cardExpYear,
+      syncStatus: record.syncStatus,
+      syncError: record.syncError,
+      lastSyncAt: record.lastSyncAt,
       createdAt: record.createdAt,
       updatedAt: record.updatedAt,
       planUpdatedAt: record.planUpdatedAt
@@ -118981,6 +125824,15 @@ ${sampleInput || "Gerente de Opera\xE7\xF5es com 10 anos de experi\xEAncia em lo
       rec.monthsPaid = source.monthsPaid;
       rec.subscriptionExpiresAt = source.subscriptionExpiresAt;
       rec.stripeStatus = source.stripeStatus;
+      rec.cancelAtPeriodEnd = source.cancelAtPeriodEnd;
+      rec.canceledAt = source.canceledAt;
+      if (source.cardBrand) rec.cardBrand = source.cardBrand;
+      if (source.cardLast4) rec.cardLast4 = source.cardLast4;
+      if (source.cardExpMonth) rec.cardExpMonth = source.cardExpMonth;
+      if (source.cardExpYear) rec.cardExpYear = source.cardExpYear;
+      if (source.syncStatus) rec.syncStatus = source.syncStatus;
+      rec.syncError = source.syncError;
+      if (source.lastSyncAt) rec.lastSyncAt = source.lastSyncAt;
       if (source.stripeCustomerId) rec.stripeCustomerId = source.stripeCustomerId;
       if (source.stripeSubscriptionId) rec.stripeSubscriptionId = source.stripeSubscriptionId;
       if (source.planUpdatedAt) rec.planUpdatedAt = source.planUpdatedAt;
@@ -119347,11 +126199,7 @@ ${sampleInput || "Gerente de Opera\xE7\xF5es com 10 anos de experi\xEAncia em lo
         rememberMe = true,
         challengeId,
         challengeToken,
-        challengeAnswer,
-        website,
-        companyUrl,
-        companyPhone,
-        hpTrap
+        challengeAnswer
       } = req.body || {};
       const cleanEmail = String(email || "").trim().toLowerCase();
       const cleanName = String(name || "").trim();
@@ -119372,26 +126220,6 @@ ${sampleInput || "Gerente de Opera\xE7\xF5es com 10 anos de experi\xEAncia em lo
           return res.status(403).json({
             code: "auth/bot-detected",
             error: "Registo bloqueado pela prote\xE7\xE3o anti-rob\xF4s. Utilize um navegador padr\xE3o."
-          });
-        }
-        const honeypotTriggered = [website, companyUrl, companyPhone, hpTrap].some(
-          (val) => typeof val === "string" && val.trim().length > 0
-        );
-        if (honeypotTriggered) {
-          appendServerAuditLog(req, {
-            actorEmail: cleanEmail || "bot@honeypot",
-            actorRole: "anonymous",
-            action: "unauthorized_access_attempt",
-            category: "security",
-            severity: "critical",
-            status: "blocked",
-            targetResource: "/api/auth/register",
-            details: "Rob\xF4 de spam detetado e bloqueado via campo armadilha (honeypot) no formul\xE1rio de registo.",
-            metadata: { httpStatus: 403, botReason: "honeypot_triggered" }
-          });
-          return res.status(403).json({
-            code: "auth/bot-detected",
-            error: "Submiss\xE3o rejeitada pela prote\xE7\xE3o autom\xE1tica contra rob\xF4s."
           });
         }
         if (!cleanName || cleanName.length > 100 || /(https?:\/\/|www\.|<script)/i.test(cleanName)) {
@@ -119430,7 +126258,7 @@ ${sampleInput || "Gerente de Opera\xE7\xF5es com 10 anos de experi\xEAncia em lo
           });
         }
         const issuedTimestamp = entry ? entry.issuedAt : verifiedChallenge.issuedAt;
-        if (Date.now() - issuedTimestamp < 1800) {
+        if (Date.now() - issuedTimestamp < 800) {
           activeSignupChallenges.delete(cid);
           consumedChallengeIds.add(cid);
           appendServerAuditLog(req, {
@@ -119441,7 +126269,7 @@ ${sampleInput || "Gerente de Opera\xE7\xF5es com 10 anos de experi\xEAncia em lo
             severity: "warning",
             status: "blocked",
             targetResource: "/api/auth/register",
-            details: "Submiss\xE3o suspeita bloqueada por preenchimento instant\xE2neo (< 1.8s).",
+            details: "Submiss\xE3o suspeita bloqueada por preenchimento instant\xE2neo (< 0.8s).",
             metadata: { httpStatus: 403, botReason: "submitted_too_fast" }
           });
           return res.status(403).json({
@@ -119872,14 +126700,17 @@ ${sampleInput || "Gerente de Opera\xE7\xF5es com 10 anos de experi\xEAncia em lo
         if (firestoreUser) {
           record.role = isVerifiedAdmin ? "admin" : fsRole || "user";
           if (fsStatus) record.status = fsStatus;
-          if (backendPlanIsNewer && candidatePlan) {
+          const backendHasUnexpiredPaidPlan = Boolean(
+            candidatePlan && candidatePlan !== "free" && (candidateStripeStatus === "active" || candidateStripeStatus === "trialing") && candidateExpires && Date.parse(candidateExpires) > Date.now() && fsPlan === "free" && firestoreUser.stripeStatus !== "canceled"
+          );
+          if ((backendPlanIsNewer || backendHasUnexpiredPaidPlan) && candidatePlan) {
             record.plan = candidatePlan;
             if (typeof candidateCredits === "number" && Number.isFinite(candidateCredits)) {
               record.creditsRemaining = candidateCredits;
             }
             record.subscriptionExpiresAt = candidateExpires;
             record.stripeStatus = candidateStripeStatus;
-            record.planUpdatedAt = backendPlanMs;
+            record.planUpdatedAt = Math.max(backendPlanMs, Date.now());
           } else {
             if (fsPlan) record.plan = fsPlan;
             if (fsCredits !== void 0) record.creditsRemaining = fsCredits;
@@ -120017,8 +126848,11 @@ ${sampleInput || "Gerente de Opera\xE7\xF5es com 10 anos de experi\xEAncia em lo
             if (fsUser.status && ["active", "suspended"].includes(fsUser.status)) {
               userRecord.status = fsUser.status;
             }
+            const backendHasUnexpiredPaid = Boolean(
+              userRecord.plan !== "free" && (userRecord.stripeStatus === "active" || userRecord.stripeStatus === "trialing") && userRecord.subscriptionExpiresAt && Date.parse(userRecord.subscriptionExpiresAt) > Date.now() && fsUser.plan === "free" && fsUser.stripeStatus !== "canceled"
+            );
             const backendPlanIsNewer = Boolean(
-              (userRecord.planUpdatedAt || 0) > fsUpdatedMs && (userRecord.plan !== "free" && userRecord.stripeStatus === "active" || userRecord.plan === "free" && userRecord.stripeStatus === "canceled")
+              backendHasUnexpiredPaid || (userRecord.planUpdatedAt || 0) > fsUpdatedMs && (userRecord.plan !== "free" && (userRecord.stripeStatus === "active" || userRecord.stripeStatus === "trialing") || userRecord.plan === "free" && userRecord.stripeStatus === "canceled")
             );
             if (!backendPlanIsNewer) {
               if (fsUser.plan && ["free", "pro", "executive"].includes(fsUser.plan)) {
@@ -120334,7 +127168,7 @@ ${sampleInput || "Gerente de Opera\xE7\xF5es com 10 anos de experi\xEAncia em lo
               "Content-Type": "application/json"
             },
             body: JSON.stringify({
-              from: process.env.NOTIFICATION_FROM_EMAIL || "Resume2Job <noreply@resume2job.vercel.app>",
+              from: process.env.NOTIFICATION_FROM_EMAIL || "ResumeSpec <noreply@resumespec.com>",
               to: [userRecord.email],
               subject: safeTitle,
               text: `${safeTitle}
@@ -120466,10 +127300,13 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
       const isAdmin = userRecord.role === "admin" || ADMIN_EMAILS_BACKEND.has(String(payload.email || "").toLowerCase());
       if (stripeStatus === "canceled" && !plan) {
         const issuedAt2 = Date.now();
+        const nowIso = new Date(issuedAt2).toISOString();
         userRecord.stripeStatus = "canceled";
+        userRecord.cancelAtPeriodEnd = true;
+        if (!userRecord.canceledAt) userRecord.canceledAt = nowIso;
         userRecord.planUpdatedAt = issuedAt2;
         userRecord.lastTokenIat = issuedAt2;
-        userRecord.updatedAt = new Date(issuedAt2).toISOString();
+        userRecord.updatedAt = nowIso;
         syncDuplicateBackendUsers(userRecord);
         persistAuthStore();
         const refreshedToken2 = signSessionToken({
@@ -121028,18 +127865,25 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
     const list = targetUser ? getCombinedUserResumes(targetUser) : Array.isArray(authStore.resumesByUser?.[lookupKey]) ? authStore.resumesByUser[lookupKey].filter((r2) => r2 && r2.id && r2.id !== "resume-default") : [];
     return res.json({ resumes: list, ownerUid: lookupKey });
   });
-  app.get("/api/orders", (req, res) => {
+  app.get("/api/orders", async (req, res) => {
     try {
-      const token = extractTokenFromRequest(req);
-      const payload = token ? verifySessionToken(token) : null;
+      const authCtx = await resolvePaymentUserFromRequest(req);
+      if (authCtx.errorStatus) {
+        return res.status(authCtx.errorStatus).json({ error: authCtx.errorMessage });
+      }
+      const payload = authCtx.payload;
       if (!payload?.uid) {
         return res.status(401).json({ error: "Sess\xE3o n\xE3o autenticada." });
       }
-      const userRec = resolveAuthenticatedUserRecord(payload);
+      const userRec = authCtx.userRecord || authStore.users[payload.uid] || findBackendUserByEmail(payload.email);
       if (userRec?.status === "suspended") {
         return res.status(403).json({ error: "Esta conta encontra-se suspensa." });
       }
-      const list = getCombinedUserOrders(userRec || payload.uid);
+      let list = getCombinedUserOrders(userRec || payload.uid);
+      if (userRec && stripeClient && (req.query.sync === "1" || list.length === 0)) {
+        const reconciled = await reconcileStripeForUserRecord(userRec, { force: req.query.sync === "1" });
+        list = reconciled.orders;
+      }
       return res.json({ orders: list });
     } catch (err) {
       console.error("Erro em GET /api/orders:", err);
@@ -121051,12 +127895,15 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
       if (!checkPaymentRateLimit(req)) {
         return res.status(429).json({ error: "Demasiadas requisi\xE7\xF5es de pedido. Aguarde um minuto." });
       }
-      const token = extractTokenFromRequest(req);
-      const payload = token ? verifySessionToken(token) : null;
+      const authCtx = await resolvePaymentUserFromRequest(req);
+      if (authCtx.errorStatus) {
+        return res.status(authCtx.errorStatus).json({ error: authCtx.errorMessage });
+      }
+      const payload = authCtx.payload;
       if (!payload?.uid) {
         return res.status(401).json({ error: "Sess\xE3o n\xE3o autenticada." });
       }
-      const userRec = resolveAuthenticatedUserRecord(payload);
+      const userRec = authCtx.userRecord || authStore.users[payload.uid] || findBackendUserByEmail(payload.email);
       if (userRec?.status === "suspended") {
         return res.status(403).json({ error: "Esta conta encontra-se suspensa." });
       }
@@ -121161,21 +128008,158 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
     "image/webp": "webp",
     "application/pdf": "pdf"
   };
+  const CANONICAL_SAFE_MIME = {
+    "image/png": "image/png",
+    "image/jpeg": "image/jpeg",
+    "image/jpg": "image/jpeg",
+    "image/webp": "image/webp",
+    "application/pdf": "application/pdf"
+  };
   function validateReceiptMagicBytes(mimeType, buffer) {
-    if (buffer.length < 8) return false;
+    if (buffer.length < 32) return false;
     if (mimeType === "image/png") {
-      return buffer[0] === 137 && buffer[1] === 80 && buffer[2] === 78 && buffer[3] === 71 && buffer[4] === 13 && buffer[5] === 10 && buffer[6] === 26 && buffer[7] === 10;
+      const hasSig = buffer[0] === 137 && buffer[1] === 80 && buffer[2] === 78 && buffer[3] === 71 && buffer[4] === 13 && buffer[5] === 10 && buffer[6] === 26 && buffer[7] === 10;
+      const hasIhdr = buffer.subarray(12, 16).toString("ascii") === "IHDR";
+      const hasIend = buffer.includes(Buffer.from("IEND", "ascii"));
+      return hasSig && hasIhdr && hasIend;
     }
     if (mimeType === "image/jpeg" || mimeType === "image/jpg") {
-      return buffer[0] === 255 && buffer[1] === 216 && buffer[2] === 255;
+      const hasSoi = buffer[0] === 255 && buffer[1] === 216 && buffer[2] === 255;
+      const tailStart = Math.max(0, buffer.length - 64);
+      const hasEoi = buffer.subarray(tailStart).includes(Buffer.from([255, 217]));
+      return hasSoi && hasEoi;
     }
     if (mimeType === "image/webp") {
-      return buffer.length >= 12 && buffer.subarray(0, 4).toString("ascii") === "RIFF" && buffer.subarray(8, 12).toString("ascii") === "WEBP";
+      const hasRiff = buffer.length >= 16 && buffer.subarray(0, 4).toString("ascii") === "RIFF" && buffer.subarray(8, 12).toString("ascii") === "WEBP";
+      if (!hasRiff) return false;
+      const riffSize = buffer.readUInt32LE(4) + 8;
+      return riffSize <= buffer.length + 16 && riffSize >= 16;
     }
     if (mimeType === "application/pdf") {
-      return buffer.subarray(0, 5).toString("ascii") === "%PDF-";
+      const head = buffer.subarray(0, 8).toString("ascii");
+      if (!/^%PDF-[12]\./.test(head)) return false;
+      const tail = buffer.subarray(Math.max(0, buffer.length - 1024)).toString("ascii");
+      return tail.includes("%%EOF");
     }
     return false;
+  }
+  function scanUploadedProofBuffer(rawMimeType, rawBase64, originalName, req) {
+    const rawMime = String(rawMimeType || "").toLowerCase().trim();
+    const canonicalMime = CANONICAL_SAFE_MIME[rawMime];
+    const ext = canonicalMime ? PIX_RECEIPT_MIME_EXT[canonicalMime] : void 0;
+    if (!canonicalMime || !ext || typeof rawBase64 !== "string" || !rawBase64.trim()) {
+      return { ok: false, error: "Formato inv\xE1lido. Apenas PDF ou imagem (PNG, JPG, WebP)." };
+    }
+    const stripped = rawBase64.replace(/^data:[^;]+;base64,/i, "").replace(/\s+/g, "");
+    if (!stripped || stripped.length > Math.ceil(MAX_PROOF_FILE_BYTES * 1.4) || !/^[A-Za-z0-9+/=]+$/.test(stripped)) {
+      return { ok: false, error: "Ficheiro inv\xE1lido ou corrompido (codifica\xE7\xE3o rejeitada)." };
+    }
+    const buffer = Buffer.from(stripped, "base64");
+    if (buffer.length < 32 || buffer.length >= MAX_PROOF_FILE_BYTES) {
+      return { ok: false, error: "O comprovativo deve ter entre 32 bytes e 2 MB." };
+    }
+    const rejectThreat = (reason, publicMessage) => {
+      recordBlockedUploadAttempt(req || null, {
+        reason,
+        mimeType: canonicalMime,
+        fileName: typeof originalName === "string" ? originalName : void 0
+      });
+      return { ok: false, error: publicMessage };
+    };
+    if (!validateReceiptMagicBytes(canonicalMime, buffer)) {
+      return rejectThreat(
+        "Estrutura bin\xE1ria inv\xE1lida ou incompat\xEDvel com o tipo declarado",
+        "Ficheiro bloqueado: o conte\xFAdo real n\xE3o corresponde a uma imagem ou PDF \xEDntegro."
+      );
+    }
+    const ascii = buffer.toString("latin1");
+    if (ascii.includes("EICAR-STANDARD-ANTIVIRUS-TEST-FILE")) {
+      return rejectThreat(
+        "Assinatura de v\xEDrus/teste EICAR detetada",
+        "Ficheiro bloqueado pela prote\xE7\xE3o antiv\xEDrus."
+      );
+    }
+    if (ascii.includes("This program cannot be run in DOS mode") || buffer.subarray(0, 4).toString("latin1") === "\x7FELF" || buffer[0] === 77 && buffer[1] === 90 || buffer[0] === 254 && buffer[1] === 237 && buffer[2] === 250 || buffer[0] === 80 && buffer[1] === 75 && buffer[2] === 3 && buffer[3] === 4 || ascii.slice(0, 32).startsWith("#!/")) {
+      return rejectThreat(
+        "Execut\xE1vel ou arquivo compactado embutido detetado",
+        "Ficheiro bloqueado por conter assinatura de c\xF3digo execut\xE1vel ou arquivo n\xE3o permitido."
+      );
+    }
+    const lowerSample = ascii.toLowerCase();
+    const xssPatterns = [
+      "<script",
+      "<!doctype html",
+      "<html",
+      "<svg",
+      "<?php",
+      "javascript:",
+      "onerror=",
+      "onload=",
+      "eval(atob("
+    ];
+    for (const pat of xssPatterns) {
+      if (lowerSample.includes(pat)) {
+        return rejectThreat(
+          `Conte\xFAdo ativo/web suspeito detetado (${pat})`,
+          "Ficheiro bloqueado por conter c\xF3digo web ou script n\xE3o permitido."
+        );
+      }
+    }
+    if (canonicalMime === "application/pdf") {
+      const dangerousPdfTokens = [
+        { regex: /\/JavaScript\b/i, label: "PDF /JavaScript" },
+        { regex: /\/JS[\s(<[\r\n]/i, label: "PDF /JS" },
+        { regex: /\/Launch\b/i, label: "PDF /Launch" },
+        { regex: /\/OpenAction\b/i, label: "PDF /OpenAction" },
+        { regex: /\/AA[\s(<[\r\n]/i, label: "PDF /AA (AutoAction)" },
+        { regex: /\/EmbeddedFile\b/i, label: "PDF /EmbeddedFile" },
+        { regex: /\/EmbeddedFiles\b/i, label: "PDF /EmbeddedFiles" },
+        { regex: /\/RichMedia\b/i, label: "PDF /RichMedia" },
+        { regex: /\/XFA\b/i, label: "PDF /XFA" },
+        { regex: /\/SubmitForm\b/i, label: "PDF /SubmitForm" },
+        { regex: /\/ImportData\b/i, label: "PDF /ImportData" },
+        { regex: /\/GoToE\b/i, label: "PDF /GoToE" }
+      ];
+      for (const tok of dangerousPdfTokens) {
+        if (tok.regex.test(ascii)) {
+          return rejectThreat(
+            `Conte\xFAdo ativo perigoso detetado em PDF (${tok.label})`,
+            "PDF bloqueado pela prote\xE7\xE3o de seguran\xE7a: cont\xE9m scripts, a\xE7\xF5es autom\xE1ticas ou ficheiros embutidos n\xE3o permitidos. Envie uma foto/captura de ecr\xE3 ou PDF simples do banco."
+          );
+        }
+      }
+    }
+    const sha256 = import_crypto.default.createHash("sha256").update(buffer).digest("hex");
+    const safeName = sanitizeAttachmentDownloadName(originalName, ext);
+    return {
+      ok: true,
+      buffer,
+      mimeType: canonicalMime,
+      ext,
+      fileName: safeName,
+      size: buffer.length,
+      sha256,
+      scannedAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+  }
+  function applySafeReceiptHeaders(res, opts) {
+    const safeMime = CANONICAL_SAFE_MIME[String(opts.mimeType || "").toLowerCase()] || "application/octet-stream";
+    const ext = PIX_RECEIPT_MIME_EXT[safeMime] || "bin";
+    const safeFileName = sanitizeAttachmentDownloadName(opts.fileName, ext);
+    res.setHeader("Content-Type", safeMime);
+    res.setHeader(
+      "Content-Disposition",
+      `${opts.wantsDownload ? "attachment" : "inline"}; filename="${safeFileName}"`
+    );
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox; frame-ancestors 'self'");
+    res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("X-Receipt-Scan-Status", "clean");
+    if (opts.sha256) {
+      res.setHeader("X-Receipt-SHA256", opts.sha256);
+    }
   }
   function resolveReceiptPath(receiptsDir, filename) {
     const resolvedDir = import_path.default.resolve(receiptsDir);
@@ -121189,79 +128173,92 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
     if (base.toLowerCase().endsWith(`.${ext}`)) return base;
     return `${base.replace(/\.+$/, "")}.${ext}`;
   }
-  function storePixReceiptFile(orderId, mimeType, base64Data) {
+  function storePixReceiptFile(orderId, mimeType, base64Data, req, originalName) {
     if (!/^[a-zA-Z0-9_-]{3,80}$/.test(orderId)) {
       return { ok: false, error: "Identificador de pedido inv\xE1lido." };
     }
-    const cleanMime = String(mimeType || "").toLowerCase().trim();
-    const ext = PIX_RECEIPT_MIME_EXT[cleanMime];
-    if (!ext || typeof base64Data !== "string" || !base64Data.trim()) {
-      return { ok: false, error: "Formato inv\xE1lido. Apenas PDF ou foto (PNG, JPG, WebP)." };
+    const scan = scanUploadedProofBuffer(mimeType, base64Data, originalName, req);
+    if (!scan.ok || !scan.buffer || !scan.mimeType || !scan.ext || !scan.sha256 || !scan.scannedAt) {
+      return { ok: false, error: scan.error || "Comprovativo inv\xE1lido ou bloqueado." };
     }
-    const stripped = base64Data.replace(/^data:[^;]+;base64,/i, "").trim();
-    const buffer = Buffer.from(stripped, "base64");
-    if (!buffer.length || buffer.length >= MAX_PROOF_FILE_BYTES) {
-      return { ok: false, error: "O comprovativo deve ter menos de 2 MB." };
-    }
-    if (!validateReceiptMagicBytes(cleanMime, buffer)) {
-      return { ok: false, error: "Conte\xFAdo do ficheiro n\xE3o corresponde a PDF ou foto v\xE1lida (PNG, JPG, WebP)." };
-    }
-    memoryPixReceipts.set(orderId, { mimeType: cleanMime, buffer });
+    memoryPixReceipts.set(orderId, {
+      mimeType: scan.mimeType,
+      fileName: scan.fileName || `comprovativo-${orderId}.${scan.ext}`,
+      sha256: scan.sha256,
+      scannedAt: scan.scannedAt,
+      buffer: scan.buffer
+    });
     try {
       const receiptsDir = import_path.default.resolve(AUTH_DATA_DIR, "receipts");
       if (!import_fs2.default.existsSync(receiptsDir)) {
         import_fs2.default.mkdirSync(receiptsDir, { recursive: true });
       }
-      const binPath = resolveReceiptPath(receiptsDir, `${orderId}.${ext}`);
+      const binPath = resolveReceiptPath(receiptsDir, `${orderId}.${scan.ext}`);
       const metaPath = resolveReceiptPath(receiptsDir, `${orderId}.meta.json`);
       if (binPath && metaPath) {
-        import_fs2.default.writeFileSync(binPath, buffer, { mode: 384 });
-        import_fs2.default.writeFileSync(metaPath, JSON.stringify({ mimeType: cleanMime, ext }), { mode: 384 });
+        import_fs2.default.writeFileSync(binPath, scan.buffer, { mode: 384 });
+        import_fs2.default.writeFileSync(
+          metaPath,
+          JSON.stringify({
+            mimeType: scan.mimeType,
+            ext: scan.ext,
+            fileName: scan.fileName,
+            sha256: scan.sha256,
+            size: scan.size,
+            scanStatus: "clean",
+            scannedAt: scan.scannedAt
+          }),
+          { mode: 384 }
+        );
       }
     } catch {
     }
     return {
       ok: true,
       receiptUrl: `/api/orders/${orderId}/receipt`,
-      mimeType: cleanMime,
-      size: buffer.length
+      mimeType: scan.mimeType,
+      fileName: scan.fileName,
+      size: scan.size,
+      sha256: scan.sha256,
+      scannedAt: scan.scannedAt
     };
   }
-  function storeSupportAttachmentFile(attachmentId, mimeType, base64Data, originalName) {
+  function storeSupportAttachmentFile(attachmentId, mimeType, base64Data, originalName, req) {
     if (!/^[a-zA-Z0-9_-]{3,80}$/.test(attachmentId)) {
       return { ok: false, error: "Identificador de anexo inv\xE1lido." };
     }
-    const cleanMime = String(mimeType || "").toLowerCase().trim();
-    const ext = PIX_RECEIPT_MIME_EXT[cleanMime];
-    if (!ext || typeof base64Data !== "string" || !base64Data.trim()) {
-      return { ok: false, error: "Formato inv\xE1lido. Apenas PDF ou foto (PNG, JPG, WebP)." };
+    const scan = scanUploadedProofBuffer(mimeType, base64Data, originalName, req);
+    if (!scan.ok || !scan.buffer || !scan.mimeType || !scan.ext || !scan.sha256 || !scan.scannedAt) {
+      return { ok: false, error: scan.error || "Comprovativo inv\xE1lido ou bloqueado." };
     }
-    const stripped = base64Data.replace(/^data:[^;]+;base64,/i, "").trim();
-    const buffer = Buffer.from(stripped, "base64");
-    if (!buffer.length || buffer.length >= MAX_PROOF_FILE_BYTES) {
-      return { ok: false, error: "O comprovativo deve ter menos de 2 MB." };
-    }
-    if (!validateReceiptMagicBytes(cleanMime, buffer)) {
-      return { ok: false, error: "Conte\xFAdo do ficheiro n\xE3o corresponde a PDF ou foto v\xE1lida (PNG, JPG, WebP)." };
-    }
-    const safeName = sanitizeAttachmentDownloadName(originalName, ext);
+    const safeName = scan.fileName || `comprovativo.${scan.ext}`;
     memorySupportAttachments.set(attachmentId, {
-      mimeType: cleanMime,
+      mimeType: scan.mimeType,
       originalName: safeName,
-      buffer
+      sha256: scan.sha256,
+      scannedAt: scan.scannedAt,
+      buffer: scan.buffer
     });
     try {
       const attachDir = import_path.default.resolve(AUTH_DATA_DIR, "support-attachments");
       if (!import_fs2.default.existsSync(attachDir)) {
         import_fs2.default.mkdirSync(attachDir, { recursive: true });
       }
-      const binPath = resolveReceiptPath(attachDir, `${attachmentId}.${ext}`);
+      const binPath = resolveReceiptPath(attachDir, `${attachmentId}.${scan.ext}`);
       const metaPath = resolveReceiptPath(attachDir, `${attachmentId}.meta.json`);
       if (binPath && metaPath) {
-        import_fs2.default.writeFileSync(binPath, buffer, { mode: 384 });
+        import_fs2.default.writeFileSync(binPath, scan.buffer, { mode: 384 });
         import_fs2.default.writeFileSync(
           metaPath,
-          JSON.stringify({ mimeType: cleanMime, ext, originalName: safeName, size: buffer.length }),
+          JSON.stringify({
+            mimeType: scan.mimeType,
+            ext: scan.ext,
+            originalName: safeName,
+            size: scan.size,
+            sha256: scan.sha256,
+            scanStatus: "clean",
+            scannedAt: scan.scannedAt
+          }),
           { mode: 384 }
         );
       }
@@ -121271,8 +128268,9 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
       ok: true,
       attachmentUrl: `/api/support-chat/attachments/${attachmentId}`,
       attachmentName: safeName,
-      attachmentMimeType: cleanMime,
-      attachmentSize: buffer.length
+      attachmentMimeType: scan.mimeType,
+      attachmentSize: scan.size,
+      attachmentSha256: scan.sha256
     };
   }
   app.post("/api/orders/:orderId/receipt", (req, res) => {
@@ -121305,15 +128303,27 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
       if (!order) {
         return res.status(404).json({ error: "Pedido n\xE3o encontrado." });
       }
-      const { mimeType, base64Data } = req.body || {};
-      const stored = storePixReceiptFile(orderId, mimeType, base64Data);
+      const { mimeType, base64Data, fileName } = req.body || {};
+      const stored = storePixReceiptFile(orderId, mimeType, base64Data, req, fileName);
       if (!stored.ok || !stored.receiptUrl) {
-        return res.status(400).json({ error: stored.error || "Comprovante inv\xE1lido." });
+        return res.status(400).json({ error: stored.error || "Comprovante inv\xE1lido ou bloqueado pela verifica\xE7\xE3o de seguran\xE7a." });
       }
       order.receiptUrl = stored.receiptUrl;
+      order.receiptMimeType = stored.mimeType;
+      order.receiptFileName = stored.fileName;
+      order.receiptSize = stored.size;
+      order.receiptSha256 = stored.sha256;
+      order.receiptScanStatus = "clean";
+      order.receiptScannedAt = stored.scannedAt;
       order.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
       persistAuthStore();
-      return res.json({ success: true, receiptUrl: stored.receiptUrl });
+      return res.json({
+        success: true,
+        receiptUrl: stored.receiptUrl,
+        receiptScanStatus: "clean",
+        receiptSha256: stored.sha256,
+        receiptSize: stored.size
+      });
     } catch (err) {
       console.error("Erro em POST /api/orders/:orderId/receipt:", err);
       return res.status(500).json({ error: "Falha ao guardar o comprovante." });
@@ -121342,30 +128352,28 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
       const wantsDownload = req.query.download === "1" || req.query.download === "true";
       const mem = memoryPixReceipts.get(orderId);
       if (mem) {
-        const ext = PIX_RECEIPT_MIME_EXT[mem.mimeType.toLowerCase()] || "bin";
-        res.setHeader("Content-Type", mem.mimeType);
-        res.setHeader(
-          "Content-Disposition",
-          `${wantsDownload ? "attachment" : "inline"}; filename="comprovativo-${orderId}.${ext}"`
-        );
-        res.setHeader("X-Content-Type-Options", "nosniff");
-        res.setHeader("Cache-Control", "private, max-age=300");
+        applySafeReceiptHeaders(res, {
+          mimeType: mem.mimeType,
+          fileName: mem.fileName,
+          wantsDownload,
+          sha256: mem.sha256
+        });
         return res.send(mem.buffer);
       }
       const receiptsDir = import_path.default.resolve(AUTH_DATA_DIR, "receipts");
       const metaPath = resolveReceiptPath(receiptsDir, `${orderId}.meta.json`);
       if (metaPath && import_fs2.default.existsSync(metaPath)) {
         const meta = JSON.parse(import_fs2.default.readFileSync(metaPath, "utf8"));
-        const safeExt = PIX_RECEIPT_MIME_EXT[String(meta.mimeType || "").toLowerCase()] || "";
+        const safeMime = CANONICAL_SAFE_MIME[String(meta.mimeType || "").toLowerCase()] || "";
+        const safeExt = safeMime ? PIX_RECEIPT_MIME_EXT[safeMime] : "";
         const filePath = safeExt ? resolveReceiptPath(receiptsDir, `${orderId}.${safeExt}`) : null;
         if (filePath && import_fs2.default.existsSync(filePath)) {
-          res.setHeader("Content-Type", meta.mimeType || "application/octet-stream");
-          res.setHeader(
-            "Content-Disposition",
-            `${wantsDownload ? "attachment" : "inline"}; filename="comprovativo-${orderId}.${safeExt}"`
-          );
-          res.setHeader("X-Content-Type-Options", "nosniff");
-          res.setHeader("Cache-Control", "private, max-age=300");
+          applySafeReceiptHeaders(res, {
+            mimeType: safeMime,
+            fileName: meta.fileName || `comprovativo-${orderId}.${safeExt}`,
+            wantsDownload,
+            sha256: meta.sha256
+          });
           return res.send(import_fs2.default.readFileSync(filePath));
         }
       }
@@ -121443,15 +128451,55 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
       planQuotas: cfg.planQuotas || null
     });
   });
-  app.get("/api/coupons/public", (_req, res) => {
+  app.get("/api/coupons/public", async (req, res) => {
+    const fbToken = extractFirebaseIdTokenFromRequest(req);
+    if (fbToken) {
+      await syncCouponsFromFirestore(fbToken, false);
+    }
     const now = Date.now();
     const activeCoupons = (authStore.coupons || []).filter((c) => {
       if (!c?.active) return false;
-      if (c.expiresAt && new Date(c.expiresAt).getTime() < now) return false;
+      const expMs = c.expiresAt ? Date.parse(String(c.expiresAt)) : NaN;
+      if (Number.isFinite(expMs) && expMs < now) return false;
       if (Number(c.maxUses) > 0 && Number(c.usedCount) >= Number(c.maxUses)) return false;
+      if (Number(c.discountPercent) <= 0) return false;
       return true;
-    });
+    }).map((c) => sanitizePublicCoupon(c)).filter(Boolean);
     return res.json({ coupons: activeCoupons });
+  });
+  app.post("/api/coupons/validate", async (req, res) => {
+    try {
+      if (!checkPaymentRateLimit(req)) {
+        return res.status(429).json({ valid: false, error: "Demasiadas tentativas. Aguarde um minuto." });
+      }
+      const codeClean = String(req.body?.code || "").trim().toUpperCase();
+      if (!codeClean) {
+        return res.status(400).json({ valid: false, reason: "invalid", error: "Informe um c\xF3digo de cupom." });
+      }
+      const fbToken = extractFirebaseIdTokenFromRequest(req);
+      if (fbToken) {
+        await syncCouponsFromFirestore(fbToken, false);
+      }
+      let evaluation = evaluateCouponCandidate(codeClean);
+      if (evaluation.status === "invalid" && fbToken) {
+        await syncCouponsFromFirestore(fbToken, true);
+        evaluation = evaluateCouponCandidate(codeClean);
+      }
+      if (evaluation.status === "applied" && evaluation.coupon) {
+        return res.json({
+          valid: true,
+          reason: "applied",
+          coupon: sanitizePublicCoupon(evaluation.coupon)
+        });
+      }
+      return res.json({
+        valid: false,
+        reason: evaluation.status,
+        error: evaluation.error || "Cupom inv\xE1lido ou indispon\xEDvel."
+      });
+    } catch {
+      return res.status(500).json({ valid: false, error: "Erro ao validar o cupom." });
+    }
   });
   app.post("/api/coupons/:id/use", (req, res) => {
     try {
@@ -121466,17 +128514,22 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
       const couponId = String(req.params.id || "");
       const list = authStore.coupons || [];
       const idx = list.findIndex((c) => c.id === couponId && c.active);
-      if (idx >= 0) {
-        const curUsed = Number(list[idx].usedCount) || 0;
-        const maxUses = Number(list[idx].maxUses) || 0;
-        if (maxUses > 0 && curUsed >= maxUses) {
-          return res.status(409).json({ error: "Este cupom j\xE1 atingiu o limite m\xE1ximo de utiliza\xE7\xF5es." });
-        }
-        list[idx].usedCount = curUsed + 1;
-        list[idx].updatedAt = (/* @__PURE__ */ new Date()).toISOString();
-        persistAuthStore();
+      if (idx < 0) {
+        return res.status(404).json({ error: "Cupom n\xE3o encontrado ou inativo." });
       }
-      return res.json({ success: true });
+      const expMs = list[idx].expiresAt ? Date.parse(String(list[idx].expiresAt)) : NaN;
+      if (Number.isFinite(expMs) && expMs < Date.now()) {
+        return res.status(409).json({ error: "Este cupom j\xE1 expirou." });
+      }
+      const curUsed = Number(list[idx].usedCount) || 0;
+      const maxUses = Number(list[idx].maxUses) || 0;
+      if (maxUses > 0 && curUsed >= maxUses) {
+        return res.status(409).json({ error: "Este cupom j\xE1 atingiu o limite m\xE1ximo de utiliza\xE7\xF5es." });
+      }
+      list[idx].usedCount = curUsed + 1;
+      list[idx].updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+      persistAuthStore();
+      return res.json({ success: true, coupon: sanitizePublicCoupon(list[idx]) });
     } catch {
       return res.status(500).json({ error: "Erro ao atualizar uso do cupom." });
     }
@@ -121596,52 +128649,172 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
       const body = req.body || {};
       const type = String(body.type || "");
       const uaParsed = parseUserAgentFallback(String(req.headers["user-agent"] || ""));
+      const ip = getClientIp(req);
+      const geo = resolveClientGeo(req, body.countryHint);
+      let verifiedUserType = "guest";
+      let verifiedEmail;
+      let verifiedName;
+      try {
+        const tok = extractTokenFromRequest(req);
+        const payload = tok ? verifySessionToken(tok) : null;
+        if (payload?.uid) {
+          const rec = resolveAuthenticatedUserRecord(payload);
+          verifiedEmail = rec?.email || payload.email;
+          verifiedName = rec?.name;
+          if (rec?.role === "admin" || ADMIN_EMAILS_BACKEND.has(String(verifiedEmail || "").toLowerCase())) {
+            verifiedUserType = "admin";
+          } else if (rec?.plan && rec.plan !== "free") {
+            verifiedUserType = "paid";
+          } else {
+            verifiedUserType = "free";
+          }
+        }
+      } catch {
+        verifiedUserType = "guest";
+      }
+      const resolvedDevice = body.device === "mobile" || body.device === "tablet" || body.device === "desktop" ? body.device : uaParsed.device;
+      const resolvedOs = typeof body.os === "string" && body.os.trim() ? body.os : uaParsed.os;
+      const resolvedBrowser = typeof body.browser === "string" && body.browser.trim() ? body.browser : uaParsed.browser;
+      const resolvedLang = typeof body.language === "string" ? body.language.slice(0, 12) : void 0;
+      const sessionId = typeof body.sessionId === "string" ? body.sessionId : void 0;
+      const visitorId = typeof body.visitorId === "string" ? body.visitorId : void 0;
       if (type === "visit") {
+        const source = classifyTrafficSource(body.referrer, body.utmSource);
         recordServerTelemetry({
           type: "visit",
-          visitorId: typeof body.visitorId === "string" ? body.visitorId : void 0,
-          sessionId: typeof body.sessionId === "string" ? body.sessionId : void 0,
-          device: body.device === "mobile" || body.device === "tablet" || body.device === "desktop" ? body.device : uaParsed.device,
-          os: typeof body.os === "string" && body.os.trim() ? body.os : uaParsed.os,
-          browser: typeof body.browser === "string" && body.browser.trim() ? body.browser : uaParsed.browser
+          visitorId,
+          sessionId,
+          device: resolvedDevice,
+          os: resolvedOs,
+          browser: resolvedBrowser,
+          ip,
+          country: geo.country,
+          countrySource: geo.countrySource,
+          city: geo.city,
+          language: resolvedLang,
+          source,
+          referrer: typeof body.referrer === "string" ? body.referrer.slice(0, 180) : void 0,
+          utmCampaign: typeof body.utmCampaign === "string" ? body.utmCampaign.slice(0, 64) : void 0,
+          currentPage: typeof body.currentPage === "string" ? body.currentPage.slice(0, 48) : "home",
+          userType: verifiedUserType,
+          userEmail: verifiedEmail,
+          userName: verifiedName
         });
+      } else if (type === "heartbeat") {
+        recordServerTelemetry({
+          type: "heartbeat",
+          visitorId,
+          sessionId,
+          device: resolvedDevice,
+          os: resolvedOs,
+          browser: resolvedBrowser,
+          ip,
+          country: geo.country,
+          countrySource: geo.countrySource,
+          city: geo.city,
+          language: resolvedLang,
+          currentPage: typeof body.currentPage === "string" ? body.currentPage.slice(0, 48) : "home",
+          durationSec: Number(body.durationSec) || 0,
+          userType: verifiedUserType,
+          userEmail: verifiedEmail,
+          userName: verifiedName
+        });
+      } else if (type === "page_view" && typeof body.page === "string") {
+        recordServerTelemetry({
+          type: "page_view",
+          visitorId,
+          sessionId,
+          page: body.page,
+          ip,
+          country: geo.country,
+          countrySource: geo.countrySource,
+          city: geo.city,
+          userType: verifiedUserType,
+          userEmail: verifiedEmail,
+          userName: verifiedName
+        });
+      } else if (type === "click" && (typeof body.target === "string" || typeof body.label === "string")) {
+        recordServerTelemetry({
+          type: "click",
+          visitorId,
+          sessionId,
+          target: String(body.target || body.label || "").slice(0, 80),
+          category: typeof body.category === "string" ? body.category : "ui",
+          page: typeof body.page === "string" ? body.page : "home",
+          label: typeof body.label === "string" ? body.label : void 0,
+          ip,
+          country: geo.country,
+          city: geo.city,
+          userType: verifiedUserType,
+          userEmail: verifiedEmail
+        });
+      } else if (type === "clicks_batch" && Array.isArray(body.clicks)) {
+        const items = body.clicks.slice(0, 20);
+        for (const clk of items) {
+          if (!clk || typeof clk.target !== "string" && typeof clk.label !== "string") continue;
+          recordServerTelemetry({
+            type: "click",
+            visitorId,
+            sessionId,
+            target: String(clk.target || clk.label || "").slice(0, 80),
+            category: typeof clk.category === "string" ? clk.category : "ui",
+            page: typeof clk.page === "string" ? clk.page : "home",
+            label: typeof clk.label === "string" ? clk.label : void 0,
+            ip,
+            country: geo.country,
+            city: geo.city,
+            userType: verifiedUserType,
+            userEmail: verifiedEmail
+          });
+        }
       } else if (type === "stage" && typeof body.stage === "string") {
         recordServerTelemetry({
           type: "stage",
-          sessionId: typeof body.sessionId === "string" ? body.sessionId : void 0,
-          visitorId: typeof body.visitorId === "string" ? body.visitorId : void 0,
+          sessionId,
+          visitorId,
           stage: body.stage,
           startedCv: Boolean(body.startedCv),
           completedCv: Boolean(body.completedCv),
-          registered: Boolean(body.registered)
+          registered: verifiedUserType !== "guest",
+          ip,
+          country: geo.country,
+          city: geo.city,
+          userType: verifiedUserType,
+          userEmail: verifiedEmail
         });
       } else if (type === "session_registered") {
         recordServerTelemetry({
           type: "session_registered",
-          sessionId: typeof body.sessionId === "string" ? body.sessionId : void 0,
-          visitorId: typeof body.visitorId === "string" ? body.visitorId : void 0
+          sessionId,
+          visitorId,
+          ip,
+          country: geo.country,
+          city: geo.city,
+          userType: verifiedUserType === "guest" ? "free" : verifiedUserType,
+          userEmail: verifiedEmail,
+          userName: verifiedName
         });
       } else if (type === "resume_started") {
-        recordServerTelemetry({
-          type: "resume_started",
-          sessionId: typeof body.sessionId === "string" ? body.sessionId : void 0
-        });
+        recordServerTelemetry({ type: "resume_started", sessionId, ip, country: geo.country, city: geo.city });
       } else if (type === "checkout_opened") {
-        recordServerTelemetry({
-          type: "checkout_opened",
-          sessionId: typeof body.sessionId === "string" ? body.sessionId : void 0
-        });
+        recordServerTelemetry({ type: "checkout_opened", sessionId, ip, country: geo.country, city: geo.city });
       } else if (type === "word_exported") {
         recordServerTelemetry({
           type: "word_exported",
           templateStyle: typeof body.templateStyle === "string" ? body.templateStyle : void 0,
-          sessionId: typeof body.sessionId === "string" ? body.sessionId : void 0
+          sessionId,
+          ip,
+          country: geo.country,
+          city: geo.city
         });
       } else if (type === "pdf_exported") {
         recordServerTelemetry({
           type: "pdf_exported",
           templateStyle: typeof body.templateStyle === "string" ? body.templateStyle : void 0,
-          sessionId: typeof body.sessionId === "string" ? body.sessionId : void 0
+          sessionId,
+          ip,
+          country: geo.country,
+          city: geo.city
         });
       } else if (type === "template_selected" && typeof body.templateStyle === "string") {
         recordServerTelemetry({ type: "template_selected", templateStyle: body.templateStyle });
@@ -121650,40 +128823,62 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
       } else if (type === "drop_off_reason" && typeof body.reasonKey === "string") {
         recordServerTelemetry({
           type: "drop_off_reason",
-          sessionId: typeof body.sessionId === "string" ? body.sessionId : void 0,
+          sessionId,
           reasonKey: body.reasonKey,
           lastStage: typeof body.lastStage === "string" ? body.lastStage : void 0
         });
       } else if (type === "session_end") {
         recordServerTelemetry({
           type: "session_end",
-          sessionId: typeof body.sessionId === "string" ? body.sessionId : void 0,
+          sessionId,
           durationSec: Number(body.durationSec) || 0,
           lastStage: typeof body.lastStage === "string" ? body.lastStage : void 0,
           startedCv: Boolean(body.startedCv),
           completedCv: Boolean(body.completedCv),
           exportedWord: Boolean(body.exportedWord),
           exportedPdf: Boolean(body.exportedPdf),
-          registered: Boolean(body.registered)
+          registered: verifiedUserType !== "guest"
         });
       } else if (type === "ux_feedback" && typeof body.rating === "number") {
         recordServerTelemetry({
           type: "ux_feedback",
-          sessionId: typeof body.sessionId === "string" ? body.sessionId : void 0,
+          sessionId,
           rating: body.rating,
           category: typeof body.category === "string" ? body.category : "geral",
           comment: typeof body.comment === "string" ? body.comment : "",
-          device: body.device === "mobile" || body.device === "tablet" || body.device === "desktop" ? body.device : uaParsed.device,
+          device: resolvedDevice,
           stage: typeof body.stage === "string" ? body.stage : "editor",
-          userType: body.userType === "paid" || body.userType === "free" ? body.userType : "visitor"
+          userType: verifiedUserType === "paid" || verifiedUserType === "admin" ? "paid" : verifiedUserType === "free" ? "free" : "visitor"
         });
       } else {
         return res.status(400).json({ error: "Evento de telemetria inv\xE1lido." });
       }
-      return res.status(201).json({ success: true });
+      const responseSource = type === "visit" ? classifyTrafficSource(body.referrer, body.utmSource) : void 0;
+      return res.status(201).json({
+        success: true,
+        context: {
+          ip,
+          country: geo.country,
+          countrySource: geo.countrySource,
+          city: geo.city || "",
+          source: responseSource,
+          userType: verifiedUserType,
+          userEmail: verifiedEmail || null,
+          userName: verifiedName || null
+        }
+      });
     } catch {
       return res.status(500).json({ error: "Erro ao registar telemetria." });
     }
+  });
+  app.get("/api/admin/analytics/live", (req, res) => {
+    if (!requireAdminSession(req, res)) return;
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+    return res.json({
+      telemetry: buildTelemetrySnapshotWithPresence(),
+      livePresence: buildLivePresenceSnapshot(),
+      serverTime: (/* @__PURE__ */ new Date()).toISOString()
+    });
   });
   app.get("/api/admin/ai-health", async (req, res) => {
     if (!requireAdminSession(req, res)) return;
@@ -121758,7 +128953,7 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
       gdprRequests: authStore.gdprRequests || [],
       impersonationLogs: authStore.impersonationLogs || [],
       auditLogs: authStore.auditLogs || [],
-      telemetry: ensureServerTelemetry(),
+      telemetry: buildTelemetrySnapshotWithPresence(),
       aiHealth: getAiHealthSnapshot(),
       supportChatsUnreadCount
     });
@@ -122061,17 +129256,19 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
     });
     return res.status(201).json({ success: true, order });
   });
-  app.patch("/api/admin/orders/:id", (req, res) => {
+  app.patch("/api/admin/orders/:id", async (req, res) => {
     const adminPayload = requireAdminSession(req, res);
     if (!adminPayload) return;
     const orderId = String(req.params.id || "");
     const { status, notes } = req.body || {};
     let updated = false;
+    let previousStatus = "";
     let matchedOrder = null;
     Object.values(authStore.ordersByUser || {}).forEach((arr) => {
       if (Array.isArray(arr)) {
         arr.forEach((o) => {
           if (o.id === orderId) {
+            if (!previousStatus) previousStatus = String(o.status || "");
             if (status) o.status = status;
             if (notes) o.notes = notes;
             o.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
@@ -122095,6 +129292,10 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
         order: matchedOrder,
         stackRemaining: true
       });
+      if (previousStatus !== "paid" && matchedOrder.couponCode) {
+        const adminFbToken = extractFirebaseIdTokenFromRequest(req);
+        await redeemCouponOnceOnServer(String(matchedOrder.couponCode), matchedOrder.id, adminFbToken);
+      }
     }
     if (updated) {
       persistAuthStore();
@@ -122115,23 +129316,46 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
   });
   app.post("/api/admin/coupons", (req, res) => {
     if (!requireAdminSession(req, res)) return;
-    const coupon = req.body || {};
-    if (!coupon.id || !coupon.code) {
-      return res.status(400).json({ error: "Cupom inv\xE1lido." });
+    const normalized = normalizeCouponRecord(req.body || {});
+    if (!normalized) {
+      return res.status(400).json({ error: "Cupom inv\xE1lido. Informe c\xF3digo e identificador." });
     }
-    authStore.coupons = [coupon, ...(authStore.coupons || []).filter((c) => c.id !== coupon.id)];
+    if (normalized.discountPercent < 1 || normalized.discountPercent > 100) {
+      return res.status(400).json({ error: "O desconto do cupom deve estar entre 1% e 100%." });
+    }
+    const dupActive = (authStore.coupons || []).find(
+      (c) => c.id !== normalized.id && String(c.code || "").trim().toUpperCase() === normalized.code && Boolean(c.active)
+    );
+    if (dupActive && normalized.active) {
+      return res.status(409).json({
+        error: `J\xE1 existe um cupom ativo com o c\xF3digo ${normalized.code}. Pause ou elimine o anterior primeiro.`
+      });
+    }
+    authStore.coupons = [normalized, ...(authStore.coupons || []).filter((c) => c.id !== normalized.id)];
+    lastCouponsSyncAt = Date.now();
     persistAuthStore();
-    return res.status(201).json({ success: true, coupon });
+    return res.status(201).json({ success: true, coupon: sanitizePublicCoupon(normalized) });
   });
   app.patch("/api/admin/coupons/:id", (req, res) => {
     if (!requireAdminSession(req, res)) return;
     const couponId = String(req.params.id || "");
-    const { active } = req.body || {};
+    const { active, discountPercent, maxUses, expiresAt } = req.body || {};
     const idx = (authStore.coupons || []).findIndex((c) => c.id === couponId);
     if (idx >= 0 && authStore.coupons) {
       if (typeof active === "boolean") authStore.coupons[idx].active = active;
+      if (typeof discountPercent === "number" && Number.isFinite(discountPercent)) {
+        authStore.coupons[idx].discountPercent = Math.min(100, Math.max(1, discountPercent));
+      }
+      if (typeof maxUses === "number" && Number.isFinite(maxUses) && maxUses >= 0) {
+        authStore.coupons[idx].maxUses = Math.floor(maxUses);
+      }
+      if (typeof expiresAt === "string") {
+        authStore.coupons[idx].expiresAt = expiresAt.trim() && Number.isFinite(Date.parse(expiresAt.trim())) ? expiresAt.trim().slice(0, 50) : "";
+      }
       authStore.coupons[idx].updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+      lastCouponsSyncAt = Date.now();
       persistAuthStore();
+      return res.json({ success: true, coupon: sanitizePublicCoupon(authStore.coupons[idx]) });
     }
     return res.json({ success: true });
   });
@@ -122139,6 +129363,7 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
     if (!requireAdminSession(req, res)) return;
     const couponId = String(req.params.id || "");
     authStore.coupons = (authStore.coupons || []).filter((c) => c.id !== couponId);
+    lastCouponsSyncAt = Date.now();
     persistAuthStore();
     return res.json({ success: true });
   });
@@ -122587,18 +129812,62 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
       ...includeMessages ? { messages: Array.isArray(t2.messages) ? t2.messages : [] } : {}
     };
   }
-  app.get("/api/support-chat/thread", (req, res) => {
-    try {
-      const token = extractTokenFromRequest(req);
-      const payload = token ? verifySessionToken(token) : null;
-      if (!payload?.uid) {
-        return res.status(401).json({ error: "Apenas utilizadores registados podem aceder ao chat de suporte." });
-      }
+  async function resolveSupportUserFromRequest(req, unauthMessage) {
+    const token = extractTokenFromRequest(req);
+    const payload = token ? verifySessionToken(token) : null;
+    if (payload?.uid) {
       const userRec = resolveAuthenticatedUserRecord(payload);
       if (!userRec || userRec.status === "suspended") {
-        return res.status(403).json({ error: "Conta indispon\xEDvel ou suspensa." });
+        return { status: 403, error: "Conta indispon\xEDvel ou suspensa." };
       }
-      const thread = getOrBuildThreadForUser(userRec);
+      return { userRec, uid: payload.uid, email: payload.email || userRec.email };
+    }
+    const fbHeader = String(req.headers["x-firebase-id-token"] || "").trim();
+    const candidateFbToken = fbHeader && fbHeader.split(".").length === 3 ? fbHeader : token && token.split(".").length === 3 ? token : "";
+    if (candidateFbToken) {
+      const verified = await verifyFirebaseIdToken(candidateFbToken);
+      if (verified?.sub) {
+        const existing = authStore.users[verified.sub] || Object.values(authStore.users).find((u) => u?.firebaseUid === verified.sub) || (verified.email_verified && verified.email ? findBackendUserByEmail(verified.email) : void 0);
+        if (existing) {
+          if (existing.status === "suspended") {
+            return { status: 403, error: "Conta indispon\xEDvel ou suspensa." };
+          }
+          return { userRec: existing, uid: existing.id, email: existing.email || verified.email };
+        }
+        const isAdmin = Boolean(verified.email_verified && ADMIN_EMAILS_BACKEND.has(verified.email));
+        const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+        const ephemeralUser = {
+          id: verified.sub,
+          firebaseUid: verified.sub,
+          name: verified.name || verified.email.split("@")[0] || "Utilizador",
+          email: verified.email,
+          avatarUrl: verified.picture,
+          role: isAdmin ? "admin" : "user",
+          status: "active",
+          plan: "free",
+          creditsRemaining: 0,
+          creditsUsed: 0,
+          totalCvGenerated: 0,
+          billingCycle: "monthly",
+          authProviders: ["google"],
+          createdAt: nowIso,
+          updatedAt: nowIso
+        };
+        return { userRec: ephemeralUser, uid: ephemeralUser.id, email: ephemeralUser.email };
+      }
+    }
+    return { status: 401, error: unauthMessage };
+  }
+  app.get("/api/support-chat/thread", async (req, res) => {
+    try {
+      const authRes = await resolveSupportUserFromRequest(
+        req,
+        "Apenas utilizadores registados podem aceder ao chat de suporte."
+      );
+      if (!authRes.userRec) {
+        return res.status(authRes.status || 401).json({ error: authRes.error });
+      }
+      const thread = getOrBuildThreadForUser(authRes.userRec);
       return res.json({ thread: sanitizeSupportThreadSummary(thread, true) });
     } catch {
       return res.status(500).json({ error: "Erro ao carregar conversa de suporte." });
@@ -122619,7 +129888,8 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
         attachmentId,
         params.attachment.mimeType,
         params.attachment.base64Data,
-        params.attachment.name
+        params.attachment.name,
+        params.req
       );
       if (!stored.ok || !stored.attachmentUrl) {
         return {
@@ -122675,20 +129945,19 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
     );
     return { ok: true, thread: fullThread, message: msg };
   }
-  app.post("/api/support-chat/messages", (req, res) => {
+  app.post("/api/support-chat/messages", async (req, res) => {
     try {
       if (!checkTelemetryRateLimit(req)) {
         return res.status(429).json({ error: "Muitas mensagens seguidas. Aguarde um momento." });
       }
-      const token = extractTokenFromRequest(req);
-      const payload = token ? verifySessionToken(token) : null;
-      if (!payload?.uid) {
-        return res.status(401).json({ error: "Apenas utilizadores registados podem enviar mensagens ao suporte." });
+      const authRes = await resolveSupportUserFromRequest(
+        req,
+        "Apenas utilizadores registados podem enviar mensagens ao suporte."
+      );
+      if (!authRes.userRec) {
+        return res.status(authRes.status || 401).json({ error: authRes.error });
       }
-      const userRec = resolveAuthenticatedUserRecord(payload);
-      if (!userRec || userRec.status === "suspended") {
-        return res.status(403).json({ error: "Conta indispon\xEDvel ou suspensa." });
-      }
+      const userRec = authRes.userRec;
       const hasAttachment = Boolean(req.body?.attachment?.base64Data);
       if (hasAttachment && !checkUploadRateLimit(req)) {
         return res.status(429).json({ error: "Demasiados uploads de comprovativo. Aguarde um minuto." });
@@ -122696,6 +129965,7 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
       const result2 = appendSupportChatAttachmentMessage({
         userRec,
         text: String(req.body?.text || ""),
+        req,
         attachment: req.body?.attachment || null
       });
       if (!result2.ok) {
@@ -122706,24 +129976,24 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
       return res.status(500).json({ error: "Erro ao enviar mensagem de suporte." });
     }
   });
-  app.get("/api/support-chat/attachments/:attachmentId", (req, res) => {
+  app.get("/api/support-chat/attachments/:attachmentId", async (req, res) => {
     try {
-      const token = extractTokenFromRequest(req);
-      const payload = token ? verifySessionToken(token) : null;
-      if (!payload?.uid) {
-        return res.status(401).json({ error: "Sess\xE3o n\xE3o autenticada." });
+      const authRes = await resolveSupportUserFromRequest(req, "Sess\xE3o n\xE3o autenticada.");
+      if (!authRes.userRec || !authRes.uid) {
+        return res.status(authRes.status || 401).json({ error: authRes.error });
       }
       const attachmentId = String(req.params.attachmentId || "").trim();
       if (!/^[a-zA-Z0-9_-]{3,80}$/.test(attachmentId)) {
         return res.status(400).json({ error: "Identificador de anexo inv\xE1lido." });
       }
-      const callerRec = resolveAuthenticatedUserRecord(payload);
-      const isAdmin = callerRec?.role === "admin" || ADMIN_EMAILS_BACKEND.has(String(payload.email || "").toLowerCase());
+      const callerRec = authRes.userRec;
+      const callerUid = authRes.uid;
+      const callerEmail = String(callerRec.email || authRes.email || "").trim().toLowerCase();
+      const isAdmin = callerRec.role === "admin" || ADMIN_EMAILS_BACKEND.has(callerEmail);
       const targetPath = `/api/support-chat/attachments/${attachmentId}`;
-      const callerEmail = String(callerRec?.email || payload.email || "").trim().toLowerCase();
       const ownsAttachment = Object.values(authStore.supportChats || {}).some((th) => {
         if (!th || !Array.isArray(th.messages)) return false;
-        const belongsToCaller = th.userId === payload.uid || th.id === payload.uid || callerRec && (th.userId === callerRec.id || th.id === callerRec.id) || callerRec?.firebaseUid && (th.userId === callerRec.firebaseUid || th.firebaseUid === callerRec.firebaseUid || th.id === callerRec.firebaseUid) || callerEmail && String(th.userEmail || "").trim().toLowerCase() === callerEmail;
+        const belongsToCaller = th.userId === callerUid || th.id === callerUid || th.userId === callerRec.id || th.id === callerRec.id || callerRec.firebaseUid && (th.userId === callerRec.firebaseUid || th.firebaseUid === callerRec.firebaseUid || th.id === callerRec.firebaseUid) || callerEmail && String(th.userEmail || "").trim().toLowerCase() === callerEmail;
         if (!belongsToCaller) return false;
         return th.messages.some((m2) => m2?.attachmentUrl === targetPath);
       });
@@ -122733,26 +130003,28 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
       const wantsDownload = req.query.download === "1" || req.query.download === "true";
       const mem = memorySupportAttachments.get(attachmentId);
       if (mem) {
-        const ext = PIX_RECEIPT_MIME_EXT[mem.mimeType.toLowerCase()] || "bin";
-        const safeName = sanitizeAttachmentDownloadName(mem.originalName, ext);
-        res.setHeader("Content-Type", mem.mimeType);
-        res.setHeader("Content-Disposition", `${wantsDownload ? "attachment" : "inline"}; filename="${safeName}"`);
-        res.setHeader("X-Content-Type-Options", "nosniff");
-        res.setHeader("Cache-Control", "private, max-age=300");
+        applySafeReceiptHeaders(res, {
+          mimeType: mem.mimeType,
+          fileName: mem.originalName,
+          wantsDownload,
+          sha256: mem.sha256
+        });
         return res.send(mem.buffer);
       }
       const attachDir = import_path.default.resolve(AUTH_DATA_DIR, "support-attachments");
       const metaPath = resolveReceiptPath(attachDir, `${attachmentId}.meta.json`);
       if (metaPath && import_fs2.default.existsSync(metaPath)) {
         const meta = JSON.parse(import_fs2.default.readFileSync(metaPath, "utf8"));
-        const safeExt = PIX_RECEIPT_MIME_EXT[String(meta.mimeType || "").toLowerCase()] || "";
+        const safeMime = CANONICAL_SAFE_MIME[String(meta.mimeType || "").toLowerCase()] || "";
+        const safeExt = safeMime ? PIX_RECEIPT_MIME_EXT[safeMime] : "";
         const filePath = safeExt ? resolveReceiptPath(attachDir, `${attachmentId}.${safeExt}`) : null;
         if (filePath && import_fs2.default.existsSync(filePath)) {
-          const safeName = sanitizeAttachmentDownloadName(meta.originalName, safeExt);
-          res.setHeader("Content-Type", meta.mimeType || "application/octet-stream");
-          res.setHeader("Content-Disposition", `${wantsDownload ? "attachment" : "inline"}; filename="${safeName}"`);
-          res.setHeader("X-Content-Type-Options", "nosniff");
-          res.setHeader("Cache-Control", "private, max-age=300");
+          applySafeReceiptHeaders(res, {
+            mimeType: safeMime,
+            fileName: meta.originalName || `comprovativo.${safeExt}`,
+            wantsDownload,
+            sha256: meta.sha256
+          });
           return res.send(import_fs2.default.readFileSync(filePath));
         }
       }
@@ -122762,17 +130034,13 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
       return res.status(500).json({ error: "Erro ao carregar comprovativo." });
     }
   });
-  app.post("/api/support-chat/read", (req, res) => {
+  app.post("/api/support-chat/read", async (req, res) => {
     try {
-      const token = extractTokenFromRequest(req);
-      const payload = token ? verifySessionToken(token) : null;
-      if (!payload?.uid) {
-        return res.status(401).json({ error: "Sess\xE3o n\xE3o autenticada." });
+      const authRes = await resolveSupportUserFromRequest(req, "Sess\xE3o n\xE3o autenticada.");
+      if (!authRes.userRec) {
+        return res.status(authRes.status || 401).json({ error: authRes.error });
       }
-      const userRec = resolveAuthenticatedUserRecord(payload);
-      if (!userRec) {
-        return res.status(404).json({ error: "Utilizador n\xE3o encontrado." });
-      }
+      const userRec = authRes.userRec;
       const thread = getOrBuildThreadForUser(userRec);
       if (authStore.supportChats?.[thread.id]) {
         authStore.supportChats[thread.id].unreadByUser = 0;
@@ -123010,11 +130278,29 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
     "empresa",
     "empresas",
     "processos",
+    "processo",
     "projetos",
     "controle",
     "desenvolvimento",
     "planejamento",
     "coordenacao",
+    "operacao",
+    "operacoes",
+    "estrategia",
+    "estrategico",
+    "crescimento",
+    "negocios",
+    "negocio",
+    "solucoes",
+    "solucao",
+    "sistemas",
+    "sistema",
+    "servico",
+    "servicos",
+    "cliente",
+    "clientes",
+    "global",
+    "remoto",
     "with",
     "from",
     "that",
@@ -123046,6 +130332,153 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
     "analista",
     "assistente",
     "auxiliar",
+    "coordenador",
+    "coordinator",
+    "manager",
+    "gerente",
+    "director",
+    "diretor",
+    "executive",
+    "associate",
+    "officer",
+    "staff",
+    "head",
+    "chief",
+    "assistant",
+    "member",
+    "principal",
+    "intern",
+    "trainee",
+    "business",
+    "real",
+    "ops",
+    "operations",
+    "operation",
+    "operational",
+    "general",
+    "remote",
+    "hybrid",
+    "onsite",
+    "full",
+    "time",
+    "part",
+    "contract",
+    "worldwide",
+    "international",
+    "anywhere",
+    "company",
+    "corporate",
+    "strategy",
+    "strategic",
+    "growth",
+    "process",
+    "processes",
+    "solution",
+    "solutions",
+    "system",
+    "systems",
+    "platform",
+    "service",
+    "services",
+    "people",
+    "english",
+    "portuguese",
+    "spanish",
+    "french",
+    "german",
+    "italian",
+    "daily",
+    "weekly",
+    "monthly",
+    "new",
+    "best",
+    "good",
+    "high",
+    "low",
+    "key",
+    "end",
+    "use",
+    "help",
+    "drive",
+    "build",
+    "make",
+    "run",
+    "day",
+    "level",
+    "support",
+    "client",
+    "clients",
+    "customer",
+    "customers",
+    "management",
+    "reporting",
+    "planning",
+    "leadership",
+    "communication",
+    "negotiation",
+    "analysis",
+    "digital",
+    "estate",
+    "home",
+    "office",
+    "self",
+    "fast",
+    "paced",
+    "able",
+    "licenciatura",
+    "bacharelato",
+    "mestrado",
+    "doutorado",
+    "graduacao",
+    "pos",
+    "universidade",
+    "faculdade",
+    "instituto",
+    "escola",
+    "curso",
+    "formacao",
+    "diploma",
+    "certificado",
+    "certificacao",
+    "bachelor",
+    "master",
+    "phd",
+    "degree",
+    "university",
+    "college",
+    "school",
+    "honors",
+    "gpa",
+    "institute",
+    "academy",
+    "training",
+    "de",
+    "da",
+    "do",
+    "em",
+    "no",
+    "na",
+    "ao",
+    "ou",
+    "os",
+    "as",
+    "in",
+    "to",
+    "of",
+    "at",
+    "on",
+    "by",
+    "or",
+    "is",
+    "an",
+    "be",
+    "el",
+    "la",
+    "en",
+    "un",
+    "et",
+    "du",
+    "au",
     "and",
     "the",
     "for",
@@ -123055,10 +130488,112 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
     "con",
     "del",
     "una",
-    "por",
     "sus",
     "esta",
     "como"
+  ]);
+  const GENERIC_MATCH_DISPLAY_BLOCKLIST = /* @__PURE__ */ new Set([
+    "business",
+    "real",
+    "ops",
+    "operations",
+    "operation",
+    "operational",
+    "general",
+    "global",
+    "remote",
+    "full",
+    "time",
+    "part",
+    "worldwide",
+    "international",
+    "company",
+    "corporate",
+    "strategy",
+    "strategic",
+    "growth",
+    "process",
+    "processes",
+    "solution",
+    "solutions",
+    "service",
+    "services",
+    "client",
+    "clients",
+    "customer",
+    "customers",
+    "management",
+    "support",
+    "coordinator",
+    "manager",
+    "director",
+    "executive",
+    "associate",
+    "officer",
+    "assistant",
+    "specialist",
+    "analyst",
+    "lead",
+    "senior",
+    "junior",
+    "team",
+    "work",
+    "role",
+    "level",
+    "data",
+    "digital",
+    "system",
+    "systems",
+    "platform",
+    "people",
+    "reporting",
+    "planning",
+    "leadership",
+    "communication",
+    "analysis",
+    "estate",
+    "licenciatura",
+    "bacharelato",
+    "mestrado",
+    "doutorado",
+    "graduacao",
+    "universidade",
+    "faculdade",
+    "instituto",
+    "curso",
+    "formacao",
+    "bachelor",
+    "master",
+    "degree",
+    "university",
+    "college",
+    "school",
+    "diploma",
+    "training",
+    "de",
+    "da",
+    "do",
+    "em",
+    "no",
+    "na",
+    "ao",
+    "ou",
+    "os",
+    "as",
+    "in",
+    "to",
+    "of",
+    "at",
+    "on",
+    "by",
+    "or",
+    "el",
+    "la",
+    "en",
+    "un",
+    "et",
+    "du",
+    "au"
   ]);
   const PT_EN_SYNONYM_MAP = {
     desenvolvedor: ["developer", "engineer", "software"],
@@ -123115,6 +130650,23 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
     medico: ["medical", "doctor", "physician", "clinical"],
     construcao: ["construction", "civil", "architecture", "engineering"],
     turismo: ["hospitality", "travel", "hotel", "tourism"],
+    informatica: ["software", "computer science", "it", "developer"],
+    computacao: ["computer science", "software", "engineering"],
+    administracao: ["administration", "management", "operations"],
+    economia: ["economics", "finance", "financial", "analyst"],
+    psicologia: ["psychology", "hr", "people", "recruiting"],
+    pedagogia: ["education", "teacher", "pedagogy", "training"],
+    arquitetura: ["architecture", "architect", "design"],
+    comunicacao: ["communications", "marketing", "public relations", "media"],
+    farmacia: ["pharmacy", "pharmacist", "pharma", "healthcare"],
+    nutricao: ["nutrition", "nutritionist", "dietitian", "healthcare"],
+    fisioterapia: ["physiotherapy", "physical therapist", "healthcare"],
+    biologia: ["biology", "biotech", "healthcare"],
+    quimica: ["chemistry", "chemical", "pharma"],
+    mecanica: ["mechanical", "engineering"],
+    civil: ["civil", "construction", "engineering"],
+    eletrica: ["electrical", "engineering"],
+    eletronica: ["electronics", "electrical", "engineering"],
     remoto: ["remote"]
   };
   const ALL_JOB_SECTORS = [
@@ -123165,7 +130717,7 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
       },
       {
         sector: "finance",
-        pattern: /\b(finance|financial|accountant|accounting|cpa|controller|audit|auditor|bookkeeper|tax|treasury|payroll|accounts payable|accounts receivable|fintech|banking|investment|billing|fp&a|financeiro|contabilidade|contabil|faturacao|auditoria|tesouraria)\b/i
+        pattern: /\b(finance|financial|accountant|accounting|cpa|controller|audit|auditor|bookkeeper|tax|treasury|payroll|accounts payable|accounts receivable|fintech|banking|banker|investment|billing|fp&a|loan|loans|mortgage|lending|underwriter|underwriting|credit analyst|credit risk|collections|financeiro|contabilidade|contabil|faturacao|auditoria|tesouraria|credito|emprestimo|hipoteca)\b/i
       },
       {
         sector: "admin_hr",
@@ -123207,6 +130759,50 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
       if (rule.pattern.test(primaryText)) return rule.sector;
     }
     return "operations";
+  }
+  function inferCandidateSectors(input) {
+    const scores = /* @__PURE__ */ new Map();
+    const addScore = (text, weight) => {
+      const clean = normalizeTextToken(text);
+      if (!clean) return;
+      const sectorPatterns = [
+        { sector: "tech", pattern: /\b(software|developer|programmer|frontend|backend|fullstack|full-stack|devops|sre|cloud|data engineer|data scientist|data analyst|machine learning|ai engineer|qa|tester|cybersecurity|sysadmin|react|typescript|javascript|python|node|java|golang|kubernetes|docker|aws|azure|gcp|sql|api|desenvolvedor|programador|engenheiro de software|engenharia informatica|informatica|ciencia da computacao|ciencias da computacao|computer science|sistemas de informacao|engenharia de dados|ti\b|it support|scrum)\b/gi },
+        { sector: "health", pattern: /\b(healthcare|medical|nurse|nursing|clinical|doctor|physician|pharma|pharmacist|therapist|patient|hospital|dental|biotech|saude|medico|medicina|enfermagem|clinico|farmacia|psicolog|nutricion|nutricao|fisioterap|biologia|biomedic)\b/gi },
+        { sector: "legal", pattern: /\b(legal|lawyer|attorney|counsel|paralegal|compliance|regulatory|contract law|juridico|direito|advogado|advocacia|solicitadoria|ciencias juridicas)\b/gi },
+        { sector: "finance", pattern: /\b(finance|financial|accountant|accounting|cpa|controller|audit|auditor|bookkeeper|tax|treasury|payroll|fintech|banking|investment|billing|fp&a|loan|mortgage|lending|underwriting|financeiro|financas|economia|contabilidade|contabil|faturacao|auditoria|tesouraria|credito|orcamento|gestao financeira|banca)\b/gi },
+        { sector: "admin_hr", pattern: /\b(human resources|hr\b|recruiter|recruiting|talent acquisition|people ops|executive assistant|office manager|administrative|administration|business administration|recursos humanos|recrutamento|administrativo|administracao|gestao de empresas|secretaria|dp\b)\b/gi },
+        { sector: "education", pattern: /\b(teacher|tutor|instructor|professor|educator|education|curriculum|e-learning|instructional|academic|school|university|educacao|docente|formador|ensino|pedagog|pedagogia|letras|ensino basico)\b/gi },
+        { sector: "sales_marketing", pattern: /\b(sales|account executive|account manager|business development|sdr|bdr|marketing|growth|seo|sem|paid media|social media|brand|copywriter|e-commerce|retail|vendas|comercial|publicidade|relacoes publicas|crm)\b/gi },
+        { sector: "support", pattern: /\b(customer support|customer success|customer service|help desk|service desk|hospitality|hotel|travel|tourism|atendimento|suporte ao cliente|turismo|hotelaria)\b/gi },
+        { sector: "creative", pattern: /\b(ui\/ux|ux|ui design|product design|graphic design|creative director|illustrator|video editor|multimedia|journalist|writer|communications|public relations|figma|design grafico|comunicacao social|comunicacao|jornalismo|audiovisual)\b/gi },
+        { sector: "engineering", pattern: /\b(civil engineer|mechanical engineer|electrical engineer|industrial engineer|manufacturing|structural|construction|hvac|solar|autocad|engenheiro civil|engenharia civil|engenheiro mecanico|engenharia mecanica|engenheiro eletrico|engenharia eletrica|engenharia industrial|eletrotecnica|arquitetura|construcao|agronomia)\b/gi },
+        { sector: "operations", pattern: /\b(supply chain|logistics|procurement|warehouse|inventory|freight|fleet|project manager|program manager|logistica|compras|suprimentos|armazem|frota|gestor de projetos|gestao de operacoes|comercio internacional)\b/gi }
+      ];
+      for (const sp of sectorPatterns) {
+        const matches = clean.match(sp.pattern);
+        if (matches && matches.length > 0) {
+          scores.set(sp.sector, (scores.get(sp.sector) || 0) + matches.length * weight);
+        }
+      }
+    };
+    addScore(input.prefRoles.join(" "), 4);
+    addScore(input.experienceRoles, 3.8);
+    addScore(input.educationDegrees || "", 3.4);
+    addScore(input.personalTitle, 3);
+    addScore(input.trainingsText || "", 2.2);
+    addScore(input.experienceHighlights || "", 1.8);
+    addScore(input.competenciesText, 1.5);
+    const ranked = Array.from(scores.entries()).sort((a, b) => b[1] - a[1]);
+    const result2 = /* @__PURE__ */ new Set();
+    if (ranked.length === 0) return result2;
+    const topScore = ranked[0][1];
+    result2.add(ranked[0][0]);
+    for (let i2 = 1; i2 < ranked.length; i2++) {
+      if (ranked[i2][1] >= Math.max(3.4, topScore * 0.35) && result2.size < 3) {
+        result2.add(ranked[i2][0]);
+      }
+    }
+    return result2;
   }
   function interleaveJobsBySector(jobs, limit = 80) {
     const buckets = /* @__PURE__ */ new Map();
@@ -123294,7 +130890,7 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
     }
     return null;
   }
-  async function fetchCachedExternal(cacheKey, url, mode = "json", ttlMs = 3 * 60 * 1e3, timeoutMs = 6e3) {
+  async function fetchCachedExternal(cacheKey, url, mode = "json", ttlMs = 10 * 60 * 1e3, timeoutMs = 6500) {
     const cached = radarCache.get(cacheKey);
     if (cached && cached.expiresAt > Date.now()) {
       return cached.payload;
@@ -123310,33 +130906,181 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
         }
       });
       if (!resp.ok) {
-        throw new Error(`${url} respondeu HTTP ${resp.status}`);
+        const err = new Error(`${url} respondeu HTTP ${resp.status}`);
+        err.status = resp.status;
+        err.retryAfter = Number(resp.headers.get("retry-after") || 0);
+        throw err;
       }
       const payload = mode === "json" ? await resp.json() : await resp.text();
       radarCache.set(cacheKey, {
         expiresAt: Date.now() + ttlMs,
         payload
       });
-      if (radarCache.size > 120) {
+      if (radarCache.size > 450) {
         const oldestKey = radarCache.keys().next().value;
         if (oldestKey) radarCache.delete(oldestKey);
       }
       return payload;
+    } catch (err) {
+      if (cached) {
+        return cached.payload;
+      }
+      throw err;
     } finally {
       clearTimeout(timer);
     }
   }
   function fetchRadarApiJson(pathWithQuery) {
-    return fetchCachedExternal(`radar:${pathWithQuery}`, `${RADAR_BASE_URL}${pathWithQuery}`, "json", 2 * 60 * 1e3, 6500);
+    return fetchCachedExternal(`radar:${pathWithQuery}`, `${RADAR_BASE_URL}${pathWithQuery}`, "json", 12 * 60 * 1e3, 6500);
   }
-  async function fetchLinkedInGuestJobs(keywords, location) {
-    if (!keywords || !keywords.trim()) return [];
-    const params = new URLSearchParams({ keywords: keywords.trim(), start: "0" });
-    if (location && location.trim()) {
-      params.set("location", location.trim());
+  const radarCatalogJobs = /* @__PURE__ */ new Map();
+  let radarCatalogNextPage = 1;
+  let radarCatalogKnownTotal = 0;
+  let radarRateLimitUntil = 0;
+  let radarWarmupRunning = false;
+  function normalizeRadarJobItem(job) {
+    if (!job?.id) return null;
+    const applyUrl = job.applyUrl || job.url || `${RADAR_BASE_URL}/jobs/${encodeURIComponent(job.id)}`;
+    return {
+      id: String(job.id),
+      title: String(job.title || ""),
+      company: String(job.company || ""),
+      workplace: String(job.workplace || "remote"),
+      locations: Array.isArray(job.locations) ? job.locations.map((l) => String(l)) : [],
+      allowedCountries: Array.isArray(job.allowedCountries) ? job.allowedCountries.map((c) => String(c)) : [],
+      category: job.category ? String(job.category) : null,
+      seniority: job.seniority ? String(job.seniority) : null,
+      employmentType: detectNormalizedContractType([job.employmentType], job.title),
+      salary: formatSalaryField(job.salary),
+      skills: Array.isArray(job.skills) ? job.skills.map((s2) => String(s2)) : [],
+      tags: Array.isArray(job.tags) ? job.tags.map((t2) => String(t2)) : [],
+      descriptionSnippet: "",
+      sourcePortal: "radar",
+      sourceName: "Radar de Vagas",
+      postedAt: job.postedAt || job.firstSeenAt || null,
+      applyUrl: String(applyUrl),
+      portalUrl: `${RADAR_BASE_URL}/jobs/${encodeURIComponent(job.id)}`
+    };
+  }
+  function ingestRadarResponse(resp) {
+    if (!resp || typeof resp !== "object") return 0;
+    if (typeof resp.total === "number" && resp.total > radarCatalogKnownTotal) {
+      radarCatalogKnownTotal = resp.total;
     }
+    let added = 0;
+    if (Array.isArray(resp.jobs)) {
+      for (const raw of resp.jobs) {
+        const norm = normalizeRadarJobItem(raw);
+        if (norm && !radarCatalogJobs.has(norm.id)) {
+          radarCatalogJobs.set(norm.id, norm);
+          added += 1;
+        }
+      }
+    }
+    return added;
+  }
+  async function fetchSingleRadarPageSafe(pathWithQuery) {
+    const cacheKey = `radar:${pathWithQuery}`;
+    const cached = radarCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      ingestRadarResponse(cached.payload);
+      return cached.payload;
+    }
+    if (Date.now() < radarRateLimitUntil) {
+      if (cached) ingestRadarResponse(cached.payload);
+      return cached?.payload || null;
+    }
+    try {
+      const data = await fetchRadarApiJson(pathWithQuery);
+      ingestRadarResponse(data);
+      return data;
+    } catch (err) {
+      if (err?.status === 429 || String(err?.message || "").includes("429")) {
+        const waitSec = Number(err?.retryAfter || 25);
+        radarRateLimitUntil = Date.now() + Math.max(15, Math.min(90, waitSec)) * 1e3;
+      }
+      if (cached) {
+        ingestRadarResponse(cached.payload);
+        return cached.payload;
+      }
+      return null;
+    }
+  }
+  const linkedInCatalogJobs = /* @__PURE__ */ new Map();
+  const jobartisCatalogJobs = /* @__PURE__ */ new Map();
+  const angoEmpregoCatalogJobs = /* @__PURE__ */ new Map();
+  function scheduleRadarBackgroundWarmup() {
+    if (process.env.VERCEL || radarWarmupRunning) return;
+    const totalPages = radarCatalogKnownTotal > 0 ? Math.ceil(radarCatalogKnownTotal / 50) : 250;
+    if (radarCatalogNextPage > totalPages) return;
+    radarWarmupRunning = true;
+    const step = async () => {
+      try {
+        const maxPages = radarCatalogKnownTotal > 0 ? Math.ceil(radarCatalogKnownTotal / 50) : 250;
+        if (radarCatalogNextPage > maxPages) {
+          radarWarmupRunning = false;
+          return;
+        }
+        if (Date.now() >= radarRateLimitUntil) {
+          const batchSize = 8;
+          const pagesToFetch = [];
+          for (let i2 = 0; i2 < batchSize && radarCatalogNextPage + i2 <= maxPages; i2++) {
+            pagesToFetch.push(radarCatalogNextPage + i2);
+          }
+          if (pagesToFetch.length === 0) {
+            radarWarmupRunning = false;
+            return;
+          }
+          const results = await Promise.all(
+            pagesToFetch.map((p) => fetchSingleRadarPageSafe(`/api/jobs?page=${p}&pageSize=50`))
+          );
+          let advanced = 0;
+          let hitEmpty = false;
+          for (const res of results) {
+            if (res && Array.isArray(res.jobs)) {
+              if (res.jobs.length === 0) {
+                hitEmpty = true;
+                break;
+              }
+              advanced += 1;
+            } else {
+              break;
+            }
+          }
+          if (advanced > 0) {
+            radarCatalogNextPage += advanced;
+          }
+          if (hitEmpty) {
+            radarWarmupRunning = false;
+            return;
+          }
+        }
+      } catch {
+      }
+      setTimeout(step, 450);
+    };
+    setTimeout(step, 250);
+  }
+  function warmAllPortalsOnBoot() {
+    if (process.env.VERCEL) return;
+    setTimeout(() => {
+      scheduleRadarBackgroundWarmup();
+      void fetchJobartisJobs(12).catch(() => []);
+      void fetchAngoEmpregoJobs(8).catch(() => []);
+      void fetchHimalayasJobs(18).catch(() => []);
+      void fetchArbeitnowJobs(22).catch(() => []);
+      void fetchLinkedInGuestJobsMulti("", "Angola", [0, 10, 20, 30, 40]).catch(() => []);
+    }, 1500);
+  }
+  async function fetchLinkedInGuestJobsPage(keywords, location, start = 0) {
+    const cleanKeywords = (keywords || "").trim();
+    const cleanLocation = (location || "").trim();
+    if (!cleanKeywords && !cleanLocation) return [];
+    const params = new URLSearchParams({ start: String(Math.max(0, start)) });
+    if (cleanKeywords) params.set("keywords", cleanKeywords);
+    if (cleanLocation) params.set("location", cleanLocation);
     const url = `https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?${params.toString()}`;
-    const html = await fetchCachedExternal(`linkedin:${params.toString()}`, url, "text", 4 * 60 * 1e3, 5500);
+    const html = await fetchCachedExternal(`linkedin:${params.toString()}`, url, "text", 10 * 60 * 1e3, 6e3);
     const items = [];
     const liMatches = html.match(/<li>[\s\S]*?<\/li>/gi) || [];
     for (const block of liMatches) {
@@ -123350,19 +131094,25 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
       const title = stripHtmlTags(titleMatch?.[1] || "");
       const company = stripHtmlTags(companyMatch?.[1] || "");
       const applyHref = decodeHtmlEntities(hrefMatch?.[1] || "");
-      if (!title || !company || !applyHref) continue;
+      if (!title || !company || !applyHref || !/^https?:\/\//i.test(applyHref)) continue;
       const locText = stripHtmlTags(locMatch?.[1] || "");
       const isRemote = /remote|remoto|teletrabalho|anywhere/i.test(`${title} ${locText}`);
       const isHybrid = /hybrid|hibrido|híbrido/i.test(`${title} ${locText}`);
-      items.push({
+      const locHintLower = cleanLocation.toLowerCase();
+      const allowedCountries = [];
+      if (locHintLower && /angola/i.test(`${locText} ${locHintLower}`)) {
+        allowedCountries.push("angola", "ao");
+      }
+      const item = {
         id: `linkedin:${jobId || encodeURIComponent(applyHref.slice(0, 80))}`,
         title,
         company,
         workplace: isRemote ? "remote" : isHybrid ? "hybrid" : "onsite",
-        locations: locText ? [locText] : [],
-        allowedCountries: [],
+        locations: locText ? [locText] : cleanLocation ? [cleanLocation] : [],
+        allowedCountries,
         category: null,
         seniority: null,
+        employmentType: detectNormalizedContractType([], title),
         salary: null,
         skills: [],
         tags: [],
@@ -123372,9 +131122,43 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
         postedAt: timeMatch?.[1] ? `${timeMatch[1]}T12:00:00.000Z` : (/* @__PURE__ */ new Date()).toISOString(),
         applyUrl: applyHref,
         portalUrl: applyHref
-      });
+      };
+      items.push(item);
+      if (linkedInCatalogJobs.size > 4e3) {
+        const firstKey = linkedInCatalogJobs.keys().next().value;
+        if (firstKey) linkedInCatalogJobs.delete(firstKey);
+      }
+      linkedInCatalogJobs.set(item.id, item);
     }
     return items;
+  }
+  async function fetchLinkedInGuestJobsMulti(keywords, location, starts = [0, 10, 20]) {
+    const out = [];
+    const seen = /* @__PURE__ */ new Set();
+    for (let i2 = 0; i2 < starts.length; i2 += 2) {
+      const pair = starts.slice(i2, i2 + 2);
+      const batchRes = await Promise.all(
+        pair.map((s2) => fetchLinkedInGuestJobsPage(keywords, location, s2).catch(() => []))
+      );
+      let anyAdded = false;
+      for (const arr of batchRes) {
+        for (const item of arr) {
+          if (!seen.has(item.id)) {
+            seen.add(item.id);
+            out.push(item);
+            anyAdded = true;
+          }
+        }
+      }
+      if (!anyAdded && i2 > 0) break;
+      if (i2 + 2 < starts.length) {
+        await new Promise((r2) => setTimeout(r2, 180));
+      }
+    }
+    return out;
+  }
+  async function fetchLinkedInGuestJobs(keywords, location) {
+    return fetchLinkedInGuestJobsMulti(keywords, location, [0, 10]);
   }
   function detectNormalizedContractType(rawList, title, snippet) {
     const combinedRaw = [
@@ -123451,16 +131235,28 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
     const total = batches.reduce((acc, b) => acc + Number(b.total || 0), 0);
     return { jobs, total };
   }
-  async function fetchArbeitnowJobs() {
-    const [p1, p2] = await Promise.all([
-      fetchCachedExternal("arbeitnow:p1", "https://www.arbeitnow.com/api/job-board-api?page=1", "json", 8 * 60 * 1e3, 6500).catch(() => null),
-      fetchCachedExternal("arbeitnow:p2", "https://www.arbeitnow.com/api/job-board-api?page=2", "json", 8 * 60 * 1e3, 6500).catch(() => null)
-    ]);
-    const list = [
-      ...Array.isArray(p1?.data) ? p1.data : [],
-      ...Array.isArray(p2?.data) ? p2.data : []
-    ];
-    return list.map((j) => {
+  async function fetchArbeitnowJobs(maxPages = 22) {
+    const pageNums = Array.from({ length: Math.max(1, Math.min(28, maxPages)) }, (_3, i2) => i2 + 1);
+    const pages = await Promise.all(
+      pageNums.map(
+        (p) => fetchCachedExternal(
+          `arbeitnow:p${p}`,
+          `https://www.arbeitnow.com/api/job-board-api?page=${p}`,
+          "json",
+          15 * 60 * 1e3,
+          7e3
+        ).catch(() => null)
+      )
+    );
+    const list = pages.flatMap((p) => Array.isArray(p?.data) ? p.data : []);
+    const seenSlugs = /* @__PURE__ */ new Set();
+    const uniqueList = list.filter((j) => {
+      const slug = String(j?.slug || "").trim();
+      if (!slug || seenSlugs.has(slug)) return false;
+      seenSlugs.add(slug);
+      return true;
+    });
+    return uniqueList.map((j) => {
       const desc = stripHtmlTags(String(j.description || "")).slice(0, 2600);
       const types3 = Array.isArray(j.job_types) ? j.job_types.map((t2) => String(t2)) : [];
       return {
@@ -123527,15 +131323,15 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
       tech: ["dev"]
     };
     const industriesToFetch = requestedArea && requestedArea !== "all" && industryMap[requestedArea] ? industryMap[requestedArea] : ["healthcare", "accounting-finance", "hr", "marketing", "sales", "legal", "education", "supporting", "design"];
-    const q = tag ? `?count=40&tag=${encodeURIComponent(tag)}` : "?count=60";
+    const q = tag ? `?count=100&tag=${encodeURIComponent(tag)}` : "?count=100";
     const requests = [
-      fetchCachedExternal(`jobicy:${q}`, `https://jobicy.com/api/v2/remote-jobs${q}`, "json", 8 * 60 * 1e3, 6e3).catch(() => null),
+      fetchCachedExternal(`jobicy:${q}`, `https://jobicy.com/api/v2/remote-jobs${q}`, "json", 10 * 60 * 1e3, 6e3).catch(() => null),
       ...industriesToFetch.map(
         (ind) => fetchCachedExternal(
           `jobicy:ind:${ind}`,
-          `https://jobicy.com/api/v2/remote-jobs?count=35&industry=${encodeURIComponent(ind)}`,
+          `https://jobicy.com/api/v2/remote-jobs?count=50&industry=${encodeURIComponent(ind)}`,
           "json",
-          10 * 60 * 1e3,
+          12 * 60 * 1e3,
           6e3
         ).catch(() => null)
       )
@@ -123556,7 +131352,7 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
   }
   async function fetchRemoteOkJobs() {
     const data = await fetchCachedExternal("remoteok:all", "https://remoteok.com/api", "json", 8 * 60 * 1e3, 6e3);
-    const list = Array.isArray(data) ? data.slice(1, 100) : [];
+    const list = Array.isArray(data) ? data.slice(1) : [];
     return list.filter((j) => j && j.position && j.company).map((j) => {
       const desc = stripHtmlTags(String(j.description || "")).slice(0, 2600);
       const tags = Array.isArray(j.tags) ? j.tags.map((t2) => String(t2)) : [];
@@ -123585,7 +131381,7 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
   async function fetchReliefWebJobs(searchTerm, countryNameEn) {
     const queryParts = [searchTerm, countryNameEn].filter((v) => v && v.trim()).join(" ").trim();
     const qParam = queryParts ? `&query[value]=${encodeURIComponent(queryParts)}` : "";
-    const url = `https://api.reliefweb.int/v2/jobs?appname=cv-studio&limit=40&preset=latest${qParam}`;
+    const url = `https://api.reliefweb.int/v2/jobs?appname=cv-studio&limit=100&preset=latest${qParam}`;
     const data = await fetchCachedExternal(`reliefweb:${queryParts}`, url, "json", 10 * 60 * 1e3, 4500);
     const list = Array.isArray(data?.data) ? data.data : [];
     return list.map((item) => {
@@ -123621,15 +131417,20 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
       };
     });
   }
-  async function fetchHimalayasJobs() {
-    const [p1, p2] = await Promise.all([
-      fetchCachedExternal("himalayas:p1", "https://himalayas.app/jobs/api?limit=100", "json", 8 * 60 * 1e3, 6e3).catch(() => null),
-      fetchCachedExternal("himalayas:p2", "https://himalayas.app/jobs/api?limit=100&offset=100", "json", 8 * 60 * 1e3, 6e3).catch(() => null)
-    ]);
-    const list = [
-      ...Array.isArray(p1?.jobs) ? p1.jobs : [],
-      ...Array.isArray(p2?.jobs) ? p2.jobs : []
-    ];
+  async function fetchHimalayasJobs(batches = 18) {
+    const offsets = Array.from({ length: Math.max(1, Math.min(22, batches)) }, (_3, i2) => i2 * 100);
+    const pages = await Promise.all(
+      offsets.map(
+        (offset) => fetchCachedExternal(
+          `himalayas:off:${offset}`,
+          `https://himalayas.app/jobs/api?limit=100&offset=${offset}`,
+          "json",
+          15 * 60 * 1e3,
+          6500
+        ).catch(() => null)
+      )
+    );
+    const list = pages.flatMap((p) => Array.isArray(p?.jobs) ? p.jobs : []);
     return list.map((j) => {
       const desc = stripHtmlTags(String(j.description || j.excerpt || "")).slice(0, 2400);
       const cats = Array.isArray(j.categories) ? j.categories.map((c) => String(c)) : [];
@@ -123690,8 +131491,8 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
     });
   }
   async function fetchWorkingNomadsJobs() {
-    const data = await fetchCachedExternal("workingnomads:all", "https://www.workingnomads.com/api/exposed_jobs/", "json", 5 * 60 * 1e3, 6e3);
-    const list = Array.isArray(data) ? data.slice(0, 80) : [];
+    const data = await fetchCachedExternal("workingnomads:all", "https://www.workingnomads.com/api/exposed_jobs/", "json", 8 * 60 * 1e3, 6e3);
+    const list = Array.isArray(data) ? data : [];
     return list.map((j) => {
       const desc = stripHtmlTags(String(j.description || "")).slice(0, 2400);
       const tags = String(j.tags || "").split(",").map((t2) => t2.trim()).filter(Boolean);
@@ -123719,6 +131520,179 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
       };
     });
   }
+  async function fetchJobartisJobs(maxPages = 12) {
+    const results = [];
+    const seen = /* @__PURE__ */ new Set();
+    const pages = Array.from({ length: Math.max(1, Math.min(18, maxPages)) }, (_3, i2) => i2 + 1);
+    for (let i2 = 0; i2 < pages.length; i2 += 4) {
+      const chunk2 = pages.slice(i2, i2 + 4);
+      const htmlPages = await Promise.all(
+        chunk2.map(
+          (p) => fetchCachedExternal(
+            `jobartis:p${p}`,
+            `https://www.jobartis.com/vagas-emprego?page=${p}`,
+            "text",
+            15 * 60 * 1e3,
+            7500
+          ).catch(() => "")
+        )
+      );
+      let chunkFoundAny = false;
+      for (const html of htmlPages) {
+        if (!html || typeof html !== "string") continue;
+        const blocks = html.split(/<div class="job">/g).slice(1);
+        if (blocks.length > 0) chunkFoundAny = true;
+        for (const block of blocks) {
+          const hrefMatch = block.match(/<a[^>]+class="job-link"[^>]+href="([^"]+)"/i);
+          const titleMatch = block.match(/<h2[^>]+class="job__title"[^>]*>([\s\S]*?)<\/h2>/i);
+          const companyMatch = block.match(/<h5[^>]+class="job__company[^"]*"[^>]*>([\s\S]*?)<\/h5>/i);
+          const detailsMatches = [...block.matchAll(/<li>([\s\S]*?)<\/li>/gi)].map((m2) => stripHtmlTags(m2[1]));
+          const descMatch = block.match(/<div[^>]+class="job__description"[^>]*>([\s\S]*?)<\/div>/i);
+          const catMatch = block.match(/<div class="panel-footer">[\s\S]*?<a[^>]*>([\s\S]*?)<\/a>/i);
+          const daysMatch = block.match(/<strong>(\d+)<\/strong>\s*dias/i);
+          const rawHref = decodeHtmlEntities(hrefMatch?.[1] || "");
+          const applyHref = rawHref.startsWith("http") ? rawHref : rawHref.startsWith("/") ? `https://www.jobartis.com${rawHref}` : "";
+          const title = stripHtmlTags(titleMatch?.[1] || "");
+          const company = stripHtmlTags(companyMatch?.[1] || "") || "Empresa em Angola";
+          if (!title || !applyHref || !/^https?:\/\//i.test(applyHref)) continue;
+          const locRaw = detailsMatches[0] || "Luanda, Angola";
+          const locClean = /angola/i.test(locRaw) ? locRaw : `${locRaw}, Angola`;
+          const contractRaw = detailsMatches[1] || "";
+          const desc = stripHtmlTags(descMatch?.[1] || "").slice(0, 2200);
+          const cat = stripHtmlTags(catMatch?.[1] || "");
+          const isRem = /remoto|remote|teletrabalho/i.test(`${title} ${locRaw} ${desc.slice(0, 250)}`);
+          const isHybrid = /hibrido|híbrido|hybrid/i.test(`${title} ${locRaw}`);
+          const slugId = applyHref.split("/").pop() || encodeURIComponent(title.slice(0, 50));
+          const daysLeft = daysMatch ? Number(daysMatch[1]) : 30;
+          const approxPostedMs = Date.now() - Math.max(0, 32 - Math.min(32, daysLeft)) * 24 * 60 * 60 * 1e3;
+          const item = {
+            id: `jobartis:${slugId}`,
+            title,
+            company,
+            workplace: isRem ? "remote" : isHybrid ? "hybrid" : "onsite",
+            locations: [locClean],
+            allowedCountries: ["angola", "ao"],
+            category: cat || null,
+            seniority: null,
+            employmentType: detectNormalizedContractType([contractRaw], title, desc),
+            salary: null,
+            skills: cat ? [cat] : [],
+            tags: [contractRaw, cat].filter(Boolean),
+            descriptionSnippet: desc,
+            sourcePortal: "jobartis",
+            sourceName: "Jobartis",
+            postedAt: new Date(approxPostedMs).toISOString(),
+            applyUrl: applyHref,
+            portalUrl: applyHref
+          };
+          if (!seen.has(item.id)) {
+            seen.add(item.id);
+            results.push(item);
+            jobartisCatalogJobs.set(item.id, item);
+          }
+        }
+      }
+      if (!chunkFoundAny) break;
+    }
+    return results;
+  }
+  function inferAngolaLocationFromText(text) {
+    const provinces = [
+      "Luanda",
+      "Benguela",
+      "Cabinda",
+      "Huambo",
+      "Hu\xEDla",
+      "Lubango",
+      "Namibe",
+      "Mo\xE7\xE2medes",
+      "Lobito",
+      "Soyo",
+      "Malanje",
+      "U\xEDge",
+      "Cuanza Sul",
+      "Cuanza Norte",
+      "Lunda Sul",
+      "Lunda Norte",
+      "Moxico",
+      "Bi\xE9",
+      "Bengo",
+      "Cunene",
+      "Zaire"
+    ];
+    const lower2 = (text || "").toLowerCase();
+    for (const p of provinces) {
+      if (lower2.includes(p.toLowerCase())) {
+        return `${p}, Angola`;
+      }
+    }
+    return "Angola";
+  }
+  async function fetchAngoEmpregoJobs(maxPages = 8) {
+    const results = [];
+    const seen = /* @__PURE__ */ new Set();
+    const pages = Array.from({ length: Math.max(1, Math.min(12, maxPages)) }, (_3, i2) => i2 + 1);
+    for (let i2 = 0; i2 < pages.length; i2 += 4) {
+      const chunk2 = pages.slice(i2, i2 + 4);
+      const responses = await Promise.all(
+        chunk2.map(
+          (p) => fetchCachedExternal(
+            `angoemprego:p${p}`,
+            `https://www.angoemprego.com/wp-json/wp/v2/posts?per_page=100&page=${p}&_fields=id,date,link,title,excerpt`,
+            "json",
+            15 * 60 * 1e3,
+            8e3
+          ).catch(() => null)
+        )
+      );
+      let chunkAdded = false;
+      for (const list of responses) {
+        if (!Array.isArray(list) || list.length === 0) continue;
+        chunkAdded = true;
+        for (const post of list) {
+          let title = stripHtmlTags(decodeHtmlEntities(String(post?.title?.rendered || "")));
+          title = title.replace(/\)\s*0$/, ")").replace(/\s+0$/, "").trim();
+          const link = String(post?.link || "").trim();
+          if (!title || !link || !/^https?:\/\//i.test(link)) continue;
+          if (/vagas de emprego em angola hoje|radar de oportunidades|vagas do dia|vagas da semana|\d+\s+vagas\s+de\s+emprego/i.test(title)) {
+            continue;
+          }
+          const excerpt = stripHtmlTags(decodeHtmlEntities(String(post?.excerpt?.rendered || ""))).slice(0, 1800);
+          const companyMatch = excerpt.match(/(?:A empresa|O Grupo|Grupo|A organização|A instituição|Empresa)\s+([A-ZÀ-Ú][A-Za-zÀ-ÿ0-9&.,\- ]{2,45})(?=\s+(?:procura|está|recruta|abre|anuncia|pretende|,|\.))/i) || title.match(/:\s*([^:]{3,55})\s+anuncia/i);
+          const company = companyMatch?.[1]?.trim() || "Recrutamento Angola (AngoEmprego)";
+          const loc = inferAngolaLocationFromText(`${title} ${excerpt}`);
+          const isRem = /remoto|remote|teletrabalho/i.test(`${title} ${excerpt.slice(0, 300)}`);
+          const item = {
+            id: `angoemprego:${post.id}`,
+            title,
+            company,
+            workplace: isRem ? "remote" : "onsite",
+            locations: [loc],
+            allowedCountries: ["angola", "ao"],
+            category: null,
+            seniority: null,
+            employmentType: detectNormalizedContractType([], title, excerpt),
+            salary: null,
+            skills: [],
+            tags: ["Angola"],
+            descriptionSnippet: excerpt,
+            sourcePortal: "angoemprego",
+            sourceName: "AngoEmprego",
+            postedAt: post.date ? new Date(post.date).toISOString() : null,
+            applyUrl: link,
+            portalUrl: link
+          };
+          if (!seen.has(item.id)) {
+            seen.add(item.id);
+            results.push(item);
+            angoEmpregoCatalogJobs.set(item.id, item);
+          }
+        }
+      }
+      if (!chunkAdded) break;
+    }
+    return results;
+  }
   app.post("/api/jobs/match", async (req, res) => {
     try {
       if (!checkJobsRateLimit(req)) {
@@ -123731,22 +131705,36 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
         source = "all",
         area = "all",
         diversifyAreas = false,
+        viewAllJobs = false,
+        ignorePreferences = false,
+        page = 1,
+        pageSize = 200,
+        radarBatch = 1,
         preferences
       } = req.body || {};
+      const safePage = Math.max(1, Math.min(500, Number(page) || 1));
+      const safePageSize = Math.max(20, Math.min(500, Number(pageSize) || 200));
+      const isExploreAllRequested = Boolean(viewAllJobs || diversifyAreas);
+      const safeRadarBatch = Math.max(1, Math.min(500, Number(radarBatch) || 1));
+      const bypassPrefFilters = Boolean(ignorePreferences);
       const normalizedArea = String(area || "all").trim().toLowerCase();
       const areaKey = ALL_JOB_SECTORS.includes(normalizedArea) ? normalizedArea : "all";
-      const prefCountries = Array.isArray(preferences?.countries) ? preferences.countries.map((c) => String(c).trim()).filter(Boolean) : [];
-      const prefProvinces = Array.isArray(preferences?.provinces) ? preferences.provinces.map((p) => String(p).trim()).filter(Boolean) : [];
+      const prefCountries = !bypassPrefFilters && Array.isArray(preferences?.countries) ? preferences.countries.map((c) => String(c).trim()).filter(Boolean) : [];
+      const prefProvinces = !bypassPrefFilters && Array.isArray(preferences?.provinces) ? preferences.provinces.map((p) => String(p).trim()).filter(Boolean) : [];
       const prefRoles = Array.isArray(preferences?.targetRoles) ? preferences.targetRoles.map((r2) => String(r2).trim()).filter(Boolean) : [];
-      const prefContracts = Array.isArray(preferences?.contractTypes) ? preferences.contractTypes.map((t2) => String(t2).trim()).filter(Boolean) : [];
+      const prefContracts = !bypassPrefFilters && Array.isArray(preferences?.contractTypes) ? preferences.contractTypes.map((t2) => String(t2).trim()).filter(Boolean) : [];
       const personalTitle = String(cv?.personalDetails?.title || "");
       const personalLocation = String(cv?.personalDetails?.location || "");
       const summary = String(cv?.summary || "");
       const competenciesText = Array.isArray(cv?.competencies) ? cv.competencies.map((c) => `${c?.category || ""} ${c?.description || ""}`).join(" ") : "";
-      const experienceRoles = Array.isArray(cv?.experiences) ? cv.experiences.slice(0, 4).map((e2) => String(e2?.role || "")).join(" ") : "";
-      const experienceHighlights = Array.isArray(cv?.experiences) ? cv.experiences.slice(0, 4).flatMap((e2) => Array.isArray(e2?.highlights) ? e2.highlights.slice(0, 4) : []).join(" ") : "";
+      const experienceRoles = Array.isArray(cv?.experiences) ? cv.experiences.slice(0, 10).map((e2) => String(e2?.role || "")).join(" ") : "";
+      const experienceHighlights = Array.isArray(cv?.experiences) ? cv.experiences.slice(0, 8).flatMap((e2) => Array.isArray(e2?.highlights) ? e2.highlights.slice(0, 6) : []).join(" ") : "";
+      const educationDegrees = Array.isArray(cv?.educations) ? cv.educations.slice(0, 8).map((ed) => `${ed?.degree || ""} ${ed?.gpaOrHonors || ""}`).join(" ") : "";
+      const trainingsText = Array.isArray(cv?.trainings) ? cv.trainings.slice(0, 15).map((t2) => String(t2 || "")).join(" ") : "";
       const prefRoleTokens = tokenizeMeaningful(prefRoles.join(" "));
-      const titleTokensRaw = tokenizeMeaningful(`${personalTitle} ${experienceRoles}`);
+      const experienceRoleTokens = tokenizeMeaningful(experienceRoles);
+      const personalTitleTokens = tokenizeMeaningful(personalTitle);
+      const educationTokens = tokenizeMeaningful(`${educationDegrees} ${trainingsText}`);
       const skillTokensRaw = tokenizeMeaningful(`${competenciesText} ${summary} ${experienceHighlights}`);
       const weightedTerms = /* @__PURE__ */ new Map();
       const addTerm = (token, weight, isRole, label) => {
@@ -123778,8 +131766,10 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
           weightedTerms.set(normPhrase, { label: rolePhrase, weight: 4.5, isRole: true });
         }
       });
-      titleTokensRaw.forEach((tok, idx) => addTerm(tok, idx < 4 ? 3.2 : 2.5, true));
-      skillTokensRaw.forEach((tok, idx) => addTerm(tok, idx < 18 ? 2 : 1.35, false));
+      experienceRoleTokens.forEach((tok, idx) => addTerm(tok, idx < 8 ? 3.6 : 2.8, true));
+      personalTitleTokens.forEach((tok, idx) => addTerm(tok, idx < 4 ? 3.2 : 2.5, true));
+      educationTokens.forEach((tok, idx) => addTerm(tok, idx < 10 ? 3.1 : 2.4, false));
+      skillTokensRaw.forEach((tok, idx) => addTerm(tok, idx < 22 ? 2.1 : 1.4, false));
       const exactCompTerms = Array.isArray(cv?.competencies) ? cv.competencies.map((c) => normalizeTextToken(String(c?.category || ""))).filter((t2) => t2.length >= 2 && t2.length <= 36) : [];
       exactCompTerms.forEach((phrase) => {
         if (!JOB_STOPWORDS.has(phrase)) {
@@ -123800,20 +131790,20 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
         pushQuery(r2);
         if (searchQueries.length >= 4) break;
       }
-      for (const tok of [...prefRoleTokens, ...titleTokensRaw]) {
+      for (const tok of [...prefRoleTokens, ...experienceRoleTokens, ...personalTitleTokens, ...educationTokens]) {
         const syns = PT_EN_SYNONYM_MAP[tok];
         if (syns && syns[0]) pushQuery(syns[0]);
         else pushQuery(tok);
-        if (searchQueries.length >= 5) break;
+        if (searchQueries.length >= 6) break;
       }
       for (const comp of Array.isArray(cv?.competencies) ? cv.competencies : []) {
         const catTokens = tokenizeMeaningful(String(comp?.category || ""));
         for (const t2 of catTokens) {
           const syns = PT_EN_SYNONYM_MAP[t2];
           pushQuery(syns?.[0] || t2);
-          if (searchQueries.length >= 6) break;
+          if (searchQueries.length >= 7) break;
         }
-        if (searchQueries.length >= 6) break;
+        if (searchQueries.length >= 7) break;
       }
       const wpParam = workplace && workplace !== "all" ? `&workplace=${encodeURIComponent(workplace)}` : "";
       const locationNorm = normalizeTextToken(personalLocation);
@@ -123864,18 +131854,69 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
       const linkedInKeywordPrimary = typeof search === "string" && search.trim() || (areaKey !== "all" ? SECTOR_QUERY_KEYWORDS[areaKey] : "") || prefRoles[0] || personalTitle.trim() || searchQueries.slice(0, 2).join(" ") || sectorFallbackKeyword;
       const linkedInKeywordEn = (areaKey !== "all" ? SECTOR_QUERY_KEYWORDS[areaKey] : "") || searchQueries.slice(0, 2).join(" ") || linkedInKeywordPrimary;
       const primaryCountryNameEn = selectedSpecificEntries[0] && selectedSpecificEntries[0].code !== "europa" ? selectedSpecificEntries[0].nameEn : void 0;
-      const radarTasks = [
-        fetchRadarApiJson(`/api/jobs?page=1&pageSize=50${wpParam}`).catch(() => null),
-        fetchRadarApiJson(`/api/jobs?page=2&pageSize=50${wpParam}`).catch(() => null),
-        ...searchQueries.slice(0, 4).map(
-          (q) => fetchRadarApiJson(`/api/jobs?q=${encodeURIComponent(q)}&pageSize=50${wpParam}`).catch(() => null)
-        )
-      ];
+      const maxRadarPagesTotal = radarCatalogKnownTotal > 0 ? Math.ceil(radarCatalogKnownTotal / 50) : 250;
+      const targetRadarPagesWanted = isExploreAllRequested ? maxRadarPagesTotal : Math.max(10, radarCatalogNextPage);
+      const radarFetchTask = async () => {
+        const fetched = [];
+        let liveFetchedNow = 0;
+        const maxLivePagesThisReq = isExploreAllRequested ? 32 : 8;
+        while (radarCatalogNextPage <= targetRadarPagesWanted && liveFetchedNow < maxLivePagesThisReq) {
+          if (Date.now() < radarRateLimitUntil) break;
+          const batchPages = [];
+          for (let i2 = 0; i2 < 8 && radarCatalogNextPage + i2 <= targetRadarPagesWanted && liveFetchedNow + batchPages.length < maxLivePagesThisReq; i2++) {
+            batchPages.push(radarCatalogNextPage + i2);
+          }
+          if (batchPages.length === 0) break;
+          const batchResponses = await Promise.all(
+            batchPages.map((p) => fetchSingleRadarPageSafe(`/api/jobs?page=${p}&pageSize=50`))
+          );
+          let advanced = 0;
+          let hitEnd = false;
+          for (const resp of batchResponses) {
+            if (resp && Array.isArray(resp.jobs)) {
+              fetched.push(resp);
+              advanced += 1;
+              liveFetchedNow += 1;
+              if (resp.jobs.length === 0) {
+                hitEnd = true;
+                break;
+              }
+            } else {
+              break;
+            }
+          }
+          if (advanced === 0) break;
+          radarCatalogNextPage += advanced;
+          if (hitEnd) break;
+        }
+        if (!isExploreAllRequested && Date.now() >= radarRateLimitUntil) {
+          for (const q of searchQueries.slice(0, 2)) {
+            const path4 = `/api/jobs?q=${encodeURIComponent(q)}&pageSize=50${wpParam}`;
+            const resp = await fetchSingleRadarPageSafe(path4);
+            if (resp) fetched.push(resp);
+          }
+        }
+        scheduleRadarBackgroundWarmup();
+        return fetched;
+      };
+      const shouldIncludeAngolaSources = primaryCountryCode === "ao" || isExploreAllRequested || userCountryHints.includes("angola") || normalizeTextToken(personalLocation).includes("angola") || normalizeTextToken(personalLocation).includes("luanda");
+      const linkedInAngolaBroadTask = async () => {
+        if (!shouldIncludeAngolaSources) return [];
+        const batches = await Promise.all([
+          fetchLinkedInGuestJobsMulti("", "Angola", [0, 10, 20, 30, 40]).catch(() => []),
+          fetchLinkedInGuestJobsMulti("Engenheiro Financeiro Comercial", "Angola", [0, 10, 20]).catch(() => []),
+          fetchLinkedInGuestJobsMulti("Gest\xE3o Opera\xE7\xF5es TI Recursos Humanos", "Angola", [0, 10, 20]).catch(() => [])
+        ]);
+        return batches.flat();
+      };
       const [
         radarResponses,
         liLocal,
         liSecondary,
         liGlobal,
+        liAngolaBroad,
+        jobartisJobs,
+        angoEmpregoJobs,
         remotiveMain,
         remotiveFiltered,
         remotiveMulti,
@@ -123887,59 +131928,49 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
         theMuseJobs,
         workingNomadsJobs
       ] = await Promise.all([
-        Promise.all(radarTasks),
-        fetchLinkedInGuestJobs(linkedInKeywordPrimary, linkedInLocation).catch(() => []),
-        secondaryLinkedInLocation ? fetchLinkedInGuestJobs(linkedInKeywordEn, secondaryLinkedInLocation).catch(() => []) : Promise.resolve([]),
-        linkedInKeywordEn !== linkedInKeywordPrimary || linkedInLocation ? fetchLinkedInGuestJobs(linkedInKeywordEn, "").catch(() => []) : Promise.resolve([]),
+        radarFetchTask().catch(() => []),
+        fetchLinkedInGuestJobsMulti(linkedInKeywordPrimary, linkedInLocation, [0, 10, 20]).catch(() => []),
+        secondaryLinkedInLocation ? fetchLinkedInGuestJobsMulti(linkedInKeywordEn, secondaryLinkedInLocation, [0, 10]).catch(() => []) : Promise.resolve([]),
+        linkedInKeywordEn !== linkedInKeywordPrimary || linkedInLocation ? fetchLinkedInGuestJobsMulti(linkedInKeywordEn, "", [0, 10]).catch(() => []) : Promise.resolve([]),
+        linkedInAngolaBroadTask().catch(() => []),
+        shouldIncludeAngolaSources ? fetchJobartisJobs(isExploreAllRequested ? 14 : 10).catch(() => []) : Promise.resolve([]),
+        shouldIncludeAngolaSources ? fetchAngoEmpregoJobs(isExploreAllRequested ? 10 : 6).catch(() => []) : Promise.resolve([]),
         fetchRemotiveJobs().catch(() => ({ jobs: [], total: 0 })),
         searchQueries[0] ? fetchRemotiveJobs(searchQueries[0]).catch(() => ({ jobs: [], total: 0 })) : Promise.resolve({ jobs: [], total: 0 }),
         fetchRemotiveMultiSector(areaKey).catch(() => ({ jobs: [], total: 0 })),
-        fetchArbeitnowJobs().catch(() => []),
+        fetchArbeitnowJobs(isExploreAllRequested ? 22 : 10).catch(() => []),
         fetchJobicyJobs(searchQueries[0], areaKey).catch(() => []),
         fetchRemoteOkJobs().catch(() => []),
         fetchReliefWebJobs(areaKey === "all" ? "" : SECTOR_QUERY_KEYWORDS[areaKey], primaryCountryNameEn).catch(() => []),
-        fetchHimalayasJobs().catch(() => []),
+        fetchHimalayasJobs(isExploreAllRequested ? 18 : 6).catch(() => []),
         fetchTheMuseJobs().catch(() => []),
         fetchWorkingNomadsJobs().catch(() => [])
       ]);
-      const radarTotal = Number(
-        radarResponses.find((r2) => r2 && typeof r2.total === "number")?.total || 0
+      const radarTotal = Math.max(
+        radarCatalogKnownTotal,
+        Number(radarResponses.find((r2) => r2 && typeof r2.total === "number")?.total || 0)
       );
       const unifiedPool = [];
-      for (const resp of radarResponses) {
-        if (resp && Array.isArray(resp.jobs)) {
-          for (const job of resp.jobs) {
-            if (!job?.id) continue;
-            const applyUrl = job.applyUrl || job.url || `${RADAR_BASE_URL}/jobs/${encodeURIComponent(job.id)}`;
-            unifiedPool.push({
-              id: String(job.id),
-              title: String(job.title || ""),
-              company: String(job.company || ""),
-              workplace: String(job.workplace || "remote"),
-              locations: Array.isArray(job.locations) ? job.locations.map((l) => String(l)) : [],
-              allowedCountries: Array.isArray(job.allowedCountries) ? job.allowedCountries.map((c) => String(c)) : [],
-              category: job.category ? String(job.category) : null,
-              seniority: job.seniority ? String(job.seniority) : null,
-              employmentType: detectNormalizedContractType([job.employmentType], job.title),
-              salary: formatSalaryField(job.salary),
-              skills: Array.isArray(job.skills) ? job.skills.map((s2) => String(s2)) : [],
-              tags: Array.isArray(job.tags) ? job.tags.map((t2) => String(t2)) : [],
-              descriptionSnippet: "",
-              sourcePortal: "radar",
-              sourceName: "Radar de Vagas",
-              postedAt: job.postedAt || job.firstSeenAt || null,
-              applyUrl: String(applyUrl),
-              portalUrl: `${RADAR_BASE_URL}/jobs/${encodeURIComponent(job.id)}`
-            });
-          }
+      for (const job of radarCatalogJobs.values()) {
+        if (!workplace || workplace === "all" || !job.workplace || job.workplace === workplace) {
+          unifiedPool.push(job);
         }
       }
-      const liCombined = [...liLocal, ...liSecondary, ...liGlobal].map((j) => ({
+      if (shouldIncludeAngolaSources) {
+        for (const job of jobartisCatalogJobs.values()) unifiedPool.push(job);
+        for (const job of angoEmpregoCatalogJobs.values()) unifiedPool.push(job);
+      }
+      for (const job of linkedInCatalogJobs.values()) {
+        unifiedPool.push(job);
+      }
+      const liCombined = [...liLocal, ...liSecondary, ...liGlobal, ...liAngolaBroad].map((j) => ({
         ...j,
         employmentType: j.employmentType || detectNormalizedContractType([], j.title)
       }));
       unifiedPool.push(
         ...liCombined,
+        ...jobartisJobs,
+        ...angoEmpregoJobs,
         ...remotiveMulti.jobs,
         ...remotiveMain.jobs,
         ...remotiveFiltered.jobs,
@@ -123952,11 +131983,15 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
         ...workingNomadsJobs
       );
       const deduped = /* @__PURE__ */ new Map();
+      const seenJobIds = /* @__PURE__ */ new Set();
       for (const job of unifiedPool) {
         if (!job?.title || !job?.company) continue;
-        const key = `${normalizeTextToken(job.title)}::${normalizeTextToken(job.company)}`;
+        const jobId = String(job.id || "").trim();
+        if (jobId && seenJobIds.has(jobId)) continue;
+        const key = `${normalizeTextToken(job.title)}::${normalizeTextToken(job.company)}::${String(job.sourcePortal || "")}`;
         if (!deduped.has(key)) {
           deduped.set(key, job);
+          if (jobId) seenJobIds.add(jobId);
         }
       }
       const titleNormForSeniority = normalizeTextToken(`${prefRoles.join(" ")} ${personalTitle} ${experienceRoles}`);
@@ -123964,6 +131999,8 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
       const userSearchNorm = normalizeTextToken(String(search || ""));
       const sourceCountsAll = {
         radar: 0,
+        jobartis: 0,
+        angoemprego: 0,
         linkedin: 0,
         remotive: 0,
         arbeitnow: 0,
@@ -123978,7 +132015,17 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
         ALL_JOB_SECTORS.map((s2) => [s2, 0])
       );
       const allCompatibleJobs = [];
-      const isGenericBrowseMode = Boolean(diversifyAreas) || areaKey === "all" && !userSearchNorm && prefRoles.length === 0;
+      const candidateSectors = inferCandidateSectors({
+        prefRoles,
+        personalTitle,
+        experienceRoles,
+        experienceHighlights,
+        educationDegrees,
+        trainingsText,
+        competenciesText
+      });
+      const isGenericBrowseMode = Boolean(viewAllJobs || diversifyAreas);
+      let adaptedCount = 0;
       for (const job of deduped.values()) {
         const jobSector = classifyJobSector(job);
         const jobTitleNorm = normalizeTextToken(job.title);
@@ -124044,56 +132091,87 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
         const matchedKeywords = [];
         for (const [term, meta] of weightedTerms.entries()) {
           if (term.length < 2) continue;
+          if (!userSearchNorm && GENERIC_MATCH_DISPLAY_BLOCKLIST.has(term)) continue;
           const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-          const regex = term.length <= 3 ? new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`, "i") : new RegExp(`(?:^|[^a-z0-9])${escaped}`, "i");
+          const regex = term.length <= 4 ? new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`, "i") : new RegExp(`(?:^|[^a-z0-9])${escaped}(?:s|es|ed|ing)?(?:$|[^a-z0-9])`, "i");
           const inTitle = regex.test(jobTitleNorm);
           const inSkillsOrTags = regex.test(`${jobSkillsNorm} ${jobTagsNorm}`);
           const inCategoryOrDesc = regex.test(`${jobCategoryNorm} ${jobDescNorm}`);
           if (inTitle || inSkillsOrTags || inCategoryOrDesc) {
-            const hitScore = inTitle ? meta.weight * 8.5 : inSkillsOrTags ? meta.weight * 5.5 : meta.weight * 2.8;
+            const hitScore = inTitle ? meta.weight * 8.5 : inSkillsOrTags ? meta.weight * 5 : meta.weight * 1.8;
             rawPoints += hitScore;
             if (inTitle) titleHits += 1;
             else skillHits += 1;
             const displayKw = meta.label.length <= 2 ? meta.label.toUpperCase() : meta.label;
-            if (!matchedKeywords.some((k) => k.toLowerCase() === displayKw.toLowerCase())) {
+            const normDisplay = normalizeTextToken(displayKw);
+            if (!GENERIC_MATCH_DISPLAY_BLOCKLIST.has(normDisplay) && !matchedKeywords.some((k) => k.toLowerCase() === displayKw.toLowerCase())) {
               matchedKeywords.push(displayKw);
             }
           }
         }
-        if (!userSearchNorm && areaKey === "all" && !isGenericBrowseMode && rawPoints < 6 && matchedKeywords.length === 0 && !(userProvinceHints.length > 0 && matchesConfiguredProvince)) {
+        const inCandidateSector = candidateSectors.size === 0 || candidateSectors.has(jobSector);
+        const isAdaptedToProfile = inCandidateSector && (titleHits > 0 || skillHits > 0 || rawPoints >= 6) || !inCandidateSector && titleHits >= 1 && skillHits >= 2;
+        if (isAdaptedToProfile) {
+          adaptedCount += 1;
+        }
+        if (!userSearchNorm && areaKey === "all" && !isGenericBrowseMode) {
+          if (!inCandidateSector && titleHits === 0) {
+            continue;
+          }
+          if (!inCandidateSector && titleHits === 1 && skillHits < 2) {
+            continue;
+          }
+          if (titleHits === 0 && skillHits < 2 && rawPoints < 12 && !inCandidateSector) {
+            continue;
+          }
+          if (titleHits === 0 && skillHits === 0 && candidateSectors.size > 0 && !inCandidateSector) {
+            continue;
+          }
+          if (titleHits === 0 && skillHits === 0 && rawPoints < 6) {
+            continue;
+          }
+        }
+        sectorCountsAll[jobSector] = (sectorCountsAll[jobSector] || 0) + 1;
+        if (areaKey !== "all" && jobSector !== areaKey) {
           continue;
+        }
+        if (candidateSectors.size > 0) {
+          if (inCandidateSector) {
+            rawPoints += 14;
+          } else if (!isGenericBrowseMode && areaKey === "all") {
+            rawPoints -= 18;
+          }
         }
         let locationMatched = false;
         if (userProvinceHints.length > 0 && matchesConfiguredProvince && !isGlobalRemoteJob) {
-          rawPoints += 20;
+          rawPoints += 16;
           locationMatched = true;
         } else if (matchesConfiguredCountry) {
-          rawPoints += prefCountries.length > 0 ? 14 : 9;
+          rawPoints += prefCountries.length > 0 ? 12 : 7;
           locationMatched = true;
         } else if (job.workplace === "remote" && allowedList.length === 0) {
-          rawPoints += 6;
+          rawPoints += 4;
           locationMatched = true;
         } else if (isGlobalRemoteJob) {
-          rawPoints += 7;
+          rawPoints += 5;
           locationMatched = true;
         }
         const jobSen = String(job.seniority || "").toLowerCase();
         if (jobSen && (candidateSeniority === "senior" && (jobSen === "senior" || jobSen === "lead") || candidateSeniority === "director" && (jobSen === "director" || jobSen === "senior" || jobSen === "lead") || candidateSeniority === "mid" && jobSen === "mid" || candidateSeniority === "junior" && (jobSen === "junior" || jobSen === "entry"))) {
           rawPoints += 6;
         }
-        const matchScore = (userSearchNorm || areaKey !== "all" || isGenericBrowseMode) && rawPoints < 14 ? Math.min(82, Math.max(54, Math.round(52 + rawPoints * 1.4))) : Math.min(98, Math.max(38, Math.round(34 + rawPoints * 1.15)));
+        const matchScore = titleHits === 0 && skillHits === 0 && !inCandidateSector ? Math.min(42, Math.max(18, Math.round(20 + Math.max(0, rawPoints)))) : userSearchNorm || areaKey !== "all" || isGenericBrowseMode ? Math.min(96, Math.max(35, Math.round(38 + rawPoints * 1.1))) : Math.min(98, Math.max(32, Math.round(30 + Math.max(0, rawPoints) * 1.12)));
         const topKeywords = matchedKeywords.slice(0, 6);
         const fitParts = [];
-        if (titleHits > 0) fitParts.push("Alinhamento direto com o cargo");
-        if (skillHits > 0) fitParts.push(`${skillHits} compet\xEAncia(s) compat\xEDvel(eis)`);
+        if (titleHits > 0) fitParts.push("Alinhamento com experi\xEAncia e cargo");
+        if (skillHits > 0) fitParts.push(`${skillHits} compet\xEAncia(s) / forma\xE7\xE3o compat\xEDvel`);
+        if (inCandidateSector && candidateSectors.size > 0) {
+          fitParts.push("\xC1rea de experi\xEAncia/forma\xE7\xE3o compat\xEDvel");
+        }
         if (locationMatched) {
           fitParts.push(
             userProvinceHints.length > 0 && matchesConfiguredProvince && !isGlobalRemoteJob ? "Prov\xEDncia/Estado compat\xEDvel" : job.workplace === "remote" ? "Remoto compat\xEDvel" : "Pa\xEDs compat\xEDvel"
           );
-        }
-        sectorCountsAll[jobSector] = (sectorCountsAll[jobSector] || 0) + 1;
-        if (areaKey !== "all" && jobSector !== areaKey) {
-          continue;
         }
         if (typeof sourceCountsAll[job.sourcePortal] === "number") {
           sourceCountsAll[job.sourcePortal] += 1;
@@ -124119,8 +132197,9 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
           applyUrl: job.applyUrl,
           radarUrl: job.portalUrl,
           matchScore,
+          isAdaptedToProfile,
           matchedKeywords: topKeywords,
-          fitReason: fitParts.join(" \xB7 ") || "Vaga aberta nesta \xE1rea profissional"
+          fitReason: fitParts.join(" \xB7 ") || (isGenericBrowseMode ? "Vaga aberta noutra \xE1rea profissional" : "Vaga aberta nesta \xE1rea profissional")
         });
       }
       allCompatibleJobs.sort((a, b) => {
@@ -124130,7 +132209,12 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
         return tB - tA;
       });
       const filteredBySource = source && source !== "all" ? allCompatibleJobs.filter((j) => j.sourcePortal === source) : allCompatibleJobs;
-      const balancedJobs = diversifyAreas || areaKey === "all" && !userSearchNorm && source === "all" ? interleaveJobsBySector(filteredBySource, 90) : filteredBySource.slice(0, 90);
+      const orderedJobs = isGenericBrowseMode && areaKey === "all" ? interleaveJobsBySector(filteredBySource, filteredBySource.length) : filteredBySource;
+      const startIndex = (safePage - 1) * safePageSize;
+      const pagedJobs = orderedJobs.slice(startIndex, startIndex + safePageSize);
+      const hasMoreInCurrentPool = startIndex + pagedJobs.length < orderedJobs.length;
+      const canFetchMoreRadarPages = isExploreAllRequested && radarTotal > radarCatalogJobs.size && radarCatalogNextPage <= Math.ceil(radarTotal / 50) && (source === "all" || source === "radar");
+      const hasMore = hasMoreInCurrentPool || canFetchMoreRadarPages;
       const roleQueryForExternal = typeof search === "string" && search.trim() || (areaKey !== "all" ? SECTOR_QUERY_KEYWORDS[areaKey] : "") || prefRoles[0] || personalTitle.trim() || searchQueries[0] || "Jobs";
       const externalPortals = getCountrySpecificPortals({
         countryCode: primaryCountryCode || void 0,
@@ -124141,7 +132225,7 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
       });
       const access = hasRequestActivePaidPlan(req);
       const canSeeJobLinks = access.paid;
-      const sanitizedJobs = balancedJobs.map(
+      const sanitizedJobs = pagedJobs.map(
         (job) => canSeeJobLinks ? job : {
           ...job,
           applyUrl: "",
@@ -124156,16 +132240,26 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
       );
       return res.json({
         sourceUrl: RADAR_BASE_URL,
-        totalPlatformJobs: radarTotal + Number(remotiveMain.total || 0) + Number(remotiveMulti.total || 0) + arbeitnowJobs.length + jobicyJobs.length + reliefWebJobs.length + himalayasJobs.length + theMuseJobs.length + workingNomadsJobs.length,
+        totalPlatformJobs: deduped.size + Math.max(0, radarTotal - radarCatalogJobs.size),
         scannedPoolCount: deduped.size,
+        radarCatalogCount: radarCatalogJobs.size,
+        radarKnownTotal: radarTotal,
+        isWarmingUpCatalog: radarWarmupRunning && radarTotal > radarCatalogJobs.size,
         compatibleCount: filteredBySource.length,
+        adaptedCount,
+        viewAllJobs: isGenericBrowseMode,
+        page: safePage,
+        pageSize: safePageSize,
+        radarBatch: safeRadarBatch,
+        hasMore,
+        needsNextRadarBatch: !hasMoreInCurrentPool && canFetchMoreRadarPages,
         totalCompatibleAllSources: allCompatibleJobs.length,
         sourceCounts: sourceCountsAll,
         sectorCounts: sectorCountsAll,
         matchedJobs: sanitizedJobs,
         externalPortals: sanitizedPortals,
         linksLocked: !canSeeJobLinks,
-        profileQueriesUsed: searchQueries.slice(0, 5),
+        profileQueriesUsed: searchQueries.slice(0, 6),
         syncedAt: (/* @__PURE__ */ new Date()).toISOString()
       });
     } catch (error) {
@@ -124237,7 +132331,7 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
     if (hostHeader) {
       return `${protoHeader}://${hostHeader}`;
     }
-    return "https://resume2job.vercel.app";
+    return "https://www.resumespec.com";
   }
   app.get("/robots.txt", (req, res) => {
     const origin = resolveSeoOrigin(req);
@@ -124278,11 +132372,17 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
       const loc = `${origin}${route.path}`;
       const alternates = [
         ...langs.map((lng) => {
-          const href = lng === "pt" ? loc : `${loc}?lang=${lng}`;
+          const href = lng === "en" ? loc : `${loc}?lang=${lng}`;
           return `    <xhtml:link rel="alternate" hreflang="${lng}" href="${href}" />`;
         }),
         `    <xhtml:link rel="alternate" hreflang="x-default" href="${loc}" />`
       ].join("\n");
+      const imageBlock = route.path === "/" ? [
+        "    <image:image>",
+        `      <image:loc>${origin}/og-preview.jpg</image:loc>`,
+        "      <image:title>ResumeSpec Executive Gold A4 Resume Template &amp; ATS Match Preview</image:title>",
+        "    </image:image>"
+      ].join("\n") : "";
       return [
         "  <url>",
         `    <loc>${loc}</loc>`,
@@ -124290,12 +132390,14 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
         `    <changefreq>${route.changefreq}</changefreq>`,
         `    <priority>${route.priority}</priority>`,
         alternates,
+        imageBlock,
         "  </url>"
-      ].join("\n");
+      ].filter(Boolean).join("\n");
     }).join("\n");
     const xml = [
       '<?xml version="1.0" encoding="UTF-8"?>',
-      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">',
+      '<?xml-stylesheet type="text/xsl" href="/sitemap.xsl"?>',
+      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">',
       urlEntries,
       "</urlset>"
     ].join("\n");
@@ -124321,7 +132423,17 @@ Gerido nas suas Prefer\xEAncias de Notifica\xE7\xF5es.`
       });
     }
   });
+  app.__resolveSeoOrigin = resolveSeoOrigin;
+  app.__warmAllPortalsOnBoot = warmAllPortalsOnBoot;
   return app;
+}
+function injectRouteSeoHtml(rawHtml, req, origin) {
+  return renderRouteSeoHtml({
+    rawHtml,
+    pathname: req.path || "/",
+    language: typeof req.query?.lang === "string" ? req.query.lang : null,
+    origin
+  });
 }
 async function startServer() {
   const app = createApiApp();
@@ -124349,9 +132461,21 @@ async function startServer() {
     viteServer = createdVite;
     app.use(createdVite.middlewares);
   } else {
-    app.use(import_express.default.static(import_path.default.resolve(SERVER_ROOT_DIR, "dist")));
-    app.get("*", (_req, res) => {
-      res.sendFile(import_path.default.resolve(SERVER_ROOT_DIR, "dist", "index.html"));
+    const distDir = import_path.default.resolve(SERVER_ROOT_DIR, "dist");
+    const distIndexPath = import_path.default.resolve(distDir, "index.html");
+    let cachedDistHtml = null;
+    app.use(import_express.default.static(distDir, { extensions: ["html"], index: false }));
+    app.get("*", (req, res) => {
+      try {
+        if (!cachedDistHtml) {
+          cachedDistHtml = import_fs2.default.readFileSync(distIndexPath, "utf-8");
+        }
+        const origin = typeof app.__resolveSeoOrigin === "function" ? app.__resolveSeoOrigin(req) : "https://www.resumespec.com";
+        res.setHeader("Content-Type", "text/html; charset=utf-8");
+        return res.send(injectRouteSeoHtml(cachedDistHtml, req, origin));
+      } catch {
+        return res.sendFile(distIndexPath);
+      }
     });
   }
   let isShuttingDown = false;
@@ -124394,6 +132518,9 @@ async function startServer() {
   });
   httpServer.listen(PORT, HOST, () => {
     console.log(`\u{1F680} CV Studio Server running on http://${HOST}:${PORT}`);
+    if (typeof app.__warmAllPortalsOnBoot === "function") {
+      app.__warmAllPortalsOnBoot();
+    }
   });
 }
 if (!process.env.VERCEL && !process.env.VERCEL_ENV) {
@@ -124772,6 +132899,11 @@ node-domexception/index.js:
   (**
    * @license
    * Copyright 2025 Google LLC
+   * SPDX-License-Identifier: Apache-2.0
+   *)
+  (**
+   * @license
+   * Copyright 2026 Google LLC
    * SPDX-License-Identifier: Apache-2.0
    *)
   (**

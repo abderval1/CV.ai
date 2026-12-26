@@ -1,4 +1,5 @@
 import { createRoot } from 'react-dom/client';
+import { Analytics } from '@vercel/analytics/react';
 import App from './App.tsx';
 import { AuthProvider } from './context/AuthContext.tsx';
 import { CurrencyProvider } from './context/CurrencyContext.tsx';
@@ -21,6 +22,7 @@ createRoot(document.getElementById('root')!).render(
           <LanguageProvider>
             <ToastProvider>
               <App />
+              <Analytics />
             </ToastProvider>
           </LanguageProvider>
         </CurrencyProvider>
