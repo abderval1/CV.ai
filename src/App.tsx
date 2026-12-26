@@ -20,6 +20,7 @@ import { UserProfileModal } from './components/UserProfileModal';
 import { UserProfileView } from './components/UserProfileView';
 import { PlanGateGuard } from './components/PlanGateGuard';
 import { InterviewSimulator } from './components/InterviewSimulator';
+import { LinkedInOptimizerPanel } from './components/LinkedInOptimizerPanel';
 import { JobMatchesPanel } from './components/JobMatchesPanel';
 import { SystemNotificationBanner } from './components/SystemNotificationBanner';
 import { SupportChatModal } from './components/SupportChatModal';
@@ -70,6 +71,7 @@ import {
 } from './services/adminModulesService';
 import { applyPageSeo, getPathnameForTab, getTabFromPathname } from './utils/seoManager';
 import { STUDIO_NAV_TRANSLATIONS } from './i18n/studioNavTranslations';
+import { LINKEDIN_COPY } from './i18n/linkedInCopy';
 import { StudioCreationMode, loadStudioModePrefs, saveStudioModePrefs } from './components/StudioGuideSystem';
 import {
   FileText,
@@ -89,6 +91,7 @@ import {
   ChevronDown,
   LayoutGrid,
   Printer,
+  Linkedin,
   X
 } from 'lucide-react';
 
@@ -98,6 +101,7 @@ export default function App() {
   const { siteText, studioText, siteLanguage } = useLanguage();
   const appUi = (TOOLS_UI_TRANSLATIONS[siteLanguage] || TOOLS_UI_TRANSLATIONS.en).app;
   const studioNav = STUDIO_NAV_TRANSLATIONS[siteLanguage] || STUDIO_NAV_TRANSLATIONS.en;
+  const linkedInCopy = LINKEDIN_COPY[siteLanguage] || LINKEDIN_COPY.en;
   const [contentLanguage, setContentLanguage] = useState<LanguageCode>('en');
   const [studioMode, setStudioMode] = useState<StudioCreationMode>(() => loadStudioModePrefs().mode);
   const [studioToolsMenuOpen, setStudioToolsMenuOpen] = useState<boolean>(false);
@@ -1212,6 +1216,7 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
   const canUseAtsRadar = isAdminViewer || (activePlanQuota ? activePlanQuota.allowAtsRadar : isPro);
   const canUseCoverLetter = isAdminViewer || (activePlanQuota ? activePlanQuota.allowCoverLetter : isPro);
   const canUseInterviewSim = isAdminViewer || (activePlanQuota ? activePlanQuota.allowInterviewSim : isExecutive);
+  const canUseLinkedInOptimizer = isAdminViewer || isExecutive;
 
   if (platformSettings.maintenanceMode && !isAdminViewer) {
     return (
@@ -1491,7 +1496,7 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
                 {/* Subtle Secondary Dropdown for Extra Tools (never competing with Editar CV / Aplicar a vagas) */}
                 <div ref={studioToolsMenuRef} className="relative shrink-0">
                   {(() => {
-                    const isExtraToolActive = ['raw', 'cover', 'ai', 'ats', 'interview'].includes(activeTab);
+                    const isExtraToolActive = ['raw', 'cover', 'ai', 'ats', 'interview', 'linkedin'].includes(activeTab);
                     const activeToolLabel =
                       activeTab === 'raw'
                         ? studioNav.tabs.raw.shortLabel.replace(/^\d+\.\s*/, '')
@@ -1503,6 +1508,8 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
                         ? studioNav.tabs.ats.label
                         : activeTab === 'interview'
                         ? studioNav.tabs.interview.label
+                        : activeTab === 'linkedin'
+                        ? linkedInCopy.menuLabel
                         : studioNav.toolsGroupLabel;
                     const menuItems = [
                       {
@@ -1534,6 +1541,12 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
                         label: studioNav.tabs.interview.label,
                         desc: studioNav.tabs.interview.tooltip,
                         icon: <MessageSquare className="w-4 h-4 text-violet-600 dark:text-violet-400 shrink-0" />
+                      },
+                      {
+                        id: 'linkedin' as const,
+                        label: linkedInCopy.menuLabel,
+                        desc: linkedInCopy.menuTooltip,
+                        icon: <Linkedin className="w-4 h-4 text-[#0A66C2] shrink-0" />
                       }
                     ];
 
@@ -1826,6 +1839,34 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
                       currentCV={cv}
                       jobDescription={jobDescription}
                       onUpdateJobDescription={setJobDescription}
+                      onOpenPricing={() => handleOpenPricingModal(undefined, 'executive')}
+                    />
+                  )
+                )}
+
+                {activeTab === 'linkedin' && (
+                  !isAuthenticated ? (
+                    <PlanGateGuard
+                      requiredTier="authenticated"
+                      featureTitle={linkedInCopy.gateVisitor.title}
+                      featureSubtitle={linkedInCopy.gateVisitor.subtitle}
+                      featureBenefits={linkedInCopy.gateVisitor.benefits}
+                      onOpenAuthModal={() => handleOpenAuth(undefined, 'login')}
+                      onOpenPricingModal={() => handleOpenPricingModal(undefined, 'executive')}
+                    />
+                  ) : !canUseLinkedInOptimizer ? (
+                    <PlanGateGuard
+                      requiredTier="executive"
+                      featureTitle={linkedInCopy.gateExec.title}
+                      featureSubtitle={linkedInCopy.gateExec.subtitle}
+                      featureBenefits={linkedInCopy.gateExec.benefits}
+                      onOpenAuthModal={() => handleOpenAuth(undefined, 'login')}
+                      onOpenPricingModal={() => handleOpenPricingModal(undefined, 'executive')}
+                    />
+                  ) : (
+                    <LinkedInOptimizerPanel
+                      cv={cv}
+                      onUpdateCV={(updater) => updateCvWithCache(updater(cv))}
                       onOpenPricing={() => handleOpenPricingModal(undefined, 'executive')}
                     />
                   )

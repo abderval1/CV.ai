@@ -14,12 +14,16 @@ import {
   ShieldCheck,
   Sparkles,
   Upload,
-  UserPlus
+  UserPlus,
+  Linkedin,
+  Crown,
+  Wand2
 } from 'lucide-react';
 import { getJobSectorLabel } from '../data/jobSectors';
 import { CV_TEMPLATES } from '../data/templateCatalog';
 import { GENERIC_DEFAULT_CV, GENERIC_DEFAULT_CV_PT } from '../data/initialCV';
 import { TEMPLATE_CATALOG_I18N } from '../i18n/editorUiTranslations';
+import { LINKEDIN_COPY } from '../i18n/linkedInCopy';
 import { useCurrency } from '../context/CurrencyContext';
 import { useLanguage } from '../context/LanguageContext';
 import {
@@ -53,7 +57,7 @@ interface LandingHeroViewProps {
   onOpenTemplateAdvisor: () => void;
   onOpenShowcase: (mode: ShowcaseMode) => void;
   currentCV?: CVData;
-  onNavigateTab?: (tab: 'raw' | 'editor' | 'ats' | 'ai' | 'cover' | 'interview' | 'jobs') => void;
+  onNavigateTab?: (tab: 'raw' | 'editor' | 'ats' | 'ai' | 'cover' | 'interview' | 'jobs' | 'linkedin') => void;
   isAuthenticated?: boolean;
   hasActivePlan?: boolean;
   onOpenAuthModal?: (prompt?: string) => void;
@@ -2379,6 +2383,127 @@ const trustCopy = useMemo(() => {
             ))}
           </div>
         </div>
+      </section>
+
+      {/* 5B. LINKEDIN INTEGRATION & FULL-PROFILE OPTIMIZER (EXECUTIVE VIP) */}
+      <section className="py-12 lg:py-16 bg-gradient-to-b from-slate-50 to-white dark:from-[#0E131D] dark:to-[#0B0F17] border-b border-slate-200/80 dark:border-slate-800/80">
+        {(() => {
+          const li = (LINKEDIN_COPY[siteLanguage] || LINKEDIN_COPY.en).landing;
+          return (
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+              <div className="rounded-2xl border border-[#0A66C2]/25 dark:border-[#0A66C2]/40 bg-white dark:bg-[#0B0F17] shadow-sm overflow-hidden">
+                <div className="grid grid-cols-1 lg:grid-cols-12">
+                  {/* Left Narrative & CTAs */}
+                  <div className="lg:col-span-7 p-6 sm:p-8 lg:p-10 space-y-5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#0A66C2]/10 text-[#0A66C2] dark:text-sky-400 text-[11px] font-bold">
+                        <Linkedin className="w-3.5 h-3.5" />
+                        LinkedIn
+                      </span>
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[11px] font-bold">
+                        <Crown className="w-3 h-3" />
+                        {li.badge}
+                      </span>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      <h2
+                        className="text-xl sm:text-2xl lg:text-[28px] font-extrabold text-slate-950 dark:text-white tracking-tight leading-tight"
+                        style={{ textWrap: 'balance' }}
+                      >
+                        {li.title}
+                      </h2>
+                      <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed max-w-2xl">
+                        {li.subtitle}
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-1">
+                      {li.bullets.map((b, idx) => (
+                        <div
+                          key={idx}
+                          className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 space-y-1"
+                        >
+                          <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
+                            {idx === 0 ? (
+                              <Linkedin className="w-3.5 h-3.5 text-[#0A66C2] shrink-0" />
+                            ) : idx === 1 ? (
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                            ) : (
+                              <Wand2 className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                            )}
+                            <span>{b.title}</span>
+                          </div>
+                          <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
+                            {b.desc}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3 pt-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (onNavigateTab) {
+                            onNavigateTab('linkedin');
+                          } else {
+                            onOpenPricing();
+                          }
+                        }}
+                        className="px-5 py-3 rounded-xl bg-[#0A66C2] hover:bg-[#004182] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-colors shadow-xs"
+                      >
+                        <Linkedin className="w-4 h-4" />
+                        <span>{li.ctaPrimary}</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (onNavigateTab) {
+                            onNavigateTab('editor');
+                          } else {
+                            onStartCreating();
+                          }
+                        }}
+                        className="px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs sm:text-sm font-semibold inline-flex items-center gap-2 transition-colors"
+                      >
+                        <FileText className="w-4 h-4 text-[#0A66C2]" />
+                        <span>{li.ctaSecondary}</span>
+                      </button>
+                    </div>
+
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                      <Crown className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                      <span>{li.execNote}</span>
+                    </p>
+                  </div>
+
+                  {/* Right All-Sections Preview */}
+                  <div className="lg:col-span-5 bg-slate-50/90 dark:bg-[#0E131D] border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-slate-800 p-6 sm:p-8 flex flex-col justify-center gap-4">
+                    <div className="space-y-1">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#0A66C2] dark:text-sky-400">
+                        {li.sectionsPreviewTitle}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      {li.sectionChips.map((chip) => (
+                        <div
+                          key={chip}
+                          className="px-3 py-2.5 rounded-lg bg-white dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5 text-[#0A66C2] shrink-0" />
+                          <span className="truncate">{chip}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
       </section>
 
       {/* 6. OBJECTIONS BLOCK (PLACED DIRECTLY BEFORE PRICING) */}

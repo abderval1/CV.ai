@@ -29,6 +29,7 @@ export const SEO_ROUTE_CONFIGS: SeoRouteConfig[] = [
   { tab: 'ai', path: '/otimizador-ia', priority: '0.85', changefreq: 'weekly', indexable: true },
   { tab: 'cover', path: '/carta-apresentacao', priority: '0.85', changefreq: 'weekly', indexable: true },
   { tab: 'interview', path: '/simulador-entrevista', priority: '0.8', changefreq: 'weekly', indexable: true },
+  { tab: 'linkedin', path: '/otimizador-linkedin', priority: '0.85', changefreq: 'weekly', indexable: true },
   { tab: 'profile', path: '/conta', priority: '0.2', changefreq: 'monthly', indexable: false }
 ];
 
@@ -159,6 +160,14 @@ export const SEO_LOCALIZED_DATA: Record<
           'simulador entrevista ia, metodo star entrevista, preparacao entrevista executiva',
         breadcrumb: 'Simulador de Entrevista'
       },
+      linkedin: {
+        title: 'Otimizador Completo de LinkedIn — ResumeSpec',
+        description:
+          'Integre o seu LinkedIn, transforme o seu currículo em todas as secções do perfil e melhore cada secção com IA.',
+        keywords:
+          'otimizador linkedin ia, melhorar linkedin com curriculo, perfil linkedin executivo',
+        breadcrumb: 'LinkedIn VIP'
+      },
       profile: {
         title: 'Minha Conta & Preferências — ResumeSpec',
         description:
@@ -274,6 +283,14 @@ export const SEO_LOCALIZED_DATA: Record<
         keywords:
           'ai interview simulator, star method practice, executive interview prep',
         breadcrumb: 'Interview Simulator'
+      },
+      linkedin: {
+        title: 'Complete LinkedIn Optimizer — ResumeSpec',
+        description:
+          'Connect LinkedIn, transform your resume into every profile section, and refine each section individually with AI.',
+        keywords:
+          'ai linkedin optimizer, resume to linkedin, executive linkedin profile',
+        breadcrumb: 'LinkedIn VIP'
       },
       profile: {
         title: 'My Account & Settings — ResumeSpec',
@@ -391,6 +408,14 @@ export const SEO_LOCALIZED_DATA: Record<
           'simulador entrevista ia, metodo star entrevista, preparacion entrevista ejecutiva',
         breadcrumb: 'Simulador de Entrevista'
       },
+      linkedin: {
+        title: 'Optimizador Completo de LinkedIn — ResumeSpec',
+        description:
+          'Integra tu LinkedIn, convierte tu currículum en todas las secciones del perfil y mejora cada bloque con IA.',
+        keywords:
+          'optimizador linkedin ia, curriculum a linkedin, perfil linkedin ejecutivo',
+        breadcrumb: 'LinkedIn VIP'
+      },
       profile: {
         title: 'Mi Cuenta y Preferencias — ResumeSpec',
         description:
@@ -506,6 +531,14 @@ export const SEO_LOCALIZED_DATA: Record<
         keywords:
           'simulateur entretien ia, methode star entretien, preparation entretien cadre',
         breadcrumb: 'Simulateur d’Entretien'
+      },
+      linkedin: {
+        title: 'Optimiseur Complet LinkedIn — ResumeSpec',
+        description:
+          'Connectez LinkedIn, générez toutes les sections depuis votre CV et améliorez chaque section avec l’IA.',
+        keywords:
+          'optimiseur linkedin ia, cv vers linkedin, profil linkedin cadre',
+        breadcrumb: 'LinkedIn VIP'
       },
       profile: {
         title: 'Mon Compte & Préférences — ResumeSpec',
@@ -623,6 +656,14 @@ export const SEO_LOCALIZED_DATA: Record<
           'ki interview simulator, star methode vorstellungsgespraech, executive interview',
         breadcrumb: 'Interview-Simulator'
       },
+      linkedin: {
+        title: 'Kompletter LinkedIn-Optimierer — ResumeSpec',
+        description:
+          'LinkedIn verbinden, alle Profilbereiche aus dem Lebenslauf erstellen und jeden Abschnitt einzeln mit KI verbessern.',
+        keywords:
+          'ki linkedin optimierer, lebenslauf zu linkedin, executive linkedin profil',
+        breadcrumb: 'LinkedIn VIP'
+      },
       profile: {
         title: 'Mein Konto & Einstellungen — ResumeSpec',
         description:
@@ -738,6 +779,14 @@ export const SEO_LOCALIZED_DATA: Record<
         keywords:
           'simulatore colloquio ia, metodo star colloquio, preparazione colloquio executive',
         breadcrumb: 'Simulatore Colloquio'
+      },
+      linkedin: {
+        title: 'Ottimizzatore Completo LinkedIn — ResumeSpec',
+        description:
+          'Collega LinkedIn, trasforma il curriculum in tutte le sezioni del profilo e migliora ogni blocco con l’IA.',
+        keywords:
+          'ottimizzatore linkedin ia, curriculum linkedin, profilo linkedin executive',
+        breadcrumb: 'LinkedIn VIP'
       },
       profile: {
         title: 'Il Mio Account & Preferenze — ResumeSpec',

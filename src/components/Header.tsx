@@ -29,13 +29,16 @@ import {
   Wand2,
   Target,
   MessageSquare,
-  Globe
+  Globe,
+  Linkedin,
+  Crown
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useCurrency, CURRENCIES } from '../context/CurrencyContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useTheme, THEME_UI_COPY } from '../context/ThemeContext';
 import { STUDIO_NAV_TRANSLATIONS } from '../i18n/studioNavTranslations';
+import { LINKEDIN_COPY } from '../i18n/linkedInCopy';
 import { isUserAdmin } from '../services/saasDbService';
 import { UserNotificationItem } from '../types/cv';
 import {
@@ -54,6 +57,7 @@ export type AppTab =
   | 'ai'
   | 'cover'
   | 'interview'
+  | 'linkedin'
   | 'profile'
   | 'models-cv'
   | 'examples-cv'
@@ -107,6 +111,7 @@ export const Header: React.FC<HeaderProps> = ({
   const { isDark, setTheme, toggleTheme } = useTheme();
   const themeCopy = THEME_UI_COPY[siteLanguage] || THEME_UI_COPY.en;
   const studioNav = STUDIO_NAV_TRANSLATIONS[siteLanguage] || STUDIO_NAV_TRANSLATIONS.en;
+  const linkedInCopy = LINKEDIN_COPY[siteLanguage] || LINKEDIN_COPY.en;
   const h = siteText.header;
 
   const [openMenu, setOpenMenu] = useState<OpenHeaderMenu>(null);
@@ -316,9 +321,9 @@ export const Header: React.FC<HeaderProps> = ({
 
   const unreadCount = notifications.filter((n) => n.channelSystem && !n.read).length;
   const isAdmin = isUserAdmin(user?.email, user?.role);
-  const isStudioTab = ['raw', 'editor', 'ats', 'jobs', 'ai', 'cover', 'interview'].includes(activeTab);
+  const isStudioTab = ['raw', 'editor', 'ats', 'jobs', 'ai', 'cover', 'interview', 'linkedin'].includes(activeTab);
   const isShowcaseActive = ['models-cv', 'examples-cv', 'models-cover', 'examples-cover'].includes(activeTab);
-  const isMoreTabActive = ['raw', 'ats', 'jobs', 'ai', 'cover', 'interview'].includes(activeTab);
+  const isMoreTabActive = ['raw', 'ats', 'jobs', 'ai', 'cover', 'interview', 'linkedin'].includes(activeTab);
 
   const toggleMenu = (menu: Exclude<OpenHeaderMenu, null>) => {
     setMobileMenuOpen(false);
@@ -779,6 +784,22 @@ export const Header: React.FC<HeaderProps> = ({
                         <MessageSquare className="w-3.5 h-3.5 text-violet-600 shrink-0" />
                         <span>{studioNav.tabs.interview.label}</span>
                       </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleSelectNav('linkedin')}
+                        className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between gap-2 transition-colors ${
+                          activeTab === 'linkedin'
+                            ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-200 font-semibold'
+                            : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2 min-w-0">
+                          <Linkedin className="w-3.5 h-3.5 text-[#0A66C2] shrink-0" />
+                          <span className="truncate">{linkedInCopy.menuLabel}</span>
+                        </span>
+                        <Crown className="w-3 h-3 text-amber-500 shrink-0" />
+                      </button>
                     </div>
                   )}
                 </div>
@@ -1198,6 +1219,18 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <MessageSquare className="w-3.5 h-3.5 text-violet-600 shrink-0" />
               <span className="truncate">{studioNav.tabs.interview.label}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleSelectNav('linkedin')}
+              className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-slate-50 dark:bg-slate-900 border border-[#0A66C2]/25 text-slate-800 dark:text-slate-200 flex items-center justify-between gap-2 touch-manipulation"
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                <Linkedin className="w-3.5 h-3.5 text-[#0A66C2] shrink-0" />
+                <span className="truncate">{linkedInCopy.menuShortLabel}</span>
+              </span>
+              <Crown className="w-3 h-3 text-amber-500 shrink-0" />
             </button>
 
             <button

@@ -5164,6 +5164,300 @@ Forneça uma avaliação rigorosa, construtiva e realista em formato JSON:
   });
 
   // -------------------------------------------------------------
+  // LINKEDIN FULL-PROFILE & SECTION OPTIMIZER API ROUTES (EXECUTIVE VIP)
+  // -------------------------------------------------------------
+  const buildLinkedInFallback = (
+    cvData: any,
+    targetRole: string,
+    linkedinUrl: string,
+    lang: string
+  ) => {
+    const pd = cvData?.personalDetails || {};
+    const name = String(pd.name || 'Candidate').trim();
+    const role = String(targetRole || pd.title || 'Senior Leader').trim();
+    const location = String(pd.location || '').trim();
+    const summary = String(cvData?.summary || '').trim();
+    const isPt = lang === 'pt';
+    const rawSlug = name
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    const customUrl = linkedinUrl?.includes('linkedin.com/in/')
+      ? linkedinUrl.trim()
+      : `https://www.linkedin.com/in/${rawSlug || 'professional-profile'}`;
+
+    const exps = Array.isArray(cvData?.experiences) ? cvData.experiences : [];
+    const edus = Array.isArray(cvData?.educations) ? cvData.educations : [];
+    const comps = Array.isArray(cvData?.competencies) ? cvData.competencies : [];
+    const langs = Array.isArray(cvData?.languages) ? cvData.languages : [];
+    const certs = Array.isArray(cvData?.trainings) ? cvData.trainings : [];
+
+    const allSkills: string[] = comps
+      .map((c: any) => String(c?.category || c?.name || '').trim())
+      .filter(Boolean);
+
+    return {
+      headlines: [
+        `${role}${location ? ` | ${location}` : ''} | Driving Measurable Growth & Strategy`,
+        `${role} · ${allSkills.slice(0, 3).join(' · ') || 'Strategy · Execution · Leadership'}`,
+        isPt
+          ? `${role} | Transformação Digital, Resultados & Liderança de Equipas`
+          : `${role} | Scaling Operations, Digital Impact & Cross-Functional Teams`
+      ],
+      about:
+        summary ||
+        (isPt
+          ? `Profissional focado em ${role}, com histórico comprovado em liderança, execução estratégica e entrega de resultados mensuráveis.\n\nPrincipais competências:\n• ${allSkills.slice(0, 5).join('\n• ') || 'Liderança Estratégica'}\n\nAberto a conexões e oportunidades de impacto internacional.`
+          : `Results-driven ${role} with a track record of strategic leadership, cross-functional execution, and measurable business outcomes.\n\nCore strengths:\n• ${allSkills.slice(0, 5).join('\n• ') || 'Strategic Leadership'}\n\nAlways open to connecting with leaders and exploring high-impact opportunities.`),
+      experiences: exps.map((exp: any) => ({
+        role: String(exp?.role || '').trim(),
+        company: String(exp?.company || '').trim(),
+        period: String(exp?.period || '').trim(),
+        location: String(exp?.location || '').trim(),
+        description: Array.isArray(exp?.highlights)
+          ? exp.highlights.map((h: string) => `• ${String(h).replace(/^[•\-\*]\s*/, '')}`).join('\n')
+          : '',
+        skills: allSkills.slice(0, 4)
+      })),
+      education: edus.map((edu: any) => ({
+        degree: String(edu?.degree || '').trim(),
+        institution: String(edu?.institution || '').trim(),
+        period: String(edu?.period || '').trim(),
+        notes: String(edu?.gpaOrHonors || '').trim()
+      })),
+      pinnedSkills: allSkills.slice(0, 5),
+      recommendedSkills: allSkills.slice(5, 20),
+      certifications: certs.map((c: any) => String(c || '').trim()).filter(Boolean),
+      languages: langs
+        .map((l: any) => ({
+          language: String(l?.language || '').trim(),
+          proficiency: String(l?.level || '').trim()
+        }))
+        .filter((l: any) => l.language),
+      featured: isPt
+        ? [
+            `Resumo executivo ou portfólio em destaque focado em ${role}`,
+            'Estudo de caso com métricas reais de impacto (antes e depois)',
+            'Publicação ou certificação principal que reforce autoridade na área'
+          ]
+        : [
+            `Executive one-pager or portfolio highlighting ${role} outcomes`,
+            'Flagship case study with verified before/after business metrics',
+            'Key certification, talk, or article proving domain authority'
+          ],
+      customUrl,
+      recommendationTemplate: isPt
+        ? `Olá [Nome], foi um prazer trabalharmos juntos em [Projeto/Empresa]. Estou a atualizar o meu perfil LinkedIn focado em ${role} e ficaria muito grato se pudesses deixar uma breve recomendação destacando o nosso trabalho em [tema]. Se precisares, também escrevo uma para ti!`
+        : `Hi [Name], it was a pleasure working together on [Project/Company]. I'm updating my LinkedIn profile around ${role} and would truly appreciate a short recommendation highlighting our work on [focus]. Happy to write one for you in return!`,
+      checklist: isPt
+        ? [
+            'Use foto profissional nítida com fundo neutro e banner alinhado à sua área',
+            'Ative o modo "Open to Work" apenas para recrutadores se estiver empregado',
+            'Fixe as 5 competências mais pesquisadas no topo da secção de Competências',
+            'Personalize o URL removendo números aleatórios no final'
+          ]
+        : [
+            'Use a sharp headshot with neutral lighting plus a custom industry banner',
+            'Enable "Open to Work" for recruiters only if currently employed',
+            'Pin your top 5 recruiter-searched skills at the top of the Skills section',
+            'Claim a clean custom URL without trailing random numbers'
+          ]
+    };
+  };
+
+  app.post('/api/linkedin/optimize', aiRateLimitMiddleware, async (req, res) => {
+    try {
+      const {
+        cvData,
+        targetRole = '',
+        currentProfileText = '',
+        linkedinUrl = '',
+        language = 'pt'
+      } = req.body || {};
+
+      const usage = trackAuthenticatedAiUsage(req, 'interviewSim');
+      if (usage.authRequired || usage.suspended || usage.featureBlocked || usage.quotaExceeded) {
+        return sendAiUsageBlockedResponse(res, usage);
+      }
+      if (!usage.isAdmin && usage.plan !== 'executive') {
+        return res.status(403).json({
+          error: 'O Otimizador Completo de LinkedIn é exclusivo do plano Executivo VIP.',
+          featureBlocked: true,
+          requiredPlan: 'executive'
+        });
+      }
+
+      if (!ai || isAiGloballyPaused()) {
+        return res.json(buildLinkedInFallback(cvData, targetRole, linkedinUrl, language));
+      }
+
+      const langNames: Record<string, string> = {
+        pt: 'Portuguese',
+        en: 'English',
+        es: 'Spanish',
+        fr: 'French',
+        de: 'German',
+        it: 'Italian'
+      };
+      const outLang = langNames[String(language)] || 'Portuguese';
+      const resolvedPrompt = resolveServerPromptConfig('interviewSim');
+
+      const prompt = `
+You are an executive LinkedIn branding strategist and global recruiter SEO expert.
+Transform the candidate's CV (and optional existing LinkedIn profile text) into a COMPLETE, recruiter-ready LinkedIn profile with ALL sections populated and written strictly in ${outLang}.
+
+Rules:
+- Never invent employers, degrees, dates, or fake metrics not supported by the CV or provided profile text.
+- Use strong action verbs, scannable formatting, recruiter-searched keywords, and natural phrasing (avoid clichés like "rockstar" or "passionate guru").
+- Write dates cleanly (e.g., "Jan 2022 – Present", not "CURRENT").
+- Avoid unnecessary personal info (date of birth, gender, marital status).
+- About section should have a hook, core value proposition, key quantified achievements, core skills, and a subtle CTA (under 2,400 characters).
+- Headline options should each be under 220 characters.
+
+TARGET ROLE / INDUSTRY: ${String(targetRole || cvData?.personalDetails?.title || '').slice(0, 180)}
+LINKEDIN URL: ${String(linkedinUrl || cvData?.personalDetails?.linkedin || '').slice(0, 220)}
+CURRENT LINKEDIN PROFILE TEXT (if any):
+${String(currentProfileText || '').slice(0, 6000)}
+
+CANDIDATE CV JSON:
+${JSON.stringify({
+  personalDetails: {
+    name: cvData?.personalDetails?.name || '',
+    title: cvData?.personalDetails?.title || '',
+    location: cvData?.personalDetails?.location || '',
+    linkedin: cvData?.personalDetails?.linkedin || ''
+  },
+  summary: cvData?.summary || '',
+  competencies: cvData?.competencies || [],
+  experiences: cvData?.experiences || [],
+  educations: cvData?.educations || [],
+  trainings: cvData?.trainings || [],
+  languages: cvData?.languages || []
+}).slice(0, 12000)}
+
+Return ONLY valid JSON with this exact shape:
+{
+  "headlines": ["option 1", "option 2", "option 3"],
+  "about": "complete LinkedIn About section with line breaks",
+  "experiences": [
+    { "role": "", "company": "", "period": "", "location": "", "description": "scannable bullets with \\n", "skills": ["skill1", "skill2"] }
+  ],
+  "education": [
+    { "degree": "", "institution": "", "period": "", "notes": "" }
+  ],
+  "pinnedSkills": ["top 5 skills"],
+  "recommendedSkills": ["10-15 additional SEO skills"],
+  "certifications": ["cert 1", "cert 2"],
+  "languages": [{ "language": "", "proficiency": "Native / Full professional / Professional working / Limited working" }],
+  "featured": ["idea 1", "idea 2", "idea 3"],
+  "customUrl": "https://www.linkedin.com/in/clean-slug",
+  "recommendationTemplate": "ready-to-send message asking for a LinkedIn recommendation",
+  "checklist": ["actionable tip 1", "actionable tip 2", "actionable tip 3", "actionable tip 4"]
+}
+      `.trim();
+
+      const response = await generateContentWithRetry(
+        prompt,
+        { responseMimeType: 'application/json' },
+        resolvedPrompt
+      );
+      const parsed = parseAiJson(response.text);
+      recordServerTelemetry({
+        type: 'ai_called',
+        feature: 'interviewSim',
+        tokens: Math.ceil((prompt.length + (response.text?.length || 0)) / 4)
+      });
+      return res.json(parsed);
+    } catch (err: any) {
+      console.error('Error in /api/linkedin/optimize:', err);
+      return res.status(500).json({
+        error: sanitizeAiErrorMessage(err, 'Falha ao otimizar o perfil LinkedIn.')
+      });
+    }
+  });
+
+  app.post('/api/linkedin/improve-section', aiRateLimitMiddleware, async (req, res) => {
+    try {
+      const {
+        sectionName = '',
+        currentContent = '',
+        instruction = '',
+        targetRole = '',
+        language = 'pt'
+      } = req.body || {};
+
+      const usage = trackAuthenticatedAiUsage(req, 'interviewSim');
+      if (usage.authRequired || usage.suspended || usage.featureBlocked || usage.quotaExceeded) {
+        return sendAiUsageBlockedResponse(res, usage);
+      }
+      if (!usage.isAdmin && usage.plan !== 'executive') {
+        return res.status(403).json({
+          error: 'A melhoria individual de secções do LinkedIn é exclusiva do plano Executivo VIP.',
+          featureBlocked: true,
+          requiredPlan: 'executive'
+        });
+      }
+
+      if (!String(currentContent).trim()) {
+        return res.status(400).json({ error: 'Conteúdo da secção vazio.' });
+      }
+
+      if (!ai || isAiGloballyPaused()) {
+        return res.json({ improvedText: String(currentContent).trim() });
+      }
+
+      const langNames: Record<string, string> = {
+        pt: 'Portuguese',
+        en: 'English',
+        es: 'Spanish',
+        fr: 'French',
+        de: 'German',
+        it: 'Italian'
+      };
+      const outLang = langNames[String(language)] || 'Portuguese';
+      const resolvedPrompt = resolveServerPromptConfig('interviewSim');
+
+      const prompt = `
+You are an executive LinkedIn copywriter. Improve ONLY the provided LinkedIn section text while keeping all facts truthful.
+Write strictly in ${outLang}.
+- Never invent fake metrics, employers, or credentials.
+- Strengthen clarity, recruiter SEO keywords, executive tone, and scannability.
+- If the section is "Headline", keep it under 220 characters.
+- If the section is "About", keep it under 2,500 characters.
+
+SECTION: ${String(sectionName).slice(0, 120)}
+TARGET ROLE: ${String(targetRole).slice(0, 180)}
+USER INSTRUCTION: ${String(instruction || 'Make it sharper, more impactful, and recruiter-friendly.').slice(0, 500)}
+
+CURRENT CONTENT:
+${String(currentContent).slice(0, 6000)}
+
+Return ONLY valid JSON: { "improvedText": "..." }
+      `.trim();
+
+      const response = await generateContentWithRetry(
+        prompt,
+        { responseMimeType: 'application/json' },
+        resolvedPrompt
+      );
+      const parsed = parseAiJson(response.text);
+      recordServerTelemetry({
+        type: 'ai_called',
+        feature: 'interviewSim',
+        tokens: Math.ceil((prompt.length + (response.text?.length || 0)) / 4)
+      });
+      return res.json({ improvedText: String(parsed?.improvedText || currentContent).trim() });
+    } catch (err: any) {
+      console.error('Error in /api/linkedin/improve-section:', err);
+      return res.status(500).json({
+        error: sanitizeAiErrorMessage(err, 'Falha ao melhorar a secção do LinkedIn.')
+      });
+    }
+  });
+
+  // -------------------------------------------------------------
   // PAYMENT & RECURRING SUBSCRIPTION API ROUTES (ALL 4 CYCLES)
   // -------------------------------------------------------------
 
