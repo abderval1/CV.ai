@@ -56,6 +56,14 @@ import {
 import { getClientAuthToken } from '../utils/authHeaders';
 import { AdminWelcomeEmailCard } from './AdminWelcomeEmailCard';
 import {
+  fetchAdminBroadcastHistory,
+  sendAdminBroadcastNotification,
+  AdminBroadcastAudience,
+  AdminBroadcastCategory,
+  AdminBroadcastHistoryItem,
+  AdminBroadcastResult
+} from '../services/notificationService';
+import {
   fetchAdminSupportThreads,
   sendAdminSupportReply,
   markAdminSupportThreadRead,
@@ -177,7 +185,10 @@ import {
   Upload,
   ExternalLink,
   Link2,
-  Paperclip
+  Paperclip,
+  Mail,
+  Bell,
+  Megaphone
 } from 'lucide-react';
 import {
   AdminFinancialCharts,
@@ -290,7 +301,7 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
   const [aiSubTab, setAiSubTab] = useState<'prompts' | 'models' | 'quotas'>('prompts');
   const [contentSubTab, setContentSubTab] = useState<'templates' | 'snippets' | 'locales'>('templates');
   const [crmSubTab, setCrmSubTab] = useState<'users' | 'orders'>('users');
-  const [monetizationSubTab, setMonetizationSubTab] = useState<'plans' | 'coupons' | 'banners'>('plans');
+  const [monetizationSubTab, setMonetizationSubTab] = useState<'plans' | 'coupons' | 'banners' | 'broadcasts'>('plans');
   const [securitySubTab, setSecuritySubTab] = useState<'governance' | 'audit_logs' | 'error_logs' | 'gdpr' | 'rbac'>(
     'governance'
   );
@@ -461,7 +472,9 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
     code: '',
     discountPercent: 20,
     maxUses: 100,
-    expiresDays: 60
+    expiresDays: 60,
+    notifyUsers: true,
+    audience: 'all' as AdminBroadcastAudience
   });
 
   const [newBannerForm, setNewBannerForm] = useState({
@@ -471,8 +484,27 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
     targetAudience: 'all' as SystemAnnouncementBanner['targetAudience'],
     actionUrl: '#pricing',
     actionLabel: 'Ver Oferta',
-    daysActive: 14
+    daysActive: 14,
+    notifyUsers: true
   });
+
+  const [broadcastHistory, setBroadcastHistory] = useState<AdminBroadcastHistoryItem[]>([]);
+  const [broadcastForm, setBroadcastForm] = useState({
+    category: 'promo' as AdminBroadcastCategory,
+    audience: 'all' as AdminBroadcastAudience,
+    title: '',
+    message: '',
+    couponCode: '',
+    discountPercent: 0,
+    expiresAt: '',
+    ctaLabel: 'Aproveitar Oferta',
+    ctaUrl: '#pricing',
+    sendEmail: true,
+    sendBell: true
+  });
+  const [isSendingBroadcast, setIsSendingBroadcast] = useState<boolean>(false);
+  const [broadcastLastResult, setBroadcastLastResult] = useState<AdminBroadcastResult | null>(null);
+  const [broadcastError, setBroadcastError] = useState<string | null>(null);
 
   const [newSnippetForm, setNewSnippetForm] = useState({
     profession: '',
@@ -486,6 +518,37 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
   const showNotification = (msg: string) => {
     setFeedbackMessage(msg);
     setTimeout(() => setFeedbackMessage(null), 3500);
+  };
+
+  const buildExtraRecipientsFromUsers = () =>
+    usersList
+      .filter(
+        (u) =>
+          u?.email &&
+          u.status !== 'suspended' &&
+          !u.email.endsWith('@eliminado.rgpd') &&
+          !u.email.startsWith('anon-')
+      )
+      .map((u) => ({
+        id: u.id,
+        firebaseUid: !u.id.startsWith('usr-') ? u.id : undefined,
+        email: u.email,
+        name: u.name,
+        plan: u.plan,
+        status: u.status,
+        preferredLanguage: u.preferredLanguage
+      }));
+
+  const countBroadcastAudienceTargets = (audience: AdminBroadcastAudience): number => {
+    return usersList.filter((u) => {
+      if (!u?.email || u.status === 'suspended') return false;
+      if (u.email.endsWith('@eliminado.rgpd') || u.email.startsWith('anon-')) return false;
+      if (audience === 'free') return u.plan === 'free';
+      if (audience === 'paid') return u.plan === 'pro' || u.plan === 'executive';
+      if (audience === 'pro') return u.plan === 'pro';
+      if (audience === 'executive') return u.plan === 'executive';
+      return true;
+    }).length;
   };
 
   // Load All System Modules
@@ -511,7 +574,8 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
         auditLogs,
         serverTelemetry,
         liveHealth,
-        chatResp
+        chatResp,
+        broadcastHist
       ] = await Promise.all([
         fetchAllUsers(),
         fetchAllOrders(),
@@ -538,12 +602,14 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
           console.error('[SaaSAdminDashboard] loadAllModules support chat error:', err);
           setSupportChatError(errMsg);
           return { threads: [] as SupportChatThread[], unreadTotal: 0 };
-        })
+        }),
+        fetchAdminBroadcastHistory()
       ]);
 
       setUsersList(users);
       setOrdersList(orders);
       setCouponsList(coupons);
+      setBroadcastHistory(broadcastHist);
 
       if (!hasAutoReconciledStripeRef.current && isUserAdmin(user?.email, user?.role)) {
         hasAutoReconciledStripeRef.current = true;
@@ -2672,6 +2738,8 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
     if (!newCouponForm.code.trim()) return;
 
     try {
+      const shouldNotify = newCouponForm.notifyUsers;
+      const targetAudience = newCouponForm.audience || 'all';
       const created = await createCoupon({
         code: newCouponForm.code,
         discountPercent: newCouponForm.discountPercent,
@@ -2681,8 +2749,43 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
       });
       setCouponsList((prev) => [created, ...prev]);
       setShowNewCouponModal(false);
-      setNewCouponForm({ code: '', discountPercent: 20, maxUses: 100, expiresDays: 60 });
-      showNotification(`Cupom ${created.code} ativado!`);
+      setNewCouponForm({
+        code: '',
+        discountPercent: 20,
+        maxUses: 100,
+        expiresDays: 60,
+        notifyUsers: true,
+        audience: 'all'
+      });
+
+      if (shouldNotify) {
+        try {
+          const res = await sendAdminBroadcastNotification({
+            category: 'promo',
+            audience: targetAudience,
+            title: `Promoção Ativa: ${created.discountPercent}% OFF com o cupom ${created.code}`,
+            message: `Aproveite ${created.discountPercent}% de desconto nos planos Pro e Executive VIP usando o código ${created.code} no checkout.`,
+            couponCode: created.code,
+            discountPercent: created.discountPercent,
+            expiresAt: created.expiresAt,
+            ctaLabel: 'Aproveitar Desconto',
+            ctaUrl: '#pricing',
+            sendEmail: true,
+            sendBell: true,
+            extraRecipients: buildExtraRecipientsFromUsers()
+          });
+          if (res.historyItem) {
+            setBroadcastHistory((prev) => [res.historyItem!, ...prev].slice(0, 30));
+          }
+          showNotification(
+            `Cupom ${created.code} ativado! Notificados ${res.totalTargeted} utilizadores (${res.emailsSent} e-mails, ${res.inAppDelivered} sininho).`
+          );
+        } catch {
+          showNotification(`Cupom ${created.code} ativado! (Aviso: falha parcial ao notificar utilizadores.)`);
+        }
+      } else {
+        showNotification(`Cupom ${created.code} ativado!`);
+      }
     } catch (e: any) {
       console.error(e);
       showNotification(e?.message || 'Erro ao criar cupom.');
@@ -2693,6 +2796,7 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
     e.preventDefault();
     if (!newBannerForm.title.trim() || !newBannerForm.message.trim()) return;
 
+    const shouldNotify = newBannerForm.notifyUsers;
     const newBanner: SystemAnnouncementBanner = {
       id: `ban-${Date.now()}`,
       title: newBannerForm.title,
@@ -2718,12 +2822,92 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
         targetAudience: 'all',
         actionUrl: '#pricing',
         actionLabel: 'Ver Oferta',
-        daysActive: 14
+        daysActive: 14,
+        notifyUsers: true
       });
-      showNotification('Banner publicado ao vivo no aplicativo!');
+
+      if (shouldNotify) {
+        const mappedAudience: AdminBroadcastAudience =
+          newBanner.targetAudience === 'free_only'
+            ? 'free'
+            : newBanner.targetAudience === 'paid_only'
+            ? 'paid'
+            : 'all';
+        const mappedCategory: AdminBroadcastCategory =
+          newBanner.type === 'promo'
+            ? 'promo'
+            : newBanner.type === 'maintenance' || newBanner.type === 'warning'
+            ? 'maintenance'
+            : 'announcement';
+        try {
+          const res = await sendAdminBroadcastNotification({
+            category: mappedCategory,
+            audience: mappedAudience,
+            title: newBanner.title,
+            message: newBanner.message,
+            ctaLabel: newBanner.actionLabel || 'Abrir Plataforma',
+            ctaUrl: newBanner.actionUrl || '#pricing',
+            sendEmail: true,
+            sendBell: true,
+            extraRecipients: buildExtraRecipientsFromUsers()
+          });
+          if (res.historyItem) {
+            setBroadcastHistory((prev) => [res.historyItem!, ...prev].slice(0, 30));
+          }
+          showNotification(
+            `Banner publicado! Notificados ${res.totalTargeted} utilizadores (${res.emailsSent} e-mails, ${res.inAppDelivered} sininho).`
+          );
+        } catch {
+          showNotification('Banner publicado ao vivo no aplicativo! (Aviso: falha parcial ao enviar notificações.)');
+        }
+      } else {
+        showNotification('Banner publicado ao vivo no aplicativo!');
+      }
     } catch (e) {
       console.error(e);
       showNotification('Erro ao publicar banner.');
+    }
+  };
+
+  const handleSendBroadcastSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBroadcastError(null);
+    setBroadcastLastResult(null);
+    if (!broadcastForm.title.trim() || !broadcastForm.message.trim()) {
+      setBroadcastError('Preencha o título e a mensagem antes de enviar.');
+      return;
+    }
+    if (!broadcastForm.sendEmail && !broadcastForm.sendBell) {
+      setBroadcastError('Ative pelo menos um canal de envio (E-mail ou Sininho).');
+      return;
+    }
+    setIsSendingBroadcast(true);
+    try {
+      const result = await sendAdminBroadcastNotification({
+        category: broadcastForm.category,
+        audience: broadcastForm.audience,
+        title: broadcastForm.title.trim(),
+        message: broadcastForm.message.trim(),
+        couponCode: broadcastForm.couponCode.trim() || undefined,
+        discountPercent: broadcastForm.discountPercent > 0 ? broadcastForm.discountPercent : undefined,
+        expiresAt: broadcastForm.expiresAt || undefined,
+        ctaLabel: broadcastForm.ctaLabel.trim() || undefined,
+        ctaUrl: broadcastForm.ctaUrl.trim() || undefined,
+        sendEmail: broadcastForm.sendEmail,
+        sendBell: broadcastForm.sendBell,
+        extraRecipients: buildExtraRecipientsFromUsers()
+      });
+      setBroadcastLastResult(result);
+      if (result.historyItem) {
+        setBroadcastHistory((prev) => [result.historyItem!, ...prev].slice(0, 30));
+      }
+      showNotification(
+        `Comunicado enviado para ${result.totalTargeted} utilizadores (${result.emailsSent} e-mails, ${result.inAppDelivered} sininho).`
+      );
+    } catch (err: any) {
+      setBroadcastError(err?.message || 'Erro ao enviar comunicado em massa.');
+    } finally {
+      setIsSendingBroadcast(false);
     }
   };
 
@@ -4524,6 +4708,7 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                               <thead className="text-[10px] font-bold uppercase text-slate-400 border-b border-slate-100">
                                 <tr>
                                   <th className="py-2 pr-3">Data / Hora</th>
+                                  <th className="py-2 px-3">Local / ISP</th>
                                   <th className="py-2 px-3">Dispositivo / SO / Browser</th>
                                   <th className="py-2 px-3">Duração</th>
                                   <th className="py-2 px-3">Último Passo</th>
@@ -4549,7 +4734,7 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                                     ? sess.startedCv
                                       ? 'Desistiu do CV'
                                       : 'Saiu sem iniciar'
-                                    : sess.registered
+                                    : sess.registered && sess.userEmail
                                     ? 'Registado / Ativo'
                                     : sess.startedCv
                                     ? 'A criar CV'
@@ -4570,6 +4755,12 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                                           hour: '2-digit',
                                           minute: '2-digit'
                                         })}
+                                      </td>
+                                      <td className="py-2 px-3 text-slate-700 whitespace-nowrap">
+                                        <span className="font-semibold">
+                                          {[sess.country && sess.country !== 'ZZ' ? sess.country : '', sess.region, sess.city].filter(Boolean).join(' · ') || '—'}
+                                        </span>
+                                        {sess.isp && <span className="block text-[10px] text-slate-400">{sess.isp}</span>}
                                       </td>
                                       <td className="py-2 px-3 text-slate-700 whitespace-nowrap">
                                         <span className="font-semibold capitalize">{sess.device}</span> · {sess.os} · {sess.browser}
@@ -6053,6 +6244,18 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                       >
                         Banners &amp; Avisos In-App ({bannersList.length})
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => setMonetizationSubTab('broadcasts')}
+                        className={`px-3 py-1.5 rounded-lg font-bold transition-colors flex items-center gap-1.5 ${
+                          monetizationSubTab === 'broadcasts'
+                            ? 'bg-slate-900 text-amber-400 shadow-2xs'
+                            : 'text-slate-700 hover:text-slate-950'
+                        }`}
+                      >
+                        <Megaphone className="w-3.5 h-3.5" />
+                        <span>Comunicar &amp; Notificar ({broadcastHistory.length})</span>
+                      </button>
                     </div>
 
                     {monetizationSubTab === 'plans' && (
@@ -6319,7 +6522,9 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                                     code: preset.code,
                                     discountPercent: preset.discountPercent,
                                     maxUses: preset.maxUses,
-                                    expiresDays: preset.expiresDays
+                                    expiresDays: preset.expiresDays,
+                                    notifyUsers: true,
+                                    audience: 'all'
                                   });
                                   setShowNewCouponModal(true);
                                 }}
@@ -6466,7 +6671,8 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                                     targetAudience: preset.targetAudience,
                                     actionUrl: preset.actionUrl,
                                     actionLabel: preset.actionLabel,
-                                    daysActive: preset.daysActive
+                                    daysActive: preset.daysActive,
+                                    notifyUsers: true
                                   });
                                   setShowNewBannerModal(true);
                                 }}
@@ -6527,6 +6733,267 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                                 <p className="text-slate-600">{banner.message}</p>
                               </div>
                             ))
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {monetizationSubTab === 'broadcasts' && (
+                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                        <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+                          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                            <div>
+                              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                                <Mail className="w-4 h-4 text-amber-600" />
+                                <span>Notificar Utilizadores (E-mail &amp; Sininho)</span>
+                              </h3>
+                              <p className="text-xs text-slate-500 mt-0.5">
+                                Dispare promoções, novos cupons ou comunicados oficiais via{' '}
+                                <span className="font-mono font-semibold text-slate-700">support@resumespec.com</span> e
+                                para o sininho da plataforma.
+                              </p>
+                            </div>
+                            <span className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-bold">
+                              {countBroadcastAudienceTargets(broadcastForm.audience)} utilizadores elegíveis
+                            </span>
+                          </div>
+
+                          <form onSubmit={handleSendBroadcastSubmit} className="space-y-3 text-xs">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              <div>
+                                <label className="font-bold text-slate-700 block mb-1">Tipo de Comunicado</label>
+                                <select
+                                  value={broadcastForm.category}
+                                  onChange={(e) =>
+                                    setBroadcastForm((prev) => ({
+                                      ...prev,
+                                      category: e.target.value as AdminBroadcastCategory
+                                    }))
+                                  }
+                                  className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg font-semibold"
+                                >
+                                  <option value="promo">Promoção / Desconto</option>
+                                  <option value="announcement">Comunicado Geral</option>
+                                  <option value="feature">Nova Funcionalidade</option>
+                                  <option value="maintenance">Aviso / Manutenção</option>
+                                </select>
+                              </div>
+
+                              <div>
+                                <label className="font-bold text-slate-700 block mb-1">Público-Alvo</label>
+                                <select
+                                  value={broadcastForm.audience}
+                                  onChange={(e) =>
+                                    setBroadcastForm((prev) => ({
+                                      ...prev,
+                                      audience: e.target.value as AdminBroadcastAudience
+                                    }))
+                                  }
+                                  className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg font-semibold"
+                                >
+                                  <option value="all">Todos os utilizadores registados</option>
+                                  <option value="free">Apenas Plano Gratuito</option>
+                                  <option value="paid">Apenas Subscritores Pagos (Pro + VIP)</option>
+                                  <option value="pro">Apenas Plano Pro</option>
+                                  <option value="executive">Apenas Plano VIP Executive</option>
+                                </select>
+                              </div>
+                            </div>
+
+                            {couponsList.filter((c) => c.active).length > 0 && (
+                              <div>
+                                <label className="font-bold text-slate-700 block mb-1">
+                                  Anexar Cupom Ativo (Opcional)
+                                </label>
+                                <select
+                                  value={broadcastForm.couponCode}
+                                  onChange={(e) => {
+                                    const code = e.target.value;
+                                    const matched = couponsList.find((c) => c.code === code);
+                                    setBroadcastForm((prev) => ({
+                                      ...prev,
+                                      couponCode: code,
+                                      discountPercent: matched ? matched.discountPercent : 0,
+                                      expiresAt: matched?.expiresAt || '',
+                                      category: code ? 'promo' : prev.category,
+                                      title:
+                                        !prev.title && matched
+                                          ? `Oferta Especial: ${matched.discountPercent}% OFF com o cupom ${matched.code}`
+                                          : prev.title,
+                                      message:
+                                        !prev.message && matched
+                                          ? `Use o cupom ${matched.code} no checkout para obter ${matched.discountPercent}% de desconto nos planos Pro e VIP.`
+                                          : prev.message
+                                    }));
+                                  }}
+                                  className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg font-mono"
+                                >
+                                  <option value="">Sem cupom anexado</option>
+                                  {couponsList
+                                    .filter((c) => c.active)
+                                    .map((c) => (
+                                      <option key={c.id} value={c.code}>
+                                        {c.code} ({c.discountPercent}% OFF)
+                                      </option>
+                                    ))}
+                                </select>
+                              </div>
+                            )}
+
+                            <div>
+                              <label className="font-bold text-slate-700 block mb-1">Título do E-mail &amp; Notificação</label>
+                              <input
+                                type="text"
+                                required
+                                maxLength={140}
+                                placeholder="Ex: Desconto especial de 20% no plano Pro e VIP"
+                                value={broadcastForm.title}
+                                onChange={(e) => setBroadcastForm((prev) => ({ ...prev, title: e.target.value }))}
+                                className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg font-semibold"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="font-bold text-slate-700 block mb-1">Mensagem</label>
+                              <textarea
+                                rows={4}
+                                required
+                                maxLength={1200}
+                                placeholder="Escreva os detalhes da promoção, novidade ou comunicado..."
+                                value={broadcastForm.message}
+                                onChange={(e) => setBroadcastForm((prev) => ({ ...prev, message: e.target.value }))}
+                                className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg leading-relaxed"
+                              />
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              <div>
+                                <label className="font-bold text-slate-700 block mb-1">Texto do Botão (CTA)</label>
+                                <input
+                                  type="text"
+                                  maxLength={48}
+                                  value={broadcastForm.ctaLabel}
+                                  onChange={(e) => setBroadcastForm((prev) => ({ ...prev, ctaLabel: e.target.value }))}
+                                  className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg"
+                                />
+                              </div>
+                              <div>
+                                <label className="font-bold text-slate-700 block mb-1">Destino do Botão</label>
+                                <input
+                                  type="text"
+                                  maxLength={250}
+                                  placeholder="#pricing ou #editor"
+                                  value={broadcastForm.ctaUrl}
+                                  onChange={(e) => setBroadcastForm((prev) => ({ ...prev, ctaUrl: e.target.value }))}
+                                  className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg font-mono"
+                                />
+                              </div>
+                            </div>
+
+                            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center gap-4">
+                              <label className="flex items-center gap-2 cursor-pointer font-semibold text-slate-800">
+                                <input
+                                  type="checkbox"
+                                  checked={broadcastForm.sendEmail}
+                                  onChange={(e) =>
+                                    setBroadcastForm((prev) => ({ ...prev, sendEmail: e.target.checked }))
+                                  }
+                                />
+                                <span>Enviar E-mail (support@resumespec.com)</span>
+                              </label>
+                              <label className="flex items-center gap-2 cursor-pointer font-semibold text-slate-800">
+                                <input
+                                  type="checkbox"
+                                  checked={broadcastForm.sendBell}
+                                  onChange={(e) =>
+                                    setBroadcastForm((prev) => ({ ...prev, sendBell: e.target.checked }))
+                                  }
+                                />
+                                <span>Notificar no Sininho da plataforma</span>
+                              </label>
+                            </div>
+
+                            {broadcastError && (
+                              <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 font-semibold flex items-center gap-2">
+                                <AlertCircle className="w-4 h-4 shrink-0" />
+                                <span>{broadcastError}</span>
+                              </div>
+                            )}
+
+                            {broadcastLastResult && (
+                              <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 font-semibold flex items-center gap-2">
+                                <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+                                <span>
+                                  Enviado para {broadcastLastResult.totalTargeted} utilizadores ·{' '}
+                                  {broadcastLastResult.emailsSent} e-mail(s) enviado(s) ·{' '}
+                                  {broadcastLastResult.inAppDelivered} alerta(s) no sininho.
+                                  {!broadcastLastResult.emailConfigured &&
+                                    ' (Configure SMTP_PASS no servidor para envio real por e-mail.)'}
+                                </span>
+                              </div>
+                            )}
+
+                            <button
+                              type="submit"
+                              disabled={isSendingBroadcast}
+                              className="w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white font-bold rounded-xl flex items-center justify-center gap-2"
+                            >
+                              <Send className="w-3.5 h-3.5 text-amber-400" />
+                              <span>
+                                {isSendingBroadcast
+                                  ? 'A notificar utilizadores...'
+                                  : `Enviar Agora para ${countBroadcastAudienceTargets(broadcastForm.audience)} Utilizadores`}
+                              </span>
+                            </button>
+                          </form>
+                        </div>
+
+                        <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-5 space-y-3">
+                          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                              <Bell className="w-4 h-4 text-slate-700" />
+                              <span>Histórico de Campanhas</span>
+                            </h3>
+                            <span className="text-[11px] font-mono text-slate-500">
+                              Últimos {broadcastHistory.length}
+                            </span>
+                          </div>
+
+                          {broadcastHistory.length === 0 ? (
+                            <div className="p-6 text-center bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-500">
+                              Nenhuma campanha enviada ainda. Ao criar um cupom, banner ou enviar um comunicado ao lado,
+                              o registo de entregas aparece aqui.
+                            </div>
+                          ) : (
+                            <div className="space-y-2.5 max-h-[520px] overflow-y-auto pr-1">
+                              {broadcastHistory.map((item) => (
+                                <div
+                                  key={item.id}
+                                  className="p-3 rounded-xl border border-slate-200 bg-slate-50/60 space-y-1.5 text-xs"
+                                >
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="font-bold text-slate-900 truncate">{item.title}</span>
+                                    <span className="px-2 py-0.5 rounded bg-slate-200 text-slate-700 font-mono text-[10px] uppercase shrink-0">
+                                      {item.category}
+                                    </span>
+                                  </div>
+                                  <p className="text-slate-600 line-clamp-2">{item.message}</p>
+                                  <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] font-mono text-slate-500">
+                                    <span>Alvos: {item.totalTargeted}</span>
+                                    <span>· E-mails: {item.emailsSent}</span>
+                                    <span>· Sininho: {item.inAppDelivered}</span>
+                                    {item.couponCode && (
+                                      <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">
+                                        {item.couponCode}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="text-[10px] text-slate-400">
+                                    {new Date(item.createdAt).toLocaleString('pt-PT')}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
                           )}
                         </div>
                       </div>
@@ -8353,7 +8820,35 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                   );
                 })()}
                 {activeModule === 'support_chat' && (
-                  <AdminWelcomeEmailCard defaultRecipientEmail={user?.email || ''} />
+                  <>
+                    <div className="mt-4 bg-white border border-slate-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
+                          <Megaphone className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <h4 className="text-xs font-bold text-slate-900">
+                            Enviar Promoções &amp; Comunicados por E-mail e Sininho
+                          </h4>
+                          <p className="text-[11px] text-slate-500">
+                            Notifique todos os utilizadores registados via support@resumespec.com quando lançar um cupom, promoção ou novidade.
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveModule('pricing_marketing');
+                          setMonetizationSubTab('broadcasts');
+                        }}
+                        className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 shrink-0"
+                      >
+                        <Megaphone className="w-3.5 h-3.5 text-amber-400" />
+                        <span>Abrir Central de Campanhas</span>
+                      </button>
+                    </div>
+                    <AdminWelcomeEmailCard defaultRecipientEmail={user?.email || ''} />
+                  </>
                 )}
               </>
             )}
@@ -9290,6 +9785,36 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                 </div>
               </div>
 
+              <div className="p-2.5 rounded-lg bg-amber-50/70 border border-amber-200/80 space-y-2">
+                <label className="flex items-start gap-2 cursor-pointer text-[11px] font-semibold text-slate-800">
+                  <input
+                    type="checkbox"
+                    checked={newCouponForm.notifyUsers}
+                    onChange={(e) => setNewCouponForm({ ...newCouponForm, notifyUsers: e.target.checked })}
+                    className="mt-0.5"
+                  />
+                  <span>
+                    Notificar utilizadores registados por e-mail (support@resumespec.com) e sininho do site
+                  </span>
+                </label>
+                {newCouponForm.notifyUsers && (
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-600 block mb-1">Público da notificação</label>
+                    <select
+                      value={newCouponForm.audience}
+                      onChange={(e) =>
+                        setNewCouponForm({ ...newCouponForm, audience: e.target.value as AdminBroadcastAudience })
+                      }
+                      className="w-full p-1.5 bg-white border border-slate-200 rounded-md text-[11px] font-semibold"
+                    >
+                      <option value="all">Todos os registados</option>
+                      <option value="free">Apenas Plano Gratuito</option>
+                      <option value="paid">Apenas Pagantes</option>
+                    </select>
+                  </div>
+                )}
+              </div>
+
               <div className="pt-2 flex justify-end gap-2">
                 <button
                   type="button"
@@ -9368,6 +9893,20 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                     <option value="paid_only">Apenas Pagos</option>
                   </select>
                 </div>
+              </div>
+
+              <div className="p-2.5 rounded-lg bg-amber-50/70 border border-amber-200/80">
+                <label className="flex items-start gap-2 cursor-pointer text-[11px] font-semibold text-slate-800">
+                  <input
+                    type="checkbox"
+                    checked={newBannerForm.notifyUsers}
+                    onChange={(e) => setNewBannerForm({ ...newBannerForm, notifyUsers: e.target.checked })}
+                    className="mt-0.5"
+                  />
+                  <span>
+                    Enviar também por e-mail (support@resumespec.com) e sininho para o público-alvo selecionado
+                  </span>
+                </label>
               </div>
 
               <div className="pt-2 flex justify-end gap-2">

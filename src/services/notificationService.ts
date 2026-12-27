@@ -365,8 +365,14 @@ export function subscribeToUserNotifications(
     );
   }
 
-  // Hydrate server items initially
-  void fetchUserNotifications(userId).then(onUpdate).catch(() => {});
+  // Hydrate server items initially, on window focus, and periodically
+  const refreshFromServer = () => {
+    void fetchUserNotifications(userId).then(onUpdate).catch(() => {});
+  };
+  refreshFromServer();
+
+  const pollTimer = window.setInterval(refreshFromServer, 60_000);
+  window.addEventListener('focus', refreshFromServer);
 
   const localEventHandler = (ev: Event) => {
     const detail = (ev as CustomEvent)?.detail;
@@ -378,6 +384,8 @@ export function subscribeToUserNotifications(
 
   return () => {
     unsubFirestore();
+    window.clearInterval(pollTimer);
+    window.removeEventListener('focus', refreshFromServer);
     window.removeEventListener(SYSTEM_NOTIFICATION_EVENT, localEventHandler);
   };
 }
@@ -623,3 +631,141 @@ export async function dispatchUserNotification(
     notification
   };
 }
+
+export type AdminBroadcastCategory = 'promo' | 'announcement' | 'feature' | 'maintenance';
+export type AdminBroadcastAudience = 'all' | 'free' | 'paid' | 'pro' | 'executive';
+
+export interface AdminBroadcastHistoryItem {
+  id: string;
+  title: string;
+  message: string;
+  category: AdminBroadcastCategory;
+  audience: AdminBroadcastAudience;
+  couponCode?: string;
+  discountPercent?: number;
+  totalTargeted: number;
+  inAppDelivered: number;
+  emailsSent: number;
+  emailsFailed: number;
+  sentBy?: string;
+  createdAt: string;
+}
+
+export interface AdminBroadcastPayload {
+  category: AdminBroadcastCategory;
+  audience: AdminBroadcastAudience;
+  title: string;
+  message: string;
+  couponCode?: string;
+  discountPercent?: number;
+  expiresAt?: string;
+  ctaLabel?: string;
+  ctaUrl?: string;
+  sendEmail?: boolean;
+  sendBell?: boolean;
+  extraRecipients?: Array<{
+    id?: string;
+    firebaseUid?: string;
+    email: string;
+    name?: string;
+    plan?: string;
+    status?: string;
+    preferredLanguage?: string;
+  }>;
+}
+
+export interface AdminBroadcastResult {
+  success: boolean;
+  broadcastId: string;
+  notificationId: string;
+  totalTargeted: number;
+  inAppDelivered: number;
+  emailsSent: number;
+  emailsFailed: number;
+  emailConfigured: boolean;
+  provider?: string;
+  historyItem?: AdminBroadcastHistoryItem;
+  error?: string;
+}
+
+export async function fetchAdminBroadcastHistory(): Promise<AdminBroadcastHistoryItem[]> {
+  if (!getAuthToken()) return [];
+  try {
+    const res = await apiFetch('/api/admin/notifications/broadcast-history', { method: 'GET' });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data?.history) ? (data.history as AdminBroadcastHistoryItem[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function sendAdminBroadcastNotification(
+  payload: AdminBroadcastPayload
+): Promise<AdminBroadcastResult> {
+  const res = await apiFetch('/api/admin/notifications/broadcast', {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data?.error || 'Falha ao enviar comunicado para utilizadores.');
+  }
+
+  // Sync in-app notifications directly to Firestore when admin has an active Firebase session
+  const recipients = Array.isArray(data?.recipientsNotified) ? data.recipientsNotified : [];
+  if (auth.currentUser && recipients.length > 0 && payload.sendBell !== false) {
+    const notifId = sanitizeSafeId(data.notificationId || data.broadcastId || `brd_${Date.now()}`);
+    const safeTitle = String(payload.title || 'Novidade ResumeSpec').trim().slice(0, 140) || 'Novidade ResumeSpec';
+    const safeCoupon = String(payload.couponCode || '').trim().toUpperCase();
+    const rawBellMsg = safeCoupon
+      ? `${payload.message} · Código: ${safeCoupon}${payload.discountPercent ? ` (-${payload.discountPercent}%)` : ''}`
+      : payload.message;
+    const safeMsg = String(rawBellMsg || '').trim().slice(0, 500) || safeTitle;
+    const targetResource = safeCoupon
+      ? `promo/${safeCoupon}`.slice(0, 180)
+      : `announcement/${payload.category}`.slice(0, 180);
+    const createdAt = data?.historyItem?.createdAt || new Date().toISOString();
+
+    const fsTargets = recipients.filter((r: any) => {
+      if (!r?.channelSystem) return false;
+      const fsUid = String(r.firebaseUid || (/^(usr-|ext_)/.test(String(r.id || '')) ? '' : r.id) || '').trim();
+      return /^[a-zA-Z0-9_\-]{1,128}$/.test(fsUid);
+    });
+
+    const CHUNK = 10;
+    for (let i = 0; i < fsTargets.length; i += CHUNK) {
+      await Promise.all(
+        fsTargets.slice(i, i + CHUNK).map(async (r: any) => {
+          const fsUid = String(
+            r.firebaseUid || (/^(usr-|ext_)/.test(String(r.id || '')) ? '' : r.id)
+          ).trim();
+          const item: UserNotificationItem = {
+            id: notifId,
+            userId: fsUid,
+            eventType: 'resume_update',
+            title: safeTitle,
+            message: safeMsg,
+            channelSystem: true,
+            channelEmail: Boolean(r.channelEmail),
+            emailDeliveryStatus:
+              r.emailDeliveryStatus === 'sent' || r.emailDeliveryStatus === 'queued'
+                ? r.emailDeliveryStatus
+                : 'not_requested',
+            read: false,
+            createdAt,
+            targetResource
+          };
+          try {
+            await setDoc(doc(db, 'users', fsUid, 'notifications', notifId), sanitizeForFirestore(item));
+          } catch {
+            // non-blocking fallback if user lacks Firestore profile doc or admin rules not matched
+          }
+        })
+      );
+    }
+  }
+
+  return data as AdminBroadcastResult;
+}
+

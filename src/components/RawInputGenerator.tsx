@@ -294,9 +294,9 @@ const IMPORT_INTRO_COPY: Record<
   }
 > = {
   pt: {
-    headerTitle: 'Já tem um currículo? Importe em segundos',
-    headerSubtitle: 'Envie o seu CV antigo (PDF ou Word .docx), importe do LinkedIn ou cole o texto abaixo — preenchemos o editor automaticamente.',
-    preferManualLabel: 'Prefere começar do zero?',
+    headerTitle: 'Envie o CV antigo ou passe as suas informações para a IA',
+    headerSubtitle: 'Carregue o seu PDF/Word antigo, importe do LinkedIn ou simplesmente escreva/cole os seus dados soltos — a IA estrutura tudo e adapta à vaga pretendida.',
+    preferManualLabel: 'Prefere preencher manualmente?',
     openEditorLink: 'Abrir editor manual',
     optionsBtn: 'Opções',
     step1Badge: '1. Enviar ficheiro (PDF ou Word)',
@@ -304,12 +304,12 @@ const IMPORT_INTRO_COPY: Record<
     dropzoneHint: 'Toque aqui para escolher um ficheiro PDF, Word (.docx) ou TXT do seu dispositivo.',
     dropzoneFormats: 'PDF · DOCX · TXT',
     step2Badge: '2. Ou importar do LinkedIn',
-    step3Badge: '3. Ou colar texto do currículo'
+    step3Badge: '3. Ou passar informações soltas para a IA'
   },
   en: {
-    headerTitle: 'Already have a resume? Import it in seconds',
-    headerSubtitle: 'Upload an old resume (PDF or Word .docx), pull your LinkedIn profile, or paste your text below — we’ll prefill the editor for you.',
-    preferManualLabel: 'Prefer starting fresh?',
+    headerTitle: 'Upload an old resume or share your info with AI',
+    headerSubtitle: 'Upload an existing PDF/Word resume, pull your LinkedIn profile, or simply type/paste plain notes — AI structures everything and tailors it to your target job.',
+    preferManualLabel: 'Prefer manual entry?',
     openEditorLink: 'Open blank editor',
     optionsBtn: 'Options',
     step1Badge: '1. Upload file (PDF or Word)',
@@ -317,11 +317,11 @@ const IMPORT_INTRO_COPY: Record<
     dropzoneHint: 'Tap here to select a PDF, Word (.docx), or TXT file from your device.',
     dropzoneFormats: 'PDF · DOCX · TXT',
     step2Badge: '2. Or pull from LinkedIn',
-    step3Badge: '3. Or paste resume text'
+    step3Badge: '3. Or share plain info with AI'
   },
   es: {
-    headerTitle: '¿Ya tienes un currículum? Impórtalo en segundos',
-    headerSubtitle: 'Sube un currículum anterior (PDF o Word .docx), importa tu LinkedIn o pega el texto abajo — rellenaremos el editor automáticamente.',
+    headerTitle: 'Sube tu CV anterior o pasa tus datos a la IA',
+    headerSubtitle: 'Sube un currículum anterior (PDF o Word .docx), importa tu LinkedIn o simplemente escribe/pega tus datos — la IA lo estructura y lo adapta a tu vacante.',
     preferManualLabel: '¿Prefieres empezar de cero?',
     openEditorLink: 'Abrir editor manual',
     optionsBtn: 'Opciones',
@@ -330,11 +330,11 @@ const IMPORT_INTRO_COPY: Record<
     dropzoneHint: 'Toca aquí para elegir un archivo PDF, Word (.docx) o TXT de tu dispositivo.',
     dropzoneFormats: 'PDF · DOCX · TXT',
     step2Badge: '2. O importar de LinkedIn',
-    step3Badge: '3. O pegar texto del currículum'
+    step3Badge: '3. O pasar tus datos a la IA'
   },
   fr: {
-    headerTitle: 'Vous avez déjà un CV ? Importez-le ici',
-    headerSubtitle: 'Importez un ancien CV (PDF ou Word .docx), votre profil LinkedIn ou collez votre texte — l’éditeur sera rempli automatiquement.',
+    headerTitle: 'Importez votre ancien CV ou donnez vos infos à l’IA',
+    headerSubtitle: 'Importez un ancien CV (PDF ou Word .docx), votre profil LinkedIn ou écrivez/collez vos informations en texte libre — l’IA structure tout et l’adapte au poste.',
     preferManualLabel: 'Commencer de zéro ?',
     openEditorLink: 'Ouvrir l’éditeur',
     optionsBtn: 'Options',
@@ -343,11 +343,11 @@ const IMPORT_INTRO_COPY: Record<
     dropzoneHint: 'Appuyez ici pour choisir un fichier PDF, Word (.docx) ou TXT.',
     dropzoneFormats: 'PDF · DOCX · TXT',
     step2Badge: '2. Ou importer LinkedIn',
-    step3Badge: '3. Ou coller votre texte'
+    step3Badge: '3. Ou saisir vos infos pour l’IA'
   },
   de: {
-    headerTitle: 'Schon einen Lebenslauf? Schnell importieren',
-    headerSubtitle: 'Laden Sie eine Datei hoch (PDF oder Word .docx), importieren Sie Ihr LinkedIn-Profil oder fügen Sie Text ein — der Editor wird automatisch gefüllt.',
+    headerTitle: 'Alten Lebenslauf hochladen oder Infos an die KI geben',
+    headerSubtitle: 'Laden Sie eine Datei hoch (PDF oder Word .docx), importieren Sie Ihr LinkedIn-Profil oder geben Sie Ihre Eckdaten frei ein — die KI strukturiert alles passend zur Wunschstelle.',
     preferManualLabel: 'Lieber neu starten?',
     openEditorLink: 'Leeren Editor öffnen',
     optionsBtn: 'Optionen',
@@ -356,11 +356,11 @@ const IMPORT_INTRO_COPY: Record<
     dropzoneHint: 'Tippen, um eine PDF-, Word- (.docx) oder TXT-Datei auszuwählen.',
     dropzoneFormats: 'PDF · DOCX · TXT',
     step2Badge: '2. Oder von LinkedIn laden',
-    step3Badge: '3. Oder Text einfügen'
+    step3Badge: '3. Oder Infos für die KI eingeben'
   },
   it: {
-    headerTitle: 'Hai già un curriculum? Importalo subito',
-    headerSubtitle: 'Carica un vecchio curriculum (PDF o Word .docx), importa da LinkedIn o incolla il testo qui sotto — compileremo l’editor in automatico.',
+    headerTitle: 'Carica il vecchio CV o passa i tuoi dati all’IA',
+    headerSubtitle: 'Carica un vecchio curriculum (PDF o Word .docx), importa da LinkedIn o scrivi/incolla i tuoi dati in testo libero — l’IA struttura tutto e lo adatta all’offerta.',
     preferManualLabel: 'Preferisci iniziare da zero?',
     openEditorLink: 'Apri editor vuoto',
     optionsBtn: 'Opzioni',
@@ -369,7 +369,7 @@ const IMPORT_INTRO_COPY: Record<
     dropzoneHint: 'Tocca qui per scegliere un file PDF, Word (.docx) o TXT dal dispositivo.',
     dropzoneFormats: 'PDF · DOCX · TXT',
     step2Badge: '2. Oppure importa da LinkedIn',
-    step3Badge: '3. Oppure incolla il testo'
+    step3Badge: '3. Oppure passa i dati all’IA'
   }
 };
 
@@ -397,6 +397,10 @@ export const RawInputGenerator: React.FC<RawInputGeneratorProps> = ({
 
   const [generationMode, setGenerationMode] = useState<'standard' | 'tailored'>(() => {
     try {
+      const pendingJob = sessionStorage.getItem('resumespec_pending_raw_job_v1');
+      if (pendingJob && pendingJob.trim().length > 10) {
+        return 'tailored';
+      }
       const savedJob = localStorage.getItem('curriculo_job_draft_v1');
       if (savedJob && savedJob.trim().length > 20 && !SAMPLE_JOB_OFFERS.some((j) => j.description === savedJob)) {
         return 'tailored';
@@ -406,10 +410,21 @@ export const RawInputGenerator: React.FC<RawInputGeneratorProps> = ({
     }
     return 'standard';
   });
-  const [candidateRawText, setCandidateRawText] = useState<string>('');
-  const [jobDescription, setJobDescription] = useState<string>(
-    currentJobDescription || ''
-  );
+  const [candidateRawText, setCandidateRawText] = useState<string>(() => {
+    try {
+      return sessionStorage.getItem('resumespec_pending_raw_notes_v1') || '';
+    } catch {
+      return '';
+    }
+  });
+  const [jobDescription, setJobDescription] = useState<string>(() => {
+    if (currentJobDescription) return currentJobDescription;
+    try {
+      return sessionStorage.getItem('resumespec_pending_raw_job_v1') || '';
+    } catch {
+      return '';
+    }
+  });
   const [linkedInUrl, setLinkedInUrl] = useState<string>('');
   const [showLinkedInHelper, setShowLinkedInHelper] = useState<boolean>(false);
   const [showImportOptions, setShowImportOptions] = useState<boolean>(false);

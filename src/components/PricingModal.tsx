@@ -16,6 +16,7 @@ import {
   getStoredPlatformSettingsSync,
   trackFrontendTelemetry
 } from '../services/adminModulesService';
+import { trackConversionEvent } from '../utils/conversionEvents';
 import {
   BILLING_CYCLES,
   BILLING_CYCLE_META,
@@ -496,6 +497,10 @@ export const PricingModal: React.FC<PricingModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     trackFrontendTelemetry({ type: 'checkout_opened' });
+    trackConversionEvent('pricing_viewed', {
+      source: 'pricing_modal',
+      plan: initialPlan || selectedPlan
+    });
 
     const queryParams = new URLSearchParams(window.location.search);
     const checkoutStatus = queryParams.get('stripe_status');
@@ -645,6 +650,13 @@ export const PricingModal: React.FC<PricingModalProps> = ({
         paymentMethodUsed: ui.methodCardAuto
       });
       setUpgradeSuccess(true);
+      trackConversionEvent('payment_completed', {
+        plan: verifiedPlan,
+        cycle: verifiedCycle,
+        value: order.amount,
+        currency: verifiedCurrency,
+        method: 'stripe_card'
+      });
       showSuccess(
         ui.toastSubActiveTitle,
         `${ui.toastSubActiveSubPrefix}${verifiedPlan === 'executive' ? shortPlanNames.executive : shortPlanNames.pro}${ui.toastSubActiveSubSuffix}`
@@ -965,6 +977,13 @@ export const PricingModal: React.FC<PricingModalProps> = ({
               : ui.methodPixConfirmed
           });
           setUpgradeSuccess(true);
+          trackConversionEvent('payment_completed', {
+            plan: usedPlan,
+            cycle: usedCycle,
+            value: Number(paidOrder?.amount ?? pixPendingDetails?.amount ?? priceBRL),
+            currency: String(paidOrder?.currency || pixPendingDetails?.currencyLabel || 'BRL').toUpperCase(),
+            method: wasManualIban ? 'multicaixa_iban' : 'pix'
+          });
           showSuccess(ui.toastPixApprovedTitle, ui.toastPixApprovedDesc);
         } else if (data?.status === 'failed') {
           stopped = true;
@@ -1229,6 +1248,13 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                 : ui.methodPixConfirmed
             });
             setUpgradeSuccess(true);
+            trackConversionEvent('payment_completed', {
+              plan: String(paidOrder?.plan || pixPendingDetails?.plan || selectedPlan),
+              cycle: usedCycle,
+              value: Number(paidOrder?.amount ?? pixPendingDetails?.amount ?? priceBRL),
+              currency: String(paidOrder?.currency || pixPendingDetails?.currencyLabel || 'BRL').toUpperCase(),
+              method: wasManualIban ? 'multicaixa_iban' : 'pix'
+            });
             showSuccess(ui.toastPixApprovedTitle, ui.toastPixApprovedDesc);
             return;
           }
@@ -1266,6 +1292,13 @@ export const PricingModal: React.FC<PricingModalProps> = ({
               : ui.methodPixConfirmed
           });
           setUpgradeSuccess(true);
+          trackConversionEvent('payment_completed', {
+            plan: updated.plan,
+            cycle: usedCycle,
+            value: pixPendingDetails?.amount || priceBRL,
+            currency: pixPendingDetails?.currencyLabel || 'BRL',
+            method: wasManualIban ? 'multicaixa_iban' : 'pix'
+          });
           showSuccess(ui.toastPixApprovedTitle, ui.toastPixApprovedDesc);
           return;
         }
@@ -1284,6 +1317,12 @@ export const PricingModal: React.FC<PricingModalProps> = ({
       onClose();
       return;
     }
+    trackConversionEvent('subscribe_clicked', {
+      source: 'pricing_modal',
+      plan: selectedPlan,
+      cycle: billingCycle,
+      method: paymentMethod
+    });
 
     setCardError(null);
     setPixError(null);
@@ -1486,6 +1525,13 @@ export const PricingModal: React.FC<PricingModalProps> = ({
           paymentMethodUsed: ui.methodCoupon100
         });
         setUpgradeSuccess(true);
+        trackConversionEvent('payment_completed', {
+          plan: selectedPlan,
+          cycle: billingCycle,
+          value: 0,
+          currency: currency === 'BRL' ? 'BRL' : 'USD',
+          method: 'coupon_100'
+        });
         showSuccess(ui.toastCouponTitle, ui.toastCouponDesc);
       } catch (err: any) {
         showError(ui.errCouponTitle, err?.message || ui.errCouponActivate);

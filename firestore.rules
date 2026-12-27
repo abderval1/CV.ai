@@ -652,11 +652,17 @@ service cloud.firestore {
       return !(key in data) || data[key] == null || data[key] is bool;
     }
 
+    function isValidOptionalCoord(data, key, minVal, maxVal) {
+      return !(key in data) || data[key] == null || (data[key] is number && data[key] >= minVal && data[key] <= maxVal);
+    }
+
     function isValidAnalyticsSession(data) {
       return data.keys().hasAll(['sessionId', 'visitorId', 'country', 'startedAt', 'lastActiveAt']) &&
              data.keys().hasOnly([
                'sessionId', 'visitorId', 'userType', 'userEmail', 'userName',
-               'ip', 'country', 'countrySource', 'city', 'language',
+               'ip', 'country', 'countrySource', 'region', 'city', 'postal',
+               'latitude', 'longitude', 'timezone', 'isp', 'org', 'asn',
+               'connectionType', 'screenResolution', 'language',
                'source', 'referrer', 'utmCampaign', 'device', 'os', 'browser',
                'startedAt', 'lastActiveAt', 'lastStage', 'currentPage', 'lastAction',
                'stagesReached', 'recentClicks', 'pageViewsCount', 'clicksCount',
@@ -672,8 +678,18 @@ service cloud.firestore {
              isValidOptionalString(data, 'userEmail', 180) &&
              isValidOptionalString(data, 'userName', 120) &&
              isValidOptionalString(data, 'ip', 80) &&
-             (!('countrySource' in data) || data.countrySource == null || data.countrySource in ['header', 'timezone', 'unknown']) &&
+             (!('countrySource' in data) || data.countrySource == null || data.countrySource in ['geoip', 'header', 'timezone', 'unknown']) &&
+             isValidOptionalString(data, 'region', 80) &&
              isValidOptionalString(data, 'city', 100) &&
+             isValidOptionalString(data, 'postal', 32) &&
+             isValidOptionalCoord(data, 'latitude', -90, 90) &&
+             isValidOptionalCoord(data, 'longitude', -180, 180) &&
+             isValidOptionalString(data, 'timezone', 64) &&
+             isValidOptionalString(data, 'isp', 120) &&
+             isValidOptionalString(data, 'org', 120) &&
+             isValidOptionalString(data, 'asn', 48) &&
+             isValidOptionalString(data, 'connectionType', 32) &&
+             isValidOptionalString(data, 'screenResolution', 32) &&
              isValidOptionalString(data, 'language', 24) &&
              isValidOptionalString(data, 'source', 100) &&
              isValidOptionalString(data, 'referrer', 240) &&
@@ -734,9 +750,10 @@ service cloud.firestore {
                          isAdmin() ||
                          incoming().diff(existing()).affectedKeys().hasOnly([
                            'userType', 'userEmail', 'userName', 'ip', 'country',
-                           'countrySource', 'city', 'language', 'source', 'referrer',
-                           'utmCampaign', 'device', 'os', 'browser', 'lastActiveAt',
-                           'lastStage', 'currentPage', 'lastAction', 'stagesReached',
+                           'countrySource', 'region', 'city', 'postal', 'latitude', 'longitude',
+                           'timezone', 'isp', 'org', 'asn', 'connectionType', 'screenResolution',
+                           'language', 'source', 'referrer', 'utmCampaign', 'device', 'os', 'browser',
+                           'lastActiveAt', 'lastStage', 'currentPage', 'lastAction', 'stagesReached',
                            'recentClicks', 'pageViewsCount', 'clicksCount', 'durationSec',
                            'registered', 'startedCv', 'completedCv', 'openedCheckout',
                            'exportedPdf', 'exportedWord', 'abandoned', 'dropOffReason'

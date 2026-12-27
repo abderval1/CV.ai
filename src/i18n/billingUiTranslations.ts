@@ -467,26 +467,26 @@ export const BILLING_UI_TRANSLATIONS: Record<SiteLanguageCode, BillingUiDictiona
       },
       pro: {
         name: 'Profissional Pro',
-        tagline: 'Exportação Word e PDF limpos, Radar ATS e 5 utilizações de IA por dia.',
+        tagline: 'Adaptação à vaga, nota ATS, exportação Word e PDF limpos e 5 usos de IA/dia.',
         ctaText: 'Escolher Plano Pro',
         features: [
-          'Edição completa em tempo real e guarda na nuvem',
+          'Adaptação do currículo à vaga com IA e nota de compatibilidade ATS',
           'Downloads ilimitados em Microsoft Word (.docx) e PDF sem marcas de água',
           '5 utilizações de IA por dia (Chat IA + ferramentas de currículo e carta)',
-          'Radar ATS em tempo real & Carta de Apresentação com IA',
-          'Tradução automática para 5 idiomas internacionais'
+          'Carta de Apresentação com IA & links oficiais das vagas',
+          'Tradução automática para 5 idiomas e sincronização na nuvem'
         ]
       },
       executive: {
         name: 'Executivo VIP (C-Level & Global)',
-        tagline: 'Suite executiva completa com 50 utilizações de IA/dia, Simulador e Templates Harvard.',
+        tagline: 'Tudo do Pro + LinkedIn completo, Simulador STAR, 50 usos de IA/dia e modelos executivos.',
         ctaText: 'Escolher Executivo VIP',
         features: [
           'Tudo do Plano Profissional Pro incluído',
-          '50 utilizações de IA por dia (Chat IA + todas as ferramentas)',
+          'Otimizador Completo do LinkedIn (gera e melhora todas as seções a partir do CV)',
           'Simulador de Entrevista STAR com Pontuação por IA & Voz',
+          '50 utilizações de IA por dia (Chat IA + todas as ferramentas)',
           'Templates exclusivos C-Level Harvard & Executive Global',
-          'Scripts de compilação profissional Python & LaTeX',
           'Suporte prioritário e múltiplas versões guardadas na nuvem'
         ]
       },
@@ -809,7 +809,7 @@ export const BILLING_UI_TRANSLATIONS: Record<SiteLanguageCode, BillingUiDictiona
       featAi: 'Otimizador IA de Conquistas & Balas',
       featCover: 'Carta de Apresentação com IA',
       featInterview: 'Simulador de Entrevista STAR com Voz',
-      featOffline: 'Compilação Offline em Python / LaTeX',
+      featOffline: 'Otimizador Completo do LinkedIn (do CV)',
       featHarvard: 'Templates Harvard C-Level Exclusivos',
       shortcutsTitle: 'Atalhos do Studio',
       shortcutEditor: 'Editor de Conteúdo',
@@ -950,26 +950,26 @@ export const BILLING_UI_TRANSLATIONS: Record<SiteLanguageCode, BillingUiDictiona
       },
       pro: {
         name: 'Professional Pro',
-        tagline: 'Clean Word & PDF downloads, ATS Radar, and 5 AI uses per day.',
+        tagline: 'Job tailoring, ATS score, clean Word & PDF exports, and 5 AI uses/day.',
         ctaText: 'Choose Pro Plan',
         features: [
-          'Full real-time editing and cloud library sync',
+          'AI resume tailoring to job postings & ATS compatibility score',
           'Unlimited watermark-free Microsoft Word (.docx) & PDF downloads',
           '5 AI uses per day total (AI Chat + resume & cover letter tools)',
-          'Real-time ATS Radar & AI Cover Letter Writer',
-          'Automatic translation across 5 global languages'
+          'AI Cover Letter Writer & official job listing links',
+          'Automatic translation across 5 global languages & cloud sync'
         ]
       },
       executive: {
         name: 'Executive VIP (C-Level & Global)',
-        tagline: 'Complete career suite with 50 AI uses/day, Voice Interview Simulator & Harvard templates.',
+        tagline: 'All of Pro + full LinkedIn Optimizer, Voice Interview Simulator, 50 AI uses/day & Harvard templates.',
         ctaText: 'Choose Executive VIP',
         features: [
           'Everything in Professional Pro included',
-          '50 AI uses per day total (AI Chat + all AI career tools)',
+          'Full LinkedIn Optimizer (generates & upgrades all sections from your resume)',
           'STAR Voice Interview Simulator with AI scoring',
+          '50 AI uses per day total (AI Chat + all AI career tools)',
           'Exclusive Harvard C-Level & Executive Global templates',
-          'Professional Python & LaTeX export scripts',
           'Priority support and unlimited cloud versions'
         ]
       },
@@ -1292,7 +1292,7 @@ export const BILLING_UI_TRANSLATIONS: Record<SiteLanguageCode, BillingUiDictiona
       featAi: 'AI Bullet & Accomplishment Optimizer',
       featCover: 'AI Cover Letter Builder',
       featInterview: 'Voice STAR Interview Simulator',
-      featOffline: 'Python / LaTeX Offline Compilation',
+      featOffline: 'Full LinkedIn Optimizer (from resume)',
       featHarvard: 'Exclusive Harvard C-Level Templates',
       shortcutsTitle: 'Studio Shortcuts',
       shortcutEditor: 'Content Editor',
@@ -1433,26 +1433,26 @@ export const BILLING_UI_TRANSLATIONS: Record<SiteLanguageCode, BillingUiDictiona
       },
       pro: {
         name: 'Profesional Pro',
-        tagline: 'Descargas limpias en Word y PDF, Radar ATS y 5 usos de IA al día.',
+        tagline: 'Adaptación a la vacante, nota ATS, Word y PDF limpios y 5 usos de IA/día.',
         ctaText: 'Elegir Plan Pro',
         features: [
-          'Edición completa en tiempo real y guardado en la nube',
+          'Adaptación del currículum a la vacante con IA y nota ATS',
           'Descargas ilimitadas en Word (.docx) y PDF sin marcas de agua',
           '5 usos de IA al día en total (Chat IA + herramientas)',
-          'Radar ATS en vivo y Carta de Presentación con IA',
-          'Traducción automática a 5 idiomas internacionales'
+          'Carta de Presentación con IA y enlaces oficiales de vacantes',
+          'Traducción automática a 5 idiomas y nube sincronizada'
         ]
       },
       executive: {
         name: 'Ejecutivo VIP (C-Level & Global)',
-        tagline: 'Suite ejecutiva con 50 usos de IA al día, Simulador por Voz y plantillas Harvard.',
+        tagline: 'Todo Pro + LinkedIn completo, Simulador por Voz, 50 usos de IA/día y plantillas Harvard.',
         ctaText: 'Elegir Ejecutivo VIP',
         features: [
           'Todo lo incluido en Profesional Pro',
-          '50 usos de IA al día en total (Chat IA + todas las herramientas)',
+          'Optimizador Completo de LinkedIn (todas las secciones desde tu CV)',
           'Simulador de Entrevista STAR con puntuación IA y voz',
+          '50 usos de IA al día en total (Chat IA + todas las herramientas)',
           'Plantillas exclusivas C-Level Harvard & Global',
-          'Scripts de compilación profesional Python y LaTeX',
           'Soporte prioritario y múltiples versiones en la nube'
         ]
       },
@@ -1775,7 +1775,7 @@ export const BILLING_UI_TRANSLATIONS: Record<SiteLanguageCode, BillingUiDictiona
       featAi: 'Optimizador IA de Logros y Puntos',
       featCover: 'Carta de Presentación con IA',
       featInterview: 'Simulador de Entrevista STAR por Voz',
-      featOffline: 'Compilación Offline en Python / LaTeX',
+      featOffline: 'Optimizador Completo de LinkedIn (del CV)',
       featHarvard: 'Plantillas Harvard C-Level Exclusivas',
       shortcutsTitle: 'Accesos Directos del Studio',
       shortcutEditor: 'Editor de Contenido',
@@ -1916,26 +1916,26 @@ export const BILLING_UI_TRANSLATIONS: Record<SiteLanguageCode, BillingUiDictiona
       },
       pro: {
         name: 'Professionnel Pro',
-        tagline: 'Exports Word & PDF sans filigrane, Radar ATS et 5 utilisations IA/jour.',
+        tagline: 'Adaptation à l’offre, score ATS, exports Word & PDF propres et 5 usages IA/jour.',
         ctaText: 'Choisir l’Offre Pro',
         features: [
-          'Édition complète en temps réel et sauvegarde cloud',
+          'Adaptation du CV à l’offre par IA et score de compatibilité ATS',
           'Téléchargements illimités en Word (.docx) et PDF sans filigrane',
           '5 utilisations IA par jour au total (Chat IA + outils)',
-          'Radar ATS en direct et Lettre de Motivation IA',
-          'Traduction automatique en 5 langues internationales'
+          'Lettre de Motivation IA et liens officiels des offres',
+          'Traduction automatique en 5 langues et sauvegarde cloud'
         ]
       },
       executive: {
         name: 'Exécutif VIP (C-Level & Global)',
-        tagline: 'Suite complète avec 50 utilisations IA/jour, Simulateur Vocal et modèles Harvard.',
+        tagline: 'Tout Pro + LinkedIn complet, Simulateur Vocal, 50 usages IA/jour et modèles Harvard.',
         ctaText: 'Choisir Exécutif VIP',
         features: [
           'Tout le plan Professionnel Pro inclus',
-          '50 utilisations IA par jour au total (Chat IA + tous les outils)',
+          'Optimiseur LinkedIn complet (toutes les sections depuis votre CV)',
           'Simulateur d’Entretien STAR par IA & Voix',
+          '50 utilisations IA par jour au total (Chat IA + tous les outils)',
           'Modèles exclusifs Harvard C-Level & Global',
-          'Scripts professionnels de compilation Python & LaTeX',
           'Support prioritaire et versions cloud illimitées'
         ]
       },
@@ -2258,7 +2258,7 @@ export const BILLING_UI_TRANSLATIONS: Record<SiteLanguageCode, BillingUiDictiona
       featAi: 'Optimiseur IA de Réalisations',
       featCover: 'Lettre de Motivation par IA',
       featInterview: 'Simulateur d’Entretien Vocal STAR',
-      featOffline: 'Compilation Offline Python / LaTeX',
+      featOffline: 'Optimiseur LinkedIn Complet (du CV)',
       featHarvard: 'Modèles Harvard C-Level Exclusifs',
       shortcutsTitle: 'Raccourcis du Studio',
       shortcutEditor: 'Éditeur de Contenu',
@@ -2399,26 +2399,26 @@ export const BILLING_UI_TRANSLATIONS: Record<SiteLanguageCode, BillingUiDictiona
       },
       pro: {
         name: 'Professional Pro',
-        tagline: 'Saubere Word- & PDF-Exports, ATS-Radar und 5 KI-Nutzungen pro Tag.',
+        tagline: 'Stellenanpassung, ATS-Score, saubere Word- & PDF-Exports und 5 KI-Nutzungen/Tag.',
         ctaText: 'Pro-Tarif wählen',
         features: [
-          'Vollständige Live-Bearbeitung & Cloud-Speicherung',
+          'KI-Anpassung an Stellenanzeigen & ATS-Kompatibilitäts-Score',
           'Unbegrenzte Word (.docx) & PDF Downloads ohne Wasserzeichen',
           '5 KI-Nutzungen pro Tag gesamt (KI-Chat + alle KI-Tools)',
-          'Echtzeit ATS-Radar & KI-Anschreiben',
-          'Automatische Übersetzung in 5 Weltsprachen'
+          'KI-Anschreiben & direkte offizielle Stellenlinks',
+          'Automatische Übersetzung in 5 Weltsprachen & Cloud-Sync'
         ]
       },
       executive: {
         name: 'Executive VIP (C-Level & Global)',
-        tagline: 'Komplett-Suite mit 50 KI-Nutzungen/Tag, Interview-Simulator & Harvard-Vorlagen.',
+        tagline: 'Alles aus Pro + LinkedIn komplett, Interview-Simulator, 50 KI-Nutzungen/Tag & Harvard.',
         ctaText: 'Executive VIP wählen',
         features: [
           'Alle Pro-Funktionen inklusive',
-          '50 KI-Nutzungen pro Tag gesamt (KI-Chat + alle KI-Tools)',
+          'Vollständiger LinkedIn-Optimierer (alle Sektionen aus Ihrem Lebenslauf)',
           'STAR-Interview-Simulator mit KI-Bewertung & Spracheingabe',
+          '50 KI-Nutzungen pro Tag gesamt (KI-Chat + alle KI-Tools)',
           'Exklusive Harvard C-Level & Executive Global Vorlagen',
-          'Professionelle Python- & LaTeX-Exportskripte',
           'Prioritäts-Support und unbegrenzte Cloud-Versionen'
         ]
       },
@@ -2741,7 +2741,7 @@ export const BILLING_UI_TRANSLATIONS: Record<SiteLanguageCode, BillingUiDictiona
       featAi: 'KI-Optimierer für Erfolge & Bullets',
       featCover: 'KI-Anschreiben-Generator',
       featInterview: 'STAR Sprach-Interview-Simulator',
-      featOffline: 'Offline Python / LaTeX Kompilierung',
+      featOffline: 'Vollständiger LinkedIn-Optimierer (aus CV)',
       featHarvard: 'Exklusive Harvard C-Level Vorlagen',
       shortcutsTitle: 'Studio-Schnellzugriff',
       shortcutEditor: 'Inhalts-Editor',
@@ -2882,26 +2882,26 @@ export const BILLING_UI_TRANSLATIONS: Record<SiteLanguageCode, BillingUiDictiona
       },
       pro: {
         name: 'Professionale Pro',
-        tagline: 'Esportazioni Word e PDF pulite, Radar ATS e 5 utilizzi IA al giorno.',
+        tagline: 'Adattamento all’annuncio, punteggio ATS, Word e PDF puliti e 5 usi IA/giorno.',
         ctaText: 'Scegli Piano Pro',
         features: [
-          'Modifica completa in tempo reale e salvataggio in cloud',
+          'Adattamento IA del CV all’annuncio e punteggio di compatibilità ATS',
           'Download illimitati in Word (.docx) e PDF senza filigrana',
           '5 utilizzi IA al giorno in totale (Chat IA + strumenti)',
-          'Radar ATS dal vivo e Lettera di Presentazione IA',
-          'Traduzione automatica in 5 lingue internazionali'
+          'Lettera di Presentazione IA e link ufficiali delle offerte',
+          'Traduzione automatica in 5 lingue e salvataggio in cloud'
         ]
       },
       executive: {
         name: 'Executive VIP (C-Level & Global)',
-        tagline: 'Suite completa con 50 utilizzi IA/giorno, Simulatore Vocale e modelli Harvard.',
+        tagline: 'Tutto Pro + LinkedIn completo, Simulatore Vocale, 50 usi IA/giorno e modelli Harvard.',
         ctaText: 'Scegli Executive VIP',
         features: [
           'Tutto ciò che è incluso in Professionale Pro',
-          '50 utilizzi IA al giorno in totale (Chat IA + tutti gli strumenti)',
+          'Ottimizzatore Completo LinkedIn (tutte le sezioni dal tuo CV)',
           'Simulatore Colloquio STAR con punteggio IA e dettatura vocale',
+          '50 utilizzi IA al giorno in totale (Chat IA + tutti gli strumenti)',
           'Modelli esclusivi Harvard C-Level & Executive Global',
-          'Script professionali di compilazione Python & LaTeX',
           'Supporto prioritario e versioni multiple in cloud'
         ]
       },
@@ -3224,7 +3224,7 @@ export const BILLING_UI_TRANSLATIONS: Record<SiteLanguageCode, BillingUiDictiona
       featAi: 'Ottimizzatore IA Risultati & Punti',
       featCover: 'Lettera di Presentazione IA',
       featInterview: 'Simulatore Colloquio Vocale STAR',
-      featOffline: 'Compilazione Offline Python / LaTeX',
+      featOffline: 'Ottimizzatore Completo LinkedIn (dal CV)',
       featHarvard: 'Modelli Harvard C-Level Esclusivi',
       shortcutsTitle: 'Scorciatoie Studio',
       shortcutEditor: 'Editor Contenuti',

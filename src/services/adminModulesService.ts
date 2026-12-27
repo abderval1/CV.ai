@@ -1225,12 +1225,11 @@ export const DEFAULT_EDITABLE_PLANS: EditablePlanConfig[] = [
     isPopular: true,
     active: true,
     features: [
+      'Adaptação do currículo à vaga com IA e nota de compatibilidade ATS',
       'Desbloqueio Imediato de Download Oficial (PDF & Word .docx)',
       'Documentos 100% Limpos e sem Marca de Água',
       'Criação & Edição de Currículos e Cartas Ilimitadas',
-      'Otimização com Inteligência Artificial Ilimitada',
-      'Radar ATS 95%+ com Análise Semântica de Vagas',
-      'Cartas de Apresentação Estratégicas com IA',
+      'Cartas de Apresentação Estratégicas com IA & Links de Vagas',
       'Tradução Integral para 5 Idiomas (PT, EN, ES, FR, DE)',
       'Sincronização na Nuvem em Tempo Real'
     ],
@@ -1249,11 +1248,11 @@ export const DEFAULT_EDITABLE_PLANS: EditablePlanConfig[] = [
     active: true,
     features: [
       'Tudo incluído no Plano Profissional Pro',
-      'Downloads Ilimitados Oficiais em PDF e Word (.docx)',
-      'Simulador de Entrevista STAR com Ditado por Voz & Scoring',
+      'Otimizador Completo do LinkedIn (gera e melhora todas as seções a partir do CV)',
+      'Simulador de Entrevista STAR com Ditado por Voz & Avaliação',
       'Todos os Modelos Executivos C-Level, Harvard, Europass e Big Tech',
-      'Auditoria Avançada de Perfil LinkedIn',
-      'Consultoria & Suporte Executivo Prioritário'
+      'Downloads Ilimitados Oficiais em PDF e Word (.docx)',
+      'Suporte Executivo Prioritário por chat e email'
     ],
     updatedAt: new Date().toISOString()
   }
@@ -1541,7 +1540,10 @@ const DEFAULT_TELEMETRY: FrontendTelemetryData = {
   operatingSystems: {},
   browsers: {},
   countries: {},
+  topRegions: {},
   topCities: {},
+  topIsps: {},
+  connectionTypes: {},
   trafficSources: {},
   utmCampaigns: {},
   pageViews: {},
@@ -1635,13 +1637,14 @@ function pickUserTypeRank(t?: string): number {
 
 function pickBestCountry(
   a?: string,
-  aSrc?: 'header' | 'timezone' | 'unknown',
+  aSrc?: 'geoip' | 'header' | 'timezone' | 'unknown',
   b?: string,
-  bSrc?: 'header' | 'timezone' | 'unknown'
-): { country: string; countrySource: 'header' | 'timezone' | 'unknown' } {
+  bSrc?: 'geoip' | 'header' | 'timezone' | 'unknown'
+): { country: string; countrySource: 'geoip' | 'header' | 'timezone' | 'unknown' } {
   const rank = (c?: string, s?: string) => {
     const clean = (c || '').toUpperCase().trim();
-    if (!clean || clean === 'ZZ') return 0;
+    if (!clean || clean === 'ZZ' || clean === 'XX') return 0;
+    if (s === 'geoip') return 4;
     if (s === 'header') return 3;
     if (s === 'timezone') return 2;
     return 1;
@@ -1676,13 +1679,18 @@ function mergeSessionRecord(
   const newer = bLast >= aLast ? b : a;
   const older = bLast >= aLast ? a : b;
   const bestGeo = pickBestCountry(a.country, a.countrySource, b.country, b.countrySource);
-  const bestUserType =
+  const mergedEmail = newer.userEmail || older.userEmail || undefined;
+  const hasVerifiedIdentity = Boolean(mergedEmail && mergedEmail.trim());
+  let bestUserType =
     pickUserTypeRank(b.userType) >= pickUserTypeRank(a.userType)
       ? b.userType || a.userType
       : a.userType || b.userType;
+  if (!hasVerifiedIdentity && bestUserType === 'free') {
+    bestUserType = 'guest';
+  }
   const validIp = (v?: string) => (v && v !== 'desconhecido' && v !== 'unknown' && v !== '—' ? v : '');
   const validSrc = (v?: string) => (v && v !== 'Direto' ? v : '');
-  const registered = Boolean(a.registered || b.registered || bestUserType === 'free' || bestUserType === 'paid' || bestUserType === 'admin');
+  const registered = Boolean(hasVerifiedIdentity || bestUserType === 'paid' || bestUserType === 'admin');
 
   return {
     ...older,
@@ -1690,12 +1698,22 @@ function mergeSessionRecord(
     sessionId: a.sessionId || b.sessionId,
     visitorId: newer.visitorId || older.visitorId || 'anon',
     userType: bestUserType || (registered ? 'free' : 'guest'),
-    userEmail: newer.userEmail || older.userEmail || undefined,
+    userEmail: mergedEmail,
     userName: newer.userName || older.userName || undefined,
     ip: validIp(newer.ip) || validIp(older.ip) || newer.ip || older.ip || undefined,
     country: bestGeo.country,
     countrySource: bestGeo.countrySource,
+    region: newer.region || older.region || undefined,
     city: newer.city || older.city || undefined,
+    postal: newer.postal || older.postal || undefined,
+    latitude: typeof newer.latitude === 'number' ? newer.latitude : older.latitude,
+    longitude: typeof newer.longitude === 'number' ? newer.longitude : older.longitude,
+    timezone: newer.timezone || older.timezone || undefined,
+    isp: newer.isp || older.isp || undefined,
+    org: newer.org || older.org || undefined,
+    asn: newer.asn || older.asn || undefined,
+    connectionType: newer.connectionType || older.connectionType || undefined,
+    screenResolution: newer.screenResolution || older.screenResolution || undefined,
     language: newer.language || older.language || undefined,
     source: validSrc(newer.source) || validSrc(older.source) || newer.source || older.source || 'Direto',
     referrer: newer.referrer || older.referrer || undefined,
@@ -1731,7 +1749,10 @@ function enrichAggregatesFromSessions(
 ): FrontendTelemetryData {
   if (!sessions.length) return base;
   const countries: Record<string, any> = { ...(base.countries || {}) };
+  const regions: Record<string, number> = { ...(base.topRegions || {}) };
   const cities: Record<string, number> = { ...(base.topCities || {}) };
+  const isps: Record<string, number> = { ...(base.topIsps || {}) };
+  const connTypes: Record<string, number> = { ...(base.connectionTypes || {}) };
   const sources: Record<string, number> = { ...(base.trafficSources || {}) };
   const utms: Record<string, number> = { ...(base.utmCampaigns || {}) };
   const pageViews: Record<string, number> = { ...(base.pageViews || {}) };
@@ -1741,7 +1762,10 @@ function enrichAggregatesFromSessions(
     string,
     { visits: number; visitors: Set<string>; guests: number; registered: number; checkouts: number; exports: number; lastVisitAt: string; topCity?: string }
   >();
+  const regionCounts = new Map<string, number>();
   const cityCounts = new Map<string, number>();
+  const ispCounts = new Map<string, number>();
+  const connCounts = new Map<string, number>();
   const sourceCounts = new Map<string, number>();
   const utmCounts = new Map<string, number>();
   const pvCounts = new Map<string, number>();
@@ -1752,7 +1776,7 @@ function enrichAggregatesFromSessions(
 
   for (const s of sessions) {
     uniqueVis.add(s.registered && s.userEmail ? s.userEmail.toLowerCase() : s.sessionId);
-    const isReg = Boolean(s.registered || s.userType === 'free' || s.userType === 'paid' || s.userType === 'admin');
+    const isReg = Boolean((s.userEmail && s.userEmail.trim()) || s.userType === 'paid' || s.userType === 'admin');
     if (isReg) regCount += 1;
     else guestCount += 1;
     totalClicksFromSessions += Number(s.clicksCount) || 0;
@@ -1776,10 +1800,20 @@ function enrichAggregatesFromSessions(
     if ((s.lastActiveAt || s.startedAt) > cr.lastVisitAt) {
       cr.lastVisitAt = s.lastActiveAt || s.startedAt;
     }
+    if (s.region) {
+      const regKey = `${s.region} (${cc})`;
+      regionCounts.set(regKey, (regionCounts.get(regKey) || 0) + 1);
+    }
     if (s.city) {
       cr.topCity = s.city;
       const cityKey = `${s.city} (${cc})`;
       cityCounts.set(cityKey, (cityCounts.get(cityKey) || 0) + 1);
+    }
+    if (s.isp) {
+      ispCounts.set(s.isp, (ispCounts.get(s.isp) || 0) + 1);
+    }
+    if (s.connectionType) {
+      connCounts.set(s.connectionType, (connCounts.get(s.connectionType) || 0) + 1);
     }
     const src = s.source || 'Direto';
     sourceCounts.set(src, (sourceCounts.get(src) || 0) + 1);
@@ -1804,8 +1838,17 @@ function enrichAggregatesFromSessions(
     };
   });
 
+  regionCounts.forEach((val, k) => {
+    regions[k] = Math.max(Number(regions[k]) || 0, val);
+  });
   cityCounts.forEach((val, k) => {
     cities[k] = Math.max(Number(cities[k]) || 0, val);
+  });
+  ispCounts.forEach((val, k) => {
+    isps[k] = Math.max(Number(isps[k]) || 0, val);
+  });
+  connCounts.forEach((val, k) => {
+    connTypes[k] = Math.max(Number(connTypes[k]) || 0, val);
   });
   sourceCounts.forEach((val, k) => {
     sources[k] = Math.max(Number(sources[k]) || 0, val);
@@ -1830,7 +1873,10 @@ function enrichAggregatesFromSessions(
       tablet: Math.max(base.devices?.tablet || 0, deviceCounts.tablet)
     },
     countries,
+    topRegions: regions,
     topCities: cities,
+    topIsps: isps,
+    connectionTypes: connTypes,
     trafficSources: sources,
     utmCampaigns: utms,
     pageViews
@@ -1885,7 +1931,10 @@ function mergeTelemetryPayload(
     operatingSystems: srv.operatingSystems || local.operatingSystems || {},
     browsers: srv.browsers || local.browsers || {},
     countries: srv.countries && typeof srv.countries === 'object' ? srv.countries : local.countries || {},
+    topRegions: srv.topRegions && typeof srv.topRegions === 'object' ? srv.topRegions : local.topRegions || {},
     topCities: srv.topCities && typeof srv.topCities === 'object' ? srv.topCities : local.topCities || {},
+    topIsps: srv.topIsps && typeof srv.topIsps === 'object' ? srv.topIsps : local.topIsps || {},
+    connectionTypes: srv.connectionTypes && typeof srv.connectionTypes === 'object' ? srv.connectionTypes : local.connectionTypes || {},
     trafficSources:
       srv.trafficSources && typeof srv.trafficSources === 'object'
         ? srv.trafficSources
@@ -2084,8 +2133,18 @@ const sessionTrackerState = {
   userName: '',
   ip: '',
   country: '',
-  countrySource: 'unknown' as 'header' | 'timezone' | 'unknown',
+  countrySource: 'unknown' as 'geoip' | 'header' | 'timezone' | 'unknown',
+  region: '',
   city: '',
+  postal: '',
+  latitude: undefined as number | undefined,
+  longitude: undefined as number | undefined,
+  timezone: '',
+  isp: '',
+  org: '',
+  asn: '',
+  connectionType: '',
+  screenResolution: '',
   language: '',
   source: 'Direto',
   referrer: '',
@@ -2310,8 +2369,10 @@ function recordStageInState(stage: string) {
 
 function buildAnalyticsSessionPayload(extra?: Record<string, any>): Record<string, any> {
   const countryCode = (sessionTrackerState.country || inferCountryFromTimezone() || 'ZZ').toUpperCase().slice(0, 10);
-  const countrySource: 'header' | 'timezone' | 'unknown' =
-    sessionTrackerState.countrySource === 'header'
+  const countrySource: 'geoip' | 'header' | 'timezone' | 'unknown' =
+    sessionTrackerState.countrySource === 'geoip'
+      ? 'geoip'
+      : sessionTrackerState.countrySource === 'header'
       ? 'header'
       : countryCode !== 'ZZ'
       ? 'timezone'
@@ -2347,7 +2408,21 @@ function buildAnalyticsSessionPayload(extra?: Record<string, any>): Record<strin
   if (sessionTrackerState.userEmail) base.userEmail = sessionTrackerState.userEmail.slice(0, 180);
   if (sessionTrackerState.userName) base.userName = sessionTrackerState.userName.slice(0, 120);
   if (sessionTrackerState.ip) base.ip = sessionTrackerState.ip.slice(0, 80);
+  if (sessionTrackerState.region) base.region = sessionTrackerState.region.slice(0, 80);
   if (sessionTrackerState.city) base.city = sessionTrackerState.city.slice(0, 100);
+  if (sessionTrackerState.postal) base.postal = sessionTrackerState.postal.slice(0, 32);
+  if (typeof sessionTrackerState.latitude === 'number' && Number.isFinite(sessionTrackerState.latitude) && sessionTrackerState.latitude >= -90 && sessionTrackerState.latitude <= 90) {
+    base.latitude = sessionTrackerState.latitude;
+  }
+  if (typeof sessionTrackerState.longitude === 'number' && Number.isFinite(sessionTrackerState.longitude) && sessionTrackerState.longitude >= -180 && sessionTrackerState.longitude <= 180) {
+    base.longitude = sessionTrackerState.longitude;
+  }
+  if (sessionTrackerState.timezone) base.timezone = sessionTrackerState.timezone.slice(0, 64);
+  if (sessionTrackerState.isp) base.isp = sessionTrackerState.isp.slice(0, 120);
+  if (sessionTrackerState.org) base.org = sessionTrackerState.org.slice(0, 120);
+  if (sessionTrackerState.asn) base.asn = sessionTrackerState.asn.slice(0, 48);
+  if (sessionTrackerState.connectionType) base.connectionType = sessionTrackerState.connectionType.slice(0, 32);
+  if (sessionTrackerState.screenResolution) base.screenResolution = sessionTrackerState.screenResolution.slice(0, 32);
   if (sessionTrackerState.language) base.language = sessionTrackerState.language.slice(0, 24);
   if (sessionTrackerState.source) base.source = sessionTrackerState.source.slice(0, 100);
   if (sessionTrackerState.referrer) base.referrer = sessionTrackerState.referrer.slice(0, 240);
@@ -2445,16 +2520,28 @@ export async function fetchPersistentAnalyticsSessions(): Promise<{
     snap.forEach((d: any) => {
       const data = d.data() as any;
       if (!data || !data.sessionId) return;
+      const hasIdentity = Boolean((data.userEmail && String(data.userEmail).trim()) || data.userType === 'paid' || data.userType === 'admin');
+      const normalizedUserType = !hasIdentity && data.userType === 'free' ? 'guest' : data.userType || (hasIdentity ? 'free' : 'guest');
       list.push({
         sessionId: String(data.sessionId),
         visitorId: String(data.visitorId || 'anon'),
-        userType: data.userType || (data.registered ? 'free' : 'guest'),
+        userType: normalizedUserType,
         userEmail: data.userEmail || undefined,
         userName: data.userName || undefined,
         ip: data.ip || undefined,
         country: data.country || 'ZZ',
         countrySource: data.countrySource || 'unknown',
+        region: data.region || undefined,
         city: data.city || undefined,
+        postal: data.postal || undefined,
+        latitude: typeof data.latitude === 'number' ? data.latitude : undefined,
+        longitude: typeof data.longitude === 'number' ? data.longitude : undefined,
+        timezone: data.timezone || undefined,
+        isp: data.isp || undefined,
+        org: data.org || undefined,
+        asn: data.asn || undefined,
+        connectionType: data.connectionType || undefined,
+        screenResolution: data.screenResolution || undefined,
         language: data.language || undefined,
         source: data.source || 'Direto',
         referrer: data.referrer || undefined,
@@ -2471,7 +2558,7 @@ export async function fetchPersistentAnalyticsSessions(): Promise<{
         recentClicks: Array.isArray(data.recentClicks) ? data.recentClicks : [],
         pageViewsCount: Number(data.pageViewsCount) || 0,
         clicksCount: Number(data.clicksCount) || 0,
-        registered: Boolean(data.registered),
+        registered: Boolean(hasIdentity),
         startedCv: Boolean(data.startedCv),
         completedCv: Boolean(data.completedCv),
         openedCheckout: Boolean(data.openedCheckout),
@@ -2488,12 +2575,12 @@ export async function fetchPersistentAnalyticsSessions(): Promise<{
   };
 
   try {
-    const q = query(collection(db, 'analyticsSessions'), orderBy('lastActiveAt', 'desc'), limit(500));
+    const q = query(collection(db, 'analyticsSessions'), orderBy('lastActiveAt', 'desc'), limit(1500));
     const snap = await getDocs(q);
     return { sessions: mapSnap(snap), connected: true };
   } catch (err: any) {
     try {
-      const fallbackQ = query(collection(db, 'analyticsSessions'), limit(500));
+      const fallbackQ = query(collection(db, 'analyticsSessions'), limit(1500));
       const snap = await getDocs(fallbackQ);
       return { sessions: mapSnap(snap), connected: true };
     } catch (fallbackErr: any) {
@@ -2582,16 +2669,54 @@ function applyServerContext(ctx: any) {
     sessionTrackerState.ip = String(ctx.ip).slice(0, 80);
     changed = true;
   }
-  if (ctx.country && ctx.country !== 'ZZ' && ctx.country !== sessionTrackerState.country) {
+  const srcRank = (s?: string) => (s === 'geoip' ? 4 : s === 'header' ? 3 : s === 'timezone' ? 2 : 1);
+  if (
+    ctx.country &&
+    ctx.country !== 'ZZ' &&
+    ctx.country !== 'XX' &&
+    (ctx.country !== sessionTrackerState.country || srcRank(ctx.countrySource) > srcRank(sessionTrackerState.countrySource))
+  ) {
     sessionTrackerState.country = String(ctx.country).toUpperCase().slice(0, 10);
     changed = true;
   }
-  if (ctx.countrySource && ctx.countrySource !== 'unknown' && ctx.countrySource !== sessionTrackerState.countrySource) {
+  if (ctx.countrySource && ctx.countrySource !== 'unknown' && srcRank(ctx.countrySource) >= srcRank(sessionTrackerState.countrySource) && ctx.countrySource !== sessionTrackerState.countrySource) {
     sessionTrackerState.countrySource = ctx.countrySource;
+    changed = true;
+  }
+  if (ctx.region && ctx.region !== sessionTrackerState.region) {
+    sessionTrackerState.region = String(ctx.region).slice(0, 80);
     changed = true;
   }
   if (ctx.city && ctx.city !== sessionTrackerState.city) {
     sessionTrackerState.city = String(ctx.city).slice(0, 100);
+    changed = true;
+  }
+  if (ctx.postal && ctx.postal !== sessionTrackerState.postal) {
+    sessionTrackerState.postal = String(ctx.postal).slice(0, 32);
+    changed = true;
+  }
+  if (typeof ctx.latitude === 'number' && Number.isFinite(ctx.latitude) && ctx.latitude !== sessionTrackerState.latitude) {
+    sessionTrackerState.latitude = ctx.latitude;
+    changed = true;
+  }
+  if (typeof ctx.longitude === 'number' && Number.isFinite(ctx.longitude) && ctx.longitude !== sessionTrackerState.longitude) {
+    sessionTrackerState.longitude = ctx.longitude;
+    changed = true;
+  }
+  if (ctx.timezone && ctx.timezone !== sessionTrackerState.timezone) {
+    sessionTrackerState.timezone = String(ctx.timezone).slice(0, 64);
+    changed = true;
+  }
+  if (ctx.isp && ctx.isp !== sessionTrackerState.isp) {
+    sessionTrackerState.isp = String(ctx.isp).slice(0, 120);
+    changed = true;
+  }
+  if (ctx.org && ctx.org !== sessionTrackerState.org) {
+    sessionTrackerState.org = String(ctx.org).slice(0, 120);
+    changed = true;
+  }
+  if (ctx.asn && ctx.asn !== sessionTrackerState.asn) {
+    sessionTrackerState.asn = String(ctx.asn).slice(0, 48);
     changed = true;
   }
   if (ctx.source && ctx.source !== 'Direto' && ctx.source !== sessionTrackerState.source) {
@@ -2856,6 +2981,34 @@ export function trackPageView(page: string): void {
   );
 }
 
+function detectClientNetworkAndScreen(): { timezone: string; connectionType: string; screenResolution: string } {
+  let timezone = '';
+  let connectionType = '';
+  let screenResolution = '';
+  try {
+    timezone = (Intl.DateTimeFormat().resolvedOptions().timeZone || '').slice(0, 64);
+  } catch {
+    // ignore
+  }
+  try {
+    const navConn = (navigator as any)?.connection || (navigator as any)?.mozConnection || (navigator as any)?.webkitConnection;
+    const rawConn = navConn?.effectiveType || navConn?.type || '';
+    if (rawConn) connectionType = String(rawConn).slice(0, 32);
+  } catch {
+    // ignore
+  }
+  try {
+    if (typeof window !== 'undefined' && window.screen?.width && window.screen?.height) {
+      screenResolution = `${window.screen.width}x${window.screen.height}`.slice(0, 32);
+    } else if (typeof window !== 'undefined') {
+      screenResolution = `${window.innerWidth}x${window.innerHeight}`.slice(0, 32);
+    }
+  } catch {
+    // ignore
+  }
+  return { timezone, connectionType, screenResolution };
+}
+
 export function sendTelemetryHeartbeat(currentPage?: string): void {
   if (typeof window === 'undefined') return;
   if (document.visibilityState === 'hidden') return;
@@ -2873,6 +3026,9 @@ export function sendTelemetryHeartbeat(currentPage?: string): void {
       os: sessionTrackerState.os,
       browser: sessionTrackerState.browser,
       countryHint: inferCountryFromTimezone(),
+      timezone: sessionTrackerState.timezone,
+      connectionType: sessionTrackerState.connectionType,
+      screenResolution: sessionTrackerState.screenResolution,
       language: navigator.language || '',
       durationSec: Math.max(1, Math.round((Date.now() - sessionTrackerState.startedAtMs) / 1000))
     },
@@ -2887,9 +3043,13 @@ export function initTelemetrySession(): void {
   sessionTrackerState.sessionId = getOrCreateSessionId();
   sessionTrackerState.startedAtMs = Date.now();
   const env = detectClientEnvironment();
+  const netAndScreen = detectClientNetworkAndScreen();
   sessionTrackerState.device = env.device;
   sessionTrackerState.os = env.os;
   sessionTrackerState.browser = env.browser;
+  sessionTrackerState.timezone = netAndScreen.timezone;
+  sessionTrackerState.connectionType = netAndScreen.connectionType;
+  sessionTrackerState.screenResolution = netAndScreen.screenResolution;
   const { utmSource, utmCampaign } = getUtmParams();
   const countryHint = inferCountryFromTimezone();
   sessionTrackerState.country = countryHint || 'ZZ';
@@ -2949,6 +3109,9 @@ export function initTelemetrySession(): void {
         utmCampaign,
         language: navigator.language || '',
         countryHint,
+        timezone: netAndScreen.timezone,
+        connectionType: netAndScreen.connectionType,
+        screenResolution: netAndScreen.screenResolution,
         currentPage: window.location.pathname || '/'
       },
       { skipFirestoreSession: true }
@@ -3026,13 +3189,15 @@ export function trackSessionRegistered(info?: {
   plan?: string;
   role?: string;
 }): void {
+  const cleanEmail = String(info?.email || '').trim().slice(0, 180);
+  if (!cleanEmail) return;
   initTelemetrySession();
   const prevEmail = sessionTrackerState.userEmail;
   const prevType = sessionTrackerState.userType;
   const wasRegistered = sessionTrackerState.registered;
 
   sessionTrackerState.registered = true;
-  if (info?.email) sessionTrackerState.userEmail = String(info.email).trim().slice(0, 180);
+  sessionTrackerState.userEmail = cleanEmail;
   if (info?.name) sessionTrackerState.userName = String(info.name).trim().slice(0, 120);
   if (info?.role === 'admin') sessionTrackerState.userType = 'admin';
   else if (info?.plan === 'pro' || info?.plan === 'executive') sessionTrackerState.userType = 'paid';

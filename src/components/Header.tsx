@@ -143,6 +143,7 @@ export const Header: React.FC<HeaderProps> = ({
         return {
           createCv: 'Create Resume',
           models: 'Templates',
+          jobsNav: 'Jobs',
           more: 'More',
           exportCv: activeTab === 'cover' ? 'Export Letter' : 'Export Resume',
           downloadPdf: 'PDF (.pdf)',
@@ -158,6 +159,7 @@ export const Header: React.FC<HeaderProps> = ({
         return {
           createCv: 'Crear Currículum',
           models: 'Plantillas',
+          jobsNav: 'Vacantes',
           more: 'Más',
           exportCv: activeTab === 'cover' ? 'Exportar Carta' : 'Exportar Currículum',
           downloadPdf: 'PDF (.pdf)',
@@ -173,6 +175,7 @@ export const Header: React.FC<HeaderProps> = ({
         return {
           createCv: 'Créer CV',
           models: 'Modèles',
+          jobsNav: 'Offres',
           more: 'Plus',
           exportCv: activeTab === 'cover' ? 'Exporter Lettre' : 'Exporter CV',
           downloadPdf: 'PDF (.pdf)',
@@ -188,6 +191,7 @@ export const Header: React.FC<HeaderProps> = ({
         return {
           createCv: 'Lebenslauf erstellen',
           models: 'Vorlagen',
+          jobsNav: 'Jobs',
           more: 'Mehr',
           exportCv: activeTab === 'cover' ? 'Schreiben exportieren' : 'Lebenslauf exportieren',
           downloadPdf: 'PDF (.pdf)',
@@ -203,6 +207,7 @@ export const Header: React.FC<HeaderProps> = ({
         return {
           createCv: 'Crea Curriculum',
           models: 'Modelli',
+          jobsNav: 'Offerte',
           more: 'Altro',
           exportCv: activeTab === 'cover' ? 'Esporta Lettera' : 'Esporta Curriculum',
           downloadPdf: 'PDF (.pdf)',
@@ -218,6 +223,7 @@ export const Header: React.FC<HeaderProps> = ({
         return {
           createCv: 'Criar CV',
           models: 'Modelos',
+          jobsNav: 'Vagas',
           more: 'Mais',
           exportCv: activeTab === 'cover' ? 'Exportar Carta' : 'Exportar CV',
           downloadPdf: 'PDF (.pdf)',
@@ -388,7 +394,7 @@ export const Header: React.FC<HeaderProps> = ({
         </a>
 
         {/* Zone 2: Clean Streamlined Desktop Navigation */}
-        <nav className="hidden md:flex items-center gap-5 lg:gap-6 text-xs font-medium text-slate-600 dark:text-slate-300 shrink-0">
+        <nav className="hidden md:flex items-center gap-4 lg:gap-6 text-xs font-medium text-slate-600 dark:text-slate-300 shrink-0">
           <button
             type="button"
             onClick={() => handleSelectNav('models-cv')}
@@ -399,6 +405,19 @@ export const Header: React.FC<HeaderProps> = ({
             }`}
           >
             {localizedCopy.models}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleSelectNav('jobs')}
+            className={`py-1.5 transition-colors inline-flex items-center gap-1 whitespace-nowrap shrink-0 ${
+              activeTab === 'jobs'
+                ? 'text-blue-700 dark:text-blue-400 font-semibold underline underline-offset-8 decoration-2 decoration-blue-600'
+                : 'font-semibold text-slate-800 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400'
+            }`}
+          >
+            <Briefcase className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+            <span>{localizedCopy.jobsNav}</span>
           </button>
 
           <button
@@ -451,6 +470,20 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Zone 3: Language + Account + Single Primary CTA + Mobile Drawer */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {/* Always-visible Vagas link on mobile (< md) */}
+          <button
+            type="button"
+            onClick={() => handleSelectNav('jobs')}
+            className={`inline-flex md:hidden items-center gap-1 min-h-[36px] px-2 py-1 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 touch-manipulation ${
+              activeTab === 'jobs'
+                ? 'text-blue-700 dark:text-blue-400 underline underline-offset-4 decoration-2 decoration-blue-600'
+                : 'text-slate-800 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400'
+            }`}
+          >
+            <Briefcase className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+            <span>{localizedCopy.jobsNav}</span>
+          </button>
+
           {/* Always-visible compact Prices/Preços link on mobile (< md) */}
           <button
             type="button"

@@ -22,6 +22,7 @@ import {
   trackFrontendTelemetry,
   logGenerationError
 } from '../services/adminModulesService';
+import { dispatchUserNotification } from '../services/notificationService';
 
 interface CoverLetterPanelProps {
   cv: CVData;
@@ -150,7 +151,7 @@ export const CoverLetterPanel: React.FC<CoverLetterPanelProps> = ({
   isTranslatingContent = false,
   contentLanguage = 'en'
 }) => {
-  const { isAuthenticated, hasActivePlan, incrementCvGenerated } = useAuth();
+  const { user, isAuthenticated, hasActivePlan, incrementCvGenerated } = useAuth();
   const { siteLanguage } = useLanguage();
   const ui = COVER_PANEL_UI[siteLanguage] || COVER_PANEL_UI.en;
   const coverUi = (TOOLS_UI_TRANSLATIONS[siteLanguage] || TOOLS_UI_TRANSLATIONS.en).coverPanel;
@@ -447,6 +448,15 @@ ${[candPhone, candEmail].filter(Boolean).join(' | ')}`;
         const nameClean = cv.personalDetails.name.trim().replace(/\s+/g, '_') || 'Carta';
         triggerDownload(blob, `Carta_Apresentacao_${nameClean}.docx`);
         void incrementCvGenerated(1, { eventType: 'word_exported' });
+        if (user) {
+          void dispatchUserNotification({
+            user,
+            eventType: 'export',
+            title: `${ui.wordBtn} (.docx)`,
+            message: `Carta_Apresentacao_${nameClean}.docx (${letterLanguage.toUpperCase()})`,
+            targetResource: 'cover-letter/docx'
+          });
+        }
       } catch (err) {
         console.error('Erro ao exportar carta:', err);
       }
@@ -639,6 +649,15 @@ ${[candPhone, candEmail].filter(Boolean).join(' | ')}`;
                 const nameSlug = (cv.personalDetails.name || 'Carta').trim().replace(/\s+/g, '_');
                 await exportElementToPdf('.cover-a4-sheet', `Cover_Letter_${nameSlug}.pdf`);
                 trackFrontendTelemetry({ type: 'pdf_exported', templateStyle: 'cover_letter' });
+                if (user) {
+                  void dispatchUserNotification({
+                    user,
+                    eventType: 'export',
+                    title: `${ui.title} (PDF)`,
+                    message: `Cover_Letter_${nameSlug}.pdf (${letterLanguage.toUpperCase()})`,
+                    targetResource: 'cover-letter/pdf'
+                  });
+                }
               } catch {
                 window.print();
               }

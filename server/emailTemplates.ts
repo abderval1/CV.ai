@@ -584,3 +584,1188 @@ export function buildWelcomeEmailTemplate(input: WelcomeEmailInput): WelcomeEmai
     text
   };
 }
+
+function resolveActionUrl(raw: unknown, appUrl: string): string {
+  const base = sanitizeEmailUrl(appUrl, 'https://www.resumespec.com');
+  const trimmed = String(raw ?? '').trim();
+  if (!trimmed) return base;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (trimmed.startsWith('#') || trimmed.startsWith('/')) {
+    return `${base}${trimmed.startsWith('/') ? '' : '/'}${trimmed}`;
+  }
+  return base;
+}
+
+function renderEmailShell(opts: {
+  lang: EmailLangCode;
+  badge: string;
+  badgeBg?: string;
+  badgeText?: string;
+  preheader: string;
+  heading: string;
+  bodyHtml: string;
+  ctaLabel?: string;
+  ctaUrl?: string;
+  secondaryCtaLabel?: string;
+  secondaryCtaUrl?: string;
+  footerReason: string;
+  replyHint: string;
+  supportEmail: string;
+  appUrl: string;
+}): string {
+  const safeBaseUrl = escapeEmailHtml(sanitizeEmailUrl(opts.appUrl));
+  const safeSupport = escapeEmailHtml(opts.supportEmail);
+  const year = new Date().getFullYear();
+  const badgeBg = opts.badgeBg || '#fef3c7';
+  const badgeText = opts.badgeText || '#92400e';
+
+  const primaryBtn =
+    opts.ctaLabel && opts.ctaUrl && /^https?:\/\//i.test(opts.ctaUrl)
+      ? `<td style="padding:0 10px 10px 0;">
+           <a href="${escapeEmailHtml(opts.ctaUrl)}" style="display:inline-block;padding:13px 24px;background-color:#0f172a;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;border-radius:10px;">${escapeEmailHtml(opts.ctaLabel)}</a>
+         </td>`
+      : '';
+  const secondaryBtn =
+    opts.secondaryCtaLabel && opts.secondaryCtaUrl && /^https?:\/\//i.test(opts.secondaryCtaUrl)
+      ? `<td style="padding:0 0 10px 0;">
+           <a href="${escapeEmailHtml(opts.secondaryCtaUrl)}" style="display:inline-block;padding:12px 20px;background-color:#ffffff;color:#0f172a;font-size:13px;font-weight:700;text-decoration:none;border-radius:10px;border:1px solid #cbd5e1;">${escapeEmailHtml(opts.secondaryCtaLabel)}</a>
+         </td>`
+      : '';
+  const ctaBlock =
+    primaryBtn || secondaryBtn
+      ? `<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:22px 0 6px 0;"><tr>${primaryBtn}${secondaryBtn}</tr></table>`
+      : '';
+
+  return `<!doctype html>
+<html lang="${opts.lang}">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="x-apple-disable-message-reformatting" />
+    <title>${escapeEmailHtml(opts.heading)}</title>
+  </head>
+  <body style="margin:0;padding:0;background-color:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;">
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">${escapeEmailHtml(opts.preheader)}</div>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f1f5f9;padding:32px 12px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;">
+            <tr>
+              <td style="background-color:#0f172a;padding:22px 28px;">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                  <tr>
+                    <td align="left" style="vertical-align:middle;">
+                      <span style="font-size:20px;font-weight:800;letter-spacing:-0.02em;color:#ffffff;">ResumeSpec</span>
+                    </td>
+                    <td align="right" style="vertical-align:middle;">
+                      <span style="display:inline-block;padding:4px 10px;border-radius:999px;background-color:${badgeBg};color:${badgeText};font-size:11px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;">
+                        ${escapeEmailHtml(opts.badge)}
+                      </span>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:30px 28px 24px 28px;">
+                <h1 style="margin:0 0 14px 0;font-size:22px;line-height:1.3;font-weight:800;color:#0f172a;">
+                  ${escapeEmailHtml(opts.heading)}
+                </h1>
+                ${opts.bodyHtml}
+                ${ctaBlock}
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:18px 28px;background-color:#f8fafc;border-top:1px solid #e2e8f0;font-size:12px;line-height:1.6;color:#64748b;">
+                <p style="margin:0 0 6px 0;">${escapeEmailHtml(opts.footerReason)}</p>
+                <p style="margin:0 0 8px 0;">
+                  ${escapeEmailHtml(opts.replyHint)}
+                  <a href="mailto:${safeSupport}" style="color:#0f172a;font-weight:700;text-decoration:underline;">${safeSupport}</a>
+                </p>
+                <p style="margin:0;font-size:11px;color:#94a3b8;">
+                  &copy; ${year} ResumeSpec &middot; <a href="${safeBaseUrl}" style="color:#64748b;text-decoration:none;">resumespec.com</a>
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+}
+
+export interface PlanActivatedEmailInput {
+  lang: EmailLangCode;
+  name: string;
+  email: string;
+  plan: 'pro' | 'executive' | string;
+  billingCycle?: string;
+  orderNumber?: string;
+  amount?: number;
+  currency?: string;
+  expiresAt?: string;
+  isRenewal?: boolean;
+  couponCode?: string;
+  appUrl: string;
+  supportEmail: string;
+}
+
+const PLAN_EMAIL_COPY: Record<
+  EmailLangCode,
+  {
+    badgeNew: string;
+    badgeRenew: string;
+    subjectNew: (plan: string) => string;
+    subjectRenew: (plan: string) => string;
+    headingNew: (plan: string) => string;
+    headingRenew: (plan: string) => string;
+    introNew: (name: string, plan: string) => string;
+    introRenew: (name: string, plan: string) => string;
+    summaryTitle: string;
+    planLabel: string;
+    cycleLabel: string;
+    orderLabel: string;
+    amountLabel: string;
+    validUntilLabel: string;
+    benefitsTitle: string;
+    proBenefits: string[];
+    vipBenefits: string[];
+    ctaPrimary: string;
+    ctaSecondary: string;
+    cycles: Record<string, string>;
+    footerReason: string;
+    replyHint: string;
+  }
+> = {
+  pt: {
+    badgeNew: 'Subscrição Ativa',
+    badgeRenew: 'Renovação Confirmada',
+    subjectNew: (plan) => `Plano ${plan} ativado — ResumeSpec`,
+    subjectRenew: (plan) => `Renovação do plano ${plan} confirmada — ResumeSpec`,
+    headingNew: (plan) => `O seu plano ${plan} está ativo!`,
+    headingRenew: (plan) => `O seu plano ${plan} foi renovado com sucesso!`,
+    introNew: (name, plan) =>
+      `Olá, ${name}! Confirmamos o seu acesso ao plano ${plan}. Já pode criar, adaptar e transferir currículos sem marca de água.`,
+    introRenew: (name, plan) =>
+      `Olá, ${name}! Confirmamos a renovação automática do seu plano ${plan}. O seu acesso continua ativo sem interrupções.`,
+    summaryTitle: 'Detalhes da subscrição',
+    planLabel: 'Plano ativo',
+    cycleLabel: 'Periodicidade',
+    orderLabel: 'Referência / Fatura',
+    amountLabel: 'Valor',
+    validUntilLabel: 'Vigência até',
+    benefitsTitle: 'O que já está desbloqueado para si',
+    proBenefits: [
+      'Adaptação do currículo à vaga e pontuação de compatibilidade ATS',
+      'Exportação ilimitada em PDF e Word (.docx) sem marca de água',
+      'Carta de apresentação e tradução profissional multilíngue'
+    ],
+    vipBenefits: [
+      'Tudo do plano Pro com prioridade máxima e exportações ilimitadas',
+      'Otimizador de perfil LinkedIn e simulador de entrevistas STAR',
+      'Suporte prioritário direto com a nossa equipa'
+    ],
+    ctaPrimary: 'Abrir o ResumeSpec',
+    ctaSecondary: 'Ver modelos',
+    cycles: { monthly: 'Mensal', quarterly: 'Trimestral', semiannual: 'Semestral', yearly: 'Anual' },
+    footerReason: 'Recebeu este e-mail como confirmação oficial da sua subscrição no ResumeSpec.',
+    replyHint: 'Dúvidas sobre faturação ou recibos? Responda para '
+  },
+  en: {
+    badgeNew: 'Subscription Active',
+    badgeRenew: 'Renewal Confirmed',
+    subjectNew: (plan) => `${plan} plan activated — ResumeSpec`,
+    subjectRenew: (plan) => `${plan} plan renewed — ResumeSpec`,
+    headingNew: (plan) => `Your ${plan} plan is now active!`,
+    headingRenew: (plan) => `Your ${plan} plan has been renewed!`,
+    introNew: (name, plan) =>
+      `Hi ${name}, your ${plan} plan is confirmed and ready. You can now tailor resumes to any job and download clean PDF & Word files.`,
+    introRenew: (name, plan) =>
+      `Hi ${name}, we processed the renewal of your ${plan} subscription. Your full access continues seamlessly.`,
+    summaryTitle: 'Subscription summary',
+    planLabel: 'Active plan',
+    cycleLabel: 'Billing cycle',
+    orderLabel: 'Order / Invoice',
+    amountLabel: 'Amount',
+    validUntilLabel: 'Valid until',
+    benefitsTitle: 'Unlocked in your account',
+    proBenefits: [
+      'Job-specific resume tailoring & ATS compatibility score',
+      'Unlimited watermark-free PDF and Word (.docx) downloads',
+      'Tailored cover letter generator & multilingual translation'
+    ],
+    vipBenefits: [
+      'Everything in Pro with unlimited priority access',
+      'LinkedIn profile optimizer & STAR interview simulator',
+      'Priority direct support from our team'
+    ],
+    ctaPrimary: 'Open ResumeSpec',
+    ctaSecondary: 'Browse templates',
+    cycles: { monthly: 'Monthly', quarterly: 'Quarterly', semiannual: 'Semiannual', yearly: 'Yearly' },
+    footerReason: 'You received this email as an official confirmation of your ResumeSpec subscription.',
+    replyHint: 'Billing questions? Reply directly to '
+  },
+  es: {
+    badgeNew: 'Suscripción Activa',
+    badgeRenew: 'Renovación Confirmada',
+    subjectNew: (plan) => `Plan ${plan} activado — ResumeSpec`,
+    subjectRenew: (plan) => `Renovación del plan ${plan} confirmada — ResumeSpec`,
+    headingNew: (plan) => `¡Tu plan ${plan} ya está activo!`,
+    headingRenew: (plan) => `¡Tu plan ${plan} ha sido renovado!`,
+    introNew: (name, plan) =>
+      `Hola, ${name}. Tu acceso al plan ${plan} está confirmado. Ya puedes adaptar tu currículum a cada oferta y descargar en PDF y Word sin marca de agua.`,
+    introRenew: (name, plan) =>
+      `Hola, ${name}. Confirmamos la renovación de tu plan ${plan}. Tu acceso continúa activo sin interrupciones.`,
+    summaryTitle: 'Resumen de suscripción',
+    planLabel: 'Plan activo',
+    cycleLabel: 'Ciclo de facturación',
+    orderLabel: 'Referencia / Factura',
+    amountLabel: 'Importe',
+    validUntilLabel: 'Válido hasta',
+    benefitsTitle: 'Lo que ya tienes desbloqueado',
+    proBenefits: [
+      'Adaptación del currículum a la oferta y puntuación ATS',
+      'Descargas ilimitadas en PDF y Word (.docx) sin marca de agua',
+      'Carta de presentación y traducción multilingüe'
+    ],
+    vipBenefits: [
+      'Todo lo del plan Pro sin límites',
+      'Optimizador de LinkedIn y simulador de entrevistas STAR',
+      'Soporte prioritario directo con nuestro equipo'
+    ],
+    ctaPrimary: 'Abrir ResumeSpec',
+    ctaSecondary: 'Ver plantillas',
+    cycles: { monthly: 'Mensual', quarterly: 'Trimestral', semiannual: 'Semestral', yearly: 'Anual' },
+    footerReason: 'Recibiste este correo como confirmación oficial de tu suscripción en ResumeSpec.',
+    replyHint: '¿Dudas de facturación? Responde a '
+  },
+  fr: {
+    badgeNew: 'Abonnement Actif',
+    badgeRenew: 'Renouvellement Confirmé',
+    subjectNew: (plan) => `Forfait ${plan} activé — ResumeSpec`,
+    subjectRenew: (plan) => `Renouvellement du forfait ${plan} confirmé — ResumeSpec`,
+    headingNew: (plan) => `Votre forfait ${plan} est actif !`,
+    headingRenew: (plan) => `Votre forfait ${plan} a été renouvelé !`,
+    introNew: (name, plan) =>
+      `Bonjour ${name}, votre accès ${plan} est confirmé. Vous pouvez désormais adapter vos CV et exporter en PDF et Word sans filigrane.`,
+    introRenew: (name, plan) =>
+      `Bonjour ${name}, le renouvellement de votre abonnement ${plan} est confirmé. Votre accès continue sans interruption.`,
+    summaryTitle: 'Détails de l’abonnement',
+    planLabel: 'Forfait actif',
+    cycleLabel: 'Facturation',
+    orderLabel: 'Référence',
+    amountLabel: 'Montant',
+    validUntilLabel: 'Valable jusqu’au',
+    benefitsTitle: 'Inclus dans votre forfait',
+    proBenefits: [
+      'Adaptation du CV à l’offre et score de compatibilité ATS',
+      'Exports illimités en PDF et Word (.docx) sans filigrane',
+      'Lettre de motivation et traduction multilingue'
+    ],
+    vipBenefits: [
+      'Tout le forfait Pro en accès prioritaire illimité',
+      'Optimiseur LinkedIn et simulateur d’entretien STAR',
+      'Support prioritaire direct avec notre équipe'
+    ],
+    ctaPrimary: 'Ouvrir ResumeSpec',
+    ctaSecondary: 'Voir les modèles',
+    cycles: { monthly: 'Mensuel', quarterly: 'Trimestriel', semiannual: 'Semestriel', yearly: 'Annuel' },
+    footerReason: 'Vous recevez cet e-mail comme confirmation officielle de votre abonnement ResumeSpec.',
+    replyHint: 'Une question sur votre facture ? Répondez à '
+  },
+  de: {
+    badgeNew: 'Abo Aktiv',
+    badgeRenew: 'Verlängerung Bestätigt',
+    subjectNew: (plan) => `${plan}-Tarif aktiviert — ResumeSpec`,
+    subjectRenew: (plan) => `${plan}-Tarif verlängert — ResumeSpec`,
+    headingNew: (plan) => `Ihr ${plan}-Tarif ist jetzt aktiv!`,
+    headingRenew: (plan) => `Ihr ${plan}-Tarif wurde erfolgreich verlängert!`,
+    introNew: (name, plan) =>
+      `Hallo ${name}, Ihr ${plan}-Tarif wurde bestätigt. Sie können ab sofort Lebensläufe anpassen und ohne Wasserzeichen als PDF & Word herunterladen.`,
+    introRenew: (name, plan) =>
+      `Hallo ${name}, die Verlängerung Ihres ${plan}-Abos wurde bestätigt. Ihr Zugang bleibt nahtlos aktiv.`,
+    summaryTitle: 'Abo-Übersicht',
+    planLabel: 'Aktiver Tarif',
+    cycleLabel: 'Abrechnungszyklus',
+    orderLabel: 'Referenz / Rechnung',
+    amountLabel: 'Betrag',
+    validUntilLabel: 'Gültig bis',
+    benefitsTitle: 'Freigeschaltete Funktionen',
+    proBenefits: [
+      'Anpassung an Stellenanzeigen & ATS-Kompatibilitätswert',
+      'Unbegrenzte PDF- und Word-Exporte (.docx) ohne Wasserzeichen',
+      'Anschreiben-Generator & mehrsprachige Übersetzung'
+    ],
+    vipBenefits: [
+      'Alle Pro-Funktionen mit unbegrenztem Zugriff',
+      'LinkedIn-Profil-Optimierer & STAR-Interview-Simulator',
+      'Direkter Priority-Support durch unser Team'
+    ],
+    ctaPrimary: 'ResumeSpec öffnen',
+    ctaSecondary: 'Vorlagen ansehen',
+    cycles: { monthly: 'Monatlich', quarterly: 'Vierteljährlich', semiannual: 'Halbjährlich', yearly: 'Jährlich' },
+    footerReason: 'Sie erhalten diese E-Mail als offizielle Bestätigung Ihres ResumeSpec-Abonnements.',
+    replyHint: 'Fragen zur Abrechnung? Antworten Sie an '
+  },
+  it: {
+    badgeNew: 'Abbonamento Attivo',
+    badgeRenew: 'Rinnovo Confermato',
+    subjectNew: (plan) => `Piano ${plan} attivato — ResumeSpec`,
+    subjectRenew: (plan) => `Rinnovo del piano ${plan} confermato — ResumeSpec`,
+    headingNew: (plan) => `Il tuo piano ${plan} è attivo!`,
+    headingRenew: (plan) => `Il tuo piano ${plan} è stato rinnovato!`,
+    introNew: (name, plan) =>
+      `Ciao ${name}, il tuo piano ${plan} è confermato. Ora puoi adattare il CV all’offerta e scaricare file PDF e Word senza filigrana.`,
+    introRenew: (name, plan) =>
+      `Ciao ${name}, abbiamo confermato il rinnovo del tuo piano ${plan}. Il tuo accesso prosegue senza interruzioni.`,
+    summaryTitle: 'Riepilogo abbonamento',
+    planLabel: 'Piano attivo',
+    cycleLabel: 'Ciclo di fatturazione',
+    orderLabel: 'Riferimento / Fattura',
+    amountLabel: 'Importo',
+    validUntilLabel: 'Valido fino al',
+    benefitsTitle: 'Cosa è sbloccato per te',
+    proBenefits: [
+      'Adattamento del CV all’offerta e punteggio di compatibilità ATS',
+      'Esportazioni illimitate in PDF e Word (.docx) senza filigrana',
+      'Lettera di presentazione e traduzione multilingue'
+    ],
+    vipBenefits: [
+      'Tutto il piano Pro con accesso prioritario illimitato',
+      'Ottimizzatore profilo LinkedIn e simulatore colloqui STAR',
+      'Supporto prioritario diretto dal nostro team'
+    ],
+    ctaPrimary: 'Apri ResumeSpec',
+    ctaSecondary: 'Vedi modelli',
+    cycles: { monthly: 'Mensile', quarterly: 'Trimestrale', semiannual: 'Semestrale', yearly: 'Annuale' },
+    footerReason: 'Hai ricevuto questa email come conferma ufficiale del tuo abbonamento ResumeSpec.',
+    replyHint: 'Domande sulla fatturazione? Rispondi a '
+  }
+};
+
+export function buildPlanActivatedEmailTemplate(input: PlanActivatedEmailInput): WelcomeEmailOutput {
+  const lang = resolveEmailLang(input.lang);
+  const t = PLAN_EMAIL_COPY[lang];
+  const baseUrl = sanitizeEmailUrl(input.appUrl);
+  const firstName =
+    String(input.name || '')
+      .trim()
+      .split(/\s+/)[0] ||
+    String(input.email || '').split('@')[0] ||
+    'User';
+  const isVip = String(input.plan || '').toLowerCase() === 'executive';
+  const planDisplay = isVip ? 'VIP Executive' : 'Pro';
+  const cycleKey = String(input.billingCycle || 'monthly').toLowerCase();
+  const cycleLabel = t.cycles[cycleKey] || cycleKey;
+  const currency = String(input.currency || 'USD').toUpperCase();
+  const amountNum = Number(input.amount ?? 0);
+  const amountLabel = input.couponCode && amountNum === 0
+    ? `0 (${input.couponCode})`
+    : currency === 'BRL'
+    ? `R$ ${amountNum.toFixed(2)} BRL`
+    : `$${amountNum.toFixed(2)} ${currency}`;
+  const validUntil = input.expiresAt ? String(input.expiresAt).slice(0, 10) : '—';
+  const benefits = isVip ? t.vipBenefits : t.proBenefits;
+
+  const subject = input.isRenewal ? t.subjectRenew(planDisplay) : t.subjectNew(planDisplay);
+  const heading = input.isRenewal ? t.headingRenew(planDisplay) : t.headingNew(planDisplay);
+  const intro = input.isRenewal ? t.introRenew(firstName, planDisplay) : t.introNew(firstName, planDisplay);
+  const badge = input.isRenewal ? t.badgeRenew : t.badgeNew;
+
+  const rows: Array<[string, string]> = [
+    [t.planLabel, planDisplay],
+    [t.cycleLabel, cycleLabel],
+    ...(input.orderNumber ? [[t.orderLabel, String(input.orderNumber)] as [string, string]] : []),
+    [t.amountLabel, amountLabel],
+    [t.validUntilLabel, validUntil]
+  ];
+
+  const summaryRowsHtml = rows
+    .map(
+      ([label, val], idx) => `<tr>
+        <td style="padding:10px 16px;${idx < rows.length - 1 ? 'border-bottom:1px solid #f1f5f9;' : ''}font-size:13px;color:#64748b;">${escapeEmailHtml(label)}</td>
+        <td align="right" style="padding:10px 16px;${idx < rows.length - 1 ? 'border-bottom:1px solid #f1f5f9;' : ''}font-size:13px;font-weight:700;color:#0f172a;">${escapeEmailHtml(val)}</td>
+      </tr>`
+    )
+    .join('');
+
+  const benefitsHtml = benefits
+    .map((b) => `<li style="margin:0 0 6px 0;font-size:13px;line-height:1.5;color:#1e293b;">${escapeEmailHtml(b)}</li>`)
+    .join('');
+
+  const bodyHtml = `
+    <p style="margin:0 0 18px 0;font-size:15px;line-height:1.65;color:#334155;">${escapeEmailHtml(intro)}</p>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;margin:0 0 18px 0;">
+      <tr>
+        <td colspan="2" style="padding:11px 16px;background-color:#f8fafc;border-bottom:1px solid #e2e8f0;font-size:11px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:#64748b;">
+          ${escapeEmailHtml(t.summaryTitle)}
+        </td>
+      </tr>
+      ${summaryRowsHtml}
+    </table>
+    <div style="background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px 18px;margin:0 0 8px 0;">
+      <p style="margin:0 0 8px 0;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;color:#475569;">${escapeEmailHtml(t.benefitsTitle)}</p>
+      <ul style="margin:0;padding-left:18px;">${benefitsHtml}</ul>
+    </div>
+  `;
+
+  const html = renderEmailShell({
+    lang,
+    badge,
+    badgeBg: '#d1fae5',
+    badgeText: '#065f46',
+    preheader: intro,
+    heading,
+    bodyHtml,
+    ctaLabel: t.ctaPrimary,
+    ctaUrl: `${baseUrl}/#editor`,
+    secondaryCtaLabel: t.ctaSecondary,
+    secondaryCtaUrl: `${baseUrl}/#templates`,
+    footerReason: t.footerReason,
+    replyHint: t.replyHint,
+    supportEmail: input.supportEmail,
+    appUrl: baseUrl
+  });
+
+  const text = [
+    heading,
+    '',
+    intro,
+    '',
+    ...rows.map(([k, v]) => `- ${k}: ${v}`),
+    '',
+    t.benefitsTitle + ':',
+    ...benefits.map((b) => `* ${b}`),
+    '',
+    `${t.ctaPrimary}: ${baseUrl}/#editor`,
+    '',
+    `${t.footerReason} ${t.replyHint}${input.supportEmail}`
+  ].join('\n');
+
+  return { lang, subject, preheader: intro, html, text };
+}
+
+export interface ResumeDownloadedEmailInput {
+  lang: EmailLangCode;
+  name: string;
+  documentTitle: string;
+  documentDetail: string;
+  targetResource?: string;
+  appUrl: string;
+  supportEmail: string;
+}
+
+const DOWNLOAD_EMAIL_COPY: Record<
+  EmailLangCode,
+  {
+    badge: string;
+    subject: (docLabel: string) => string;
+    heading: (firstName: string) => string;
+    intro: string;
+    detailLabel: string;
+    nextStepsTitle: string;
+    nextSteps: string[];
+    ctaPrimary: string;
+    ctaSecondary: string;
+    footerReason: string;
+    replyHint: string;
+  }
+> = {
+  pt: {
+    badge: 'Exportação Concluída',
+    subject: (docLabel) => `${docLabel} — ResumeSpec`,
+    heading: (firstName) => `O seu documento está pronto, ${firstName}!`,
+    intro: 'Registámos o download oficial do seu documento no ResumeSpec. Pode voltar a editar, duplicar ou exportar em novos idiomas sempre que precisar.',
+    detailLabel: 'Documento exportado',
+    nextStepsTitle: 'Próximos passos recomendados',
+    nextSteps: [
+      'Compare a sua nota de compatibilidade com a descrição da vaga antes de enviar.',
+      'Gere uma carta de apresentação alinhada ao mesmo cargo.',
+      'Explore vagas recomendadas diretamente no painel de vagas.'
+    ],
+    ctaPrimary: 'Voltar ao ResumeSpec',
+    ctaSecondary: 'Ver vagas compatíveis',
+    footerReason: 'Recebeu este e-mail porque tem ativas as notificações de exportação de documentos no ResumeSpec.',
+    replyHint: 'Precisa de ajuda com o formato? Escreva para '
+  },
+  en: {
+    badge: 'Export Complete',
+    subject: (docLabel) => `${docLabel} — ResumeSpec`,
+    heading: (firstName) => `Your document is ready, ${firstName}!`,
+    intro: 'We recorded your official document download on ResumeSpec. You can return anytime to edit, tailor, or export in another language.',
+    detailLabel: 'Exported document',
+    nextStepsTitle: 'Recommended next steps',
+    nextSteps: [
+      'Check your ATS match score against the target job description before applying.',
+      'Generate a matching cover letter tailored to the same role.',
+      'Browse recommended open positions right inside ResumeSpec.'
+    ],
+    ctaPrimary: 'Back to ResumeSpec',
+    ctaSecondary: 'Explore matching jobs',
+    footerReason: 'You received this email because document export notifications are enabled on your ResumeSpec account.',
+    replyHint: 'Need formatting help? Reply to '
+  },
+  es: {
+    badge: 'Descarga Completada',
+    subject: (docLabel) => `${docLabel} — ResumeSpec`,
+    heading: (firstName) => `¡Tu documento está listo, ${firstName}!`,
+    intro: 'Registramos la descarga oficial de tu documento en ResumeSpec. Puedes volver a editarlo o exportarlo en otros idiomas cuando lo necesites.',
+    detailLabel: 'Documento exportado',
+    nextStepsTitle: 'Próximos pasos recomendados',
+    nextSteps: [
+      'Comprueba tu puntuación ATS frente a la oferta antes de postular.',
+      'Genera una carta de presentación alineada con el puesto.',
+      'Explora vacantes compatibles en nuestro panel de empleos.'
+    ],
+    ctaPrimary: 'Volver a ResumeSpec',
+    ctaSecondary: 'Ver vacantes',
+    footerReason: 'Recibiste este correo porque tienes activadas las notificaciones de descarga en ResumeSpec.',
+    replyHint: '¿Necesitas ayuda? Escríbenos a '
+  },
+  fr: {
+    badge: 'Export Terminé',
+    subject: (docLabel) => `${docLabel} — ResumeSpec`,
+    heading: (firstName) => `Votre document est prêt, ${firstName} !`,
+    intro: 'Nous avons enregistré le téléchargement de votre document sur ResumeSpec. Vous pouvez revenir le modifier ou le traduire à tout moment.',
+    detailLabel: 'Document exporté',
+    nextStepsTitle: 'Prochaines étapes conseillées',
+    nextSteps: [
+      'Vérifiez votre score de compatibilité ATS par rapport à l’offre visée.',
+      'Créez une lettre de motivation assortie au poste.',
+      'Consultez les offres d’emploi recommandées.'
+    ],
+    ctaPrimary: 'Retourner sur ResumeSpec',
+    ctaSecondary: 'Voir les offres',
+    footerReason: 'Vous recevez cet e-mail car les notifications d’exportation sont activées sur votre compte ResumeSpec.',
+    replyHint: 'Besoin d’aide ? Répondez à '
+  },
+  de: {
+    badge: 'Export Abgeschlossen',
+    subject: (docLabel) => `${docLabel} — ResumeSpec`,
+    heading: (firstName) => `Ihr Dokument ist bereit, ${firstName}!`,
+    intro: 'Wir haben Ihren offiziellen Dokument-Download auf ResumeSpec erfasst. Sie können es jederzeit weiter bearbeiten oder übersetzen.',
+    detailLabel: 'Exportiertes Dokument',
+    nextStepsTitle: 'Empfohlene nächste Schritte',
+    nextSteps: [
+      'Prüfen Sie Ihren ATS-Match-Score passend zur Stellenanzeige.',
+      'Erstellen Sie ein abgestimmtes Anschreiben für dieselbe Position.',
+      'Entdecken Sie passende Stellenangebote direkt in ResumeSpec.'
+    ],
+    ctaPrimary: 'Zurück zu ResumeSpec',
+    ctaSecondary: 'Passende Jobs ansehen',
+    footerReason: 'Sie erhalten diese E-Mail, weil Export-Benachrichtigungen in Ihrem ResumeSpec-Konto aktiviert sind.',
+    replyHint: 'Fragen zum Dokument? Antworten Sie an '
+  },
+  it: {
+    badge: 'Esportazione Completata',
+    subject: (docLabel) => `${docLabel} — ResumeSpec`,
+    heading: (firstName) => `Il tuo documento è pronto, ${firstName}!`,
+    intro: 'Abbiamo registrato il download ufficiale del tuo documento su ResumeSpec. Puoi tornare a modificarlo o tradurlo in qualsiasi momento.',
+    detailLabel: 'Documento esportato',
+    nextStepsTitle: 'Prossimi passi consigliati',
+    nextSteps: [
+      'Verifica il punteggio ATS rispetto all’offerta prima di candidarti.',
+      'Genera una lettera di presentazione allineata al ruolo.',
+      'Scopri le offerte di lavoro consigliate.'
+    ],
+    ctaPrimary: 'Torna su ResumeSpec',
+    ctaSecondary: 'Vedi offerte di lavoro',
+    footerReason: 'Hai ricevuto questa email perché le notifiche di esportazione sono attive nel tuo account ResumeSpec.',
+    replyHint: 'Serve aiuto? Rispondi a '
+  }
+};
+
+export function buildResumeDownloadedEmailTemplate(input: ResumeDownloadedEmailInput): WelcomeEmailOutput {
+  const lang = resolveEmailLang(input.lang);
+  const t = DOWNLOAD_EMAIL_COPY[lang];
+  const baseUrl = sanitizeEmailUrl(input.appUrl);
+  const firstName =
+    String(input.name || '')
+      .trim()
+      .split(/\s+/)[0] || 'User';
+  const docTitle = String(input.documentTitle || t.badge).trim();
+  const docDetail = String(input.documentDetail || '').trim();
+
+  const bodyHtml = `
+    <p style="margin:0 0 18px 0;font-size:15px;line-height:1.65;color:#334155;">${escapeEmailHtml(t.intro)}</p>
+    <div style="background-color:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #0f172a;border-radius:10px;padding:14px 18px;margin:0 0 18px 0;">
+      <p style="margin:0 0 4px 0;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#64748b;">${escapeEmailHtml(t.detailLabel)}</p>
+      <p style="margin:0 0 4px 0;font-size:14px;font-weight:800;color:#0f172a;">${escapeEmailHtml(docTitle)}</p>
+      ${docDetail ? `<p style="margin:0;font-size:13px;line-height:1.5;color:#475569;">${escapeEmailHtml(docDetail)}</p>` : ''}
+    </div>
+    <p style="margin:0 0 8px 0;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;color:#64748b;">${escapeEmailHtml(t.nextStepsTitle)}</p>
+    <ul style="margin:0 0 8px 0;padding-left:18px;color:#334155;font-size:13px;line-height:1.6;">
+      ${t.nextSteps.map((s) => `<li style="margin:0 0 5px 0;">${escapeEmailHtml(s)}</li>`).join('')}
+    </ul>
+  `;
+
+  const html = renderEmailShell({
+    lang,
+    badge: t.badge,
+    badgeBg: '#dbeafe',
+    badgeText: '#1e40af',
+    preheader: docDetail || docTitle,
+    heading: t.heading(firstName),
+    bodyHtml,
+    ctaLabel: t.ctaPrimary,
+    ctaUrl: `${baseUrl}/#editor`,
+    secondaryCtaLabel: t.ctaSecondary,
+    secondaryCtaUrl: `${baseUrl}/#jobs`,
+    footerReason: t.footerReason,
+    replyHint: t.replyHint,
+    supportEmail: input.supportEmail,
+    appUrl: baseUrl
+  });
+
+  const text = [
+    t.heading(firstName),
+    '',
+    t.intro,
+    '',
+    `${t.detailLabel}: ${docTitle}${docDetail ? ` — ${docDetail}` : ''}`,
+    '',
+    t.nextStepsTitle + ':',
+    ...t.nextSteps.map((s) => `- ${s}`),
+    '',
+    `${t.ctaPrimary}: ${baseUrl}/#editor`,
+    '',
+    `${t.footerReason} ${t.replyHint}${input.supportEmail}`
+  ].join('\n');
+
+  return { lang, subject: t.subject(docTitle), preheader: docDetail || docTitle, html, text };
+}
+
+export type LifecycleEmailKind =
+  | 'payment_failed'
+  | 'subscription_canceled'
+  | 'order_refunded'
+  | 'pix_pending'
+  | 'password_reset_code'
+  | 'password_reset_confirmed'
+  | 'translation_completed';
+
+export interface LifecycleEmailInput {
+  kind: LifecycleEmailKind;
+  lang: EmailLangCode;
+  name?: string;
+  email: string;
+  orderNumber?: string;
+  amountLabel?: string;
+  planLabel?: string;
+  endDateLabel?: string;
+  code?: string;
+  detailText?: string;
+  appUrl: string;
+  supportEmail: string;
+}
+
+export function buildLifecycleEmailTemplate(input: LifecycleEmailInput): WelcomeEmailOutput {
+  const lang = resolveEmailLang(input.lang);
+  const baseUrl = sanitizeEmailUrl(input.appUrl);
+  const firstName =
+    String(input.name || '')
+      .trim()
+      .split(/\s+/)[0] ||
+    String(input.email || '').split('@')[0] ||
+    'User';
+  const pt = lang === 'pt';
+  const es = lang === 'es';
+  const fr = lang === 'fr';
+  const de = lang === 'de';
+  const it = lang === 'it';
+
+  const pick = <T,>(map: { pt: T; en: T; es: T; fr: T; de: T; it: T }): T =>
+    pt ? map.pt : es ? map.es : fr ? map.fr : de ? map.de : it ? map.it : map.en;
+
+  let badge = 'ResumeSpec';
+  let badgeBg = '#f1f5f9';
+  let badgeText = '#334155';
+  let subject = 'ResumeSpec Notification';
+  let heading = 'ResumeSpec';
+  let paragraphs: string[] = [];
+  let highlightBoxHtml = '';
+  let ctaLabel = pick({
+    pt: 'Abrir minha conta',
+    en: 'Open my account',
+    es: 'Abrir mi cuenta',
+    fr: 'Ouvrir mon compte',
+    de: 'Konto öffnen',
+    it: 'Apri il mio account'
+  });
+  let ctaUrl = baseUrl;
+
+  if (input.kind === 'payment_failed') {
+    badge = pick({ pt: 'Ação Necessária', en: 'Action Required', es: 'Acción Requerida', fr: 'Action Requise', de: 'Aktion Erforderlich', it: 'Azione Richiesta' });
+    badgeBg = '#fee2e2';
+    badgeText = '#991b1b';
+    subject = pick({
+      pt: `Falha no pagamento da subscrição${input.orderNumber ? ` (${input.orderNumber})` : ''} — ResumeSpec`,
+      en: `Subscription payment failed${input.orderNumber ? ` (${input.orderNumber})` : ''} — ResumeSpec`,
+      es: `Fallo en el pago de suscripción — ResumeSpec`,
+      fr: `Échec du paiement d’abonnement — ResumeSpec`,
+      de: `Abo-Zahlung fehlgeschlagen — ResumeSpec`,
+      it: `Pagamento abbonamento non riuscito — ResumeSpec`
+    });
+    heading = pick({
+      pt: 'Não conseguimos processar o seu pagamento',
+      en: 'We could not process your payment',
+      es: 'No pudimos procesar tu pago',
+      fr: 'Échec du renouvellement de paiement',
+      de: 'Zahlung konnte nicht verarbeitet werden',
+      it: 'Impossibile elaborare il pagamento'
+    });
+    paragraphs = [
+      pick({
+        pt: `Olá, ${firstName}. A tentativa de cobrança${input.amountLabel ? ` de ${input.amountLabel}` : ''} referente ao plano ${input.planLabel || 'Pro'} foi recusada pelo banco ou emissor.`,
+        en: `Hi ${firstName}, the charge attempt${input.amountLabel ? ` of ${input.amountLabel}` : ''} for your ${input.planLabel || 'Pro'} plan was declined by your card issuer.`,
+        es: `Hola, ${firstName}. El intento de cobro${input.amountLabel ? ` de ${input.amountLabel}` : ''} de tu plan ${input.planLabel || 'Pro'} fue rechazado.`,
+        fr: `Bonjour ${firstName}, la tentative de paiement${input.amountLabel ? ` de ${input.amountLabel}` : ''} pour votre forfait ${input.planLabel || 'Pro'} a été refusée.`,
+        de: `Hallo ${firstName}, die Belastung${input.amountLabel ? ` über ${input.amountLabel}` : ''} für Ihren ${input.planLabel || 'Pro'}-Tarif wurde abgelehnt.`,
+        it: `Ciao ${firstName}, il tentativo di addebito${input.amountLabel ? ` di ${input.amountLabel}` : ''} per il piano ${input.planLabel || 'Pro'} è stato rifiutato.`
+      }),
+      pick({
+        pt: 'Atualize o cartão no seu perfil para evitar a interrupção das exportações e funcionalidades pagas.',
+        en: 'Please update your payment method in your account settings to keep uninterrupted access.',
+        es: 'Actualiza tu tarjeta en tu perfil para mantener tu acceso sin interrupciones.',
+        fr: 'Mettez à jour votre carte dans votre profil pour éviter toute interruption de service.',
+        de: 'Bitte aktualisieren Sie Ihre Zahlungsmethode im Profil, um Ihren Zugriff zu behalten.',
+        it: 'Aggiorna la carta nel tuo profilo per mantenere attivo l’accesso.'
+      })
+    ];
+    ctaLabel = pick({ pt: 'Atualizar método de pagamento', en: 'Update payment method', es: 'Actualizar tarjeta', fr: 'Mettre à jour la carte', de: 'Zahlungsart aktualisieren', it: 'Aggiorna pagamento' });
+    ctaUrl = `${baseUrl}/#profile`;
+  } else if (input.kind === 'subscription_canceled') {
+    badge = pick({ pt: 'Cancelamento Confirmado', en: 'Cancellation Confirmed', es: 'Cancelación Confirmada', fr: 'Annulation Confirmée', de: 'Kündigung Bestätigt', it: 'Annullamento Confermato' });
+    badgeBg = '#fef3c7';
+    badgeText = '#92400e';
+    subject = pick({
+      pt: 'Confirmação de cancelamento da subscrição — ResumeSpec',
+      en: 'Subscription cancellation confirmed — ResumeSpec',
+      es: 'Cancelación de suscripción confirmada — ResumeSpec',
+      fr: 'Confirmation d’annulation d’abonnement — ResumeSpec',
+      de: 'Abo-Kündigung bestätigt — ResumeSpec`,',
+      it: 'Conferma annullamento abbonamento — ResumeSpec'
+    }).replace('`,', '');
+    heading = pick({
+      pt: 'A sua subscrição foi cancelada',
+      en: 'Your subscription cancellation is confirmed',
+      es: 'Tu suscripción ha sido cancelada',
+      fr: 'Votre abonnement a bien été annulé',
+      de: 'Ihre Kündigung wurde bestätigt',
+      it: 'Il tuo abbonamento è stato annullato'
+    });
+    paragraphs = [
+      pick({
+        pt: `Olá, ${firstName}. Confirmamos que não haverá novas cobranças automáticas na sua conta.${input.endDateLabel ? ` O seu acesso pago permanece ativo até ${input.endDateLabel}.` : ''}`,
+        en: `Hi ${firstName}, we confirmed no further automatic charges will be billed.${input.endDateLabel ? ` Your paid access stays active until ${input.endDateLabel}.` : ''}`,
+        es: `Hola, ${firstName}. Confirmamos que no se realizarán más cobros automáticos.${input.endDateLabel ? ` Tu acceso de pago sigue activo hasta ${input.endDateLabel}.` : ''}`,
+        fr: `Bonjour ${firstName}, aucun prélèvement futur ne sera effectué.${input.endDateLabel ? ` Votre accès reste actif jusqu’au ${input.endDateLabel}.` : ''}`,
+        de: `Hallo ${firstName}, es erfolgen keine weiteren automatischen Abbuchungen.${input.endDateLabel ? ` Ihr bezahlter Zugang bleibt bis ${input.endDateLabel} aktiv.` : ''}`,
+        it: `Ciao ${firstName}, confermiamo che non verranno effettuati altri addebiti automatici.${input.endDateLabel ? ` Il tuo accesso rimane attivo fino al ${input.endDateLabel}.` : ''}`
+      }),
+      pick({
+        pt: 'Todos os seus currículos guardados permanecem protegidos na sua conta e pode reativar quando desejar.',
+        en: 'All your saved resumes remain safely stored in your account, and you can reactivate anytime.',
+        es: 'Todos tus currículums guardados siguen seguros en tu cuenta y puedes reactivar cuando quieras.',
+        fr: 'Tous vos CV enregistrés restent conservés en sécurité et vous pouvez vous réabonner à tout moment.',
+        de: 'Alle gespeicherten Lebensläufe bleiben sicher in Ihrem Konto erhalten.',
+        it: 'Tutti i tuoi CV salvati restano al sicuro nel tuo account.'
+      })
+    ];
+    ctaLabel = pick({ pt: 'Ver minha conta', en: 'View my account', es: 'Ver mi cuenta', fr: 'Voir mon compte', de: 'Konto ansehen', it: 'Vedi account' });
+    ctaUrl = `${baseUrl}/#pricing`;
+  } else if (input.kind === 'order_refunded') {
+    badge = pick({ pt: 'Reembolso Processado', en: 'Refund Processed', es: 'Reembolso Procesado', fr: 'Remboursement Effectué', de: 'Erstattung Verarbeitet', it: 'Rimborso Elaborato' });
+    badgeBg = '#e0e7ff';
+    badgeText = '#3730a3';
+    subject = pick({
+      pt: `Reembolso confirmado${input.orderNumber ? ` — Pedido ${input.orderNumber}` : ''} — ResumeSpec`,
+      en: `Refund processed${input.orderNumber ? ` — Order ${input.orderNumber}` : ''} — ResumeSpec`,
+      es: `Reembolso confirmado — ResumeSpec`,
+      fr: `Remboursement confirmé — ResumeSpec`,
+      de: `Erstattung bestätigt — ResumeSpec`,
+      it: `Rimborso confermato — ResumeSpec`
+    });
+    heading = pick({
+      pt: 'O seu reembolso foi registado',
+      en: 'Your refund has been processed',
+      es: 'Tu reembolso ha sido procesado',
+      fr: 'Votre remboursement a été traité',
+      de: 'Ihre Rückerstattung wurde veranlasst',
+      it: 'Il tuo rimborso è stato elaborato'
+    });
+    paragraphs = [
+      pick({
+        pt: `Olá, ${firstName}. Confirmamos o reembolso${input.orderNumber ? ` do pedido ${input.orderNumber}` : ''}${input.amountLabel ? ` (${input.amountLabel})` : ''}. O valor aparecerá no seu extrato conforme os prazos do seu banco.`,
+        en: `Hi ${firstName}, we confirmed the refund${input.orderNumber ? ` for order ${input.orderNumber}` : ''}${input.amountLabel ? ` (${input.amountLabel})` : ''}. Funds will appear according to your bank's schedule.`,
+        es: `Hola, ${firstName}. Confirmamos el reembolso${input.orderNumber ? ` del pedido ${input.orderNumber}` : ''}${input.amountLabel ? ` (${input.amountLabel})` : ''}.`,
+        fr: `Bonjour ${firstName}, nous confirmons le remboursement${input.orderNumber ? ` de la commande ${input.orderNumber}` : ''}${input.amountLabel ? ` (${input.amountLabel})` : ''}.`,
+        de: `Hallo ${firstName}, wir bestätigen die Erstattung${input.orderNumber ? ` für Bestellung ${input.orderNumber}` : ''}${input.amountLabel ? ` (${input.amountLabel})` : ''}.`,
+        it: `Ciao ${firstName}, confermiamo il rimborso${input.orderNumber ? ` per l’ordine ${input.orderNumber}` : ''}${input.amountLabel ? ` (${input.amountLabel})` : ''}.`
+      })
+    ];
+    ctaUrl = `${baseUrl}/#profile`;
+  } else if (input.kind === 'pix_pending') {
+    badge = pick({ pt: 'Pedido em Conferência', en: 'Payment Under Review', es: 'Pago en Revisión', fr: 'Paiement en Vérification', de: 'Zahlung in Prüfung', it: 'Pagamento in Verifica' });
+    badgeBg = '#fef3c7';
+    badgeText = '#92400e';
+    subject = pick({
+      pt: `Recebemos o seu pedido ${input.orderNumber || ''} — Em conferência`,
+      en: `Order ${input.orderNumber || ''} received — Verification in progress`,
+      es: `Pedido ${input.orderNumber || ''} recibido — En revisión`,
+      fr: `Commande ${input.orderNumber || ''} reçue — Vérification en cours`,
+      de: `Bestellung ${input.orderNumber || ''} erhalten — In Prüfung`,
+      it: `Ordine ${input.orderNumber || ''} ricevuto — In verifica`
+    });
+    heading = pick({
+      pt: 'Recebemos o seu comprovativo de pagamento!',
+      en: 'We received your payment submission!',
+      es: '¡Recibimos tu comprobante de pago!',
+      fr: 'Nous avons bien reçu votre justificatif !',
+      de: 'Zahlungsnachweis erhalten!',
+      it: 'Abbiamo ricevuto la tua ricevuta!'
+    });
+    paragraphs = [
+      pick({
+        pt: `Olá, ${firstName}! O pedido ${input.orderNumber || ''}${input.amountLabel ? ` (${input.amountLabel})` : ''} referente ao plano ${input.planLabel || 'Pro'} foi registado com sucesso.`,
+        en: `Hi ${firstName}, order ${input.orderNumber || ''}${input.amountLabel ? ` (${input.amountLabel})` : ''} for the ${input.planLabel || 'Pro'} plan is now queued for verification.`,
+        es: `Hola, ${firstName}. Tu pedido ${input.orderNumber || ''}${input.amountLabel ? ` (${input.amountLabel})` : ''} está en revisión.`,
+        fr: `Bonjour ${firstName}, votre commande ${input.orderNumber || ''} est en cours de vérification.`,
+        de: `Hallo ${firstName}, Ihre Bestellung ${input.orderNumber || ''} wird gerade geprüft.`,
+        it: `Ciao ${firstName}, il tuo ordine ${input.orderNumber || ''} è in fase di verifica.`
+      }),
+      pick({
+        pt: 'Assim que a nossa equipa confirmar o crédito bancário, o seu plano será ativado automaticamente e enviaremos um novo e-mail de confirmação.',
+        en: 'As soon as our team confirms the transfer, your plan will activate automatically and you will receive another confirmation email.',
+        es: 'En cuanto confirmemos la transferencia, tu plan se activará automáticamente.',
+        fr: 'Dès validation par notre équipe, votre forfait sera activé automatiquement.',
+        de: 'Sobald der Zahlungseingang bestätigt ist, wird Ihr Tarif automatisch aktiviert.',
+        it: 'Appena confermato il pagamento, il piano verrà attivato automaticamente.'
+      })
+    ];
+    ctaUrl = `${baseUrl}/#profile`;
+  } else if (input.kind === 'password_reset_code') {
+    badge = pick({ pt: 'Segurança da Conta', en: 'Account Security', es: 'Seguridad de Cuenta', fr: 'Sécurité du Compte', de: 'Kontosicherheit', it: 'Sicurezza Account' });
+    badgeBg = '#e2e8f0';
+    badgeText = '#0f172a';
+    subject = pick({
+      pt: 'Código de recuperação de palavra-passe — ResumeSpec',
+      en: 'Password reset code — ResumeSpec',
+      es: 'Código de recuperación de contraseña — ResumeSpec',
+      fr: 'Code de réinitialisation du mot de passe — ResumeSpec',
+      de: 'Code zum Zurücksetzen des Passworts — ResumeSpec',
+      it: 'Codice di reimpostazione password — ResumeSpec'
+    });
+    heading = pick({
+      pt: 'O seu código de verificação',
+      en: 'Your password reset code',
+      es: 'Tu código de verificación',
+      fr: 'Votre code de réinitialisation',
+      de: 'Ihr Bestätigungscode',
+      it: 'Il tuo codice di verifica'
+    });
+    paragraphs = [
+      pick({
+        pt: `Olá, ${firstName}. Use o código de 6 dígitos abaixo para definir uma nova palavra-passe (válido por 15 minutos):`,
+        en: `Hi ${firstName}, use the 6-digit code below to reset your password (valid for 15 minutes):`,
+        es: `Hola, ${firstName}. Usa el siguiente código de 6 dígitos (válido por 15 minutos):`,
+        fr: `Bonjour ${firstName}, utilisez ce code à 6 chiffres (valable 15 minutes) :`,
+        de: `Hallo ${firstName}, nutzen Sie diesen 6-stelligen Code (15 Minuten gültig):`,
+        it: `Ciao ${firstName}, usa questo codice a 6 cifre (valido per 15 minuti):`
+      }),
+      pick({
+        pt: 'Se não solicitou esta alteração, ignore este e-mail — a sua palavra-passe atual continua segura.',
+        en: 'If you did not request this change, you can safely ignore this email.',
+        es: 'Si no solicitaste este cambio, ignora este mensaje.',
+        fr: 'Si vous n’êtes pas à l’origine de cette demande, ignorez cet e-mail.',
+        de: 'Falls Sie dies nicht angefordert haben, ignorieren Sie diese E-Mail.',
+        it: 'Se non hai richiesto questa modifica, ignora questa email.'
+      })
+    ];
+    if (input.code) {
+      highlightBoxHtml = `<div style="margin:0 0 18px 0;padding:16px 20px;background-color:#f8fafc;border:2px dashed #0f172a;border-radius:12px;text-align:center;">
+        <span style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:28px;font-weight:800;letter-spacing:0.25em;color:#0f172a;">${escapeEmailHtml(input.code)}</span>
+      </div>`;
+    }
+  } else if (input.kind === 'password_reset_confirmed') {
+    badge = pick({ pt: 'Palavra-Passe Atualizada', en: 'Password Updated', es: 'Contraseña Actualizada', fr: 'Mot de Passe Modifié', de: 'Passwort Geändert', it: 'Password Aggiornata' });
+    badgeBg = '#d1fae5';
+    badgeText = '#065f46';
+    subject = pick({
+      pt: 'A sua palavra-passe foi alterada — ResumeSpec',
+      en: 'Your password was updated — ResumeSpec',
+      es: 'Tu contraseña ha sido actualizada — ResumeSpec',
+      fr: 'Votre mot de passe a été modifié — ResumeSpec',
+      de: 'Ihr Passwort wurde geändert — ResumeSpec',
+      it: 'La tua password è stata aggiornata — ResumeSpec'
+    });
+    heading = pick({
+      pt: 'Palavra-passe alterada com sucesso',
+      en: 'Password successfully changed',
+      es: 'Contraseña actualizada correctamente',
+      fr: 'Mot de passe mis à jour',
+      de: 'Passwort erfolgreich geändert',
+      it: 'Password aggiornata con successo'
+    });
+    paragraphs = [
+      pick({
+        pt: `Olá, ${firstName}. Confirmamos que a palavra-passe da sua conta ResumeSpec foi atualizada agora há pouco.`,
+        en: `Hi ${firstName}, this confirms the password on your ResumeSpec account was just updated.`,
+        es: `Hola, ${firstName}. Confirmamos que la contraseña de tu cuenta ResumeSpec fue cambiada.`,
+        fr: `Bonjour ${firstName}, nous confirmons la modification du mot de passe de votre compte ResumeSpec.`,
+        de: `Hallo ${firstName}, das Passwort Ihres ResumeSpec-Kontos wurde soeben aktualisiert.`,
+        it: `Ciao ${firstName}, confermiamo che la password del tuo account ResumeSpec è stata aggiornata.`
+      }),
+      pick({
+        pt: `Se não reconhece esta ação, responda imediatamente para ${input.supportEmail}.`,
+        en: `If you did not authorize this change, contact ${input.supportEmail} immediately.`,
+        es: `Si no reconoces este cambio, escríbenos de inmediato a ${input.supportEmail}.`,
+        fr: `Si vous n’êtes pas à l’origine de ce changement, contactez immédiatement ${input.supportEmail}.`,
+        de: `Falls Sie diese Änderung nicht vorgenommen haben, kontaktieren Sie sofort ${input.supportEmail}.`,
+        it: `Se non riconosci questa azione, contatta subito ${input.supportEmail}.`
+      })
+    ];
+  } else {
+    badge = pick({ pt: 'Tradução Concluída', en: 'Translation Ready', es: 'Traducción Lista', fr: 'Traduction Prête', de: 'Übersetzung Bereit', it: 'Traduzione Pronta' });
+    badgeBg = '#e0f2fe';
+    badgeText = '#075985';
+    subject = `${input.detailText || 'Translation complete'} — ResumeSpec`;
+    heading = pick({
+      pt: `O seu currículo traduzido está pronto, ${firstName}!`,
+      en: `Your translated resume is ready, ${firstName}!`,
+      es: `¡Tu currículum traducido está listo, ${firstName}!`,
+      fr: `Votre CV traduit est prêt, ${firstName} !`,
+      de: `Ihr übersetzter Lebenslauf ist bereit, ${firstName}!`,
+      it: `Il tuo CV tradotto è pronto, ${firstName}!`
+    });
+    paragraphs = [
+      input.detailText ||
+        pick({
+          pt: 'A tradução do seu currículo foi concluída com sucesso no ResumeSpec.',
+          en: 'Your resume translation is ready inside ResumeSpec.',
+          es: 'La traducción de tu currículum se completó correctamente.',
+          fr: 'La traduction de votre CV est terminée.',
+          de: 'Ihre Lebenslauf-Übersetzung ist abgeschlossen.',
+          it: 'La traduzione del tuo CV è pronta.'
+        })
+    ];
+    ctaUrl = `${baseUrl}/#editor`;
+  }
+
+  const bodyHtml = `${paragraphs
+    .map((p) => `<p style="margin:0 0 14px 0;font-size:15px;line-height:1.65;color:#334155;">${escapeEmailHtml(p)}</p>`)
+    .join('')}${highlightBoxHtml}`;
+
+  const footerReason = pick({
+    pt: 'Notificação automática oficial da sua conta ResumeSpec.',
+    en: 'Official automated notification from your ResumeSpec account.',
+    es: 'Notificación automática oficial de tu cuenta ResumeSpec.',
+    fr: 'Notification automatique officielle de votre compte ResumeSpec.',
+    de: 'Offizielle automatische Benachrichtigung Ihres ResumeSpec-Kontos.',
+    it: 'Notifica automatica ufficiale del tuo account ResumeSpec.'
+  });
+  const replyHint = pick({
+    pt: 'Precisa de ajuda? Responda para ',
+    en: 'Need help? Reply to ',
+    es: '¿Necesitas ayuda? Responde a ',
+    fr: 'Besoin d’aide ? Répondez à ',
+    de: 'Hilfe benötigt? Antworten Sie an ',
+    it: 'Serve aiuto? Rispondi a '
+  });
+
+  const html = renderEmailShell({
+    lang,
+    badge,
+    badgeBg,
+    badgeText,
+    preheader: paragraphs[0] || heading,
+    heading,
+    bodyHtml,
+    ctaLabel,
+    ctaUrl,
+    footerReason,
+    replyHint,
+    supportEmail: input.supportEmail,
+    appUrl: baseUrl
+  });
+
+  const text = [
+    heading,
+    '',
+    ...paragraphs,
+    ...(input.code ? ['', `CODE: ${input.code}`] : []),
+    '',
+    `${ctaLabel}: ${ctaUrl}`,
+    '',
+    `${footerReason} ${replyHint}${input.supportEmail}`
+  ].join('\n');
+
+  return { lang, subject, preheader: paragraphs[0] || heading, html, text };
+}
+
+export interface AdminBroadcastEmailInput {
+  lang: EmailLangCode;
+  name: string;
+  category: 'promo' | 'announcement' | 'feature' | 'maintenance';
+  title: string;
+  message: string;
+  couponCode?: string;
+  discountPercent?: number;
+  expiresAt?: string;
+  ctaLabel?: string;
+  ctaUrl?: string;
+  appUrl: string;
+  supportEmail: string;
+}
+
+export function buildAdminBroadcastEmailTemplate(input: AdminBroadcastEmailInput): WelcomeEmailOutput {
+  const lang = resolveEmailLang(input.lang);
+  const baseUrl = sanitizeEmailUrl(input.appUrl);
+  const firstName =
+    String(input.name || '')
+      .trim()
+      .split(/\s+/)[0] || '';
+  const pt = lang === 'pt';
+  const es = lang === 'es';
+  const fr = lang === 'fr';
+  const de = lang === 'de';
+  const it = lang === 'it';
+  const pick = <T,>(map: { pt: T; en: T; es: T; fr: T; de: T; it: T }): T =>
+    pt ? map.pt : es ? map.es : fr ? map.fr : de ? map.de : it ? map.it : map.en;
+
+  const badgeMap = {
+    promo: pick({ pt: 'Promoção Especial', en: 'Special Offer', es: 'Oferta Especial', fr: 'Offre Spéciale', de: 'Sonderangebot', it: 'Offerta Speciale' }),
+    feature: pick({ pt: 'Novidade', en: 'New Feature', es: 'Novedad', fr: 'Nouveauté', de: 'Neuheit', it: 'Novità' }),
+    maintenance: pick({ pt: 'Aviso Técnico', en: 'Service Notice', es: 'Aviso Técnico', fr: 'Info Service', de: 'Systemhinweis', it: 'Avviso Tecnico' }),
+    announcement: pick({ pt: 'Comunicado', en: 'Announcement', es: 'Comunicado', fr: 'Annonce', de: 'Mitteilung', it: 'Comunicato' })
+  };
+
+  const badge = badgeMap[input.category] || badgeMap.announcement;
+  const badgeStyle =
+    input.category === 'promo'
+      ? { bg: '#fef3c7', text: '#92400e' }
+      : input.category === 'feature'
+      ? { bg: '#d1fae5', text: '#065f46' }
+      : input.category === 'maintenance'
+      ? { bg: '#fee2e2', text: '#991b1b' }
+      : { bg: '#dbeafe', text: '#1e40af' };
+
+  const greetingLine = firstName
+    ? pick({
+        pt: `Olá, ${firstName}!`,
+        en: `Hi ${firstName},`,
+        es: `¡Hola, ${firstName}!`,
+        fr: `Bonjour ${firstName},`,
+        de: `Hallo ${firstName},`,
+        it: `Ciao ${firstName},`
+      })
+    : '';
+
+  const messageParagraphs = String(input.message || '')
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  const paragraphsHtml = [
+    ...(greetingLine
+      ? [`<p style="margin:0 0 12px 0;font-size:15px;font-weight:700;color:#0f172a;">${escapeEmailHtml(greetingLine)}</p>`]
+      : []),
+    ...messageParagraphs.map(
+      (p) => `<p style="margin:0 0 12px 0;font-size:15px;line-height:1.65;color:#334155;">${escapeEmailHtml(p)}</p>`
+    )
+  ].join('');
+
+  const cleanCoupon = String(input.couponCode || '').trim().toUpperCase();
+  const discountPct = Number(input.discountPercent || 0);
+  const expText = input.expiresAt ? String(input.expiresAt).slice(0, 10) : '';
+  const couponHeadline = pick({
+    pt: 'Use este código promocional no checkout:',
+    en: 'Use this promo code at checkout:',
+    es: 'Usa este código promocional en el checkout:',
+    fr: 'Utilisez ce code promo lors du paiement :',
+    de: 'Nutzen Sie diesen Gutscheincode im Checkout:',
+    it: 'Usa questo codice promozionale al checkout:'
+  });
+  const couponMetaParts: string[] = [];
+  if (discountPct > 0) couponMetaParts.push(`${discountPct}% OFF`);
+  if (expText) {
+    couponMetaParts.push(
+      pick({
+        pt: `Válido até ${expText}`,
+        en: `Valid until ${expText}`,
+        es: `Válido hasta ${expText}`,
+        fr: `Valable jusqu’au ${expText}`,
+        de: `Gültig bis ${expText}`,
+        it: `Valido fino al ${expText}`
+      })
+    );
+  }
+
+  const couponBoxHtml = cleanCoupon
+    ? `<div style="margin:18px 0 12px 0;padding:18px 20px;background-color:#fffbeb;border:2px dashed #f59e0b;border-radius:12px;text-align:center;">
+        <p style="margin:0 0 8px 0;font-size:12px;font-weight:700;color:#92400e;">${escapeEmailHtml(couponHeadline)}</p>
+        <div style="display:inline-block;padding:8px 18px;background-color:#0f172a;color:#fbbf24;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:20px;font-weight:800;letter-spacing:0.12em;border-radius:8px;">
+          ${escapeEmailHtml(cleanCoupon)}
+        </div>
+        ${couponMetaParts.length > 0 ? `<p style="margin:8px 0 0 0;font-size:12px;font-weight:700;color:#b45309;">${escapeEmailHtml(couponMetaParts.join(' · '))}</p>` : ''}
+      </div>`
+    : '';
+
+  const ctaLabel =
+    String(input.ctaLabel || '').trim() ||
+    (input.category === 'promo'
+      ? pick({ pt: 'Aproveitar Oferta', en: 'Claim Offer', es: 'Aprovechar Oferta', fr: 'Profiter de l’Offre', de: 'Angebot sichern', it: 'Approfitta dell’Offerta' })
+      : pick({ pt: 'Abrir o ResumeSpec', en: 'Open ResumeSpec', es: 'Abrir ResumeSpec', fr: 'Ouvrir ResumeSpec', de: 'ResumeSpec öffnen', it: 'Apri ResumeSpec' }));
+  const ctaUrl = resolveActionUrl(input.ctaUrl || (input.category === 'promo' ? '#pricing' : '#editor'), baseUrl);
+
+  const footerReason = pick({
+    pt: 'Recebeu este comunicado oficial por ter uma conta registada no ResumeSpec.',
+    en: 'You received this official update as a registered ResumeSpec user.',
+    es: 'Recibiste este comunicado oficial por tener una cuenta registrada en ResumeSpec.',
+    fr: 'Vous recevez cette annonce officielle en tant qu’utilisateur inscrit sur ResumeSpec.',
+    de: 'Sie erhalten diese offizielle Mitteilung als registrierter ResumeSpec-Nutzer.',
+    it: 'Hai ricevuto questa comunicazione ufficiale come utente registrato di ResumeSpec.'
+  });
+  const replyHint = pick({
+    pt: 'Dúvidas? Fale diretamente connosco: ',
+    en: 'Questions? Reply to ',
+    es: '¿Dudas? Escríbenos a ',
+    fr: 'Des questions ? Répondez à ',
+    de: 'Fragen? Antworten Sie an ',
+    it: 'Domande? Rispondi a '
+  });
+
+  const cleanTitle = String(input.title || 'ResumeSpec').trim().slice(0, 140);
+  const subject = cleanCoupon ? `${cleanTitle} (${cleanCoupon}) — ResumeSpec` : `${cleanTitle} — ResumeSpec`;
+
+  const html = renderEmailShell({
+    lang,
+    badge,
+    badgeBg: badgeStyle.bg,
+    badgeText: badgeStyle.text,
+    preheader: messageParagraphs[0] || cleanTitle,
+    heading: cleanTitle,
+    bodyHtml: `${paragraphsHtml}${couponBoxHtml}`,
+    ctaLabel,
+    ctaUrl,
+    footerReason,
+    replyHint,
+    supportEmail: input.supportEmail,
+    appUrl: baseUrl
+  });
+
+  const text = [
+    cleanTitle,
+    '',
+    ...(greetingLine ? [greetingLine, ''] : []),
+    ...messageParagraphs,
+    ...(cleanCoupon ? ['', `${couponHeadline} ${cleanCoupon}${couponMetaParts.length ? ` (${couponMetaParts.join(' · ')})` : ''}`] : []),
+    '',
+    `${ctaLabel}: ${ctaUrl}`,
+    '',
+    `${footerReason} ${replyHint}${input.supportEmail}`
+  ].join('\n');
+
+  return { lang, subject, preheader: messageParagraphs[0] || cleanTitle, html, text };
+}

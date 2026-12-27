@@ -1010,8 +1010,14 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
             preferences: prefsOverride !== undefined ? prefsOverride : preferences
           })
         });
-        const json = await res.json();
-        if (!res.ok) {
+        const rawText = await res.text();
+        let json: any = null;
+        try {
+          json = rawText ? JSON.parse(rawText) : null;
+        } catch {
+          json = null;
+        }
+        if (!res.ok || !json || !Array.isArray(json.matchedJobs)) {
           throw new Error(json?.error || ui.errFetch);
         }
         const typed = json as JobMatchResponse;
@@ -1061,10 +1067,17 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
           preferences
         })
       });
-      const json = (await res.json()) as JobMatchResponse;
-      if (!res.ok) {
-        throw new Error((json as any)?.error || ui.errFetch);
+      const rawText = await res.text();
+      let parsed: any = null;
+      try {
+        parsed = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        parsed = null;
       }
+      if (!res.ok || !parsed || !Array.isArray(parsed.matchedJobs)) {
+        throw new Error(parsed?.error || ui.errFetch);
+      }
+      const json = parsed as JobMatchResponse;
       setCurrentPage(nextPage);
       setRadarBatch(nextBatch);
       setData((prev) => {

@@ -27,8 +27,13 @@ import {
 } from './src/utils/seoManager.ts';
 import {
   buildWelcomeEmailTemplate,
+  buildPlanActivatedEmailTemplate,
+  buildResumeDownloadedEmailTemplate,
+  buildLifecycleEmailTemplate,
+  buildAdminBroadcastEmailTemplate,
   resolveEmailLang as resolveSharedEmailLang,
-  type EmailLangCode as SharedEmailLangCode
+  type EmailLangCode as SharedEmailLangCode,
+  type LifecycleEmailKind
 } from './server/emailTemplates.ts';
 
 dotenv.config();
@@ -199,19 +204,20 @@ export function createApiApp() {
     next();
   });
 
-  // Security HTTP headers (iframe-compatible for AI Studio preview, allows Stripe & Firebase Auth)
+  // Security HTTP headers (iframe-compatible for AI Studio preview, allows Stripe, Firebase Auth, Google Sign-In & GTM)
   const CONTENT_SECURITY_POLICY = [
     "default-src 'self'",
     "base-uri 'self'",
     "object-src 'none'",
     "frame-ancestors 'self' https://aistudio.google.com https://*.google.com https://*.googleusercontent.com",
-    "form-action 'self' https://checkout.stripe.com https://accounts.google.com",
-    "script-src 'self' 'unsafe-inline' https://js.stripe.com https://apis.google.com https://www.gstatic.com https://accounts.google.com https://www.googletagmanager.com",
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "font-src 'self' data: https://fonts.gstatic.com",
+    "form-action 'self' https://checkout.stripe.com https://accounts.google.com https://*.google.com https://*.firebaseapp.com https://*.web.app",
+    "script-src 'self' 'unsafe-inline' https://js.stripe.com https://apis.google.com https://www.gstatic.com https://*.gstatic.com https://accounts.google.com https://www.google.com https://*.google.com https://*.firebaseapp.com https://www.googletagmanager.com https://*.googletagmanager.com",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.gstatic.com",
+    "font-src 'self' data: https://fonts.gstatic.com https://*.gstatic.com",
     "img-src 'self' data: blob: https:",
-    "connect-src 'self' https://api.stripe.com https://checkout.stripe.com https://r.stripe.com https://m.stripe.network https://*.googleapis.com https://*.gstatic.com https://*.firebaseio.com https://*.firebaseapp.com wss://*.firebaseio.com https://accounts.google.com https://www.googletagmanager.com https://*.google-analytics.com https://analytics.google.com",
-    "frame-src 'self' https://js.stripe.com https://hooks.stripe.com https://checkout.stripe.com https://accounts.google.com https://*.firebaseapp.com https://www.googletagmanager.com",
+    "connect-src 'self' https://api.stripe.com https://checkout.stripe.com https://r.stripe.com https://m.stripe.network https://*.googleapis.com https://*.gstatic.com https://*.firebaseio.com https://*.firebaseapp.com https://*.web.app wss://*.firebaseio.com https://accounts.google.com https://*.google.com https://*.googleusercontent.com https://www.googletagmanager.com https://*.googletagmanager.com https://*.google-analytics.com https://analytics.google.com",
+    "frame-src 'self' https://js.stripe.com https://hooks.stripe.com https://checkout.stripe.com https://accounts.google.com https://*.google.com https://*.firebaseapp.com https://*.web.app https://www.googletagmanager.com",
+    "child-src 'self' https://js.stripe.com https://hooks.stripe.com https://checkout.stripe.com https://accounts.google.com https://*.google.com https://*.firebaseapp.com https://*.web.app https://www.googletagmanager.com blob:",
     "worker-src 'self' blob:"
   ].join('; ');
 
@@ -238,7 +244,13 @@ export function createApiApp() {
     if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') {
       return next();
     }
-    if (req.path === '/stripe/webhook') {
+    if (
+      req.path === '/stripe/webhook' ||
+      req.path === '/jobs/match' ||
+      req.path === '/extract-document' ||
+      req.path === '/telemetry/event' ||
+      req.path === '/auth/sync-firebase'
+    ) {
       return next();
     }
     const authHeader = String(req.headers.authorization || '').trim();
@@ -256,14 +268,25 @@ export function createApiApp() {
     if (secFetchSite === 'cross-site') {
       return res.status(403).json({ error: 'Origem da solicitação não autorizada (CSRF).' });
     }
+    if (secFetchSite === 'same-origin') {
+      return next();
+    }
 
     const allowedHosts = new Set<string>();
     const addHostCandidate = (raw: string | undefined) => {
       if (!raw) return;
       const clean = String(raw).split(',')[0].trim().toLowerCase().replace(/^https?:\/\//, '').split('/')[0];
       if (!clean) return;
+      const noPort = clean.replace(/:\d+$/, '');
+      const noWww = noPort.replace(/^www\./, '');
       allowedHosts.add(clean);
-      allowedHosts.add(clean.replace(/:\d+$/, ''));
+      allowedHosts.add(noPort);
+      allowedHosts.add(noWww);
+      if (noWww.startsWith('ais-dev-')) {
+        allowedHosts.add(noWww.replace(/^ais-dev-/, 'ais-pre-'));
+      } else if (noWww.startsWith('ais-pre-')) {
+        allowedHosts.add(noWww.replace(/^ais-pre-/, 'ais-dev-'));
+      }
     };
     addHostCandidate(req.get('x-forwarded-host'));
     addHostCandidate(req.get('host'));
@@ -279,7 +302,8 @@ export function createApiApp() {
         const parsed = new URL(sourceUrl);
         const sourceHost = parsed.host.toLowerCase();
         const sourceHostname = parsed.hostname.toLowerCase();
-        if (!allowedHosts.has(sourceHost) && !allowedHosts.has(sourceHostname)) {
+        const sourceNoWww = sourceHostname.replace(/^www\./, '');
+        if (!allowedHosts.has(sourceHost) && !allowedHosts.has(sourceHostname) && !allowedHosts.has(sourceNoWww)) {
           return res.status(403).json({ error: 'Origem da solicitação não corresponde ao domínio do site.' });
         }
       } catch {
@@ -396,10 +420,153 @@ export function createApiApp() {
     return (clean || 'local').slice(0, 64);
   }
 
+  function isPublicRoutableIp(ip: string): boolean {
+    const s = String(ip || '').trim().toLowerCase();
+    if (!s || s === 'local' || s === 'localhost' || s === '::1' || s === 'desconhecido') return false;
+    if (s.startsWith('127.') || s.startsWith('10.') || s.startsWith('192.168.') || s.startsWith('169.254.')) return false;
+    if (/^172\.(1[6-9]|2\d|3[01])\./.test(s)) return false;
+    if (s.startsWith('fc') || s.startsWith('fd') || s.startsWith('fe80:')) return false;
+    return true;
+  }
+
+  interface GeoIpResolved {
+    country: string;
+    countrySource: 'geoip' | 'header' | 'timezone' | 'unknown';
+    region: string;
+    city: string;
+    postal: string;
+    latitude?: number;
+    longitude?: number;
+    timezone: string;
+    isp: string;
+    org: string;
+    asn: string;
+  }
+
+  const geoIpCache = new Map<string, { data: GeoIpResolved; expiresAtMs: number }>();
+  const geoIpInflight = new Map<string, Promise<GeoIpResolved | null>>();
+  const GEOIP_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+
+  function cleanGeoStr(val: unknown, maxLen: number): string {
+    if (val == null) return '';
+    let s = String(val).trim();
+    try {
+      s = decodeURIComponent(s);
+    } catch {
+      // keep raw
+    }
+    return s.replace(/[<>"'`]/g, '').trim().slice(0, maxLen);
+  }
+
+  function getCachedIpGeo(ip: string): GeoIpResolved | null {
+    const hit = geoIpCache.get(ip);
+    if (!hit) return null;
+    if (Date.now() > hit.expiresAtMs) {
+      geoIpCache.delete(ip);
+      return null;
+    }
+    return hit.data;
+  }
+
+  async function lookupIpGeoCached(ip: string): Promise<GeoIpResolved | null> {
+    if (!isPublicRoutableIp(ip)) return null;
+    const cached = getCachedIpGeo(ip);
+    if (cached) return cached;
+    const existing = geoIpInflight.get(ip);
+    if (existing) return existing;
+
+    const promise = (async (): Promise<GeoIpResolved | null> => {
+      // Provider 1: ipwho.is (HTTPS, returns region, city, postal, coords, timezone, isp, org, asn)
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 1600);
+        const r = await fetch(`https://ipwho.is/${encodeURIComponent(ip)}`, {
+          signal: ctrl.signal,
+          headers: { Accept: 'application/json' }
+        });
+        clearTimeout(timer);
+        if (r.ok) {
+          const j: any = await r.json();
+          if (j && j.success !== false && typeof j.country_code === 'string' && /^[A-Z]{2}$/i.test(j.country_code)) {
+            const conn = j.connection || {};
+            const tzObj = j.timezone || {};
+            const parsed: GeoIpResolved = {
+              country: j.country_code.toUpperCase(),
+              countrySource: 'geoip',
+              region: cleanGeoStr(j.region, 80),
+              city: cleanGeoStr(j.city, 100),
+              postal: cleanGeoStr(j.postal, 32),
+              latitude: typeof j.latitude === 'number' && Number.isFinite(j.latitude) ? Number(j.latitude.toFixed(4)) : undefined,
+              longitude: typeof j.longitude === 'number' && Number.isFinite(j.longitude) ? Number(j.longitude.toFixed(4)) : undefined,
+              timezone: cleanGeoStr(typeof tzObj === 'string' ? tzObj : tzObj?.id, 64),
+              isp: cleanGeoStr(conn.isp || j.isp, 120),
+              org: cleanGeoStr(conn.org || j.org, 120),
+              asn: conn.asn ? cleanGeoStr(`AS${String(conn.asn).replace(/^AS/i, '')}`, 48) : ''
+            };
+            if (geoIpCache.size > 4000) {
+              const firstKey = geoIpCache.keys().next().value;
+              if (firstKey) geoIpCache.delete(firstKey);
+            }
+            geoIpCache.set(ip, { data: parsed, expiresAtMs: Date.now() + GEOIP_CACHE_TTL_MS });
+            return parsed;
+          }
+        }
+      } catch {
+        // try fallback
+      }
+
+      // Provider 2: ip-api.com (server-side fallback)
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 1600);
+        const r = await fetch(
+          `http://ip-api.com/json/${encodeURIComponent(ip)}?fields=status,countryCode,regionName,city,zip,lat,lon,timezone,isp,org,as`,
+          { signal: ctrl.signal, headers: { Accept: 'application/json' } }
+        );
+        clearTimeout(timer);
+        if (r.ok) {
+          const j: any = await r.json();
+          if (j && j.status === 'success' && typeof j.countryCode === 'string' && /^[A-Z]{2}$/i.test(j.countryCode)) {
+            const asMatch = String(j.as || '').match(/^(AS\d+)/i);
+            const parsed: GeoIpResolved = {
+              country: j.countryCode.toUpperCase(),
+              countrySource: 'geoip',
+              region: cleanGeoStr(j.regionName, 80),
+              city: cleanGeoStr(j.city, 100),
+              postal: cleanGeoStr(j.zip, 32),
+              latitude: typeof j.lat === 'number' && Number.isFinite(j.lat) ? Number(j.lat.toFixed(4)) : undefined,
+              longitude: typeof j.lon === 'number' && Number.isFinite(j.lon) ? Number(j.lon.toFixed(4)) : undefined,
+              timezone: cleanGeoStr(j.timezone, 64),
+              isp: cleanGeoStr(j.isp, 120),
+              org: cleanGeoStr(j.org, 120),
+              asn: cleanGeoStr(asMatch ? asMatch[1] : j.as, 48)
+            };
+            if (geoIpCache.size > 4000) {
+              const firstKey = geoIpCache.keys().next().value;
+              if (firstKey) geoIpCache.delete(firstKey);
+            }
+            geoIpCache.set(ip, { data: parsed, expiresAtMs: Date.now() + GEOIP_CACHE_TTL_MS });
+            return parsed;
+          }
+        }
+      } catch {
+        // ignore
+      }
+      return null;
+    })().finally(() => {
+      geoIpInflight.delete(ip);
+    });
+
+    geoIpInflight.set(ip, promise);
+    return promise;
+  }
+
   function resolveClientGeo(
     req: express.Request,
-    tzCountryHint?: unknown
-  ): { country: string; countrySource: 'header' | 'timezone' | 'unknown'; city: string } {
+    tzCountryHint?: unknown,
+    clientTimezone?: unknown,
+    ipGeo?: GeoIpResolved | null
+  ): GeoIpResolved {
     const headerCountryRaw = String(
       req.headers['x-vercel-ip-country'] ||
         req.headers['cf-ipcountry'] ||
@@ -410,28 +577,93 @@ export function createApiApp() {
     )
       .trim()
       .toUpperCase();
-    const headerCityRaw = String(
+    const headerRegion = cleanGeoStr(
+      req.headers['x-vercel-ip-country-region'] ||
+        req.headers['cf-region'] ||
+        req.headers['x-appengine-region'] ||
+        '',
+      80
+    );
+    const headerCity = cleanGeoStr(
       req.headers['x-vercel-ip-city'] ||
         req.headers['cf-ipcity'] ||
         req.headers['x-appengine-city'] ||
-        ''
-    ).trim();
-    let city = '';
-    if (headerCityRaw) {
-      try {
-        city = decodeURIComponent(headerCityRaw).replace(/[<>"'`]/g, '').trim().slice(0, 64);
-      } catch {
-        city = headerCityRaw.replace(/[<>"'`]/g, '').trim().slice(0, 64);
-      }
-    }
-    if (/^[A-Z]{2}$/.test(headerCountryRaw) && !['XX', 'T1', 'ZZ'].includes(headerCountryRaw)) {
-      return { country: headerCountryRaw, countrySource: 'header', city };
-    }
+        '',
+      100
+    );
+    const headerPostal = cleanGeoStr(
+      req.headers['x-vercel-ip-postal-code'] || req.headers['cf-postal-code'] || '',
+      32
+    );
+    const headerLatNum = Number(req.headers['x-vercel-ip-latitude'] || req.headers['cf-iplatitude']);
+    const headerLonNum = Number(req.headers['x-vercel-ip-longitude'] || req.headers['cf-iplongitude']);
+    const headerTz = cleanGeoStr(req.headers['x-vercel-ip-timezone'] || req.headers['cf-timezone'] || clientTimezone || '', 64);
+
+    const hasHeaderCountry = /^[A-Z]{2}$/.test(headerCountryRaw) && !['XX', 'T1', 'ZZ'].includes(headerCountryRaw);
     const hint = String(tzCountryHint || '').trim().toUpperCase();
-    if (/^[A-Z]{2}$/.test(hint) && !['XX', 'T1', 'ZZ'].includes(hint)) {
-      return { country: hint, countrySource: 'timezone', city };
+    const hasHintCountry = /^[A-Z]{2}$/.test(hint) && !['XX', 'T1', 'ZZ'].includes(hint);
+
+    if (ipGeo) {
+      return {
+        country: ipGeo.country || (hasHeaderCountry ? headerCountryRaw : hasHintCountry ? hint : 'XX'),
+        countrySource: ipGeo.country ? 'geoip' : hasHeaderCountry ? 'header' : hasHintCountry ? 'timezone' : 'unknown',
+        region: ipGeo.region || headerRegion,
+        city: ipGeo.city || headerCity,
+        postal: ipGeo.postal || headerPostal,
+        latitude: ipGeo.latitude ?? (Number.isFinite(headerLatNum) ? headerLatNum : undefined),
+        longitude: ipGeo.longitude ?? (Number.isFinite(headerLonNum) ? headerLonNum : undefined),
+        timezone: ipGeo.timezone || headerTz,
+        isp: ipGeo.isp,
+        org: ipGeo.org,
+        asn: ipGeo.asn
+      };
     }
-    return { country: 'XX', countrySource: 'unknown', city };
+
+    if (hasHeaderCountry) {
+      return {
+        country: headerCountryRaw,
+        countrySource: 'header',
+        region: headerRegion,
+        city: headerCity,
+        postal: headerPostal,
+        latitude: Number.isFinite(headerLatNum) ? headerLatNum : undefined,
+        longitude: Number.isFinite(headerLonNum) ? headerLonNum : undefined,
+        timezone: headerTz,
+        isp: '',
+        org: '',
+        asn: ''
+      };
+    }
+
+    if (hasHintCountry) {
+      return {
+        country: hint,
+        countrySource: 'timezone',
+        region: headerRegion,
+        city: headerCity,
+        postal: headerPostal,
+        latitude: Number.isFinite(headerLatNum) ? headerLatNum : undefined,
+        longitude: Number.isFinite(headerLonNum) ? headerLonNum : undefined,
+        timezone: headerTz,
+        isp: '',
+        org: '',
+        asn: ''
+      };
+    }
+
+    return {
+      country: 'XX',
+      countrySource: 'unknown',
+      region: headerRegion,
+      city: headerCity,
+      postal: headerPostal,
+      latitude: Number.isFinite(headerLatNum) ? headerLatNum : undefined,
+      longitude: Number.isFinite(headerLonNum) ? headerLonNum : undefined,
+      timezone: headerTz,
+      isp: '',
+      org: '',
+      asn: ''
+    };
   }
 
   function classifyTrafficSource(referrerRaw?: unknown, utmSourceRaw?: unknown): string {
@@ -805,8 +1037,18 @@ export function createApiApp() {
     userName?: string;
     ip?: string;
     country?: string;
-    countrySource?: 'header' | 'timezone' | 'unknown';
+    countrySource?: 'geoip' | 'header' | 'timezone' | 'unknown';
+    region?: string;
     city?: string;
+    postal?: string;
+    latitude?: number;
+    longitude?: number;
+    timezone?: string;
+    isp?: string;
+    org?: string;
+    asn?: string;
+    connectionType?: string;
+    screenResolution?: string;
     language?: string;
     source?: string;
     referrer?: string;
@@ -861,7 +1103,10 @@ export function createApiApp() {
     operatingSystems: Record<string, number>;
     browsers: Record<string, number>;
     countries?: Record<string, TelemetryCountryStat>;
+    topRegions?: Record<string, number>;
     topCities?: Record<string, number>;
+    topIsps?: Record<string, number>;
+    connectionTypes?: Record<string, number>;
     trafficSources?: Record<string, number>;
     utmCampaigns?: Record<string, number>;
     pageViews?: Record<string, number>;
@@ -919,7 +1164,7 @@ export function createApiApp() {
     for (const v of activeVisitors) {
       if (v.userType === 'admin') onlineAdmins += 1;
       else if (v.userType === 'paid') onlinePaid += 1;
-      else if (v.userType === 'free' || v.registered) onlineFree += 1;
+      else if ((v.userType === 'free' || v.registered) && v.userEmail) onlineFree += 1;
       else onlineGuests += 1;
       const cc = v.country && v.country !== 'XX' ? v.country : 'XX';
       onlineByCountry[cc] = (onlineByCountry[cc] || 0) + 1;
@@ -1293,7 +1538,17 @@ export function createApiApp() {
         ip: defaults.ip ? String(defaults.ip).slice(0, 64) : undefined,
         country: defaults.country ? String(defaults.country).slice(0, 4) : 'XX',
         countrySource: defaults.countrySource || 'unknown',
-        city: defaults.city ? String(defaults.city).slice(0, 64) : undefined,
+        region: defaults.region ? String(defaults.region).slice(0, 80) : undefined,
+        city: defaults.city ? String(defaults.city).slice(0, 100) : undefined,
+        postal: defaults.postal ? String(defaults.postal).slice(0, 32) : undefined,
+        latitude: typeof defaults.latitude === 'number' ? defaults.latitude : undefined,
+        longitude: typeof defaults.longitude === 'number' ? defaults.longitude : undefined,
+        timezone: defaults.timezone ? String(defaults.timezone).slice(0, 64) : undefined,
+        isp: defaults.isp ? String(defaults.isp).slice(0, 120) : undefined,
+        org: defaults.org ? String(defaults.org).slice(0, 120) : undefined,
+        asn: defaults.asn ? String(defaults.asn).slice(0, 48) : undefined,
+        connectionType: defaults.connectionType ? String(defaults.connectionType).slice(0, 32) : undefined,
+        screenResolution: defaults.screenResolution ? String(defaults.screenResolution).slice(0, 32) : undefined,
         language: defaults.language ? String(defaults.language).slice(0, 16) : undefined,
         source: defaults.source ? String(defaults.source).slice(0, 48) : undefined,
         referrer: defaults.referrer ? String(defaults.referrer).slice(0, 180) : undefined,
@@ -1319,7 +1574,7 @@ export function createApiApp() {
         abandoned: Boolean(defaults.abandoned),
         durationSec: Math.max(0, Number(defaults.durationSec) || 0)
       };
-      tel.recentSessions = [session, ...tel.recentSessions].slice(0, 400);
+      tel.recentSessions = [session, ...tel.recentSessions].slice(0, 1500);
     } else {
       session = tel.recentSessions[idx];
       session.lastActiveAt = nowIso;
@@ -1331,10 +1586,23 @@ export function createApiApp() {
       if (defaults.ip && defaults.ip !== 'local') session.ip = String(defaults.ip).slice(0, 64);
       else if (!session.ip && defaults.ip) session.ip = String(defaults.ip).slice(0, 64);
       if (defaults.country && defaults.country !== 'XX') {
-        session.country = String(defaults.country).slice(0, 4);
-        if (defaults.countrySource) session.countrySource = defaults.countrySource;
+        const srcRank = (s?: string) => (s === 'geoip' ? 4 : s === 'header' ? 3 : s === 'timezone' ? 2 : 1);
+        if (!session.country || session.country === 'XX' || srcRank(defaults.countrySource) >= srcRank(session.countrySource)) {
+          session.country = String(defaults.country).slice(0, 4);
+          if (defaults.countrySource) session.countrySource = defaults.countrySource;
+        }
       }
-      if (defaults.city) session.city = String(defaults.city).slice(0, 64);
+      if (defaults.region) session.region = String(defaults.region).slice(0, 80);
+      if (defaults.city) session.city = String(defaults.city).slice(0, 100);
+      if (defaults.postal) session.postal = String(defaults.postal).slice(0, 32);
+      if (typeof defaults.latitude === 'number') session.latitude = defaults.latitude;
+      if (typeof defaults.longitude === 'number') session.longitude = defaults.longitude;
+      if (defaults.timezone) session.timezone = String(defaults.timezone).slice(0, 64);
+      if (defaults.isp) session.isp = String(defaults.isp).slice(0, 120);
+      if (defaults.org) session.org = String(defaults.org).slice(0, 120);
+      if (defaults.asn) session.asn = String(defaults.asn).slice(0, 48);
+      if (defaults.connectionType) session.connectionType = String(defaults.connectionType).slice(0, 32);
+      if (defaults.screenResolution) session.screenResolution = String(defaults.screenResolution).slice(0, 32);
       if (defaults.language) session.language = String(defaults.language).slice(0, 16);
       if (defaults.source && !session.source) session.source = String(defaults.source).slice(0, 48);
       if (defaults.referrer && !session.referrer) session.referrer = String(defaults.referrer).slice(0, 180);
@@ -1362,7 +1630,7 @@ export function createApiApp() {
     }
     if (sid) {
       activeVisitorsMap.set(sid, { ...session, lastSeenMs: nowMs });
-      if (activeVisitorsMap.size > 400) {
+      if (activeVisitorsMap.size > 600) {
         const oldestKey = activeVisitorsMap.keys().next().value;
         if (oldestKey) activeVisitorsMap.delete(oldestKey);
       }
@@ -1381,8 +1649,18 @@ export function createApiApp() {
           browser?: string;
           ip?: string;
           country?: string;
-          countrySource?: 'header' | 'timezone' | 'unknown';
+          countrySource?: 'geoip' | 'header' | 'timezone' | 'unknown';
+          region?: string;
           city?: string;
+          postal?: string;
+          latitude?: number;
+          longitude?: number;
+          timezone?: string;
+          isp?: string;
+          org?: string;
+          asn?: string;
+          connectionType?: string;
+          screenResolution?: string;
           language?: string;
           source?: string;
           referrer?: string;
@@ -1401,8 +1679,18 @@ export function createApiApp() {
           browser?: string;
           ip?: string;
           country?: string;
-          countrySource?: 'header' | 'timezone' | 'unknown';
+          countrySource?: 'geoip' | 'header' | 'timezone' | 'unknown';
+          region?: string;
           city?: string;
+          postal?: string;
+          latitude?: number;
+          longitude?: number;
+          timezone?: string;
+          isp?: string;
+          org?: string;
+          asn?: string;
+          connectionType?: string;
+          screenResolution?: string;
           language?: string;
           currentPage?: string;
           durationSec?: number;
@@ -1417,8 +1705,10 @@ export function createApiApp() {
           page: string;
           ip?: string;
           country?: string;
-          countrySource?: 'header' | 'timezone' | 'unknown';
+          countrySource?: 'geoip' | 'header' | 'timezone' | 'unknown';
+          region?: string;
           city?: string;
+          isp?: string;
           userType?: 'guest' | 'free' | 'paid' | 'admin';
           userEmail?: string;
           userName?: string;
@@ -1438,7 +1728,7 @@ export function createApiApp() {
           userEmail?: string;
         }
       | { type: 'stage'; sessionId?: string; visitorId?: string; stage: string; startedCv?: boolean; completedCv?: boolean; registered?: boolean; ip?: string; country?: string; city?: string; userType?: 'guest' | 'free' | 'paid' | 'admin'; userEmail?: string }
-      | { type: 'session_registered'; sessionId?: string; visitorId?: string; ip?: string; country?: string; city?: string; userType?: 'guest' | 'free' | 'paid' | 'admin'; userEmail?: string; userName?: string }
+      | { type: 'session_registered'; sessionId?: string; visitorId?: string; ip?: string; country?: string; countrySource?: 'geoip' | 'header' | 'timezone' | 'unknown'; region?: string; city?: string; isp?: string; org?: string; asn?: string; userType?: 'guest' | 'free' | 'paid' | 'admin'; userEmail?: string; userName?: string }
       | { type: 'resume_started'; sessionId?: string; ip?: string; country?: string; city?: string }
       | { type: 'checkout_opened'; sessionId?: string; ip?: string; country?: string; city?: string }
       | { type: 'word_exported'; templateStyle?: string; sessionId?: string; ip?: string; country?: string; city?: string }
@@ -1490,6 +1780,19 @@ export function createApiApp() {
             const ck = String(event.utmCampaign).slice(0, 64);
             tel.utmCampaigns[ck] = (tel.utmCampaigns[ck] || 0) + 1;
           }
+          if (event.region) {
+            if (!tel.topRegions) tel.topRegions = {};
+            const rk = `${event.region}${event.country && event.country !== 'XX' ? ` (${event.country})` : ''}`;
+            tel.topRegions[rk] = (tel.topRegions[rk] || 0) + 1;
+          }
+          if (event.isp) {
+            if (!tel.topIsps) tel.topIsps = {};
+            tel.topIsps[event.isp] = (tel.topIsps[event.isp] || 0) + 1;
+          }
+          if (event.connectionType) {
+            if (!tel.connectionTypes) tel.connectionTypes = {};
+            tel.connectionTypes[event.connectionType] = (tel.connectionTypes[event.connectionType] || 0) + 1;
+          }
           touchCountryStat(tel, event.country, event.city, vid || undefined, 'visit', !isReg);
           touchTimeBuckets(tel, 'visit', isReg);
         }
@@ -1506,7 +1809,17 @@ export function createApiApp() {
           ip: event.ip,
           country: event.country,
           countrySource: event.countrySource,
+          region: event.region,
           city: event.city,
+          postal: event.postal,
+          latitude: event.latitude,
+          longitude: event.longitude,
+          timezone: event.timezone,
+          isp: event.isp,
+          org: event.org,
+          asn: event.asn,
+          connectionType: event.connectionType,
+          screenResolution: event.screenResolution,
           language: event.language,
           source: event.source,
           referrer: event.referrer,
@@ -1530,7 +1843,17 @@ export function createApiApp() {
             ip: event.ip,
             country: event.country,
             countrySource: event.countrySource,
+            region: event.region,
             city: event.city,
+            postal: event.postal,
+            latitude: event.latitude,
+            longitude: event.longitude,
+            timezone: event.timezone,
+            isp: event.isp,
+            org: event.org,
+            asn: event.asn,
+            connectionType: event.connectionType,
+            screenResolution: event.screenResolution,
             language: event.language,
             device: event.device,
             os: event.os,
@@ -1657,20 +1980,36 @@ export function createApiApp() {
       } else if (event.type === 'session_registered') {
         if (event.sessionId) {
           const prev = tel.recentSessions.find((s) => s.sessionId === event.sessionId);
-          const wasReg = Boolean(prev?.registered);
-          upsertTelemetrySession(tel, event.sessionId, {
-            visitorId: event.visitorId,
-            ip: event.ip,
-            country: event.country,
-            city: event.city,
-            userType: event.userType || 'free',
-            userEmail: event.userEmail,
-            userName: event.userName,
-            registered: true
-          });
-          if (!wasReg) {
-            tel.registeredSessionsCount = (tel.registeredSessionsCount || 0) + 1;
-            touchCountryStat(tel, event.country || prev?.country, event.city || prev?.city, event.visitorId, 'registered', false);
+          const hasVerifiedIdentity = Boolean(
+            event.userEmail &&
+            event.userType &&
+            event.userType !== 'guest'
+          );
+          if (hasVerifiedIdentity) {
+            const wasReg = Boolean(prev?.registered && prev?.userEmail);
+            upsertTelemetrySession(tel, event.sessionId, {
+              visitorId: event.visitorId,
+              ip: event.ip,
+              country: event.country,
+              city: event.city,
+              userType: event.userType,
+              userEmail: event.userEmail,
+              userName: event.userName,
+              registered: true
+            });
+            if (!wasReg) {
+              tel.registeredSessionsCount = (tel.registeredSessionsCount || 0) + 1;
+              touchCountryStat(tel, event.country || prev?.country, event.city || prev?.city, event.visitorId, 'registered', false);
+            }
+          } else {
+            upsertTelemetrySession(tel, event.sessionId, {
+              visitorId: event.visitorId,
+              ip: event.ip,
+              country: event.country,
+              city: event.city,
+              userType: 'guest',
+              registered: false
+            });
           }
         }
       } else if (event.type === 'resume_started') {
@@ -6435,19 +6774,51 @@ Return ONLY valid JSON: { "improvedText": "..." }
     return 'pt';
   }
 
+  const OFFICIAL_PUBLIC_SITE_URL = 'https://www.resumespec.com';
+
+  function isPreviewOrLocalHostname(hostname: string): boolean {
+    const clean = String(hostname || '').trim().toLowerCase().replace(/:\d+$/, '');
+    if (!clean) return true;
+    return (
+      clean === 'localhost' ||
+      clean === '127.0.0.1' ||
+      clean === '[::1]' ||
+      clean.startsWith('ais-dev-') ||
+      clean.startsWith('ais-pre-') ||
+      clean.endsWith('.run.app') ||
+      clean.endsWith('.aistudio.google.com')
+    );
+  }
+
   function resolvePublicAppBaseUrl(req?: express.Request): string {
+    const explicitPublic = [process.env.EMAIL_PUBLIC_URL, process.env.PUBLIC_SITE_URL]
+      .map((v) => String(v || '').trim().replace(/^["']|["']$/g, '').replace(/\/+$/, ''))
+      .find((v) => /^https?:\/\//i.test(v));
+    if (explicitPublic) {
+      return explicitPublic;
+    }
+
     const envUrl = String(process.env.APP_URL || '').trim().replace(/^["']|["']$/g, '').replace(/\/+$/, '');
     if (envUrl && /^https?:\/\//i.test(envUrl)) {
-      return envUrl;
+      try {
+        const parsed = new URL(envUrl);
+        if (!isPreviewOrLocalHostname(parsed.hostname)) {
+          return envUrl;
+        }
+      } catch {
+        // ignore malformed APP_URL
+      }
     }
+
     if (req) {
       const hostHeader = String(req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim();
       const protoHeader = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
-      if (hostHeader && !/^127\.0\.0\.1|^localhost/i.test(hostHeader)) {
+      if (hostHeader && !isPreviewOrLocalHostname(hostHeader)) {
         return `${protoHeader === 'http' ? 'http' : 'https'}://${hostHeader}`;
       }
     }
-    return 'https://www.resumespec.com';
+
+    return OFFICIAL_PUBLIC_SITE_URL;
   }
 
   function buildBrandedEmailHtml(opts: {
@@ -6698,66 +7069,190 @@ Return ONLY valid JSON: { "improvedText": "..." }
     }
   }
 
-  async function sendPlanActivatedEmail(order: any, user?: BackendUserRecord | null) {
+  function pushInAppNotification(
+    userId: string | undefined,
+    opts: {
+      id?: string;
+      eventType?: 'translation' | 'export' | 'resume_update';
+      title: string;
+      message: string;
+      channelEmail?: boolean;
+      emailDeliveryStatus?: 'not_requested' | 'sent' | 'queued';
+      targetResource?: string;
+      createdAt?: string;
+    }
+  ) {
+    if (!userId || String(userId).startsWith('pending_')) return null;
+    if (!authStore.notificationsByUser) authStore.notificationsByUser = {};
+    const nowIso = opts.createdAt || new Date().toISOString();
+    const safeId = String(opts.id || `ntf_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`)
+      .replace(/[^a-zA-Z0-9_\-]/g, '_')
+      .slice(0, 128);
+    const item = {
+      id: safeId,
+      userId,
+      eventType: opts.eventType || 'resume_update',
+      title: String(opts.title || 'Notificação').slice(0, 140),
+      message: String(opts.message || '').slice(0, 500),
+      channelSystem: true,
+      channelEmail: Boolean(opts.channelEmail),
+      emailDeliveryStatus: opts.emailDeliveryStatus || (opts.channelEmail ? 'queued' : 'not_requested'),
+      read: false,
+      createdAt: nowIso,
+      ...(opts.targetResource ? { targetResource: String(opts.targetResource).slice(0, 180) } : {})
+    };
+    const existing = authStore.notificationsByUser[userId] || [];
+    authStore.notificationsByUser[userId] = [item, ...existing.filter((n) => n.id !== safeId)].slice(0, 40);
+    return item;
+  }
+
+  async function sendPlanActivatedEmail(
+    order: any,
+    user?: BackendUserRecord | null,
+    opts?: { isRenewal?: boolean; req?: express.Request }
+  ) {
     if (!order || order.confirmationEmailSentAt) return;
     const recipient = String(user?.email || order.userEmail || '').trim().toLowerCase();
     if (!recipient || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) return;
-    const lang = resolveEmailLang(user?.preferredLanguage);
-    const planLabel = String(order.plan || 'pro').toUpperCase();
-    const firstName = String(user?.name || order.userName || '')
-      .trim()
-      .split(/\s+/)[0] || recipient.split('@')[0];
-    const appUrl = resolvePublicAppBaseUrl();
-    const isPt = lang === 'pt';
-    const subject = isPt
-      ? `Plano ${planLabel} ativado — Pedido ${order.orderNumber || ''}`.trim()
-      : `${planLabel} plan activated — Order ${order.orderNumber || ''}`.trim();
-    const heading = isPt
-      ? `O seu plano ${planLabel} está ativo!`
-      : `Your ${planLabel} plan is now active!`;
-    const bodyParagraphs = isPt
-      ? [
-          `Olá, ${firstName}! Confirmamos o seu pedido ${order.orderNumber || ''} e o seu acesso ao plano ${planLabel} já foi libertado.`,
-          'Já pode transferir currículos sem marca, usar as ferramentas premium e aceder a todos os recursos incluídos no seu plano.'
-        ]
-      : [
-          `Hi ${firstName}, your order ${order.orderNumber || ''} has been confirmed and your ${planLabel} plan is ready to use.`,
-          'You now have access to watermark-free exports and all features included in your subscription.'
-        ];
-    const ctaLabel = isPt ? 'Abrir o ResumeSpec' : 'Open ResumeSpec';
-    const footerNote = isPt
-      ? 'Se tiver qualquer dúvida sobre a sua subscrição, responda diretamente para:'
-      : 'If you have any questions about your subscription, reply directly to:';
-    const text = [
-      heading,
-      '',
-      ...bodyParagraphs,
-      '',
-      `${ctaLabel}: ${appUrl}`,
-      '',
-      `${footerNote} ${SUPPORT_EMAIL}`
-    ].join('\n');
-    const html = buildBrandedEmailHtml({
+
+    const lang = resolveSharedEmailLang(
+      user?.preferredLanguage,
+      opts?.req ? String(opts.req.headers['accept-language'] || '') : ''
+    );
+    const planLabel = String(order.plan || 'pro').toLowerCase() === 'executive' ? 'VIP Executive' : 'Pro';
+    const appUrl = resolvePublicAppBaseUrl(opts?.req);
+    const rendered = buildPlanActivatedEmailTemplate({
       lang,
-      preheader: heading,
-      heading,
-      bodyParagraphs,
-      ctaLabel,
-      ctaUrl: appUrl,
-      footerNote
+      name: String(user?.name || order.userName || recipient.split('@')[0]),
+      email: recipient,
+      plan: String(order.plan || 'pro'),
+      billingCycle: order.billingCycle || user?.billingCycle,
+      orderNumber: order.orderNumber,
+      amount: typeof order.amount === 'number' ? order.amount : undefined,
+      currency: order.currency,
+      expiresAt: order.subscriptionExpiresAt || user?.subscriptionExpiresAt,
+      isRenewal: Boolean(opts?.isRenewal),
+      couponCode: order.couponCode,
+      appUrl,
+      supportEmail: SUPPORT_EMAIL
     });
 
     const result = await sendResumespecEmail({
       to: recipient,
-      subject,
-      text,
-      html,
+      subject: rendered.subject,
+      text: rendered.text,
+      html: rendered.html,
       replyTo: SUPPORT_EMAIL
     });
+
+    const targetUid = user?.id || (order.userId && !String(order.userId).startsWith('pending_') ? String(order.userId) : undefined);
+    if (targetUid) {
+      const expiresTxt = (order.subscriptionExpiresAt || user?.subscriptionExpiresAt || '').slice(0, 10);
+      pushInAppNotification(targetUid, {
+        id: `ntf_sub_${String(order.id || Date.now()).slice(0, 40)}`,
+        eventType: 'resume_update',
+        title: opts?.isRenewal
+          ? `Plano ${planLabel} renovado`
+          : `Plano ${planLabel} ativado!`,
+        message: expiresTxt
+          ? `Subscrição ${order.orderNumber || ''} ativa até ${expiresTxt}. Todas as ferramentas do plano ${planLabel} estão disponíveis.`
+          : `Subscrição ${order.orderNumber || ''} confirmada. Todas as ferramentas do plano ${planLabel} estão desbloqueadas.`,
+        channelEmail: true,
+        emailDeliveryStatus: result.ok ? 'sent' : 'queued',
+        targetResource: 'subscription/activated'
+      });
+      if (user?.firebaseUid && user.firebaseUid !== targetUid) {
+        pushInAppNotification(user.firebaseUid, {
+          id: `ntf_sub_${String(order.id || Date.now()).slice(0, 40)}`,
+          eventType: 'resume_update',
+          title: opts?.isRenewal ? `Plano ${planLabel} renovado` : `Plano ${planLabel} ativado!`,
+          message: `Subscrição ${order.orderNumber || ''} confirmada para o plano ${planLabel}.`,
+          channelEmail: true,
+          emailDeliveryStatus: result.ok ? 'sent' : 'queued',
+          targetResource: 'subscription/activated'
+        });
+      }
+      persistAuthStore();
+    }
+
     if (result.ok) {
       order.confirmationEmailSentAt = new Date().toISOString();
       persistAuthStore();
     }
+  }
+
+  async function sendLifecycleEmail(params: {
+    user?: BackendUserRecord | null;
+    email?: string;
+    name?: string;
+    kind: LifecycleEmailKind;
+    orderNumber?: string;
+    amountLabel?: string;
+    planLabel?: string;
+    endDateLabel?: string;
+    code?: string;
+    detailText?: string;
+    notifTitle?: string;
+    notifMessage?: string;
+    targetResource?: string;
+    skipInApp?: boolean;
+    req?: express.Request;
+  }): Promise<{ ok: boolean; status: 'sent' | 'not_configured' | 'failed' }> {
+    const recipient = String(params.user?.email || params.email || '').trim().toLowerCase();
+    if (!recipient || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
+      return { ok: false, status: 'failed' };
+    }
+    const lang = resolveSharedEmailLang(
+      params.user?.preferredLanguage,
+      params.req ? String(params.req.headers['accept-language'] || '') : ''
+    );
+    const appUrl = resolvePublicAppBaseUrl(params.req);
+    const rendered = buildLifecycleEmailTemplate({
+      kind: params.kind,
+      lang,
+      name: params.name || params.user?.name,
+      email: recipient,
+      orderNumber: params.orderNumber,
+      amountLabel: params.amountLabel,
+      planLabel: params.planLabel,
+      endDateLabel: params.endDateLabel,
+      code: params.code,
+      detailText: params.detailText,
+      appUrl,
+      supportEmail: SUPPORT_EMAIL
+    });
+
+    const result = await sendResumespecEmail({
+      to: recipient,
+      subject: rendered.subject,
+      text: rendered.text,
+      html: rendered.html,
+      replyTo: SUPPORT_EMAIL
+    });
+
+    if (!params.skipInApp && params.user?.id && params.notifTitle && params.notifMessage) {
+      pushInAppNotification(params.user.id, {
+        eventType: 'resume_update',
+        title: params.notifTitle,
+        message: params.notifMessage,
+        channelEmail: true,
+        emailDeliveryStatus: result.ok ? 'sent' : 'queued',
+        targetResource: params.targetResource
+      });
+      if (params.user.firebaseUid && params.user.firebaseUid !== params.user.id) {
+        pushInAppNotification(params.user.firebaseUid, {
+          eventType: 'resume_update',
+          title: params.notifTitle,
+          message: params.notifMessage,
+          channelEmail: true,
+          emailDeliveryStatus: result.ok ? 'sent' : 'queued',
+          targetResource: params.targetResource
+        });
+      }
+      persistAuthStore();
+    }
+
+    return result;
   }
 
   async function sendSupportReplyNotificationEmail(
@@ -7277,6 +7772,23 @@ Return ONLY valid JSON: { "improvedText": "..." }
       });
 
       void sendAdminPixAlertEmail(pendingOrder);
+      const pendingAmountLabel =
+        currency === 'BRL'
+          ? `R$ ${Number(computedAmount || 0).toFixed(2)} BRL`
+          : `$${Number(computedAmount || 0).toFixed(2)} ${currency}`;
+      void sendLifecycleEmail({
+        user: sessionUser || null,
+        email: rawEmail,
+        name: payerName,
+        kind: 'pix_pending',
+        orderNumber: pendingOrder.orderNumber,
+        amountLabel: pendingAmountLabel,
+        planLabel: plan === 'executive' ? 'VIP Executive' : 'Pro',
+        notifTitle: `Pedido ${pendingOrder.orderNumber} recebido`,
+        notifMessage: `O seu pagamento (${methodLabel}) está em conferência. Avisaremos por e-mail assim que o plano for ativado.`,
+        targetResource: 'subscription/pending',
+        req
+      });
 
       return res.status(201).json({
         success: true,
@@ -7412,6 +7924,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
         await redeemCouponOnceOnServer(pricing.appliedCoupon.code, promoOrder.id, payload.role === 'admin' ? callerFbToken : undefined);
         upsertUserOrder(verifiedUserId, promoOrder);
         persistAuthStore();
+        void sendPlanActivatedEmail(promoOrder, sessionUser || null, { req });
 
         let refreshedToken: string | undefined;
         if (sessionUser) {
@@ -7775,6 +8288,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
       }
       upsertUserOrder(uidKey, order);
       persistAuthStore();
+      void sendPlanActivatedEmail(order, targetUser || null, { req });
 
       let refreshedToken: string | undefined;
       if (targetUser) {
@@ -8146,6 +8660,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
         }
         upsertUserOrder(uidKey, order);
         persistAuthStore();
+        void sendPlanActivatedEmail(order, targetUser || null, { req });
 
         return res.json({
           verified: true,
@@ -8305,6 +8820,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
       }
       upsertUserOrder(uidKey, order);
       persistAuthStore();
+      void sendPlanActivatedEmail(order, targetUser || null, { req });
 
       let refreshedToken: string | undefined;
       if (targetUser) {
@@ -8546,7 +9062,19 @@ Return ONLY valid JSON: { "improvedText": "..." }
 
       const endDateLabel = periodEndIso
         ? new Date(periodEndIso).toLocaleDateString('pt-PT')
-        : null;
+        : undefined;
+      void sendLifecycleEmail({
+        user: userRec,
+        email: userRec?.email || payload.email,
+        kind: 'subscription_canceled',
+        endDateLabel,
+        notifTitle: 'Subscrição cancelada',
+        notifMessage: endDateLabel
+          ? `Renovação automática cancelada. O seu acesso pago continua ativo até ${endDateLabel}.`
+          : 'Renovação automática cancelada. Não haverá novas cobranças.',
+        targetResource: 'subscription/canceled',
+        req
+      });
       return res.json({
         success: true,
         status: stripeStatusOut,
@@ -9136,6 +9664,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
             }
             upsertUserOrder(userRec.id, order);
             persistAuthStore();
+            void sendPlanActivatedEmail(order, userRec, { req });
           }
         }
       } else if (event.type === 'invoice.paid') {
@@ -9218,6 +9747,10 @@ Return ONLY valid JSON: { "improvedText": "..." }
             upsertUserOrder(userRec.id, invoiceOrder);
           }
           persistAuthStore();
+          if (invoiceOrder) {
+            const isRenewal = obj?.billing_reason === 'subscription_cycle';
+            void sendPlanActivatedEmail(invoiceOrder, userRec, { isRenewal, req });
+          }
         }
       } else if (event.type === 'invoice.payment_failed') {
         const customerId = typeof obj.customer === 'string' ? obj.customer : obj.customer?.id;
@@ -9265,6 +9798,26 @@ Return ONLY valid JSON: { "improvedText": "..." }
             upsertUserOrder(userRec.id, failedOrder);
           }
           persistAuthStore();
+          const failAmount = Math.round((Number(obj?.amount_due || 0) / 100) * 100) / 100;
+          const failCurrency = String(obj?.currency || 'usd').toUpperCase();
+          const failAmountLabel =
+            failAmount > 0
+              ? failCurrency === 'BRL'
+                ? `R$ ${failAmount.toFixed(2)} BRL`
+                : `$${failAmount.toFixed(2)} ${failCurrency}`
+              : undefined;
+          void sendLifecycleEmail({
+            user: userRec,
+            email: userRec.email,
+            kind: 'payment_failed',
+            orderNumber: obj?.number || failedRef,
+            amountLabel: failAmountLabel,
+            planLabel: userRec.plan === 'executive' ? 'VIP Executive' : 'Pro',
+            notifTitle: 'Falha na cobrança da subscrição',
+            notifMessage: 'O pagamento automático foi recusado pelo emissor. Atualize o cartão no seu perfil para manter o acesso.',
+            targetResource: 'subscription/payment_failed',
+            req
+          });
         }
       } else if (event.type === 'charge.refunded') {
         const customerId = typeof obj.customer === 'string' ? obj.customer : obj.customer?.id;
@@ -9312,6 +9865,27 @@ Return ONLY valid JSON: { "improvedText": "..." }
             targetResource: `charges/${String(obj?.id || '').slice(0, 64)}`,
             details: `Reembolso processado para ${userRec.email} (${isFullRefund ? 'total' : 'parcial'}).`
           });
+          const refundAmount = Math.round((Number(obj?.amount_refunded || obj?.amount || 0) / 100) * 100) / 100;
+          const refundCurr = String(obj?.currency || matchedOrder?.currency || 'usd').toUpperCase();
+          const refundLabel =
+            refundAmount > 0
+              ? refundCurr === 'BRL'
+                ? `R$ ${refundAmount.toFixed(2)} BRL`
+                : `$${refundAmount.toFixed(2)} ${refundCurr}`
+              : undefined;
+          void sendLifecycleEmail({
+            user: userRec,
+            email: userRec.email,
+            kind: 'order_refunded',
+            orderNumber: matchedOrder?.orderNumber,
+            amountLabel: refundLabel,
+            notifTitle: 'Reembolso processado',
+            notifMessage: matchedOrder?.orderNumber
+              ? `O reembolso do pedido ${matchedOrder.orderNumber} foi registado.`
+              : 'O reembolso da sua fatura foi registado.',
+            targetResource: 'subscription/refunded',
+            req
+          });
         }
       } else if (event.type === 'customer.subscription.updated' || event.type === 'customer.subscription.deleted') {
         const customerId = typeof obj.customer === 'string' ? obj.customer : obj.customer?.id;
@@ -9325,6 +9899,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
         if (userRec) {
           const nowMs = Date.now();
           if (event.type === 'customer.subscription.deleted' || obj?.status === 'canceled' || obj?.status === 'unpaid') {
+            const wasAlreadyCanceled = userRec.stripeStatus === 'canceled' && userRec.plan === 'free';
             userRec.plan = 'free';
             userRec.creditsRemaining = getFreePlanDefaultCredits();
             userRec.stripeStatus = 'canceled';
@@ -9332,6 +9907,17 @@ Return ONLY valid JSON: { "improvedText": "..." }
             userRec.canceledAt = obj?.canceled_at ? new Date(obj.canceled_at * 1000).toISOString() : nowIsoWh;
             userRec.subscriptionExpiresAt = undefined;
             userRec.monthsPaid = 0;
+            if (!wasAlreadyCanceled && event.type === 'customer.subscription.deleted') {
+              void sendLifecycleEmail({
+                user: userRec,
+                email: userRec.email,
+                kind: 'subscription_canceled',
+                notifTitle: 'Subscrição encerrada',
+                notifMessage: 'A sua subscrição foi encerrada. Os seus currículos continuam salvos e pode reativar quando desejar.',
+                targetResource: 'subscription/canceled',
+                req
+              });
+            }
           } else {
             const isCancelScheduled = Boolean(obj?.cancel_at_period_end);
             const stripeState =
@@ -12989,6 +13575,16 @@ Return ONLY valid JSON: { "improvedText": "..." }
     }
   });
 
+  function resolveUserNotificationKeys(payloadUid: string, userRec?: BackendUserRecord | null): string[] {
+    return Array.from(
+      new Set(
+        [userRec?.id, payloadUid, userRec?.firebaseUid]
+          .map((v) => String(v || '').trim())
+          .filter(Boolean)
+      )
+    );
+  }
+
   app.get('/api/notifications', (req, res) => {
     try {
       const token = extractTokenFromRequest(req);
@@ -12997,8 +13593,23 @@ Return ONLY valid JSON: { "improvedText": "..." }
         return res.status(401).json({ error: 'Sessão não autenticada.' });
       }
       const userRec = resolveAuthenticatedUserRecord(payload);
-      const ownerUid = userRec?.id || payload.uid;
-      const items = (authStore.notificationsByUser?.[ownerUid] || []).slice(0, 40);
+      const keys = resolveUserNotificationKeys(payload.uid, userRec);
+      const byId = new Map<string, any>();
+      for (const k of keys) {
+        const list = authStore.notificationsByUser?.[k] || [];
+        for (const item of list) {
+          if (!item?.id) continue;
+          const prev = byId.get(item.id);
+          if (!prev) {
+            byId.set(item.id, item);
+          } else {
+            byId.set(item.id, { ...prev, ...item, read: Boolean(prev.read || item.read) });
+          }
+        }
+      }
+      const items = Array.from(byId.values())
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        .slice(0, 40);
       return res.json({ notifications: items });
     } catch {
       return res.status(500).json({ error: 'Erro ao carregar notificações.' });
@@ -13052,10 +13663,55 @@ Return ONLY valid JSON: { "improvedText": "..." }
       let emailDeliveryStatus: 'not_requested' | 'sent' | 'queued' = allowEmail ? 'queued' : 'not_requested';
 
       if (allowEmail && userRecord.email && isEmailSendingConfigured()) {
+        const appUrl = resolvePublicAppBaseUrl(req);
+        const userLang = resolveSharedEmailLang(
+          userRecord.preferredLanguage,
+          String(req.headers['accept-language'] || '')
+        );
+        let renderedEmail: { subject: string; text: string; html: string };
+        if (eventType === 'export') {
+          renderedEmail = buildResumeDownloadedEmailTemplate({
+            lang: userLang,
+            name: userRecord.name || userRecord.email.split('@')[0],
+            documentTitle: safeTitle,
+            documentDetail: safeMessage,
+            targetResource: typeof body.targetResource === 'string' ? body.targetResource : undefined,
+            appUrl,
+            supportEmail: SUPPORT_EMAIL
+          });
+        } else if (eventType === 'translation') {
+          renderedEmail = buildLifecycleEmailTemplate({
+            kind: 'translation_completed',
+            lang: userLang,
+            name: userRecord.name,
+            email: userRecord.email,
+            detailText: safeMessage,
+            appUrl,
+            supportEmail: SUPPORT_EMAIL
+          });
+        } else {
+          renderedEmail = {
+            subject: `${safeTitle} — ResumeSpec`,
+            text: `${safeTitle}\n\n${safeMessage}\n\n${appUrl}\n\n${SUPPORT_EMAIL}`,
+            html: buildBrandedEmailHtml({
+              lang: userLang,
+              preheader: safeMessage,
+              heading: safeTitle,
+              bodyParagraphs: [safeMessage],
+              ctaLabel: userLang === 'pt' ? 'Abrir o ResumeSpec' : 'Open ResumeSpec',
+              ctaUrl: appUrl,
+              footerNote:
+                userLang === 'pt'
+                  ? 'Notificação gerida nas suas preferências do ResumeSpec:'
+                  : 'Notification managed in your ResumeSpec preferences:'
+            })
+          };
+        }
         const emailResult = await sendResumespecEmail({
           to: userRecord.email,
-          subject: safeTitle,
-          text: `${safeTitle}\n\n${safeMessage}\n\nGerido nas suas Preferências de Notificações. Dúvidas: ${SUPPORT_EMAIL}`,
+          subject: renderedEmail.subject,
+          text: renderedEmail.text,
+          html: renderedEmail.html,
           replyTo: SUPPORT_EMAIL
         });
         if (emailResult.ok) {
@@ -13126,13 +13782,16 @@ Return ONLY valid JSON: { "improvedText": "..." }
         return res.status(401).json({ error: 'Sessão não autenticada.' });
       }
       const userRec = resolveAuthenticatedUserRecord(payload);
-      const ownerUid = userRec?.id || payload.uid;
+      const keys = resolveUserNotificationKeys(payload.uid, userRec);
       const targetId = String(req.params.id || '');
-      const list = authStore.notificationsByUser?.[ownerUid] || [];
       if (authStore.notificationsByUser) {
-        authStore.notificationsByUser[ownerUid] = list.map((item) =>
-          targetId === 'all' || item.id === targetId ? { ...item, read: true } : item
-        );
+        for (const k of keys) {
+          const list = authStore.notificationsByUser[k];
+          if (!Array.isArray(list)) continue;
+          authStore.notificationsByUser[k] = list.map((item) =>
+            targetId === 'all' || item.id === targetId ? { ...item, read: true } : item
+          );
+        }
         persistAuthStore();
       }
       return res.json({ success: true });
@@ -13149,9 +13808,11 @@ Return ONLY valid JSON: { "improvedText": "..." }
         return res.status(401).json({ error: 'Sessão não autenticada.' });
       }
       const userRec = resolveAuthenticatedUserRecord(payload);
-      const ownerUid = userRec?.id || payload.uid;
+      const keys = resolveUserNotificationKeys(payload.uid, userRec);
       if (authStore.notificationsByUser) {
-        authStore.notificationsByUser[ownerUid] = [];
+        for (const k of keys) {
+          authStore.notificationsByUser[k] = [];
+        }
         persistAuthStore();
       }
       return res.json({ success: true });
@@ -13472,6 +14133,15 @@ Return ONLY valid JSON: { "improvedText": "..." }
         exp: nowMs + 30 * 24 * 60 * 60 * 1000
       });
       setSessionCookie(req, res, refreshedToken, true);
+      void sendLifecycleEmail({
+        user: userRecord,
+        email: userRecord.email,
+        kind: 'password_reset_confirmed',
+        notifTitle: 'Palavra-passe atualizada',
+        notifMessage: 'A palavra-passe da sua conta ResumeSpec foi alterada com sucesso.',
+        targetResource: 'profile/security',
+        req
+      });
 
       return res.json({ success: true, token: refreshedToken, message: 'Palavra-passe atualizada com sucesso.' });
     } catch (err: any) {
@@ -13480,7 +14150,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
     }
   });
 
-  app.post('/api/auth/forgot-password', (req, res) => {
+  app.post('/api/auth/forgot-password', async (req, res) => {
     try {
       if (!checkAuthRateLimit(req, 8, 60_000)) {
         return res.status(429).json({ error: 'Demasiados pedidos de recuperação. Aguarde um minuto.' });
@@ -13491,12 +14161,34 @@ Return ONLY valid JSON: { "improvedText": "..." }
         return res.status(400).json({ error: 'Insira um endereço de e-mail válido.' });
       }
 
+      const matchedUser = findBackendUserByEmail(cleanEmail);
+      if (matchedUser && matchedUser.status !== 'suspended' && isEmailSendingConfigured()) {
+        const otpCode = String(crypto.randomInt(100000, 1000000));
+        const codeHash = crypto.createHmac('sha256', AUTH_TOKEN_SECRET).update(`${cleanEmail}:${otpCode}`).digest('hex');
+        authStore.resetTokens[cleanEmail] = {
+          email: cleanEmail,
+          codeHash,
+          expiresAt: Date.now() + 15 * 60 * 1000,
+          attempts: 0
+        };
+        persistAuthStore();
+        await sendLifecycleEmail({
+          user: matchedUser,
+          email: cleanEmail,
+          kind: 'password_reset_code',
+          code: otpCode,
+          skipInApp: true,
+          req
+        });
+      }
+
       // Security: Never expose reset OTP codes in HTTP responses or enumerate user existence
       return res.json({
         success: true,
         mode: 'email_recovery',
-        message:
-          `Por segurança, os códigos de redefinição não são exibidos no navegador. Se esta conta usar login Google, utilize o botão Google acima; caso contrário, solicite apoio através de ${SUPPORT_EMAIL}.`
+        message: isEmailSendingConfigured()
+          ? `Se existir uma conta compatível para este e-mail, enviámos as instruções de recuperação a partir de ${SUPPORT_EMAIL}. Se usar login Google, utilize o botão Google.`
+          : `Por segurança, os códigos de redefinição não são exibidos no navegador. Se esta conta usar login Google, utilize o botão Google acima; caso contrário, solicite apoio através de ${SUPPORT_EMAIL}.`
       });
     } catch (err: any) {
       console.error('Erro em /api/auth/forgot-password:', err);
@@ -13566,6 +14258,15 @@ Return ONLY valid JSON: { "improvedText": "..." }
         exp: nowMs + 30 * 24 * 60 * 60 * 1000
       });
       setSessionCookie(req, res, token, true);
+      void sendLifecycleEmail({
+        user: userRecord,
+        email: userRecord.email,
+        kind: 'password_reset_confirmed',
+        notifTitle: 'Palavra-passe redefinida',
+        notifMessage: 'A sua palavra-passe foi redefinida com sucesso.',
+        targetResource: 'profile/security',
+        req
+      });
 
       return res.json({
         success: true,
@@ -14793,7 +15494,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
   });
 
   // Public Telemetry Intake (Visits, Live Presence Heartbeat, Pages, Clicks, Geo/IP, Funnel, UX Feedback, Exports)
-  app.post('/api/telemetry/event', (req, res) => {
+  app.post('/api/telemetry/event', async (req, res) => {
     try {
       if (!checkTelemetryRateLimit(req)) {
         return res.status(429).json({ error: 'Demasiados eventos de telemetria.' });
@@ -14802,7 +15503,14 @@ Return ONLY valid JSON: { "improvedText": "..." }
       const type = String(body.type || '');
       const uaParsed = parseUserAgentFallback(String(req.headers['user-agent'] || ''));
       const ip = getClientIp(req);
-      const geo = resolveClientGeo(req, body.countryHint);
+      let ipGeo = isPublicRoutableIp(ip) ? getCachedIpGeo(ip) : null;
+      if (!ipGeo && isPublicRoutableIp(ip) && (type === 'visit' || type === 'heartbeat' || type === 'session_registered')) {
+        ipGeo = await Promise.race([
+          lookupIpGeoCached(ip),
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), 1200))
+        ]);
+      }
+      const geo = resolveClientGeo(req, body.countryHint, body.timezone, ipGeo);
 
       // Verify caller identity strictly from server token (never trust client-sent role/email)
       let verifiedUserType: 'guest' | 'free' | 'paid' | 'admin' = 'guest';
@@ -14833,9 +15541,32 @@ Return ONLY valid JSON: { "improvedText": "..." }
           : uaParsed.device;
       const resolvedOs = typeof body.os === 'string' && body.os.trim() ? body.os : uaParsed.os;
       const resolvedBrowser = typeof body.browser === 'string' && body.browser.trim() ? body.browser : uaParsed.browser;
-      const resolvedLang = typeof body.language === 'string' ? body.language.slice(0, 12) : undefined;
+      const resolvedLang = typeof body.language === 'string' ? body.language.slice(0, 24) : undefined;
+      const resolvedConnection = typeof body.connectionType === 'string' ? body.connectionType.slice(0, 32) : undefined;
+      const resolvedScreen = typeof body.screenResolution === 'string' ? body.screenResolution.slice(0, 32) : undefined;
       const sessionId = typeof body.sessionId === 'string' ? body.sessionId : undefined;
       const visitorId = typeof body.visitorId === 'string' ? body.visitorId : undefined;
+
+      // If GeoIP wasn't ready within 1.2s, continue resolving in background and patch the session
+      if (!ipGeo && isPublicRoutableIp(ip) && sessionId) {
+        void lookupIpGeoCached(ip).then((resolved) => {
+          if (!resolved) return;
+          const tel = ensureServerTelemetry();
+          upsertTelemetrySession(tel, sessionId, {
+            country: resolved.country,
+            countrySource: resolved.countrySource,
+            region: resolved.region || undefined,
+            city: resolved.city || undefined,
+            postal: resolved.postal || undefined,
+            latitude: resolved.latitude,
+            longitude: resolved.longitude,
+            timezone: resolved.timezone || undefined,
+            isp: resolved.isp || undefined,
+            org: resolved.org || undefined,
+            asn: resolved.asn || undefined
+          });
+        }).catch(() => {});
+      }
 
       if (type === 'visit') {
         const source = classifyTrafficSource(body.referrer, body.utmSource);
@@ -14849,7 +15580,17 @@ Return ONLY valid JSON: { "improvedText": "..." }
           ip,
           country: geo.country,
           countrySource: geo.countrySource,
-          city: geo.city,
+          region: geo.region || undefined,
+          city: geo.city || undefined,
+          postal: geo.postal || undefined,
+          latitude: geo.latitude,
+          longitude: geo.longitude,
+          timezone: geo.timezone || undefined,
+          isp: geo.isp || undefined,
+          org: geo.org || undefined,
+          asn: geo.asn || undefined,
+          connectionType: resolvedConnection,
+          screenResolution: resolvedScreen,
           language: resolvedLang,
           source,
           referrer: typeof body.referrer === 'string' ? body.referrer.slice(0, 180) : undefined,
@@ -14870,7 +15611,17 @@ Return ONLY valid JSON: { "improvedText": "..." }
           ip,
           country: geo.country,
           countrySource: geo.countrySource,
-          city: geo.city,
+          region: geo.region || undefined,
+          city: geo.city || undefined,
+          postal: geo.postal || undefined,
+          latitude: geo.latitude,
+          longitude: geo.longitude,
+          timezone: geo.timezone || undefined,
+          isp: geo.isp || undefined,
+          org: geo.org || undefined,
+          asn: geo.asn || undefined,
+          connectionType: resolvedConnection,
+          screenResolution: resolvedScreen,
           language: resolvedLang,
           currentPage: typeof body.currentPage === 'string' ? body.currentPage.slice(0, 48) : 'home',
           durationSec: Number(body.durationSec) || 0,
@@ -14887,7 +15638,9 @@ Return ONLY valid JSON: { "improvedText": "..." }
           ip,
           country: geo.country,
           countrySource: geo.countrySource,
-          city: geo.city,
+          region: geo.region || undefined,
+          city: geo.city || undefined,
+          isp: geo.isp || undefined,
           userType: verifiedUserType,
           userEmail: verifiedEmail,
           userName: verifiedName
@@ -14942,17 +15695,39 @@ Return ONLY valid JSON: { "improvedText": "..." }
           userEmail: verifiedEmail
         });
       } else if (type === 'session_registered') {
-        recordServerTelemetry({
-          type: 'session_registered',
-          sessionId,
-          visitorId,
-          ip,
-          country: geo.country,
-          city: geo.city,
-          userType: verifiedUserType === 'guest' ? 'free' : verifiedUserType,
-          userEmail: verifiedEmail,
-          userName: verifiedName
-        });
+        if (verifiedUserType !== 'guest' && verifiedEmail) {
+          recordServerTelemetry({
+            type: 'session_registered',
+            sessionId,
+            visitorId,
+            ip,
+            country: geo.country,
+            countrySource: geo.countrySource,
+            region: geo.region || undefined,
+            city: geo.city || undefined,
+            isp: geo.isp || undefined,
+            org: geo.org || undefined,
+            asn: geo.asn || undefined,
+            userType: verifiedUserType,
+            userEmail: verifiedEmail,
+            userName: verifiedName
+          });
+        } else {
+          recordServerTelemetry({
+            type: 'visit',
+            sessionId,
+            visitorId,
+            ip,
+            country: geo.country,
+            countrySource: geo.countrySource,
+            region: geo.region || undefined,
+            city: geo.city || undefined,
+            isp: geo.isp || undefined,
+            org: geo.org || undefined,
+            asn: geo.asn || undefined,
+            userType: 'guest'
+          });
+        }
       } else if (type === 'resume_started') {
         recordServerTelemetry({ type: 'resume_started', sessionId, ip, country: geo.country, city: geo.city });
       } else if (type === 'checkout_opened') {
@@ -15020,7 +15795,15 @@ Return ONLY valid JSON: { "improvedText": "..." }
           ip,
           country: geo.country,
           countrySource: geo.countrySource,
+          region: geo.region || '',
           city: geo.city || '',
+          postal: geo.postal || '',
+          latitude: geo.latitude ?? null,
+          longitude: geo.longitude ?? null,
+          timezone: geo.timezone || '',
+          isp: geo.isp || '',
+          org: geo.org || '',
+          asn: geo.asn || '',
           source: responseSource,
           userType: verifiedUserType,
           userEmail: verifiedEmail || null,
@@ -15326,6 +16109,24 @@ Return ONLY valid JSON: { "improvedText": "..." }
       }
 
       persistAuthStore();
+      if (prevPlan === 'free' && ['pro', 'executive'].includes(primaryRecord.plan)) {
+        void sendPlanActivatedEmail(
+          {
+            id: `ord-adm-up-${nowMs}`,
+            orderNumber: `ADM-${String(nowMs).slice(-6)}`,
+            userId: primaryRecord.id,
+            userName: primaryRecord.name,
+            userEmail: primaryRecord.email,
+            plan: primaryRecord.plan,
+            billingCycle: primaryRecord.billingCycle || 'monthly',
+            amount: 0,
+            currency: 'USD',
+            subscriptionExpiresAt: primaryRecord.subscriptionExpiresAt
+          },
+          primaryRecord,
+          { req }
+        );
+      }
       appendServerAuditLog(req, {
         actorUserId: adminPayload.uid,
         actorEmail: adminPayload.email,
@@ -15453,6 +16254,9 @@ Return ONLY valid JSON: { "improvedText": "..." }
       });
     }
     persistAuthStore();
+    if (order.status === 'paid' && ['pro', 'executive'].includes(order.plan)) {
+      void sendPlanActivatedEmail(order, targetUser || null, { req });
+    }
     appendServerAuditLog(req, {
       actorUserId: adminPayload.uid,
       actorEmail: adminPayload.email,
@@ -15511,8 +16315,32 @@ Return ONLY valid JSON: { "improvedText": "..." }
         await redeemCouponOnceOnServer(String(matchedOrder.couponCode), matchedOrder.id, adminFbToken);
       }
       if (previousStatus !== 'paid' && !matchedOrder.confirmationEmailSentAt) {
-        void sendPlanActivatedEmail(matchedOrder, targetUser || null);
+        void sendPlanActivatedEmail(matchedOrder, targetUser || null, { req });
       }
+    } else if (updated && status === 'refunded' && previousStatus !== 'refunded' && matchedOrder) {
+      const targetUser =
+        (matchedOrder.userId && !String(matchedOrder.userId).startsWith('pending_') && authStore.users[matchedOrder.userId]) ||
+        (matchedOrder.userEmail ? findBackendUserByEmail(matchedOrder.userEmail) : undefined);
+      const amtNum = Number(matchedOrder.amount || 0);
+      const currStr = String(matchedOrder.currency || 'USD').toUpperCase();
+      const amountLabel =
+        amtNum > 0
+          ? currStr === 'BRL'
+            ? `R$ ${amtNum.toFixed(2)} BRL`
+            : `$${amtNum.toFixed(2)} ${currStr}`
+          : undefined;
+      void sendLifecycleEmail({
+        user: targetUser || null,
+        email: matchedOrder.userEmail,
+        name: matchedOrder.userName,
+        kind: 'order_refunded',
+        orderNumber: matchedOrder.orderNumber,
+        amountLabel,
+        notifTitle: `Reembolso do pedido ${matchedOrder.orderNumber}`,
+        notifMessage: 'O reembolso da sua subscrição foi confirmado pela administração.',
+        targetResource: 'subscription/refunded',
+        req
+      });
     }
 
     if (updated) {
@@ -16619,6 +17447,10 @@ Return ONLY valid JSON: { "improvedText": "..." }
       automations: {
         welcomeEmail: true,
         planActivatedEmail: true,
+        downloadEmail: true,
+        lifecycleBillingEmail: true,
+        passwordResetEmail: true,
+        adminBroadcastEmail: true,
         supportReplyEmail: true,
         adminPaymentAlertEmail: true
       }
@@ -16734,6 +17566,309 @@ Return ONLY valid JSON: { "improvedText": "..." }
       lang: rendered.lang,
       from: DEFAULT_FROM_EMAIL,
       provider: result.provider
+    });
+  });
+
+  function sanitizeBroadcastActionUrl(rawUrl: unknown, fallbackCategory: string): string {
+    const fallback = fallbackCategory === 'promo' ? '#pricing' : '#editor';
+    const trimmed = String(rawUrl || '').trim().slice(0, 300);
+    if (!trimmed) return fallback;
+    if (trimmed.startsWith('#') && /^[#a-zA-Z0-9_\-]+$/.test(trimmed)) return trimmed;
+    if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return trimmed;
+    if (/^https?:\/\/[^\s]+$/i.test(trimmed)) return trimmed;
+    return fallback;
+  }
+
+  function normalizeBroadcastAudience(
+    raw: unknown
+  ): 'all' | 'free' | 'paid' | 'pro' | 'executive' {
+    const val = String(raw || 'all').trim().toLowerCase();
+    if (val === 'free' || val === 'free_only') return 'free';
+    if (val === 'paid' || val === 'paid_only') return 'paid';
+    if (val === 'pro') return 'pro';
+    if (val === 'executive') return 'executive';
+    return 'all';
+  }
+
+  // Admin: List recent promo/announcement broadcasts
+  app.get('/api/admin/notifications/broadcast-history', (req, res) => {
+    if (!requireAdminSession(req, res)) return;
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    const history = Array.isArray(authStore.adminConfig?.broadcastHistory)
+      ? authStore.adminConfig.broadcastHistory
+      : [];
+    return res.json({ history });
+  });
+
+  // Admin: Send promotion, coupon, banner or custom announcement via support@resumespec.com + in-app bell to registered users
+  app.post('/api/admin/notifications/broadcast', async (req, res) => {
+    const adminPayload = requireAdminSession(req, res);
+    if (!adminPayload) return;
+    if (!checkAuthRateLimit(req, 15, 60_000)) {
+      return res.status(429).json({ error: 'Muitos envios em massa consecutivos. Aguarde um minuto.' });
+    }
+
+    const body = req.body || {};
+    const categoryRaw = String(body.category || 'announcement').trim().toLowerCase();
+    const category: 'promo' | 'announcement' | 'feature' | 'maintenance' =
+      categoryRaw === 'promo' || categoryRaw === 'feature' || categoryRaw === 'maintenance'
+        ? categoryRaw
+        : 'announcement';
+    const audience = normalizeBroadcastAudience(body.audience);
+    const title = sanitizeTelemetryText(body.title || '', 140).trim();
+    const rawMessage = String(body.message || '')
+      .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+      .trim()
+      .slice(0, 1200);
+
+    if (!title || !rawMessage) {
+      return res.status(400).json({ error: 'Informe um título e uma mensagem para notificar os utilizadores.' });
+    }
+
+    const couponCode = String(body.couponCode || '')
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9_\-]/g, '')
+      .slice(0, 32);
+    const discountPercentRaw = Number(body.discountPercent);
+    const discountPercent =
+      Number.isFinite(discountPercentRaw) && discountPercentRaw > 0
+        ? Math.min(100, Math.round(discountPercentRaw))
+        : undefined;
+    const expiresAt =
+      typeof body.expiresAt === 'string' && body.expiresAt.trim()
+        ? body.expiresAt.trim().slice(0, 50)
+        : undefined;
+    const ctaLabel = sanitizeTelemetryText(body.ctaLabel || '', 48).trim() || undefined;
+    const ctaUrl = sanitizeBroadcastActionUrl(body.ctaUrl, category);
+    const sendEmail = body.sendEmail !== false;
+    const sendBell = body.sendBell !== false;
+
+    if (!sendEmail && !sendBell) {
+      return res.status(400).json({ error: 'Selecione pelo menos um canal (E-mail ou Sininho do site).' });
+    }
+
+    interface BroadcastRecipientCandidate {
+      id: string;
+      firebaseUid?: string;
+      email: string;
+      name: string;
+      plan: 'free' | 'pro' | 'executive';
+      status: string;
+      preferredLanguage?: string;
+    }
+
+    const candidatesByEmail = new Map<string, BroadcastRecipientCandidate>();
+    for (const u of Object.values(authStore.users || {})) {
+      const cleanEmail = String(u?.email || '').trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) continue;
+      candidatesByEmail.set(cleanEmail, {
+        id: u.id,
+        firebaseUid: u.firebaseUid,
+        email: cleanEmail,
+        name: String(u.name || cleanEmail.split('@')[0]),
+        plan: u.plan === 'pro' || u.plan === 'executive' ? u.plan : 'free',
+        status: String(u.status || 'active'),
+        preferredLanguage: u.preferredLanguage
+      });
+    }
+
+    const extraList = Array.isArray(body.extraRecipients) ? body.extraRecipients.slice(0, 5000) : [];
+    for (const ex of extraList) {
+      const cleanEmail = String(ex?.email || '').trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) continue;
+      if (candidatesByEmail.has(cleanEmail)) continue;
+      const cleanId = String(ex?.id || '').trim().slice(0, 128);
+      candidatesByEmail.set(cleanEmail, {
+        id: cleanId || `ext_${crypto.createHash('sha1').update(cleanEmail).digest('hex').slice(0, 16)}`,
+        firebaseUid: typeof ex?.firebaseUid === 'string' ? ex.firebaseUid.slice(0, 128) : cleanId || undefined,
+        email: cleanEmail,
+        name: String(ex?.name || cleanEmail.split('@')[0]).slice(0, 120),
+        plan: ex?.plan === 'pro' || ex?.plan === 'executive' ? ex.plan : 'free',
+        status: String(ex?.status || 'active'),
+        preferredLanguage: typeof ex?.preferredLanguage === 'string' ? ex.preferredLanguage : undefined
+      });
+    }
+
+    const targets = Array.from(candidatesByEmail.values()).filter((u) => {
+      if (u.status === 'suspended') return false;
+      if (u.email.endsWith('@eliminado.rgpd') || u.email.startsWith('anon-')) return false;
+      if (audience === 'free') return u.plan === 'free';
+      if (audience === 'paid') return u.plan === 'pro' || u.plan === 'executive';
+      if (audience === 'pro') return u.plan === 'pro';
+      if (audience === 'executive') return u.plan === 'executive';
+      return true;
+    });
+
+    const broadcastId = `brd_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`;
+    const notifId = broadcastId;
+    const nowIso = new Date().toISOString();
+    const appUrl = resolvePublicAppBaseUrl(req);
+    const bellMessage = couponCode
+      ? `${rawMessage} · Código: ${couponCode}${discountPercent ? ` (-${discountPercent}%)` : ''}`.slice(0, 480)
+      : rawMessage.slice(0, 480);
+    const targetResource = couponCode ? `promo/${couponCode}` : `announcement/${category}`;
+
+    let emailsSent = 0;
+    let emailsFailed = 0;
+    let inAppDelivered = 0;
+    const emailConfigured = isEmailSendingConfigured();
+    const recipientsNotified: Array<{
+      id: string;
+      firebaseUid?: string;
+      email: string;
+      channelEmail: boolean;
+      channelSystem: boolean;
+      emailDeliveryStatus: 'not_requested' | 'sent' | 'queued';
+    }> = [];
+
+    const BATCH_SIZE = 4;
+    for (let i = 0; i < targets.length; i += BATCH_SIZE) {
+      const chunk = targets.slice(i, i + BATCH_SIZE);
+      await Promise.all(
+        chunk.map(async (recipient) => {
+          const prefsRaw =
+            authStore.notificationPrefsByUser?.[recipient.id] ||
+            (recipient.firebaseUid ? authStore.notificationPrefsByUser?.[recipient.firebaseUid] : undefined);
+          const allowEmail = Boolean(sendEmail && (prefsRaw ? prefsRaw.emailEnabled !== false : true));
+          const allowBell = Boolean(sendBell && (prefsRaw ? prefsRaw.systemEnabled !== false : true));
+
+          let emailDeliveryStatus: 'not_requested' | 'sent' | 'queued' = allowEmail ? 'queued' : 'not_requested';
+          if (allowEmail && emailConfigured) {
+            try {
+              const lang = resolveSharedEmailLang(
+                recipient.preferredLanguage,
+                String(req.headers['accept-language'] || '')
+              );
+              const rendered = buildAdminBroadcastEmailTemplate({
+                lang,
+                name: recipient.name,
+                category,
+                title,
+                message: rawMessage,
+                couponCode: couponCode || undefined,
+                discountPercent,
+                expiresAt,
+                ctaLabel,
+                ctaUrl,
+                appUrl,
+                supportEmail: SUPPORT_EMAIL
+              });
+              const emailRes = await sendResumespecEmail({
+                to: recipient.email,
+                subject: rendered.subject,
+                text: rendered.text,
+                html: rendered.html,
+                replyTo: SUPPORT_EMAIL
+              });
+              if (emailRes.ok) {
+                emailsSent += 1;
+                emailDeliveryStatus = 'sent';
+              } else {
+                emailsFailed += 1;
+              }
+            } catch {
+              emailsFailed += 1;
+            }
+          } else if (allowEmail && !emailConfigured) {
+            emailDeliveryStatus = 'queued';
+          }
+
+          if (allowBell) {
+            const pushed = pushInAppNotification(recipient.id, {
+              id: notifId,
+              eventType: 'resume_update',
+              title,
+              message: bellMessage,
+              channelEmail: allowEmail,
+              emailDeliveryStatus,
+              targetResource,
+              createdAt: nowIso
+            });
+            if (recipient.firebaseUid && recipient.firebaseUid !== recipient.id) {
+              pushInAppNotification(recipient.firebaseUid, {
+                id: notifId,
+                eventType: 'resume_update',
+                title,
+                message: bellMessage,
+                channelEmail: allowEmail,
+                emailDeliveryStatus,
+                targetResource,
+                createdAt: nowIso
+              });
+            }
+            if (pushed) {
+              inAppDelivered += 1;
+            }
+          }
+
+          recipientsNotified.push({
+            id: recipient.id,
+            firebaseUid: recipient.firebaseUid,
+            email: recipient.email,
+            channelEmail: allowEmail,
+            channelSystem: allowBell,
+            emailDeliveryStatus
+          });
+        })
+      );
+    }
+
+    const historyItem = {
+      id: broadcastId,
+      title,
+      message: rawMessage.slice(0, 300),
+      category,
+      audience,
+      couponCode: couponCode || undefined,
+      discountPercent,
+      totalTargeted: targets.length,
+      inAppDelivered,
+      emailsSent,
+      emailsFailed,
+      sentBy: adminPayload.email,
+      createdAt: nowIso
+    };
+
+    if (!authStore.adminConfig) authStore.adminConfig = {};
+    const prevHistory = Array.isArray(authStore.adminConfig.broadcastHistory)
+      ? authStore.adminConfig.broadcastHistory
+      : [];
+    authStore.adminConfig.broadcastHistory = [historyItem, ...prevHistory].slice(0, 30);
+    persistAuthStore();
+
+    appendServerAuditLog(req, {
+      actorUserId: adminPayload.uid,
+      actorEmail: adminPayload.email,
+      actorRole: 'admin',
+      action: 'admin_user_modified',
+      category: 'admin',
+      severity: 'info',
+      status: 'success',
+      targetResource: 'notifications/broadcast',
+      details: `Campanha '${title}' (${category}, público=${audience}) enviada para ${targets.length} utilizadores (sininho=${inAppDelivered}, e-mails=${emailsSent}).`,
+      metadata: {
+        category,
+        audience,
+        totalTargeted: targets.length,
+        inAppDelivered,
+        emailsSent,
+        emailsFailed
+      }
+    });
+
+    return res.json({
+      success: true,
+      broadcastId,
+      notificationId: notifId,
+      totalTargeted: targets.length,
+      inAppDelivered,
+      emailsSent,
+      emailsFailed,
+      emailConfigured,
+      provider: getActiveEmailProvider(),
+      historyItem,
+      recipientsNotified
     });
   });
 
@@ -18396,7 +19531,14 @@ Return ONLY valid JSON: { "improvedText": "..." }
       const radarFetchTask = async () => {
         const fetched: any[] = [];
         let liveFetchedNow = 0;
-        const maxLivePagesThisReq = isExploreAllRequested ? 32 : 8;
+        const isServerlessRuntime = Boolean(process.env.VERCEL || process.env.VERCEL_ENV);
+        const maxLivePagesThisReq = isServerlessRuntime
+          ? isExploreAllRequested
+            ? 8
+            : 4
+          : isExploreAllRequested
+            ? 16
+            : 8;
         while (radarCatalogNextPage <= targetRadarPagesWanted && liveFetchedNow < maxLivePagesThisReq) {
           if (Date.now() < radarRateLimitUntil) break;
           const batchPages: number[] = [];
