@@ -201,26 +201,64 @@ export const AiTailorPanel: React.FC<AiTailorPanelProps> = ({
   const handleApplyTailoredChanges = () => {
     if (!tailoredResult) return;
 
+    const mergedCompetencies =
+      Array.isArray(tailoredResult.competencies) && tailoredResult.competencies.length > 0
+        ? [
+            ...tailoredResult.competencies.map((c: any, i: number) => ({
+              id: c.id || `comp-${i + 1}`,
+              category: String(c.category || 'Competências'),
+              description: String(c.description || '')
+            })),
+            // Keep any original competency category that wasn't returned at all
+            ...cv.competencies.filter((orig) => {
+              const origCat = orig.category.trim().toLowerCase();
+              return !tailoredResult.competencies.some(
+                (t: any) =>
+                  (t.id && t.id === orig.id) ||
+                  String(t.category || '').trim().toLowerCase() === origCat
+              );
+            })
+          ]
+        : cv.competencies;
+
     const updated: CVData = {
       ...cv,
-      summary: tailoredResult.summary || cv.summary,
-      competencies:
-        tailoredResult.competencies && tailoredResult.competencies.length > 0
-          ? tailoredResult.competencies.map((c: any, i: number) => ({
-              id: c.id || `comp-${i}`,
-              category: c.category,
-              description: c.description
-            }))
-          : cv.competencies
+      summary:
+        typeof tailoredResult.summary === 'string' && tailoredResult.summary.trim().length > 0
+          ? tailoredResult.summary
+          : cv.summary,
+      competencies: mergedCompetencies,
+      // Explicitly preserve all non-rewritten sections 100% intact
+      educations: cv.educations,
+      trainings: cv.trainings,
+      languages: cv.languages,
+      references: cv.references
     };
 
-    if (tailoredResult.experiences && tailoredResult.experiences.length > 0) {
+    if (Array.isArray(tailoredResult.experiences) && tailoredResult.experiences.length > 0) {
       updated.experiences = cv.experiences.map((exp, idx) => {
-        const tailoredExp = tailoredResult.experiences[idx];
-        if (tailoredExp && tailoredExp.highlights) {
+        const expCompanyNorm = (exp.company || '').trim().toLowerCase();
+        const expRoleNorm = (exp.role || '').trim().toLowerCase();
+        const tailoredExp =
+          tailoredResult.experiences.find((t: any) => t?.id && t.id === exp.id) ||
+          tailoredResult.experiences.find(
+            (t: any) =>
+              String(t?.company || '').trim().toLowerCase() === expCompanyNorm &&
+              String(t?.role || '').trim().toLowerCase() === expRoleNorm
+          ) ||
+          tailoredResult.experiences[idx];
+
+        if (tailoredExp && Array.isArray(tailoredExp.highlights) && tailoredExp.highlights.length > 0) {
+          const cleanTailored = tailoredExp.highlights.map((h: any) => String(h || '').trim()).filter(Boolean);
+          const origHighlights = Array.isArray(exp.highlights) ? exp.highlights.filter(Boolean) : [];
+          // If AI returned fewer bullets than original, append any untouched original bullets so nothing is lost
+          const finalHighlights =
+            cleanTailored.length >= origHighlights.length
+              ? cleanTailored
+              : [...cleanTailored, ...origHighlights.slice(cleanTailored.length)];
           return {
             ...exp,
-            highlights: tailoredExp.highlights
+            highlights: finalHighlights
           };
         }
         return exp;

@@ -52,35 +52,18 @@ interface AdminLiveAnalyticsSectionProps {
   children?: React.ReactNode;
 }
 
-const COUNTRY_NAMES_PT: Record<string, string> = {
-  AO: 'Angola',
-  PT: 'Portugal',
-  BR: 'Brasil',
-  MZ: 'Moçambique',
-  CV: 'Cabo Verde',
-  GW: 'Guiné-Bissau',
-  ST: 'São Tomé e Príncipe',
-  TL: 'Timor-Leste',
-  GB: 'Reino Unido',
-  FR: 'França',
-  ES: 'Espanha',
-  DE: 'Alemanha',
-  IT: 'Itália',
-  CH: 'Suíça',
-  BE: 'Bélgica',
-  NL: 'Países Baixos',
-  IE: 'Irlanda',
-  LU: 'Luxemburgo',
-  US: 'Estados Unidos',
-  CA: 'Canadá',
-  ZA: 'África do Sul',
-  NA: 'Namíbia',
-  CD: 'RD Congo',
-  NG: 'Nigéria',
-  AE: 'Emirados Árabes',
-  MO: 'Macau',
-  AR: 'Argentina',
-  AU: 'Austrália',
+const REGION_DISPLAY_NAMES_PT = (() => {
+  try {
+    if (typeof Intl !== 'undefined' && typeof Intl.DisplayNames === 'function') {
+      return new Intl.DisplayNames(['pt'], { type: 'region' });
+    }
+  } catch {
+    // fallback below
+  }
+  return null;
+})();
+
+const COUNTRY_NAMES_FALLBACK_PT: Record<string, string> = {
   ZZ: 'Desconhecido',
   XX: 'Desconhecido'
 };
@@ -149,7 +132,16 @@ function countryCodeToFlag(code?: string): string {
 
 function getCountryName(code?: string): string {
   const cc = (code || 'ZZ').toUpperCase().trim();
-  return COUNTRY_NAMES_PT[cc] || (cc === 'ZZ' || cc === 'XX' ? 'Desconhecido' : cc);
+  if (COUNTRY_NAMES_FALLBACK_PT[cc]) return COUNTRY_NAMES_FALLBACK_PT[cc];
+  if (/^[A-Z]{2}$/.test(cc) && REGION_DISPLAY_NAMES_PT) {
+    try {
+      const resolved = REGION_DISPLAY_NAMES_PT.of(cc);
+      if (resolved) return resolved;
+    } catch {
+      // ignore invalid region code
+    }
+  }
+  return cc || 'Desconhecido';
 }
 
 function getCountrySourceLabel(src?: string): { label: string; cls: string } {
@@ -1249,7 +1241,7 @@ export const AdminLiveAnalyticsSection: React.FC<AdminLiveAnalyticsSectionProps>
         severity: 'high',
         category: 'Checkout',
         title: `Taxa de conversão no checkout baixa (${Math.round((paidOrders / Math.max(checkoutCount, 1)) * 100)}%)`,
-        action: 'Simplifique instruções de Multicaixa Express / IBAN / Pix, destaque ativação imediata e teste um cupão de boas-vindas.'
+        action: 'Simplifique os passos de pagamento no checkout, destaque a ativação imediata e teste um cupão de boas-vindas.'
       });
     }
 
@@ -1275,14 +1267,14 @@ export const AdminLiveAnalyticsSection: React.FC<AdminLiveAnalyticsSectionProps>
         severity: 'medium',
         category: 'Mobile UX',
         title: 'Desktop converte mais que Telemóvel em exportações',
-        action: 'Reveja o tamanho do botão principal e o fluxo de upload de CV em ecrãs de 360px–390px para eliminar atrito no toque.'
+        action: 'Reveja o tamanho do botão principal e o fluxo de upload de CV em ecrãs pequenos para eliminar atrito no toque.'
       });
     } else if (sessionStats.total >= 5 && sessionStats.mobilePct >= 60) {
       list.push({
         severity: 'medium',
         category: 'Tráfego Mobile',
         title: `${sessionStats.mobilePct}% das sessões analisadas acedem por telemóvel`,
-        action: 'Priorize testes em Android/iOS, botões de upload grandes e checkout simplificado para Multicaixa Express.'
+        action: 'Priorize testes em Android/iOS, botões de upload grandes e um fluxo de checkout rápido no telemóvel.'
       });
     }
 
@@ -1328,28 +1320,17 @@ export const AdminLiveAnalyticsSection: React.FC<AdminLiveAnalyticsSectionProps>
       });
     }
 
-    const aoSessions = allSessions.filter((s) => (s.country || '').toUpperCase() === 'AO');
-    if (aoSessions.length > 0) {
-      list.push({
-        severity: 'ok',
-        category: 'Geolocalização Angola',
-        title: `GeoIP + ISP ativos (${aoSessions.length} sessão(ões) de Angola capturadas)`,
-        action: 'Nota técnica: operadoras móveis angolanas (Unitel, Africell, Movicel) por vezes encaminham tráfego CGNAT de Cabinda e outras províncias através de gateways em Luanda; quando a rede usa saída regional, a província exata (ex.: Cabinda) e a operadora/ASN ficam visíveis na aba Visitantes & IP.'
-      });
-    }
-
     if (list.length === 0) {
       list.push({
         severity: 'ok',
         category: 'Monitorização',
         title: 'Telemetria avançada e GeoIP ativos na base de dados',
-        action: 'Clique em qualquer sessão ou utilize os filtros acima para segmentar por província, ISP, dispositivo ou origem.'
+        action: 'Clique em qualquer sessão ou utilize os filtros acima para segmentar os dados reais por país, região, cidade, ISP, dispositivo ou origem.'
       });
     }
 
     return list;
   }, [
-    allSessions,
     blockedUploadsCount,
     breakdowns.byDevice,
     breakdowns.byRegion,
@@ -2226,7 +2207,7 @@ export const AdminLiveAnalyticsSection: React.FC<AdminLiveAnalyticsSectionProps>
                   type="text"
                   value={visitorSearch}
                   onChange={(e) => setVisitorSearch(e.target.value)}
-                  placeholder="IP, nome, email, Cabinda, Unitel, ASN, UTM..."
+                  placeholder="Pesquisar IP, país, região, cidade, ISP, email..."
                   className="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs"
                 />
               </div>
@@ -2583,8 +2564,8 @@ export const AdminLiveAnalyticsSection: React.FC<AdminLiveAnalyticsSectionProps>
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-[11px] text-slate-600 flex items-start gap-2.5">
             <Compass className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
             <div>
-              <strong className="text-slate-800">Sobre GeoIP &amp; Províncias (ex.: Cabinda vs Luanda):</strong>{' '}
-              Cada IP público é consultado no servidor via GeoIP para registar país, província/região, cidade, coordenadas, ISP e ASN. Em Angola, operadoras móveis como Unitel e Africell frequentemente concentram gateways CGNAT em Luanda — por isso, conexões feitas noutras províncias só aparecem como Cabinda/Benguela/Huambo quando o bloco de IP da operadora está atribuído regionalmente, caso contrário a operadora/ASN e o IP público exato continuam registados aqui.
+              <strong className="text-slate-800">Deteção GeoIP &amp; Rede:</strong>{' '}
+              Cada IP público é consultado em tempo real para registar país, região/província, cidade, coordenadas, ISP e ASN conforme reportados pela rede de origem da sessão.
             </div>
           </div>
 
@@ -2617,7 +2598,7 @@ export const AdminLiveAnalyticsSection: React.FC<AdminLiveAnalyticsSectionProps>
                       <th className="py-2 px-3 text-right">Checkouts</th>
                       <th className="py-2 px-3 text-right">Exports</th>
                       <th className="py-2 px-3 text-right">Rejeição</th>
-                      <th className="py-2 px-3">Cidade Exemplo</th>
+                      <th className="py-2 px-3">Cidade Principal</th>
                       <th className="py-2 pl-3 text-right">Última Visita</th>
                     </tr>
                   </thead>
@@ -2798,7 +2779,7 @@ export const AdminLiveAnalyticsSection: React.FC<AdminLiveAnalyticsSectionProps>
               <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider">Campanhas UTM</h4>
               {Object.keys(telemetry.utmCampaigns || {}).length === 0 ? (
                 <p className="text-xs text-slate-400">
-                  Use links com <span className="font-mono">?utm_source=instagram&amp;utm_campaign=cv</span> para medir anúncios.
+                  Nenhuma campanha UTM registada ainda nas sessões capturadas.
                 </p>
               ) : (
                 <div className="space-y-1.5">
@@ -3183,7 +3164,7 @@ export const AdminLiveAnalyticsSection: React.FC<AdminLiveAnalyticsSectionProps>
                 type="text"
                 value={visitorSearch}
                 onChange={(e) => setVisitorSearch(e.target.value)}
-                placeholder="Pesquisar IP, Cabinda, Unitel, email, nome..."
+                placeholder="Pesquisar IP, país, região, cidade, ISP, email..."
                 className="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs"
               />
             </div>

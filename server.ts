@@ -714,6 +714,7 @@ export function createApiApp() {
 
   const checkAiRateLimit = createRateLimiter(35, 60_000);
   const checkUploadRateLimit = createRateLimiter(15, 60_000);
+  const checkOcrRateLimit = createRateLimiter(12, 60 * 60 * 1000);
   const checkProxyRateLimit = createRateLimiter(45, 60_000);
   const checkPaymentRateLimit = createRateLimiter(25, 60_000);
   const checkVerifySessionRateLimit = createRateLimiter(60, 60_000);
@@ -2857,14 +2858,16 @@ export function createApiApp() {
   });
 
   // Extract clean text from binary documents (PDF, DOCX, DOC, RTF)
+  // Extract clean text from binary documents & photos (PDF, DOCX, DOC, RTF, TXT, JPG, PNG, WEBP, HEIC, etc.)
   app.post('/api/extract-document', async (req, res) => {
     try {
       if (!checkUploadRateLimit(req)) {
         return res.status(429).json({ error: 'Demasiados uploads em sequência. Aguarde um minuto.' });
       }
-      const { fileName, base64Data } = req.body as {
+      const { fileName, base64Data, mimeType } = req.body as {
         fileName?: string;
         base64Data?: string;
+        mimeType?: string;
       };
 
       if (!fileName || typeof fileName !== 'string' || !base64Data || typeof base64Data !== 'string') {
@@ -2872,20 +2875,145 @@ export function createApiApp() {
       }
 
       const ext = path.extname(fileName).toLowerCase();
-      const allowedExtensions = new Set(['.pdf', '.docx', '.doc', '.rtf', '.txt', '.md', '.csv']);
+      const IMAGE_MIME_BY_EXT: Record<string, string> = {
+        '.jpg': 'image/jpeg',
+        '.jpeg': 'image/jpeg',
+        '.png': 'image/png',
+        '.webp': 'image/webp',
+        '.heic': 'image/heic',
+        '.heif': 'image/heif',
+        '.gif': 'image/gif',
+        '.bmp': 'image/bmp',
+        '.tif': 'image/tiff',
+        '.tiff': 'image/tiff'
+      };
+      const isImage = Boolean(IMAGE_MIME_BY_EXT[ext]);
+      const allowedExtensions = new Set([
+        '.pdf',
+        '.docx',
+        '.doc',
+        '.rtf',
+        '.txt',
+        '.md',
+        '.csv',
+        ...Object.keys(IMAGE_MIME_BY_EXT)
+      ]);
       if (!allowedExtensions.has(ext)) {
-        return res.status(400).json({ error: 'Formato de ficheiro não suportado. Utilize PDF, DOCX, DOC, RTF ou TXT.' });
+        return res.status(400).json({
+          error: 'Formato de ficheiro não suportado. Utilize PDF, DOCX, DOC, RTF, TXT ou foto (JPG, PNG, WEBP, HEIC).'
+        });
       }
 
+      const dataUrlMimeMatch = base64Data.match(/^data:([^;,]+)[;,]/i);
       const cleanBase64 = base64Data.includes(',') ? base64Data.split(',')[1] : base64Data;
       const buffer = Buffer.from(cleanBase64, 'base64');
       if (buffer.length === 0 || buffer.length > 10 * 1024 * 1024) {
-        return res.status(413).json({ error: 'O documento excede o limite máximo de 10 MB.' });
+        return res.status(413).json({ error: 'O ficheiro excede o limite máximo de 10 MB.' });
       }
+
+      const hasValidImageSignature = (buf: Buffer): boolean => {
+        if (buf.length < 12) return false;
+        // JPEG: FF D8 FF
+        if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return true;
+        // PNG: 89 50 4E 47
+        if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return true;
+        // GIF: GIF8
+        if (buf.toString('ascii', 0, 4) === 'GIF8') return true;
+        // WEBP: RIFF....WEBP
+        if (buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') return true;
+        // BMP: BM
+        if (buf[0] === 0x42 && buf[1] === 0x4d) return true;
+        // TIFF: II*\0 or MM\0*
+        if (
+          (buf[0] === 0x49 && buf[1] === 0x49 && buf[2] === 0x2a && buf[3] === 0x00) ||
+          (buf[0] === 0x4d && buf[1] === 0x4d && buf[2] === 0x00 && buf[3] === 0x2a)
+        ) {
+          return true;
+        }
+        // HEIC / HEIF / AVIF ISO BMFF container: ....ftyp
+        if (buf.toString('ascii', 4, 8) === 'ftyp') return true;
+        return false;
+      };
+
+      const OCR_FULL_PROMPT =
+        'Transcreva 100% de todo o texto visível nesta imagem/documento de forma integral e fiel (incluindo fotos inclinadas, de telemóvel, colunas laterais, tabelas, cabeçalhos, rodapés e caixas de texto). Preserve rigorosamente contactos, nome, título, resumo, todas as experiências e bullet points, formações académicas, certificações, cursos, competências, idiomas, projetos e referências na ordem lógica de leitura. NÃO omita, NÃO resuma, NÃO invente e NÃO adicione comentários.';
+
+      const runOcrIfAllowed = async (inlineMimeType: string): Promise<{ text: string; blockedReason?: string; statusCode?: number }> => {
+        if (isAiGloballyPaused()) {
+          return {
+            text: '',
+            statusCode: 503,
+            blockedReason: 'O serviço de leitura automática de imagens/OCR está temporariamente pausado pelo administrador.'
+          };
+        }
+        if (!ai) {
+          return {
+            text: '',
+            statusCode: 503,
+            blockedReason: 'Serviço de leitura de texto em fotos (OCR) indisponível no momento.'
+          };
+        }
+        if (!checkOcrRateLimit(req)) {
+          return {
+            text: '',
+            statusCode: 429,
+            blockedReason: 'Limite temporário de leitura de fotos atingido. Aguarde alguns minutos e tente novamente.'
+          };
+        }
+        // Track authenticated usage for analytics/quota visibility without blocking guest landing-page photo checks
+        const hasAuthHeader = Boolean(req.headers.authorization || req.cookies?.cp_session);
+        if (hasAuthHeader) {
+          const ocrUsage = trackAuthenticatedAiUsage(req);
+          if (ocrUsage.suspended || ocrUsage.quotaExceeded) {
+            return {
+              text: '',
+              statusCode: ocrUsage.suspended ? 403 : 429,
+              blockedReason: ocrUsage.message || 'Limite diário de IA atingido.'
+            };
+          }
+        }
+
+        const geminiResp = await generateContentWithRetry(
+          [
+            {
+              inlineData: {
+                data: cleanBase64,
+                mimeType: inlineMimeType
+              }
+            },
+            OCR_FULL_PROMPT
+          ],
+          { maxOutputTokens: 16384 }
+        );
+        return { text: (geminiResp.text || '').trim() };
+      };
 
       let extractedText = '';
 
-      if (ext === '.pdf') {
+      if (isImage) {
+        if (!hasValidImageSignature(buffer)) {
+          return res.status(400).json({
+            error: 'A imagem enviada parece inválida ou corrompida. Tente outra foto em JPG, PNG, WEBP ou HEIC.'
+          });
+        }
+        const resolvedMime =
+          IMAGE_MIME_BY_EXT[ext] ||
+          (dataUrlMimeMatch?.[1]?.startsWith('image/') ? dataUrlMimeMatch[1].toLowerCase() : '') ||
+          (typeof mimeType === 'string' && mimeType.startsWith('image/') ? mimeType.toLowerCase() : 'image/jpeg');
+
+        try {
+          const ocrResult = await runOcrIfAllowed(resolvedMime);
+          if (ocrResult.blockedReason) {
+            return res.status(ocrResult.statusCode || 503).json({ error: ocrResult.blockedReason });
+          }
+          extractedText = ocrResult.text;
+        } catch (ocrErr) {
+          console.warn('OCR de imagem falhou:', ocrErr);
+          return res.status(502).json({
+            error: 'Não foi possível ler o texto desta foto agora. Certifique-se de que a imagem está nítida e bem iluminada e tente novamente.'
+          });
+        }
+      } else if (ext === '.pdf') {
         try {
           const pdfPkg = 'pdf-parse';
           const { PDFParse } = await import(/* @vite-ignore */ pdfPkg);
@@ -2897,26 +3025,15 @@ export function createApiApp() {
           console.warn('Aviso pdf-parse:', pdfErr);
         }
 
-        // Fallback to Gemini multimodal OCR if PDF is scanned/image-only (requires active paid plan & daily AI quota)
+        // Fallback to Gemini multimodal OCR if PDF is scanned/image-only
         if (extractedText.length < 30 && ai) {
-          const ocrUsage = trackAuthenticatedAiUsage(req);
-          if (!ocrUsage.authRequired && !ocrUsage.planRequired && !ocrUsage.featureBlocked && !ocrUsage.quotaExceeded) {
-            try {
-              const geminiResp = await generateContentWithRetry([
-                {
-                  inlineData: {
-                    data: cleanBase64,
-                    mimeType: 'application/pdf'
-                  }
-                },
-                'Extraia todo o texto deste documento PDF de forma fiel, preservando parágrafos, listas e secções, sem adicionar comentários.'
-              ]);
-              if (geminiResp.text) {
-                extractedText = geminiResp.text.trim();
-              }
-            } catch (ocrErr) {
-              console.warn('Fallback OCR Gemini falhou:', ocrErr);
+          try {
+            const ocrResult = await runOcrIfAllowed('application/pdf');
+            if (ocrResult.text) {
+              extractedText = ocrResult.text;
             }
+          } catch (ocrErr) {
+            console.warn('Fallback OCR Gemini falhou:', ocrErr);
           }
         }
       } else if (ext === '.docx') {
@@ -2943,12 +3060,17 @@ export function createApiApp() {
 
       if (!extractedText) {
         return res.status(422).json({
-          error:
-            'Não foi possível extrair texto legível deste ficheiro. Verifique se o documento não está protegido por palavra-passe ou tente converter para .docx / .txt.'
+          error: isImage
+            ? 'Não foi possível detetar texto legível nesta foto. Tire uma foto mais nítida, reta e bem iluminada do currículo.'
+            : 'Não foi possível extrair texto legível deste ficheiro. Verifique se o documento não está protegido por palavra-passe ou tente enviar uma foto nítida, .docx ou .txt.'
         });
       }
 
-      return res.json({ text: extractedText, fileName: path.basename(fileName).slice(0, 120) });
+      return res.json({
+        text: extractedText,
+        fileName: path.basename(fileName).slice(0, 120),
+        ocrUsed: isImage
+      });
     } catch (err: any) {
       console.error('Erro em /api/extract-document:', err);
       return res.status(500).json({
@@ -3095,17 +3217,18 @@ ${JSON.stringify(promptSafeCvData, null, 2)}
 DESCRIÇÃO DA VAGA (Termos de Referência / Requisitos):
 ${safeJobDescription || 'Posição de Liderança Executiva, Gestão de Operações ou Direção Estratégica.'}
 
-INSTRUÇÕES ESTRITAS:
-1. Resumo Executivo (Summary): Reescreva em tom executivo de alto impacto (4-6 linhas), destacando anos de experiência, liderança estratégica, orçamentos ou equipas geridas e impacto comprovado na geração de resultados.
-2. Competências-chave (Core Competencies): Retorne de 5 a 6 categorias de competências essenciais com títulos fortes e descrição com palavras-chave exatas da vaga.
-3. Experiências Profissionais: Para cada cargo, aprimore cada ponto aplicando a fórmula executiva do Google XYZ (Conseguiu [X], medido por [Y], fazendo [Z]). Mantenha instituições, cargos e datas fiéis aos fatos, mas eleve a formulação técnica e inclua métricas quantificáveis (percentagens de crescimento, economias, prazos e liderança).
-4. Análise de Palavras-chave ATS: Identifique as 8 palavras-chave mais críticas da vaga presentes e ausentes.
+INSTRUÇÕES ESTRITAS (REGRA DE PRESERVAÇÃO TOTAL — PROIBIDO OMITIR OU ELIMINAR DADOS):
+1. PRESERVAÇÃO 100% INTEGRAL: É ESTRITAMENTE PROIBIDO omitir, eliminar, fundir ou suprimir qualquer experiência profissional, bullet point/responsabilidade, competência, ferramenta ou dado que já exista no currículo do candidato. O seu trabalho é APENAS melhorar a redação, clareza, impacto e alinhamento ATS.
+2. Resumo Executivo (Summary): Aprimore em tom executivo de alto impacto (4-6 linhas), mantendo todos os factos, anos de experiência, área de atuação e realizações reais do candidato.
+3. Competências-chave (Core Competencies): Preserve TODAS as competências, tecnologias, ferramentas e metodologias existentes (sem apagar nenhuma) e organize-as em categorias fortes enriquecidas com palavras-chave relevantes da vaga.
+4. Experiências Profissionais: Retorne EXATAMENTE TODAS as experiências presentes em DADOS ATUAIS DO CANDIDATO (na mesma quantidade e ordem, mantendo o mesmo "id", "company", "role", "period", "location" e "donor" originais). Para cada cargo, preserve TODOS os pontos/realizações originais e aprimore a formulação técnica (Google XYZ quando houver base factual). Nunca invente métricas, empregos ou datas falsas e nunca elimine nenhum bullet point existente.
+5. Análise de Palavras-chave ATS: Identifique as 8 palavras-chave mais críticas da vaga presentes e ausentes.
 
 Responda ESTRITAMENTE em formato JSON válido com esta estrutura:
 {
   "summary": "texto do novo resumo otimizado",
   "competencies": [
-    { "category": "Nome da Competência", "description": "detalhes técnicos e ferramentas" }
+    { "id": "mesmo id se houver", "category": "Nome da Competência", "description": "detalhes técnicos e ferramentas (preservando todas as originais)" }
   ],
   "experiences": [
     {
@@ -3113,8 +3236,9 @@ Responda ESTRITAMENTE em formato JSON válido com esta estrutura:
       "company": "Nome da instituição",
       "role": "Cargo",
       "period": "Período",
+      "location": "Localização original se houver",
       "donor": "Projeto / Área de Atuação",
-      "highlights": ["bullet 1 otimizado com métricas", "bullet 2 otimizado com métricas"]
+      "highlights": ["todos os bullets originais aprimorados, sem omitir nenhum"]
     }
   ],
   "atsInsights": {
@@ -3130,6 +3254,7 @@ Responda ESTRITAMENTE em formato JSON válido com esta estrutura:
         prompt,
         {
           responseMimeType: 'application/json',
+          maxOutputTokens: 16384,
           ...(typeof resolvedPromptConfig?.temperature === 'number'
             ? { temperature: resolvedPromptConfig.temperature }
             : {})
@@ -3517,9 +3642,9 @@ Responda APENAS JSON válido com esta estrutura:
         return sendAiUsageBlockedResponse(res, usageCheck);
       }
 
-      const cleanJobDesc = typeof jobDescription === 'string' ? jobDescription.trim().slice(0, 12000) : '';
+      const cleanJobDesc = typeof jobDescription === 'string' ? jobDescription.trim().slice(0, 16000) : '';
       const isStandardMode = generationMode === 'standard' || !cleanJobDesc;
-      const trimmedRawInfo = typeof rawCandidateInfo === 'string' ? rawCandidateInfo.trim().slice(0, 35000) : '';
+      const trimmedRawInfo = typeof rawCandidateInfo === 'string' ? rawCandidateInfo.trim().slice(0, 65000) : '';
 
       let enrichedLinkedInContext = '';
       if (candidateLinkedIn && /linkedin\.com\/in\//i.test(String(candidateLinkedIn)) && trimmedRawInfo.length < 300) {
@@ -3573,55 +3698,62 @@ Você é um especialista sénior em Recursos Humanos, redação de currículos e
 ${customInstructionBlock}
 O candidato enviou um currículo existente, texto bruto, notas de carreira ou perfil do LinkedIn para ser ESTRUTURADO E APRIMORADO como um CV geral (SEM uma vaga específica de destino).
 
+REGRA INVIOLÁVEL — PRESERVAÇÃO 100% INTEGRAL (ZERO OMISSÃO):
+- É ESTRITAMENTE PROIBIDO omitir, eliminar, encurtar de forma a perder factos, resumir em excesso ou ignorar QUALQUER informação que conste no CV/texto original do candidato.
+- O seu papel é APENAS estruturar e melhorar a clareza, ortografia, verbos de ação e apresentação ATS de TUDO o que já existe.
+- NÃO invente empregos, empresas, cursos, diplomas, datas, idiomas, métricas numéricas falsas ou contactos fictícios. Se um campo opcional não existir nos dados originais, deixe string vazia "" ou lista vazia [].
+
 SUA MISSÃO:
-1. Analisar os dados fornecidos e GERAR UM CURRÍCULO ESTRUTURADO COMPLETO no padrão solicitado (${targetStandard || 'Padrão Corporativo Internacional & Executivo'}).
-2. PRESERVAR FIELMENTE 100% dos cargos reais, empresas, datas, formações académicas, competências, certificações, projetos, prémios, publicações, voluntariado e idiomas do candidato — NÃO resuma nem elimine experiências ou certificações. NÃO invente cargos executivos, empresas ou indústrias que não existam nos dados originais.
-3. Melhorar a clareza, ortografia, organização em bullet points orientados a resultados e legibilidade para recrutadores e filtros ATS, mantendo total fidelidade à trajetória real do candidato.
+1. Estruturar um CURRÍCULO COMPLETO no padrão solicitado (${targetStandard || 'Padrão Corporativo Internacional & Executivo'}).
+2. Preservar ABSOLUTAMENTE 100% dos itens reais: todas as experiências profissionais e TODOS os seus tópicos/responsabilidades, todas as formações académicas (incluindo ensino secundário, técnico, licenciaturas, pós-graduações, mestrados e doutoramentos), todas as certificações, cursos, workshops, projetos, prémios, publicações, voluntariado, associações/ordens profissionais, TODOS os idiomas com os seus níveis exatos, todas as competências/ferramentas e todas as referências.
 
 DADOS BRUTOS / CURRÍCULO DO CANDIDATO:
 ${trimmedRawInfo}
 ${candidateLinkedIn ? `Perfil / Link do LinkedIn: ${candidateLinkedIn}` : ''}
 ${enrichedLinkedInContext ? `\nDADOS EXTRAÍDOS DO LINKEDIN:\n${enrichedLinkedInContext}` : ''}
 
-DIRETRIZES DE EXTRAÇÃO E MELHORIA COMPLETA:
-1. Extraia o Nome Completo, Título Profissional real do candidato, Localização, Telefone, E-mail, LinkedIn e Website/Portfólio.
-2. Resumo Profissional (Summary): Escreva um resumo claro e executivo de 4 a 6 linhas baseado exclusivamente na experiência e área real do candidato.
-3. Competências Principais (Core Competencies): Agrupe TODAS as competências, tecnologias, metodologias e ferramentas reais do candidato em 5 a 8 categorias objetivas.
-4. Experiência Profissional: Liste TODAS as experiências encontradas (sem omitir nenhuma) em ordem cronológica reversa, mantendo empresas, cargos e períodos reais, estruturando 3 a 5 bullet points fortes por cargo.
-5. Formação Académica, Certificações/Licenças/Cursos/Projetos/Publicações/Voluntariado (em trainings[]), Idiomas e Referências: Extraia absolutamente tudo o que constar nos dados (se não houver referências no texto, retorne lista vazia [] e não invente contactos falsos).
+DIRETRIZES DE EXTRAÇÃO EXAUSTIVA E MELHORIA:
+1. Dados Pessoais: Extraia exatamente Nome Completo, Título Profissional real do candidato, Localização, Telefone, E-mail, LinkedIn e Website/Portfólio (se algum não existir, use "").
+2. Resumo Profissional (Summary): Escreva um resumo claro e bem estruturado (4 a 6 linhas) preservando todos os factos, anos de experiência, áreas de atuação e destaques reais do candidato (se já existir um resumo/objetivo, melhore-o sem perder nenhum ponto importante).
+3. Competências Principais (Core Competencies): Preserve TODAS as competências, tecnologias, softwares, hard skills, soft skills e metodologias mencionadas no texto original, agrupando-as em quantas categorias forem necessárias (NÃO existe limite máximo — nunca descarte competências para caber em 5 ou 6 blocos).
+4. Experiência Profissional: Liste TODAS as experiências encontradas (empregos, estágios, consultorias, voluntariado profissional, freelance, projetos), sem omitir NENHUMA, em ordem cronológica reversa, mantendo empresas, cargos, períodos, locais e áreas reais. Preserve TODOS os bullet points/responsabilidades/conquistas de cada cargo (NÃO corte para 3-5 pontos se o CV original tiver mais!) e apenas melhore a redação com verbos fortes e clareza.
+5. Formação Académica (educations[]): Extraia 100% das formações académicas (graus, cursos, instituições, datas, locais, notas/honras/teses/média). Não omita nenhuma formação antiga ou secundária.
+6. Certificações, Cursos, Projetos, Prémios, Publicações, Voluntariado e Outros (trainings[]): Extraia ABSOLUTAMENTE TUDO o que não couber nas outras secções — cada certificação, licença, formação complementar, workshop, projeto, prémio, publicação, trabalho voluntário, carta de condução, ordem profissional, etc. — em entradas individuais para que nada do CV antigo se perca.
+7. Idiomas (languages[]): Extraia TODOS os idiomas mencionados no texto original e o respetivo nível/certificado exato. Se nenhum idioma for mencionado no texto original, retorne [].
+8. Referências (references[]): Extraia TODAS as referências presentes nos dados originais. Se não houver referências no texto, retorne [].
 
 Responda ESTRITAMENTE em formato JSON com esta estrutura exata:
 {
   "personalDetails": {
     "name": "Nome Completo",
     "title": "Título Profissional Real",
-    "location": "Cidade, País",
-    "phone": "+...",
-    "email": "email@...",
-    "linkedin": "linkedin.com/in/...",
-    "website": "https://..."
+    "location": "Cidade, País ou vazio",
+    "phone": "Telefone real ou vazio",
+    "email": "Email real ou vazio",
+    "linkedin": "LinkedIn real ou vazio",
+    "website": "Website real ou vazio"
   },
-  "summary": "Texto do resumo profissional...",
+  "summary": "Texto do resumo profissional aprimorado preservando todos os factos...",
   "competencies": [
-    { "id": "comp-1", "category": "Categoria", "description": "Competências e ferramentas" }
+    { "id": "comp-1", "category": "Categoria", "description": "TODAS as competências e ferramentas desta categoria" }
   ],
   "experiences": [
     {
       "id": "exp-1",
-      "company": "Empresa / Organização",
-      "role": "Cargo",
-      "period": "Período",
-      "location": "Local",
-      "donor": "",
-      "highlights": ["Realização ou responsabilidade aprimorada 1", "Realização ou responsabilidade aprimorada 2"]
+      "company": "Empresa / Organização real",
+      "role": "Cargo real",
+      "period": "Período real",
+      "location": "Local real ou vazio",
+      "donor": "Área / Unidade / Projeto se houver",
+      "highlights": ["Todas as responsabilidades e realizações originais aprimoradas, sem omitir nenhuma"]
     }
   ],
   "educations": [
-    { "id": "edu-1", "degree": "Grau / Curso", "institution": "Instituição", "period": "Anos", "gpaOrHonors": "" }
+    { "id": "edu-1", "degree": "Grau / Curso completo", "institution": "Instituição", "period": "Anos", "gpaOrHonors": "Honras/tese/média se houver" }
   ],
-  "trainings": ["Certificação ou curso"],
+  "trainings": ["Cada certificação, curso, projeto, prémio, publicação, voluntariado ou informação adicional"],
   "languages": [
-    { "language": "Idioma", "level": "Nível de proficiência" }
+    { "language": "Idioma real", "level": "Nível exato mencionado" }
   ],
   "references": [
     { "id": "ref-1", "name": "Nome", "institutionAndPosition": "Entidade e Cargo", "contact": "email ou telefone" }
@@ -3635,16 +3767,18 @@ Responda ESTRITAMENTE em formato JSON com esta estrutura exata:
 }
       `.trim()
         : `
-Você é o mais conceituado consultor executivo de Recursos Humanos e Headhunter Internacional, especializado em recrutamento de liderança para grandes multinacionais, Big Techs e empresas de consultoria global.
+Você é o mais conceituado consultor executivo de Recursos Humanos e Headhunter Internacional, especializado em recrutamento compatível com sistemas ATS (Workday, Greenhouse, Taleo, Lever).
 ${customInstructionBlock}
-O candidato enviou textos brutos, notas de carreira, projetos, documentos ou histórico do LinkedIn.
-Em outro campo, foi fornecida a descrição da vaga pretendida (Requisitos e Responsabilidades).
+O candidato enviou um currículo antigo / texto bruto / notas de carreira / histórico do LinkedIn, e forneceu também a descrição da vaga pretendida (Requisitos e Responsabilidades).
 
-SUA MISSÃO:
-Analisar minuciosamente os dados do candidato e GERAR UM CURRÍCULO ESTRUTURADO COMPLETO, de altíssimo impacto executivo, otimizado para sistemas ATS e adaptado estrategicamente à vaga fornecida.
+REGRA INVIOLÁVEL — PRESERVAÇÃO 100% INTEGRAL (ZERO OMISSÃO):
+- É ESTRITAMENTE PROIBIDO omitir, eliminar, ignorar ou suprimir QUALQUER informação real que já existia no CV antigo do candidato (experiências, responsabilidades/bullets, formações académicas, certificações, cursos, projetos, prémios, publicações, voluntariado, competências, ferramentas, idiomas ou referências).
+- Adaptar à vaga significa: MELHORAR a redação, priorizar a ordem/ênfase e destacar palavras-chave reais compatíveis com a vaga — NUNCA apagar ou reduzir o histórico existente do candidato.
+- NÃO invente empregos, empresas, cursos, diplomas, datas, idiomas, métricas numéricas falsas ou contactos fictícios. Se algum campo opcional não existir no CV original, deixe string vazia "" ou lista vazia [].
+
 Padrão Institucional Alvo: ${targetStandard || 'Padrão Corporativo Internacional & Executivo'}.
 
-DADOS BRUTOS DO CANDIDATO:
+DADOS BRUTOS / CV ANTIGO DO CANDIDATO:
 ${trimmedRawInfo}
 ${candidateLinkedIn ? `Perfil / Link do LinkedIn: ${candidateLinkedIn}` : ''}
 ${enrichedLinkedInContext ? `\nDADOS EXTRAÍDOS DO LINKEDIN:\n${enrichedLinkedInContext}` : ''}
@@ -3652,47 +3786,48 @@ ${enrichedLinkedInContext ? `\nDADOS EXTRAÍDOS DO LINKEDIN:\n${enrichedLinkedIn
 DESCRIÇÃO DA VAGA / REQUISITOS:
 ${cleanJobDesc}
 
-DIRETRIZES DE FORMULAÇÃO DE ALTO IMPACTO:
-1. Extraia o Nome Completo, Título Profissional Executivo (adaptado à vaga), Localização, Telefone, E-mail e LinkedIn. Se faltar algum dado, estruture de forma realista.
-2. Resumo Executivo (Summary): Escreva um resumo de alto impacto de 4 a 6 linhas destacando anos de experiência, especialidade central, liderança técnica/operacional e conquistas comprovadas alinhadas aos objetivos da vaga.
-3. Competências Principais (Core Competencies): Extraia de 5 a 6 categorias de competências essenciais, cada uma com título forte e descrição contendo as palavras-chave exatas da vaga.
-4. Experiência Profissional: Organize em ordem cronológica reversa. Para cada cargo, estruture Organização, Cargo, Período, Local e crie bullet points de alto impacto aplicando a fórmula Google XYZ: Ação Forte + Contexto/Ferramentas + Métrica/Resultado quantificável (crescimento de receita, redução de custos, otimização de tempo, liderança de equipas ou entrega de projetos críticos).
-5. Formação Académica (Education): Liste graus, instituições e anos.
-6. Formação Especializada, Certificações & Idiomas: Inclua metodologias, softwares e proficiência em idiomas.
-7. Referências: Estruture referências profissionais formais com Nome, Entidade/Cargo e Contacto.
+DIRETRIZES DE EXTRAÇÃO EXAUSTIVA E ADAPTAÇÃO À VAGA:
+1. Dados Pessoais: Extraia exatamente Nome Completo, Título Profissional (pode alinhar subtilmente ao alvo mantendo fidelidade ao perfil real), Localização, Telefone, E-mail, LinkedIn e Website (se algum faltar nos dados originais, use "").
+2. Resumo Executivo (Summary): Reescreva em 4 a 6 linhas alinhado à vaga, preservando todos os factos, anos de experiência e conquistas reais do candidato.
+3. Competências Principais (Core Competencies): Preserve 100% das competências, tecnologias, softwares e metodologias do CV original (sem omitir nenhuma e sem limite artificial de 5-6 categorias), destacando primeiro as mais relevantes para a vaga.
+4. Experiência Profissional: Liste TODAS as experiências encontradas no CV original (sem omitir NENHUMA, mesmo as mais antigas ou de outras áreas!) em ordem cronológica reversa, mantendo empresas, cargos, períodos, locais e áreas reais. Preserve TODOS os bullet points/responsabilidades/realizações originais de cada cargo (sem cortar quantidade!), melhorando a formulação e destacando o impacto compatível com a vaga (Google XYZ apenas com factos reais do candidato).
+5. Formação Académica (educations[]): Liste 100% dos graus, cursos, diplomas, instituições, períodos e honras/notas/teses encontrados — nunca omita nenhuma formação.
+6. Certificações, Cursos, Projetos, Prémios, Publicações, Voluntariado e Outros (trainings[]): Extraia ABSOLUTAMENTE TUDO o que constar no CV antigo (incluindo carta de condução, registos profissionais, workshops, projetos, voluntariado, prémios, etc.) em itens individuais.
+7. Idiomas (languages[]): Liste TODOS os idiomas e respetivos níveis exatamente como constam no CV antigo. Se não houver idiomas informados, retorne [].
+8. Referências (references[]): Preserve TODAS as referências do CV antigo com Nome, Entidade/Cargo e Contacto. Se não houver referências, retorne [].
 
 Responda ESTRITAMENTE em formato JSON com esta estrutura exata:
 {
   "personalDetails": {
     "name": "Nome Completo",
-    "title": "Título Profissional Executivo",
-    "location": "Cidade, País",
-    "phone": "+...",
-    "email": "email@...",
-    "linkedin": "linkedin.com/in/...",
-    "website": "https://..."
+    "title": "Título Profissional alinhado",
+    "location": "Cidade, País ou vazio",
+    "phone": "Telefone real ou vazio",
+    "email": "Email real ou vazio",
+    "linkedin": "LinkedIn real ou vazio",
+    "website": "Website real ou vazio"
   },
-  "summary": "Texto do resumo de alto impacto...",
+  "summary": "Texto do resumo aprimorado e adaptado à vaga sem omitir factos reais...",
   "competencies": [
-    { "id": "comp-1", "category": "Nome da Competência", "description": "Detalhes técnicos e ferramentas" }
+    { "id": "comp-1", "category": "Nome da Competência", "description": "TODAS as competências e ferramentas desta categoria" }
   ],
   "experiences": [
     {
       "id": "exp-1",
-      "company": "Organização / Empresa",
-      "role": "Cargo",
-      "period": "Período",
-      "location": "Local",
-      "donor": "Área / Unidade de Negócio",
-      "highlights": ["Ponto de impacto com métricas", "Ponto de impacto com métricas"]
+      "company": "Organização / Empresa real",
+      "role": "Cargo real",
+      "period": "Período real",
+      "location": "Local real ou vazio",
+      "donor": "Área / Unidade de Negócio se houver",
+      "highlights": ["Todos os pontos originais aprimorados e alinhados à vaga, sem omitir nenhum"]
     }
   ],
   "educations": [
-    { "id": "edu-1", "degree": "Grau", "institution": "Universidade", "period": "Anos", "gpaOrHonors": "Honras se houver" }
+    { "id": "edu-1", "degree": "Grau / Curso completo", "institution": "Universidade / Instituição", "period": "Anos", "gpaOrHonors": "Honras se houver" }
   ],
-  "trainings": ["Certificação 1", "Especialização 2"],
+  "trainings": ["Cada certificação, curso, projeto, prémio, publicação, voluntariado ou informação adicional"],
   "languages": [
-    { "language": "Idioma", "level": "Nível de proficiência" }
+    { "language": "Idioma real", "level": "Nível de proficiência real" }
   ],
   "references": [
     { "id": "ref-1", "name": "Nome", "institutionAndPosition": "Entidade e Cargo", "contact": "email ou telefone" }
@@ -3710,6 +3845,7 @@ Responda ESTRITAMENTE em formato JSON com esta estrutura exata:
         prompt,
         {
           responseMimeType: 'application/json',
+          maxOutputTokens: 16384,
           ...(typeof resolvedRawPrompt?.temperature === 'number'
             ? { temperature: resolvedRawPrompt.temperature }
             : {})
@@ -4855,50 +4991,117 @@ ${safeJobDescription || '(Nenhuma vaga específica definida ainda)'}
         ? lines[1]
         : 'Especialista / Líder Profissional';
 
-    const bullets = lines
-      .filter((l) => /^[-•*▪●]\s+/.test(l))
+    const sections: Record<string, string[]> = {
+      summary: [],
+      experience: [],
+      education: [],
+      skills: [],
+      trainings: [],
+      languages: [],
+      references: []
+    };
+    let currentSection: keyof typeof sections = 'summary';
+    const isHeading = (line: string): keyof typeof sections | null => {
+      const clean = line.replace(/[:\-–—_]+$/g, '').trim().toLowerCase();
+      if (clean.length > 48) return null;
+      if (/^(resumo|sobre|about|summary|profile|perfil|objetivo)$/.test(clean)) return 'summary';
+      if (/^(experi[eê]ncias?|experience|hist[oó]rico profissional|work history|empregos)$/.test(clean)) return 'experience';
+      if (/^(forma[cç][aã]o|educa[cç][aã]o|education|academic|estudos|habilita[cç][oõ]es)/.test(clean)) return 'education';
+      if (/^(compet[eê]ncias?|skills?|habilidades|principais compet[eê]ncias|tecnologias|ferramentas|stack)/.test(clean)) return 'skills';
+      if (/^(certifica[cç][oõ]es?|certifications?|licenses?|licen[cç]as|cursos|form[aã][cç][aã]o complementar|trainings?|projetos|projects?|pr[eê]mios|awards?|publica[cç][oõ]es|voluntariado|volunteer)/.test(clean)) return 'trainings';
+      if (/^(idiomas?|l[ií]nguas?|languages?)/.test(clean)) return 'languages';
+      if (/^(refer[eê]ncias?|references?|recomenda[cç][oõ]es|recommendations?)/.test(clean)) return 'references';
+      return null;
+    };
+
+    for (let i = 2; i < lines.length; i += 1) {
+      const line = lines[i];
+      const heading = isHeading(line);
+      if (heading) {
+        currentSection = heading;
+        continue;
+      }
+      sections[currentSection].push(line);
+    }
+
+    const expLines = sections.experience.length > 0
+      ? sections.experience.map((l) => l.replace(/^[-•*▪●]\s+/, '').trim()).filter(Boolean)
+      : lines
+          .slice(2)
+          .filter((l) => /^[-•*▪●]\s+/.test(l) || l.length > 35)
+          .map((l) => l.replace(/^[-•*▪●]\s+/, '').trim())
+          .filter(Boolean);
+
+    const parsedEducations = sections.education.map((l, idx) => ({
+      id: `edu-lk-${idx + 1}`,
+      degree: l.replace(/^[-•*▪●]\s+/, '').trim(),
+      institution: '',
+      period: ''
+    })).filter((e) => e.degree.length > 1);
+
+    const parsedTrainings = sections.trainings
       .map((l) => l.replace(/^[-•*▪●]\s+/, '').trim())
-      .filter((l) => l.length > 10);
+      .filter((l) => l.length > 1);
+
+    const parsedLanguages = sections.languages
+      .map((l) => {
+        const clean = l.replace(/^[-•*▪●]\s+/, '').trim();
+        const parts = clean.split(/\s*[:\-–—|/(]\s*/);
+        return {
+          language: (parts[0] || clean).trim(),
+          level: (parts[1] || '').replace(/\)$/, '').trim()
+        };
+      })
+      .filter((lg) => lg.language.length > 1);
+
+    const parsedReferences = sections.references
+      .map((l, idx) => ({
+        id: `ref-lk-${idx + 1}`,
+        name: l.replace(/^[-•*▪●]\s+/, '').trim(),
+        institutionAndPosition: '',
+        contact: ''
+      }))
+      .filter((r) => r.name.length > 1);
 
     return {
       personalDetails: {
         name: detectedName.toUpperCase(),
         title: detectedTitle,
-        location: 'Disponível para Projetos / Remoto',
+        location: '',
         phone: phoneMatch ? phoneMatch[0].trim() : '',
         email: emailMatch ? emailMatch[0] : '',
         linkedin: cleanUrl || `https://www.linkedin.com/in/${usernameSlug}`,
         website: siteMatch ? siteMatch[0] : ''
       },
       summary:
-        lines.slice(2, 8).filter((l) => l.length > 45).join(' ').slice(0, 650) ||
-        `Profissional com experiência em ${detectedTitle}, focado em entrega de resultados, excelência técnica e colaboração estratégica.`,
-      competencies: [
-        {
-          id: 'comp-lk-1',
-          category: 'Competências & Especialidades',
-          description:
-            lines.filter((l) => l.length > 5 && l.length < 70 && !l.includes('@')).slice(2, 10).join(', ') ||
-            'Gestão Estratégica, Liderança Técnica e Execução de Projetos'
-        }
-      ],
-      experiences: [
-        {
-          id: 'exp-lk-1',
-          company: 'Experiência Extraída do Perfil LinkedIn',
-          role: detectedTitle,
-          period: 'Histórico Profissional',
-          location: '',
-          highlights:
-            bullets.length > 0
-              ? bullets.slice(0, 8)
-              : lines.filter((l) => l.length > 35).slice(0, 5)
-        }
-      ],
-      educations: [],
-      trainings: [],
-      languages: [{ language: 'Português', level: 'Fluente / Nativo' }],
-      references: [],
+        sections.summary.join(' ').trim() ||
+        lines.slice(2, 8).filter((l) => l.length > 45).join(' ').slice(0, 1200) ||
+        '',
+      competencies: sections.skills.length > 0
+        ? [
+            {
+              id: 'comp-lk-1',
+              category: 'Competências & Especialidades',
+              description: sections.skills.map((s) => s.replace(/^[-•*▪●]\s+/, '').trim()).filter(Boolean).join(', ')
+            }
+          ]
+        : [],
+      experiences: expLines.length > 0
+        ? [
+            {
+              id: 'exp-lk-1',
+              company: 'Experiência Extraída do Documento',
+              role: detectedTitle,
+              period: '',
+              location: '',
+              highlights: expLines
+            }
+          ]
+        : [],
+      educations: parsedEducations,
+      trainings: parsedTrainings,
+      languages: parsedLanguages,
+      references: parsedReferences,
       templateStyle
     };
   }
@@ -4920,7 +5123,7 @@ ${safeJobDescription || '(Nenhuma vaga específica definida ainda)'}
       const { normalizedUrl, slug } = normalizeLinkedInUrl(String(url || ''));
       const usernameSlug = slug || 'perfil-profissional';
       const cleanUrl = normalizedUrl || String(url || '').trim().slice(0, 500);
-      const boundedRawText = String(rawText || '').trim().slice(0, 45000);
+      const boundedRawText = String(rawText || '').trim().slice(0, 65000);
       const cleanName = usernameSlug
         .replace(/-\d{4,}$/, '')
         .replace(/[-_.]/g, ' ')
@@ -5089,15 +5292,15 @@ Modelo visual alvo: ${resolvedTemplateStyle}
 EVIDÊNCIAS REAIS RECOLHIDAS DO PERFIL:
 ${combinedEvidence || 'Apenas URL pública fornecida sem texto adicional acessível (perfil possivelmente privado).'}
 
-INSTRUÇÕES CRÍTICAS PARA PUXAR TUDO:
-1. EXTRAÇÃO EXAUSTIVA: Extraia 100% das informações presentes nas evidências!
+INSTRUÇÕES CRÍTICAS — PRESERVAÇÃO 100% INTEGRAL (ZERO OMISSÃO):
+1. EXTRAÇÃO EXAUSTIVA: Extraia 100% das informações presentes nas evidências! NÃO omita, NÃO elimine e NÃO resuma em excesso nenhum item:
    - Extraia TODAS as experiências profissionais encontradas (não pare em 2 — se houver 5, 8 ou 12 cargos, inclua TODOS em ordem cronológica reversa!).
-   - Para cada cargo, mantenha empresa, cargo, datas e localização reais e crie de 3 a 6 bullet points ricos baseados nos factos e responsabilidades descritos.
-   - Extraia TODAS as competências, tecnologias, stacks e metodologias, agrupando-as em 5 a 8 categorias claras em "competencies".
+   - Para cada cargo, mantenha empresa, cargo, datas e localização reais e preserve TODOS os bullet points/responsabilidades/conquistas encontrados (melhore a clareza sem eliminar nenhum ponto).
+   - Extraia TODAS as competências, tecnologias, stacks e metodologias, agrupando-as em quantas categorias forem necessárias em "competencies" (sem limite máximo).
    - Extraia TODAS as formações académicas em "educations" (inclua grau, instituição, período e gpaOrHonors quando existir).
    - Em "trainings", inclua ABSOLUTAMENTE TODAS as certificações, licenças, cursos relevantes, projetos de destaque, publicações, prémios/honras e trabalho voluntário encontrados no perfil (ex: "Certificação: ...", "Projeto: ...", "Prémio: ...", "Voluntariado: ...").
-   - Extraia TODOS os idiomas em "languages" com nível claro.
-   - Em "references", inclua recomendações recebidas no LinkedIn caso existam nas evidências; caso contrário retorne lista vazia [].
+   - Extraia TODOS os idiomas em "languages" com o nível exato.
+   - Em "references", inclua TODAS as recomendações/referências encontradas nas evidências; caso contrário retorne lista vazia [].
 2. FIDELIDADE ABSOLUTA:
    - Use apenas informações reais das evidências fornecidas. NÃO invente telefones fictícios, emails falsos ou empresas inexistentes. Se faltar email ou telefone, deixe string vazia "" (não coloque dados falsos).
    - Se o perfil tiver poucos dados públicos porque o LinkedIn bloqueou o acesso privado, preencha apenas o que foi verificado e indique em "extractionNotes" o que faltou.
@@ -5154,7 +5357,8 @@ Retorne ESTRITAMENTE JSON válido com esta estrutura exata:
 
           const synthesisRes = await generateContentWithRetry(synthesisPrompt, {
             responseMimeType: 'application/json',
-            thinkingConfig: { thinkingLevel: ThinkingLevel.HIGH }
+            maxOutputTokens: 16384,
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW }
           });
 
           const rawParsed = parseAiJson(synthesisRes.text);

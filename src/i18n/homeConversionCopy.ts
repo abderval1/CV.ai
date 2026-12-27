@@ -105,7 +105,7 @@ export const HOME_CONVERSION_COPY: Record<SiteLanguageCode, HomeConversionCopy> 
     heroPrimaryUploading: 'A analisar o seu currículo...',
     heroFreePaidNotice:
       'Fazer upload do CV antigo (ou enviar as suas informações) e ver a nota é grátis. Melhorar, adaptar à vaga e baixar em PDF ou Word é pago.',
-    heroAcceptedFormats: 'Aceita PDF, Word (.docx / .doc), RTF ou TXT · até 10 MB',
+    heroAcceptedFormats: 'Aceita PDF, Word (.docx / .doc), fotos (JPG, PNG, WEBP, HEIC), RTF ou TXT · até 10 MB',
     heroAltInputLink: 'Sem CV pronto? No editor também pode só passar as suas informações para a IA estruturar e adaptar à vaga.',
     inlineInputTitle: 'Passe as suas informações para a IA',
     inlineInputSubtitle:
@@ -114,11 +114,11 @@ export const HOME_CONVERSION_COPY: Record<SiteLanguageCode, HomeConversionCopy> 
       'Ex: João Silva, Analista de Vendas em Lisboa (5 anos). Trabalhei na Empresa X com CRM, metas e atendimento B2B. Licenciatura em Gestão. Inglês avançado.',
     inlineJobPlaceholder: 'Opcional: cole aqui a vaga para a qual pretende se candidatar',
     inlineInputSubmit: 'Analisar informações e ver minha nota grátis',
-    inlineInputCancel: 'Prefiro enviar um ficheiro (PDF / Word)',
+    inlineInputCancel: 'Prefiro enviar um ficheiro (PDF / Word / Foto)',
     inlineInputTooShort: 'Escreva pelo menos algumas frases sobre o seu perfil ou experiência para analisarmos.',
-    uploadErrorInvalid: 'Envie um ficheiro válido em PDF, DOCX, DOC, RTF ou TXT (até 10 MB).',
+    uploadErrorInvalid: 'Envie um ficheiro válido em PDF, DOCX, DOC, RTF, TXT ou foto (JPG, PNG, WEBP, HEIC) até 10 MB.',
     uploadErrorEmpty:
-      'Não foi possível ler texto suficiente neste ficheiro. Se for um PDF digitalizado (imagem), tente enviar a versão em Word (.docx) ou PDF com texto selecionável.',
+      'Não foi possível ler texto suficiente neste ficheiro. Se for foto, envie uma imagem mais nítida e bem iluminada ou tente Word (.docx) / PDF.',
     uploadErrorGeneric: 'Não conseguimos ler o seu ficheiro agora. Tente novamente em instantes.',
     processingTitle: 'A processar e analisar o seu currículo...',
     processingSubtitle: 'Não precisa iniciar sessão agora — estamos a ler o documento.',
@@ -274,7 +274,7 @@ export const HOME_CONVERSION_COPY: Record<SiteLanguageCode, HomeConversionCopy> 
     heroPrimaryUploading: 'Analyzing your resume...',
     heroFreePaidNotice:
       'Uploading your old resume (or sharing your info) to view your score is free. Improving, tailoring to a job, and downloading PDF or Word is paid.',
-    heroAcceptedFormats: 'Accepts PDF, Word (.docx / .doc), RTF or TXT · up to 10 MB',
+    heroAcceptedFormats: 'Accepts PDF, Word (.docx / .doc), photos (JPG, PNG, WEBP, HEIC), RTF or TXT · up to 10 MB',
     heroAltInputLink: 'No CV file ready? Inside the editor you can simply share your details and let AI structure and tailor it to the job.',
     inlineInputTitle: 'Share your details with the AI',
     inlineInputSubtitle:
@@ -285,9 +285,9 @@ export const HOME_CONVERSION_COPY: Record<SiteLanguageCode, HomeConversionCopy> 
     inlineInputSubmit: 'Analyze details & see my free score',
     inlineInputCancel: 'Switch back to file upload',
     inlineInputTooShort: 'Please write a few lines about your background or skills to analyze.',
-    uploadErrorInvalid: 'Please upload a valid PDF, DOCX, DOC, RTF, or TXT file (up to 10 MB).',
+    uploadErrorInvalid: 'Please upload a valid PDF, DOCX, DOC, RTF, TXT, or photo (JPG, PNG, WEBP, HEIC) up to 10 MB.',
     uploadErrorEmpty:
-      'We could not extract enough text from this file. If it is a scanned PDF, try a selectable-text PDF or Word (.docx).',
+      'We could not extract enough text from this file. For photos, try a sharper, well-lit image or upload Word (.docx) / PDF.',
     uploadErrorGeneric: 'Could not read your file right now. Please try again shortly.',
     processingTitle: 'Processing and analyzing your resume...',
     processingSubtitle: 'No sign-in needed yet — we are reading your document.',
@@ -443,7 +443,7 @@ export const HOME_CONVERSION_COPY: Record<SiteLanguageCode, HomeConversionCopy> 
     heroPrimaryUploading: 'Analizando tu currículum...',
     heroFreePaidNotice:
       'Subir tu CV antiguo (o enviar tus datos) y ver la nota es gratis. Estructurar, adaptar a la vacante y descargar PDF o Word es de pago.',
-    heroAcceptedFormats: 'Acepta PDF, Word (.docx / .doc), RTF o TXT · hasta 10 MB',
+    heroAcceptedFormats: 'Acepta PDF, Word (.docx / .doc), fotos (JPG, PNG, WEBP, HEIC), RTF o TXT · hasta 10 MB',
     heroAltInputLink: '¿Sin CV listo? En el editor también puedes pasar tus datos a la IA para estructurarlo y adaptarlo a la vacante.',
     inlineInputTitle: 'Pasa tus datos a la IA',
     inlineInputSubtitle:
@@ -454,9 +454,9 @@ export const HOME_CONVERSION_COPY: Record<SiteLanguageCode, HomeConversionCopy> 
     inlineInputSubmit: 'Analizar datos y ver mi nota gratis',
     inlineInputCancel: 'Volver a subir archivo',
     inlineInputTooShort: 'Escribe al menos unas frases sobre tu experiencia o perfil para analizar.',
-    uploadErrorInvalid: 'Sube un archivo válido en PDF, DOCX, DOC, RTF o TXT (hasta 10 MB).',
+    uploadErrorInvalid: 'Sube un archivo válido en PDF, DOCX, DOC, RTF, TXT o foto (JPG, PNG, WEBP, HEIC) hasta 10 MB.',
     uploadErrorEmpty:
-      'No pudimos extraer suficiente texto. Si es un PDF escaneado, intenta con Word (.docx) o un PDF con texto seleccionable.',
+      'No pudimos extraer suficiente texto. Si es una foto, sube una imagen más nítida e iluminada o usa Word (.docx) / PDF.',
     uploadErrorGeneric: 'No pudimos leer tu archivo ahora. Inténtalo en unos momentos.',
     processingTitle: 'Procesando y analizando tu currículum...',
     processingSubtitle: 'Aún no necesitas iniciar sesión — estamos leyendo tu documento.',
@@ -611,7 +611,7 @@ export const HOME_CONVERSION_COPY: Record<SiteLanguageCode, HomeConversionCopy> 
     heroPrimaryUploading: 'Analyse de votre CV...',
     heroFreePaidNotice:
       'Importer votre ancien CV (ou saisir vos infos) et voir la note est gratuit. Structurer, adapter à l’offre et télécharger PDF ou Word est payant.',
-    heroAcceptedFormats: 'PDF, Word (.docx / .doc), RTF ou TXT · jusqu’à 10 Mo',
+    heroAcceptedFormats: 'PDF, Word (.docx / .doc), photos (JPG, PNG, WEBP, HEIC), RTF ou TXT · jusqu’à 10 Mo',
     heroAltInputLink: 'Pas de CV prêt ? Dans l’éditeur, donnez simplement vos informations à l’IA pour le structurer et l’adapter au poste.',
     inlineInputTitle: 'Transmettez vos informations à l’IA',
     inlineInputSubtitle:
@@ -622,9 +622,9 @@ export const HOME_CONVERSION_COPY: Record<SiteLanguageCode, HomeConversionCopy> 
     inlineInputSubmit: 'Analyser mes infos et voir ma note gratuite',
     inlineInputCancel: 'Revenir à l’envoi de fichier',
     inlineInputTooShort: 'Veuillez saisir quelques lignes sur votre parcours pour lancer l’analyse.',
-    uploadErrorInvalid: 'Veuillez importer un fichier PDF, DOCX, DOC, RTF ou TXT valide (10 Mo max).',
+    uploadErrorInvalid: 'Veuillez importer un fichier PDF, DOCX, DOC, RTF, TXT ou une photo (JPG, PNG, WEBP, HEIC) valide (10 Mo max).',
     uploadErrorEmpty:
-      'Texte insuffisant détecté. S’il s’agit d’un PDF scanné, essayez Word (.docx) ou un PDF sélectionnable.',
+      'Texte insuffisant détecté. Pour une photo, utilisez une image plus nette et bien éclairée ou essayez Word (.docx) / PDF.',
     uploadErrorGeneric: 'Impossible de lire ce fichier pour le moment. Réessayez.',
     processingTitle: 'Traitement et analyse de votre CV...',
     processingSubtitle: 'Aucune connexion requise pour le moment — lecture du fichier en cours.',
@@ -778,7 +778,7 @@ export const HOME_CONVERSION_COPY: Record<SiteLanguageCode, HomeConversionCopy> 
     heroPrimaryUploading: 'Lebenslauf wird analysiert...',
     heroFreePaidNotice:
       'Hochladen (oder Daten eingeben) und Score ansehen ist kostenlos. Strukturieren, auf die Stelle anpassen und als PDF oder Word laden ist kostenpflichtig.',
-    heroAcceptedFormats: 'PDF, Word (.docx / .doc), RTF oder TXT · bis 10 MB',
+    heroAcceptedFormats: 'PDF, Word (.docx / .doc), Fotos (JPG, PNG, WEBP, HEIC), RTF oder TXT · bis 10 MB',
     heroAltInputLink: 'Noch keinen fertigen Lebenslauf? Im Editor geben Sie der KI einfach Ihre Eckdaten zur passenden Strukturierung.',
     inlineInputTitle: 'Daten direkt an die KI übergeben',
     inlineInputSubtitle:
@@ -789,9 +789,9 @@ export const HOME_CONVERSION_COPY: Record<SiteLanguageCode, HomeConversionCopy> 
     inlineInputSubmit: 'Daten prüfen & kostenlosen Score sehen',
     inlineInputCancel: 'Zurück zum Datei-Upload',
     inlineInputTooShort: 'Bitte geben Sie ein paar Zeilen zu Ihrer Erfahrung oder Ihrem Profil ein.',
-    uploadErrorInvalid: 'Bitte laden Sie eine gültige PDF-, DOCX-, DOC-, RTF- oder TXT-Datei hoch (max. 10 MB).',
+    uploadErrorInvalid: 'Bitte laden Sie eine gültige PDF-, DOCX-, DOC-, RTF-, TXT-Datei oder ein Foto (JPG, PNG, WEBP, HEIC) hoch (max. 10 MB).',
     uploadErrorEmpty:
-      'Zu wenig lesbarer Text gefunden. Bei gescannten PDFs nutzen Sie bitte Word (.docx) oder ein durchsuchbares PDF.',
+      'Zu wenig lesbarer Text gefunden. Bei Fotos bitte ein schärferes, gut beleuchtetes Bild oder Word (.docx) / PDF wählen.',
     uploadErrorGeneric: 'Datei konnte gerade nicht gelesen werden. Bitte erneut versuchen.',
     processingTitle: 'Lebenslauf wird verarbeitet und analysiert...',
     processingSubtitle: 'Noch keine Anmeldung nötig — Ihr Dokument wird gelesen.',
@@ -946,7 +946,7 @@ export const HOME_CONVERSION_COPY: Record<SiteLanguageCode, HomeConversionCopy> 
     heroPrimaryUploading: 'Analisi del curriculum in corso...',
     heroFreePaidNotice:
       'Caricare il vecchio CV (o inserire i tuoi dati) e vedere il punteggio è gratis. Strutturare, adattare all’annuncio e scaricare PDF o Word è a pagamento.',
-    heroAcceptedFormats: 'PDF, Word (.docx / .doc), RTF o TXT · max 10 MB',
+    heroAcceptedFormats: 'PDF, Word (.docx / .doc), foto (JPG, PNG, WEBP, HEIC), RTF o TXT · max 10 MB',
     heroAltInputLink: 'Non hai un CV pronto? Nell’editor puoi passare i tuoi dati all’IA per strutturarlo e adattarlo all’offerta.',
     inlineInputTitle: 'Passa i tuoi dati all’IA',
     inlineInputSubtitle:
@@ -957,9 +957,9 @@ export const HOME_CONVERSION_COPY: Record<SiteLanguageCode, HomeConversionCopy> 
     inlineInputSubmit: 'Analizza i dati e vedi la nota gratis',
     inlineInputCancel: 'Torna al caricamento file',
     inlineInputTooShort: 'Scrivi almeno qualche riga sulla tua esperienza o profilo per l’analisi.',
-    uploadErrorInvalid: 'Carica un file valido PDF, DOCX, DOC, RTF o TXT (max 10 MB).',
+    uploadErrorInvalid: 'Carica un file valido PDF, DOCX, DOC, RTF, TXT o foto (JPG, PNG, WEBP, HEIC) max 10 MB.',
     uploadErrorEmpty:
-      'Testo insufficiente nel file. Se è un PDF scansionato, prova con Word (.docx) o un PDF selezionabile.',
+      'Testo insufficiente nel file. Se è una foto, carica un’immagine più nitida e luminosa oppure usa Word (.docx) / PDF.',
     uploadErrorGeneric: 'Impossibile leggere il file ora. Riprova tra poco.',
     processingTitle: 'Elaborazione e analisi del curriculum...',
     processingSubtitle: 'Nessun accesso richiesto ora — stiamo leggendo il documento.',

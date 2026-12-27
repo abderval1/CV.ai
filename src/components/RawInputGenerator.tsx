@@ -295,79 +295,79 @@ const IMPORT_INTRO_COPY: Record<
 > = {
   pt: {
     headerTitle: 'Envie o CV antigo ou passe as suas informações para a IA',
-    headerSubtitle: 'Carregue o seu PDF/Word antigo, importe do LinkedIn ou simplesmente escreva/cole os seus dados soltos — a IA estrutura tudo e adapta à vaga pretendida.',
+    headerSubtitle: 'Carregue o seu PDF/Word antigo ou uma foto do CV, importe do LinkedIn ou simplesmente escreva/cole os seus dados soltos — a IA estrutura tudo e adapta à vaga pretendida.',
     preferManualLabel: 'Prefere preencher manualmente?',
     openEditorLink: 'Abrir editor manual',
     optionsBtn: 'Opções',
-    step1Badge: '1. Enviar ficheiro (PDF ou Word)',
-    dropzoneTitle: 'Carregar currículo existente',
-    dropzoneHint: 'Toque aqui para escolher um ficheiro PDF, Word (.docx) ou TXT do seu dispositivo.',
-    dropzoneFormats: 'PDF · DOCX · TXT',
+    step1Badge: '1. Enviar ficheiro ou foto do CV',
+    dropzoneTitle: 'Carregar currículo existente ou foto',
+    dropzoneHint: 'Toque aqui para escolher PDF, Word (.docx), TXT ou fotos do CV (JPG, PNG, WEBP, HEIC — pode selecionar várias páginas).',
+    dropzoneFormats: 'PDF · DOCX · JPG · PNG',
     step2Badge: '2. Ou importar do LinkedIn',
     step3Badge: '3. Ou passar informações soltas para a IA'
   },
   en: {
     headerTitle: 'Upload an old resume or share your info with AI',
-    headerSubtitle: 'Upload an existing PDF/Word resume, pull your LinkedIn profile, or simply type/paste plain notes — AI structures everything and tailors it to your target job.',
+    headerSubtitle: 'Upload an existing PDF/Word resume or photo, pull your LinkedIn profile, or simply type/paste plain notes — AI structures everything and tailors it to your target job.',
     preferManualLabel: 'Prefer manual entry?',
     openEditorLink: 'Open blank editor',
     optionsBtn: 'Options',
-    step1Badge: '1. Upload file (PDF or Word)',
-    dropzoneTitle: 'Upload existing resume',
-    dropzoneHint: 'Tap here to select a PDF, Word (.docx), or TXT file from your device.',
-    dropzoneFormats: 'PDF · DOCX · TXT',
+    step1Badge: '1. Upload file or resume photo',
+    dropzoneTitle: 'Upload existing resume or photo',
+    dropzoneHint: 'Tap here to select PDF, Word (.docx), TXT, or CV photos (JPG, PNG, WEBP, HEIC — multiple pages allowed).',
+    dropzoneFormats: 'PDF · DOCX · JPG · PNG',
     step2Badge: '2. Or pull from LinkedIn',
     step3Badge: '3. Or share plain info with AI'
   },
   es: {
     headerTitle: 'Sube tu CV anterior o pasa tus datos a la IA',
-    headerSubtitle: 'Sube un currículum anterior (PDF o Word .docx), importa tu LinkedIn o simplemente escribe/pega tus datos — la IA lo estructura y lo adapta a tu vacante.',
+    headerSubtitle: 'Sube un currículum anterior (PDF, Word o foto), importa tu LinkedIn o simplemente escribe/pega tus datos — la IA lo estructura y lo adapta a tu vacante.',
     preferManualLabel: '¿Prefieres empezar de cero?',
     openEditorLink: 'Abrir editor manual',
     optionsBtn: 'Opciones',
-    step1Badge: '1. Subir archivo (PDF o Word)',
-    dropzoneTitle: 'Subir currículum existente',
-    dropzoneHint: 'Toca aquí para elegir un archivo PDF, Word (.docx) o TXT de tu dispositivo.',
-    dropzoneFormats: 'PDF · DOCX · TXT',
+    step1Badge: '1. Subir archivo o foto del CV',
+    dropzoneTitle: 'Subir currículum existente o foto',
+    dropzoneHint: 'Toca aquí para elegir PDF, Word (.docx), TXT o fotos del CV (JPG, PNG, WEBP, HEIC — varias páginas permitidas).',
+    dropzoneFormats: 'PDF · DOCX · JPG · PNG',
     step2Badge: '2. O importar de LinkedIn',
     step3Badge: '3. O pasar tus datos a la IA'
   },
   fr: {
     headerTitle: 'Importez votre ancien CV ou donnez vos infos à l’IA',
-    headerSubtitle: 'Importez un ancien CV (PDF ou Word .docx), votre profil LinkedIn ou écrivez/collez vos informations en texte libre — l’IA structure tout et l’adapte au poste.',
+    headerSubtitle: 'Importez un ancien CV (PDF, Word ou photo), votre profil LinkedIn ou écrivez/collez vos informations en texte libre — l’IA structure tout et l’adapte au poste.',
     preferManualLabel: 'Commencer de zéro ?',
     openEditorLink: 'Ouvrir l’éditeur',
     optionsBtn: 'Options',
-    step1Badge: '1. Importer un fichier (PDF ou Word)',
-    dropzoneTitle: 'Charger un CV existant',
-    dropzoneHint: 'Appuyez ici pour choisir un fichier PDF, Word (.docx) ou TXT.',
-    dropzoneFormats: 'PDF · DOCX · TXT',
+    step1Badge: '1. Importer un fichier ou une photo',
+    dropzoneTitle: 'Charger un CV existant ou photo',
+    dropzoneHint: 'Appuyez ici pour choisir PDF, Word (.docx), TXT ou photos du CV (JPG, PNG, WEBP, HEIC — plusieurs pages).',
+    dropzoneFormats: 'PDF · DOCX · JPG · PNG',
     step2Badge: '2. Ou importer LinkedIn',
     step3Badge: '3. Ou saisir vos infos pour l’IA'
   },
   de: {
     headerTitle: 'Alten Lebenslauf hochladen oder Infos an die KI geben',
-    headerSubtitle: 'Laden Sie eine Datei hoch (PDF oder Word .docx), importieren Sie Ihr LinkedIn-Profil oder geben Sie Ihre Eckdaten frei ein — die KI strukturiert alles passend zur Wunschstelle.',
+    headerSubtitle: 'Laden Sie eine Datei oder ein Foto hoch (PDF, Word, JPG, PNG), importieren Sie Ihr LinkedIn-Profil oder geben Sie Ihre Eckdaten frei ein — die KI strukturiert alles passend zur Wunschstelle.',
     preferManualLabel: 'Lieber neu starten?',
     openEditorLink: 'Leeren Editor öffnen',
     optionsBtn: 'Optionen',
-    step1Badge: '1. Datei hochladen (PDF oder Word)',
-    dropzoneTitle: 'Vorhandenen Lebenslauf wählen',
-    dropzoneHint: 'Tippen, um eine PDF-, Word- (.docx) oder TXT-Datei auszuwählen.',
-    dropzoneFormats: 'PDF · DOCX · TXT',
+    step1Badge: '1. Datei oder Foto hochladen',
+    dropzoneTitle: 'Vorhandenen Lebenslauf oder Foto wählen',
+    dropzoneHint: 'Tippen, um PDF, Word (.docx), TXT oder Fotos (JPG, PNG, WEBP, HEIC — auch mehrere Seiten) auszuwählen.',
+    dropzoneFormats: 'PDF · DOCX · JPG · PNG',
     step2Badge: '2. Oder von LinkedIn laden',
     step3Badge: '3. Oder Infos für die KI eingeben'
   },
   it: {
     headerTitle: 'Carica il vecchio CV o passa i tuoi dati all’IA',
-    headerSubtitle: 'Carica un vecchio curriculum (PDF o Word .docx), importa da LinkedIn o scrivi/incolla i tuoi dati in testo libero — l’IA struttura tutto e lo adatta all’offerta.',
+    headerSubtitle: 'Carica un vecchio curriculum (PDF, Word o foto), importa da LinkedIn o scrivi/incolla i tuoi dati in testo libero — l’IA struttura tutto e lo adatta all’offerta.',
     preferManualLabel: 'Preferisci iniziare da zero?',
     openEditorLink: 'Apri editor vuoto',
     optionsBtn: 'Opzioni',
-    step1Badge: '1. Carica file (PDF o Word)',
-    dropzoneTitle: 'Carica curriculum esistente',
-    dropzoneHint: 'Tocca qui per scegliere un file PDF, Word (.docx) o TXT dal dispositivo.',
-    dropzoneFormats: 'PDF · DOCX · TXT',
+    step1Badge: '1. Carica file o foto del CV',
+    dropzoneTitle: 'Carica curriculum esistente o foto',
+    dropzoneHint: 'Tocca qui per scegliere PDF, Word (.docx), TXT o foto del CV (JPG, PNG, WEBP, HEIC — anche più pagine).',
+    dropzoneFormats: 'PDF · DOCX · JPG · PNG',
     step2Badge: '2. Oppure importa da LinkedIn',
     step3Badge: '3. Oppure passa i dati all’IA'
   }
@@ -570,7 +570,7 @@ IFRS, Controladoria, Modelagem Financeira, SAP ERP, Auditoria, Governação Corp
     setSuccessMessage(null);
   };
 
-  // Helper to extract clean text from TXT, MD, JSON, PDF, DOCX, DOC, or RTF
+  // Helper to extract clean text from TXT, MD, JSON, PDF, DOCX, DOC, RTF, or image photos (JPG, PNG, WEBP, HEIC, etc.)
   const extractTextFromFile = async (file: File): Promise<string> => {
     const ext = file.name.split('.').pop()?.toLowerCase() || '';
     const plainTextExts = ['txt', 'md', 'json', 'csv'];
@@ -584,7 +584,7 @@ IFRS, Controladoria, Modelagem Financeira, SAP ERP, Auditoria, Governação Corp
       });
     }
 
-    // Binary or rich document (.pdf, .docx, .doc, .rtf): send base64 to /api/extract-document
+    // Binary documents & photos (.pdf, .docx, .doc, .rtf, .jpg, .png, .webp, .heic...): send base64 to /api/extract-document
     const base64Data = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = (event) => resolve((event.target?.result as string) || '');
@@ -596,6 +596,7 @@ IFRS, Controladoria, Modelagem Financeira, SAP ERP, Auditoria, Governação Corp
       method: 'POST',
       body: JSON.stringify({
         fileName: file.name,
+        mimeType: file.type,
         base64Data
       })
     });
@@ -608,50 +609,66 @@ IFRS, Controladoria, Modelagem Financeira, SAP ERP, Auditoria, Governação Corp
     return data.text;
   };
 
-  // File upload reader for Candidate Text / Document
+  // File/photo upload reader for Candidate Text / Document (supports multi-page photos)
   const handleCandidateFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = Array.from(e.target.files || []).slice(0, 6);
+    e.target.value = '';
+    if (files.length === 0) return;
 
     setIsExtractingCandidateFile(true);
     setErrorMessage(null);
     try {
-      const text = await extractTextFromFile(file);
-      if (text) {
+      const extractedChunks: string[] = [];
+      for (const file of files) {
+        const text = (await extractTextFromFile(file)).trim();
+        if (text) {
+          extractedChunks.push(
+            files.length > 1 ? `--- ${file.name} ---\n${text}` : text
+          );
+        }
+      }
+      if (extractedChunks.length > 0) {
+        const combined = extractedChunks.join('\n\n');
+        const label = files.length === 1 ? files[0].name : `${files.length} ficheiros/fotos`;
         setCandidateRawText((prev) =>
-          prev ? `${prev}\n\n--- IMPORTED (${file.name}) ---\n${text}` : text
+          prev ? `${prev}\n\n--- IMPORTED (${label}) ---\n${combined}` : combined
         );
-        setSuccessMessage(`${ui.msgDocImportedPrefix} "${file.name}" ${ui.msgDocImportedSuffix}`);
+        setSuccessMessage(`${ui.msgDocImportedPrefix} "${label}" ${ui.msgDocImportedSuffix}`);
         setTimeout(() => setSuccessMessage(null), 3500);
       }
     } catch (err: any) {
       setErrorMessage(err.message || ui.msgErrExtract);
     } finally {
       setIsExtractingCandidateFile(false);
-      e.target.value = '';
     }
   };
 
-  // File upload reader for Job Description / TdR / ToR Document
+  // File/photo upload reader for Job Description / TdR / ToR Document
   const handleJobFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = Array.from(e.target.files || []).slice(0, 4);
+    e.target.value = '';
+    if (files.length === 0) return;
 
     setIsExtractingJobFile(true);
     setErrorMessage(null);
     try {
-      const text = await extractTextFromFile(file);
-      if (text) {
-        setJobDescription(text);
-        onUpdateJobDescription(text);
-        setSuccessMessage(`${ui.msgJobDocImportedPrefix} "${file.name}" ${ui.msgJobDocImportedSuffix}`);
+      const chunks: string[] = [];
+      for (const file of files) {
+        const text = (await extractTextFromFile(file)).trim();
+        if (text) chunks.push(text);
+      }
+      if (chunks.length > 0) {
+        const combined = chunks.join('\n\n');
+        const label = files.length === 1 ? files[0].name : `${files.length} ficheiros/fotos`;
+        setJobDescription(combined);
+        onUpdateJobDescription(combined);
+        setSuccessMessage(`${ui.msgJobDocImportedPrefix} "${label}" ${ui.msgJobDocImportedSuffix}`);
         setTimeout(() => setSuccessMessage(null), 3500);
       }
     } catch (err: any) {
       setErrorMessage(err.message || ui.msgErrExtract);
     } finally {
       setIsExtractingJobFile(false);
-      e.target.value = '';
     }
   };
 
@@ -796,18 +813,18 @@ IFRS, Controladoria, Modelagem Financeira, SAP ERP, Auditoria, Governação Corp
     }
   };
 
-  // Heuristic parser fallback in case server API is offline or disabled
+  // Section-aware heuristic parser fallback preserving all real CV sections (zero omission)
   const parseRawTextToCV = (
     rawText: string,
     jobDesc: string,
     mode: 'standard' | 'tailored'
   ): CVData => {
     const lines = rawText
-      .split('\n')
+      .split(/\r?\n/)
       .map((l) => l.trim())
-      .filter((l) => l && !l.startsWith('--- DOCUMENTO IMPORTADO'));
-    const firstLine = lines[0] || 'NOVO PROFISSIONAL';
-    const secondLine = lines[1] || 'Especialista Profissional';
+      .filter((l) => l && !l.startsWith('--- DOCUMENTO IMPORTADO') && !l.startsWith('--- IMPORTED'));
+    const firstLine = lines[0] || '';
+    const secondLine = lines[1] || '';
 
     const emailMatch = rawText.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
     const email = emailMatch ? emailMatch[0] : '';
@@ -816,15 +833,94 @@ IFRS, Controladoria, Modelagem Financeira, SAP ERP, Auditoria, Governação Corp
     const phone = phoneMatch ? phoneMatch[0].trim() : '';
 
     const lMatch = rawText.match(/(https?:\/\/[^\s]*linkedin\.com\/[^\s]+|linkedin\.com\/in\/[^\s]+)/i);
-    const linkedin = lMatch ? lMatch[0] : linkedInUrl || 'linkedin.com/in/perfil';
+    const linkedin = lMatch ? lMatch[0] : linkedInUrl || '';
 
     const siteMatch = rawText.match(/https?:\/\/(?![^\s]*linkedin\.com)[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}[^\s]*/i);
     const website = siteMatch ? siteMatch[0] : undefined;
 
-    const bulletLines = lines
-      .filter((l) => /^[-•*]\s+/.test(l))
-      .map((l) => l.replace(/^[-•*]\s+/, '').trim())
+    const sectionBuckets: Record<
+      'summary' | 'experience' | 'education' | 'skills' | 'trainings' | 'languages' | 'references',
+      string[]
+    > = {
+      summary: [],
+      experience: [],
+      education: [],
+      skills: [],
+      trainings: [],
+      languages: [],
+      references: []
+    };
+
+    const detectSection = (line: string): keyof typeof sectionBuckets | null => {
+      const clean = line.replace(/[:\-–—_]+$/g, '').trim().toLowerCase();
+      if (clean.length > 52) return null;
+      if (/^(resumo|sobre|about|summary|profile|perfil|objetivo|objectivo|apresenta[cç][aã]o)/.test(clean)) return 'summary';
+      if (/^(experi[eê]ncias?|experience|hist[oó]rico profissional|work history|carreira|empregos)/.test(clean)) return 'experience';
+      if (/^(forma[cç][aã]o|educa[cç][aã]o|education|academic|estudos|habilita[cç][oõ]es)/.test(clean)) return 'education';
+      if (/^(compet[eê]ncias?|skills?|habilidades|tecnologias|ferramentas|stack|conhecimentos)/.test(clean)) return 'skills';
+      if (/^(certifica[cç][oõ]es?|certifications?|licenses?|licen[cç]as|cursos|forma[cç][aã]o complementar|trainings?|projetos|projects?|pr[eê]mios|awards?|publica[cç][oõ]es|voluntariado|volunteer|outros|informa[cç][oõ]es adicionais)/.test(clean)) return 'trainings';
+      if (/^(idiomas?|l[ií]nguas?|languages?)/.test(clean)) return 'languages';
+      if (/^(refer[eê]ncias?|references?|recomenda[cç][oõ]es|recommendations?)/.test(clean)) return 'references';
+      return null;
+    };
+
+    let currentSection: keyof typeof sectionBuckets = 'summary';
+    for (let i = 2; i < lines.length; i += 1) {
+      const line = lines[i];
+      const heading = detectSection(line);
+      if (heading) {
+        currentSection = heading;
+        continue;
+      }
+      sectionBuckets[currentSection].push(line);
+    }
+
+    const cleanBullet = (l: string) => l.replace(/^[-•*▪●–]\s*/, '').trim();
+
+    const expLines = sectionBuckets.experience.map(cleanBullet).filter(Boolean);
+    const fallbackBodyLines = lines
+      .slice(2)
+      .filter((l) => !detectSection(l))
+      .map(cleanBullet)
       .filter((l) => l.length > 8);
+
+    const parsedEducations = sectionBuckets.education
+      .map(cleanBullet)
+      .filter(Boolean)
+      .map((item, idx) => ({
+        id: `edu-${idx + 1}`,
+        degree: item,
+        institution: '',
+        period: ''
+      }));
+
+    const parsedTrainings = sectionBuckets.trainings
+      .map(cleanBullet)
+      .filter(Boolean);
+
+    const parsedLanguages = sectionBuckets.languages
+      .map(cleanBullet)
+      .filter(Boolean)
+      .map((item) => {
+        const parts = item.split(/\s*[:\-–—|/(]\s*/);
+        return {
+          language: (parts[0] || item).trim(),
+          level: (parts[1] || '').replace(/\)$/, '').trim()
+        };
+      })
+      .filter((lg) => lg.language.length > 0);
+
+    const parsedReferences = sectionBuckets.references
+      .map(cleanBullet)
+      .filter(Boolean)
+      .map((item, idx) => ({
+        id: `ref-${idx + 1}`,
+        name: item,
+        institutionAndPosition: '',
+        contact: ''
+      }));
+
+    const skillItems = sectionBuckets.skills.map(cleanBullet).filter(Boolean);
 
     const resolvedTemplateStyle =
       targetStandard === 'harvard'
@@ -837,11 +933,13 @@ IFRS, Controladoria, Modelagem Financeira, SAP ERP, Auditoria, Governação Corp
         ? 'european_europass'
         : 'un_classic';
 
+    const summaryBase = sectionBuckets.summary.join(' ').trim();
+
     return {
       personalDetails: {
-        name: firstLine.replace(/[:|].*$/, '').toUpperCase().slice(0, 60),
-        title: secondLine.slice(0, 90),
-        location: 'Cidade, País',
+        name: firstLine.replace(/[:|].*$/, '').toUpperCase().slice(0, 80),
+        title: secondLine.slice(0, 120),
+        location: '',
         phone,
         email,
         linkedin,
@@ -850,59 +948,34 @@ IFRS, Controladoria, Modelagem Financeira, SAP ERP, Auditoria, Governação Corp
         showPhoto: false
       },
       summary:
-        mode === 'tailored' && jobDesc.trim()
-          ? `Profissional com sólida experiência prática em ${secondLine}, com perfil alinhado às exigências de ${jobDesc
-              .slice(0, 90)
-              .replace(/\n/g, ' ')}. Histórico comprovado de entregas com rigor técnico, colaboração e foco em resultados.`
-          : `Profissional com experiência na área de ${secondLine}, focado em qualidade de execução, organização técnica, melhoria contínua e entrega consistente de resultados.`,
-      competencies: [
-        {
-          id: 'comp-1',
-          category: 'Competências Principais',
-          description:
-            lines
-              .slice(2, 12)
-              .filter((l) => l.length < 90 && !l.includes('@'))
-              .slice(0, 3)
-              .join(', ') || 'Gestão de Processos, Comunicação Profissional e Execução Técnica'
-        },
-        {
-          id: 'comp-2',
-          category: 'Ferramentas & Metodologias',
-          description: 'Planeamento operacional, reporte estruturado, análise de dados e garantia de qualidade.'
-        }
-      ],
-      experiences: [
-        {
-          id: 'exp-1',
-          company: 'Experiência Extraída do Documento',
-          role: secondLine.slice(0, 80),
-          period: 'Período Profissional',
-          highlights:
-            bulletLines.length > 0
-              ? bulletLines.slice(0, 5)
-              : lines.slice(2, 6).filter((l) => l.length > 15).slice(0, 3).length > 0
-              ? lines.slice(2, 6).filter((l) => l.length > 15).slice(0, 3)
-              : [
-                  'Execução de atividades técnicas e operacionais conforme o histórico importado.',
-                  'Colaboração com equipas multidisciplinares para o cumprimento de metas e prazos.'
-                ]
-        }
-      ],
-      educations: [
-        {
-          id: 'edu-1',
-          degree: 'Formação Académica (Rever/Editar no Editor)',
-          institution: 'Instituição de Ensino',
-          period: 'Conclusão'
-        }
-      ],
-      trainings: ['Certificações e Formações Extraídas'],
-      languages: [
-        { language: 'Português', level: 'Fluente / Nativo' },
-        { language: 'Inglês', level: 'Intermédio / Profissional' }
-      ],
-      references: [],
+        summaryBase ||
+        (mode === 'tailored' && jobDesc.trim()
+          ? `Profissional com experiência em ${secondLine}, adaptado aos requisitos de ${jobDesc.slice(0, 120).replace(/\n/g, ' ')}.`
+          : ''),
+      competencies: skillItems.length > 0
+        ? [
+            {
+              id: 'comp-1',
+              category: 'Competências & Ferramentas',
+              description: skillItems.join(', ')
+            }
+          ]
+        : [],
+      experiences: (expLines.length > 0 ? expLines : fallbackBodyLines).length > 0
+        ? [
+            {
+              id: 'exp-1',
+              company: 'Experiência Extraída do Documento',
+              role: secondLine.slice(0, 100),
+              period: '',
+              highlights: expLines.length > 0 ? expLines : fallbackBodyLines
+            }
+          ]
+        : [],
+      educations: parsedEducations,
+      trainings: parsedTrainings,
+      languages: parsedLanguages,
+      references: parsedReferences,
       templateStyle: resolvedTemplateStyle
     };
   };
@@ -991,40 +1064,63 @@ IFRS, Controladoria, Modelagem Financeira, SAP ERP, Auditoria, Governação Corp
       if (generatedData && generatedData.personalDetails) {
         const fullCV: CVData = {
           personalDetails: {
-            name: generatedData.personalDetails.name || 'SEU NOME COMPLETO',
-            title: generatedData.personalDetails.title || 'Especialista Profissional',
-            location: generatedData.personalDetails.location || 'Cidade, País',
+            name: generatedData.personalDetails.name || '',
+            title: generatedData.personalDetails.title || '',
+            location: generatedData.personalDetails.location || '',
             phone: generatedData.personalDetails.phone || '',
             email: generatedData.personalDetails.email || '',
-            linkedin: generatedData.personalDetails.linkedin || linkedInUrl || 'linkedin.com/in/seu-perfil',
-            website: generatedData.personalDetails.website,
+            linkedin: generatedData.personalDetails.linkedin || linkedInUrl || '',
+            website: generatedData.personalDetails.website || undefined,
             photoUrl: undefined,
             showPhoto: false
           },
-          summary: generatedData.summary || GENERIC_DEFAULT_CV.summary,
-          competencies:
-            generatedData.competencies && generatedData.competencies.length > 0
-              ? generatedData.competencies
-              : GENERIC_DEFAULT_CV.competencies,
-          experiences:
-            generatedData.experiences && generatedData.experiences.length > 0
-              ? generatedData.experiences
-              : GENERIC_DEFAULT_CV.experiences,
-          educations:
-            generatedData.educations && generatedData.educations.length > 0
-              ? generatedData.educations
-              : GENERIC_DEFAULT_CV.educations,
-          trainings:
-            generatedData.trainings && generatedData.trainings.length > 0
-              ? generatedData.trainings
-              : GENERIC_DEFAULT_CV.trainings,
-          languages:
-            generatedData.languages && generatedData.languages.length > 0
-              ? generatedData.languages
-              : GENERIC_DEFAULT_CV.languages,
+          summary: typeof generatedData.summary === 'string' ? generatedData.summary : '',
+          competencies: Array.isArray(generatedData.competencies)
+            ? generatedData.competencies.map((c: any, idx: number) => ({
+                id: c?.id || `comp-${idx + 1}`,
+                category: String(c?.category || 'Competências'),
+                description: String(c?.description || '')
+              }))
+            : [],
+          experiences: Array.isArray(generatedData.experiences)
+            ? generatedData.experiences.map((e: any, idx: number) => ({
+                id: e?.id || `exp-${idx + 1}`,
+                company: String(e?.company || ''),
+                role: String(e?.role || ''),
+                period: String(e?.period || ''),
+                location: e?.location ? String(e.location) : undefined,
+                donor: e?.donor ? String(e.donor) : undefined,
+                highlights: Array.isArray(e?.highlights) ? e.highlights.map((h: any) => String(h)).filter(Boolean) : []
+              }))
+            : [],
+          educations: Array.isArray(generatedData.educations)
+            ? generatedData.educations.map((ed: any, idx: number) => ({
+                id: ed?.id || `edu-${idx + 1}`,
+                degree: String(ed?.degree || ''),
+                institution: String(ed?.institution || ''),
+                period: String(ed?.period || ''),
+                gpaOrHonors: ed?.gpaOrHonors ? String(ed.gpaOrHonors) : undefined
+              }))
+            : [],
+          trainings: Array.isArray(generatedData.trainings)
+            ? generatedData.trainings.map((t: any) => String(t)).filter(Boolean)
+            : [],
+          languages: Array.isArray(generatedData.languages)
+            ? generatedData.languages
+                .map((lg: any) => ({
+                  language: String(lg?.language || ''),
+                  level: String(lg?.level || '')
+                }))
+                .filter((lg: { language: string }) => lg.language.length > 0)
+            : [],
           references: Array.isArray(generatedData.references)
-            ? generatedData.references
-            : GENERIC_DEFAULT_CV.references,
+            ? generatedData.references.map((r: any, idx: number) => ({
+                id: r?.id || `ref-${idx + 1}`,
+                name: String(r?.name || ''),
+                institutionAndPosition: String(r?.institutionAndPosition || ''),
+                contact: String(r?.contact || '')
+              }))
+            : [],
           templateStyle:
             targetStandard === 'harvard'
               ? 'executive_harvard'
@@ -1256,9 +1352,10 @@ IFRS, Controladoria, Modelagem Financeira, SAP ERP, Auditoria, Governação Corp
               </span>
               <input
                 type="file"
+                multiple
                 ref={candidateFileInputRef}
                 onChange={handleCandidateFileUpload}
-                accept=".txt,.md,.json,.pdf,.docx,.doc,.rtf"
+                accept=".txt,.md,.json,.pdf,.docx,.doc,.rtf,.jpg,.jpeg,.png,.webp,.heic,.heif,.gif,.bmp,.tif,.tiff,image/jpeg,image/png,image/webp,image/heic,image/heif"
                 className="hidden"
               />
               <button
@@ -1334,9 +1431,10 @@ IFRS, Controladoria, Modelagem Financeira, SAP ERP, Auditoria, Governação Corp
                 <div className="flex items-center gap-1.5">
                   <input
                     type="file"
+                    multiple
                     ref={jobFileInputRef}
                     onChange={handleJobFileUpload}
-                    accept=".txt,.md,.pdf,.docx,.doc,.rtf"
+                    accept=".txt,.md,.pdf,.docx,.doc,.rtf,.jpg,.jpeg,.png,.webp,.heic,.heif,.gif,.bmp,.tif,.tiff,image/jpeg,image/png,image/webp,image/heic,image/heif"
                     className="hidden"
                   />
                   <button

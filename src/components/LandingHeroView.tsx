@@ -75,7 +75,24 @@ const HERO_PREVIEW_MODELS: Array<{
   { id: 'european_europass', label: 'Europass', accentColor: '#1d4ed8', hasPhoto: true }
 ];
 
-const ALLOWED_EXTENSIONS = new Set(['.pdf', '.docx', '.doc', '.rtf', '.txt', '.md']);
+const ALLOWED_EXTENSIONS = new Set([
+  '.pdf',
+  '.docx',
+  '.doc',
+  '.rtf',
+  '.txt',
+  '.md',
+  '.jpg',
+  '.jpeg',
+  '.png',
+  '.webp',
+  '.heic',
+  '.heif',
+  '.gif',
+  '.bmp',
+  '.tif',
+  '.tiff'
+]);
 
 function readFileAsBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -221,23 +238,33 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
   };
 
   const handleCvFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
+    const selectedFiles = Array.from(event.target.files || []).slice(0, 5);
     event.target.value = '';
-    if (!file) return;
+    if (selectedFiles.length === 0) return;
 
-    const lowerName = file.name.toLowerCase();
-    const dotIdx = lowerName.lastIndexOf('.');
-    const ext = dotIdx >= 0 ? lowerName.slice(dotIdx) : '';
-    if (!ALLOWED_EXTENSIONS.has(ext) || file.size === 0 || file.size > 10 * 1024 * 1024) {
-      setUploadError(hc.uploadErrorInvalid);
-      return;
+    for (const f of selectedFiles) {
+      const lowerName = f.name.toLowerCase();
+      const dotIdx = lowerName.lastIndexOf('.');
+      const ext = dotIdx >= 0 ? lowerName.slice(dotIdx) : '';
+      if (!ALLOWED_EXTENSIONS.has(ext) || f.size === 0 || f.size > 10 * 1024 * 1024) {
+        setUploadError(hc.uploadErrorInvalid);
+        return;
+      }
     }
+
+    const displayLabel =
+      selectedFiles.length === 1 ? selectedFiles[0].name : `${selectedFiles[0].name} (+${selectedFiles.length - 1})`;
+    const firstExt = (() => {
+      const n = selectedFiles[0].name.toLowerCase();
+      const idx = n.lastIndexOf('.');
+      return idx >= 0 ? n.slice(idx) : '';
+    })();
 
     setUploadError(null);
     setPendingScore(null);
     clearPendingCvScore();
     lastScoreViewedAtRef.current = null;
-    setUploadingFileName(file.name);
+    setUploadingFileName(displayLabel);
     setIsAnalyzingUpload(true);
     setAnalysisStage('uploading');
 
@@ -251,26 +278,35 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
       await waitTick(240);
       setAnalysisStage('extracting');
 
-      let extractedText = '';
-      if (ext === '.txt' || ext === '.md') {
-        extractedText = await file.text();
-      } else {
-        const base64Data = await readFileAsBase64(file);
-        const res = await fetch('/api/extract-document', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            fileName: file.name,
-            base64Data
-          })
-        });
-        const data = await res.json().catch(() => null);
-        if (!res.ok) {
-          throw new Error(data?.error || hc.uploadErrorGeneric);
+      const extractedPages: string[] = [];
+      for (const file of selectedFiles) {
+        const lowerName = file.name.toLowerCase();
+        const dotIdx = lowerName.lastIndexOf('.');
+        const ext = dotIdx >= 0 ? lowerName.slice(dotIdx) : '';
+        if (ext === '.txt' || ext === '.md') {
+          const txt = (await file.text()).trim();
+          if (txt) extractedPages.push(txt);
+        } else {
+          const base64Data = await readFileAsBase64(file);
+          const res = await fetch('/api/extract-document', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              fileName: file.name,
+              mimeType: file.type,
+              base64Data
+            })
+          });
+          const data = await res.json().catch(() => null);
+          if (!res.ok) {
+            throw new Error(data?.error || hc.uploadErrorGeneric);
+          }
+          const pageText = String(data?.text || '').trim();
+          if (pageText) extractedPages.push(pageText);
         }
-        extractedText = String(data?.text || '').trim();
       }
 
+      const extractedText = extractedPages.join('\n\n').trim();
       if (extractedText.replace(/\s+/g, ' ').trim().length < 40) {
         setUploadError(hc.uploadErrorEmpty);
         return;
@@ -279,13 +315,14 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
       setAnalysisStage('analyzing');
       await waitTick(480);
 
-      const result = evaluateExtractedCvText(file.name, extractedText);
+      const result = evaluateExtractedCvText(displayLabel, extractedText);
       savePendingCvScore(result);
       setPendingScore(result);
       lastScoreViewedAtRef.current = null;
 
       trackConversionEvent('cv_uploaded', {
-        file_ext: ext.replace('.', ''),
+        file_ext: firstExt.replace('.', ''),
+        pages: selectedFiles.length,
         words: result.wordCount,
         language: siteLanguage
       });
@@ -402,7 +439,8 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
       <input
         ref={fileInputRef}
         type="file"
-        accept=".pdf,.docx,.doc,.rtf,.txt,.md"
+        multiple
+        accept=".pdf,.docx,.doc,.rtf,.txt,.md,.jpg,.jpeg,.png,.webp,.heic,.heif,.gif,.bmp,.tif,.tiff,image/jpeg,image/png,image/webp,image/heic,image/heif"
         onChange={handleCvFileChange}
         className="hidden"
         aria-hidden="true"
