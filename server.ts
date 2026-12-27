@@ -7562,8 +7562,13 @@ Return ONLY valid JSON: { "improvedText": "..." }
 
   async function sendAdminPixAlertEmail(order: any) {
     if (!isEmailSendingConfigured()) return;
-    const adminRecipient = Array.from(ADMIN_EMAILS_BACKEND)[0] || 'gugurai923@gmail.com';
-    if (!adminRecipient) return;
+    const recipients = Array.from(
+      new Set([
+        SUPPORT_EMAIL,
+        ...Array.from(ADMIN_EMAILS_BACKEND),
+        'gugurai923@gmail.com'
+      ].map((e) => String(e || '').trim().toLowerCase()).filter(Boolean))
+    );
     const methodLabel =
       order.paymentMethod === 'multicaixa'
         ? 'Multicaixa Express'
@@ -7575,7 +7580,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
         ? `R$ ${Number(order.amount || 0).toFixed(2)} BRL`
         : `$${Number(order.amount || 0).toFixed(2)} ${order.currency || 'USD'}`;
     await sendResumespecEmail({
-      to: adminRecipient,
+      to: recipients,
       replyTo: typeof order.userEmail === 'string' ? order.userEmail : SUPPORT_EMAIL,
       subject: `[${methodLabel} Pendente] ${order.orderNumber} · ${amountStr}`,
       text: [
