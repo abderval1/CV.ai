@@ -977,7 +977,14 @@ export const Header: React.FC<HeaderProps> = ({
                       <button
                         key={item.id}
                         type="button"
-                        onClick={() => void markNotificationAsRead(user.id, item.id)}
+                        onClick={() => {
+                          void markNotificationAsRead(user.id, item.id);
+                          const target = String(item.targetResource || '').toLowerCase();
+                          if (target === '/vagas' || target === 'jobs' || target.startsWith('/vagas/') || target.startsWith('jobs/')) {
+                            setOpenMenu(null);
+                            setActiveTab('jobs');
+                          }
+                        }}
                         className={`w-full text-left px-3.5 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors space-y-1 ${
                           !item.read && item.channelSystem
                             ? 'bg-amber-50/50 dark:bg-amber-500/10'

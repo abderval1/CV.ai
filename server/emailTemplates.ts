@@ -1604,6 +1604,360 @@ export function buildLifecycleEmailTemplate(input: LifecycleEmailInput): Welcome
   return { lang, subject, preheader: paragraphs[0] || heading, html, text };
 }
 
+export interface JobDigestPreviewItem {
+  title: string;
+  company: string;
+  location?: string;
+  workplace?: string | null;
+  matchScore: number;
+  sourceName?: string;
+}
+
+export interface JobAlertDigestEmailInput {
+  lang: EmailLangCode;
+  name: string;
+  targetRole?: string;
+  totalMatches: number;
+  topJobs: JobDigestPreviewItem[];
+  dayOfWeek?: 'monday' | 'friday' | 'manual';
+  appUrl: string;
+  supportEmail: string;
+}
+
+export function buildJobAlertDigestEmailTemplate(input: JobAlertDigestEmailInput): WelcomeEmailOutput {
+  const lang = resolveEmailLang(input.lang);
+  const baseUrl = sanitizeEmailUrl(input.appUrl);
+  const jobsUrl = `${baseUrl}/vagas`;
+  const prefsUrl = `${baseUrl}/conta`;
+
+  const pt = lang === 'pt';
+  const es = lang === 'es';
+  const fr = lang === 'fr';
+  const de = lang === 'de';
+  const it = lang === 'it';
+  const pick = <T,>(map: { pt: T; en: T; es: T; fr: T; de: T; it: T }): T =>
+    pt ? map.pt : es ? map.es : fr ? map.fr : de ? map.de : it ? map.it : map.en;
+
+  const safeFirstName =
+    String(input.name || '')
+      .trim()
+      .split(/\s+/)[0] ||
+    pick({
+      pt: 'profissional',
+      en: 'there',
+      es: 'profesional',
+      fr: 'cher candidat',
+      de: 'Hallo',
+      it: 'professionista'
+    });
+
+  const cleanRole = String(input.targetRole || '').trim().slice(0, 90);
+  const count = Math.max(1, Math.floor(Number(input.totalMatches) || input.topJobs.length || 1));
+  const isSingular = count === 1;
+
+  const dayTag =
+    input.dayOfWeek === 'monday'
+      ? pick({ pt: 'Segunda-feira', en: 'Monday', es: 'Lunes', fr: 'Lundi', de: 'Montag', it: 'Lunedì' })
+      : input.dayOfWeek === 'friday'
+      ? pick({ pt: 'Sexta-feira', en: 'Friday', es: 'Viernes', fr: 'Vendredi', de: 'Freitag', it: 'Venerdì' })
+      : '';
+
+  const badge = dayTag
+    ? `${pick({
+        pt: 'Novas Vagas',
+        en: 'Job Alert',
+        es: 'Nuevas Vacantes',
+        fr: 'Alerte Emploi',
+        de: 'Job-Alert',
+        it: 'Nuove Offerte'
+      })} · ${dayTag}`
+    : pick({
+        pt: 'Novas Vagas para o Seu CV',
+        en: 'New Jobs for Your CV',
+        es: 'Nuevas Vacantes para tu CV',
+        fr: 'Nouvelles Offres pour votre CV',
+        de: 'Neue Jobs für Ihren Lebenslauf',
+        it: 'Nuove Offerte per il tuo CV'
+      });
+
+  const subject = pick({
+    pt: isSingular
+      ? `Tem 1 nova vaga compatível com o seu perfil — ResumeSpec`
+      : `Tem ${count} novas vagas compatíveis com o seu perfil — ResumeSpec`,
+    en: isSingular
+      ? `1 new job matches your resume — ResumeSpec`
+      : `${count} new jobs match your resume — ResumeSpec`,
+    es: isSingular
+      ? `Tienes 1 nueva vacante compatible con tu perfil — ResumeSpec`
+      : `Tienes ${count} nuevas vacantes compatibles con tu perfil — ResumeSpec`,
+    fr: isSingular
+      ? `1 nouvelle offre correspond à votre profil — ResumeSpec`
+      : `${count} nouvelles offres correspondent à votre profil — ResumeSpec`,
+    de: isSingular
+      ? `1 neuer Job passt zu Ihrem Profil — ResumeSpec`
+      : `${count} neue Jobs passen zu Ihrem Profil — ResumeSpec`,
+    it: isSingular
+      ? `Hai 1 nuova offerta compatibile con il tuo profilo — ResumeSpec`
+      : `Hai ${count} nuove offerte compatibili con il tuo profilo — ResumeSpec`
+  });
+
+  const heading = pick({
+    pt: isSingular
+      ? `${safeFirstName}, encontrámos 1 nova vaga para o seu CV!`
+      : `${safeFirstName}, tem ${count} vagas compatíveis com o seu perfil!`,
+    en: isSingular
+      ? `${safeFirstName}, 1 new job matches your profile!`
+      : `${safeFirstName}, ${count} jobs match your profile!`,
+    es: isSingular
+      ? `${safeFirstName}, ¡encontramos 1 vacante para tu CV!`
+      : `${safeFirstName}, ¡tienes ${count} vacantes compatibles con tu perfil!`,
+    fr: isSingular
+      ? `${safeFirstName}, 1 offre correspond à votre CV !`
+      : `${safeFirstName}, ${count} offres correspondent à votre profil !`,
+    de: isSingular
+      ? `${safeFirstName}, 1 passender Job für Ihren Lebenslauf!`
+      : `${safeFirstName}, ${count} Jobs passen zu Ihrem Profil!`,
+    it: isSingular
+      ? `${safeFirstName}, 1 nuova offerta per il tuo CV!`
+      : `${safeFirstName}, hai ${count} offerte compatibili con il tuo profilo!`
+  });
+
+  const introText = cleanRole
+    ? pick({
+        pt: `A nossa análise cruzou o seu currículo guardado (${cleanRole}) com as oportunidades abertas hoje nos principais portais. Veja abaixo alguns dos melhores destaques selecionados para si.`,
+        en: `We matched your saved resume (${cleanRole}) against open roles across major job boards today. Here are some of the top opportunities picked for you.`,
+        es: `Comparamos tu currículum guardado (${cleanRole}) con las vacantes abiertas hoy en los principales portales. Aquí tienes algunas de las mejores opciones para ti.`,
+        fr: `Nous avons comparé votre CV enregistré (${cleanRole}) aux offres ouvertes aujourd’hui sur les principaux portails. Voici quelques-unes des meilleures opportunités pour vous.`,
+        de: `Wir haben Ihren gespeicherten Lebenslauf (${cleanRole}) mit aktuellen Stellenangeboten abgeglichen. Hier sind einige der besten Treffer für Sie.`,
+        it: `Abbiamo confrontato il tuo CV salvato (${cleanRole}) con le offerte aperte oggi sui principali portali. Ecco alcune delle migliori opportunità per te.`
+      })
+    : pick({
+        pt: 'A nossa análise cruzou o seu currículo guardado com as oportunidades abertas hoje nos principais portais. Veja abaixo alguns dos melhores destaques selecionados para si.',
+        en: 'We matched your saved resume against open roles across major job boards today. Here are some of the top opportunities picked for you.',
+        es: 'Comparamos tu currículum guardado con las vacantes abiertas hoy en los principales portales. Aquí tienes algunas de las mejores opciones para ti.',
+        fr: 'Nous avons comparé votre CV enregistré aux offres ouvertes aujourd’hui sur les principaux portails. Voici quelques-unes des meilleures opportunités pour vous.',
+        de: 'Wir haben Ihren gespeicherten Lebenslauf mit aktuellen Stellenangeboten abgeglichen. Hier sind einige der besten Treffer für Sie.',
+        it: 'Abbiamo confrontato il tuo CV salvato con le offerte aperte oggi sui principali portali. Ecco alcune delle migliori opportunità per te.'
+      });
+
+  const statLabel = pick({
+    pt: isSingular ? 'vaga compatível encontrada' : 'vagas compatíveis encontradas',
+    en: isSingular ? 'compatible job found' : 'compatible jobs found',
+    es: isSingular ? 'vacante compatible encontrada' : 'vacantes compatibles encontradas',
+    fr: isSingular ? 'offre compatible trouvée' : 'offres compatibles trouvées',
+    de: isSingular ? 'passender Job gefunden' : 'passende Jobs gefunden',
+    it: isSingular ? 'offerta compatibile trovata' : 'offerte compatibili trovate'
+  });
+
+  const matchLabel = pick({
+    pt: 'match',
+    en: 'match',
+    es: 'afinidad',
+    fr: 'match',
+    de: 'Match',
+    it: 'match'
+  });
+
+  const remoteLabel = pick({
+    pt: 'Remoto',
+    en: 'Remote',
+    es: 'Remoto',
+    fr: 'Télétravail',
+    de: 'Remote',
+    it: 'Remoto'
+  });
+
+  const hybridLabel = pick({
+    pt: 'Híbrido',
+    en: 'Hybrid',
+    es: 'Híbrido',
+    fr: 'Hybride',
+    de: 'Hybrid',
+    it: 'Ibrido'
+  });
+
+  const onsiteLabel = pick({
+    pt: 'Presencial',
+    en: 'On-site',
+    es: 'Presencial',
+    fr: 'Présentiel',
+    de: 'Vor Ort',
+    it: 'In sede'
+  });
+
+  const tipHeading = pick({
+    pt: 'Dica rápida para se destacar:',
+    en: 'Quick tip to stand out:',
+    es: 'Consejo rápido para destacar:',
+    fr: 'Astuce rapide pour vous démarquer :',
+    de: 'Kurzer Tipp zum Abheben:',
+    it: 'Consiglio rapido per distinguerti:'
+  });
+
+  const tipBody = pick({
+    pt: 'As vagas mais disputadas recebem dezenas de candidaturas nas primeiras 48 horas. Abra o painel de Vagas, filtre por país ou modalidade se preferir e adapte o seu CV (ATS) em poucos segundos antes de se candidatar.',
+    en: 'Top roles attract the most applicants in the first 48 hours. Open the Jobs tab, filter by country or work mode anytime, and tailor your CV for ATS in seconds before applying.',
+    es: 'Las mejores vacantes reciben más candidaturas en las primeras 48 horas. Abre la sección de Vacantes, filtra por país o modalidad cuando quieras y adapta tu CV (ATS) antes de postular.',
+    fr: 'Les meilleures offres reçoivent le plus de candidatures dans les 48 premières heures. Ouvrez l’onglet Offres, filtrez par pays ou modalité et adaptez votre CV (ATS) avant de postuler.',
+    de: 'Gefragte Stellen erhalten in den ersten 48 Stunden die meisten Bewerbungen. Öffnen Sie den Jobs-Bereich, filtern Sie nach Land oder Arbeitsmodell und passen Sie Ihren Lebenslauf (ATS) vor dem Bewerben an.',
+    it: 'Le posizioni più richieste ricevono la maggior parte delle candidature nelle prime 48 ore. Apri la sezione Offerte, filtra per paese o modalità e adatta il tuo CV (ATS) prima di candidarti.'
+  });
+
+  const ctaLabel = pick({
+    pt: isSingular ? 'Ver a Minha Vaga Agora' : `Ver Todas as ${count} Vagas`,
+    en: isSingular ? 'View Your Job Match' : `View All ${count} Jobs`,
+    es: isSingular ? 'Ver Mi Vacante Ahora' : `Ver las ${count} Vacantes`,
+    fr: isSingular ? 'Voir Mon Offre' : `Voir les ${count} Offres`,
+    de: isSingular ? 'Passenden Job ansehen' : `Alle ${count} Jobs ansehen`,
+    it: isSingular ? 'Vedi la Mia Offerta' : `Vedi Tutte le ${count} Offerte`
+  });
+
+  const moreCount = Math.max(0, count - input.topJobs.slice(0, 5).length);
+  const moreLine =
+    moreCount > 0
+      ? pick({
+          pt: `+ ${moreCount} outras oportunidades compatíveis à sua espera no painel de Vagas.`,
+          en: `+ ${moreCount} more compatible opportunities waiting for you in the Jobs panel.`,
+          es: `+ ${moreCount} oportunidades compatibles más te esperan en la sección de Vacantes.`,
+          fr: `+ ${moreCount} autres opportunités compatibles vous attendent dans l’onglet Offres.`,
+          de: `+ ${moreCount} weitere passende Stellen warten im Jobs-Bereich auf Sie.`,
+          it: `+ ${moreCount} altre opportunità compatibili ti aspettano nella sezione Offerte.`
+        })
+      : '';
+
+  const previewItems = input.topJobs.slice(0, 5);
+  const jobCardsHtml = previewItems
+    .map((job) => {
+      const wp =
+        job.workplace === 'remote'
+          ? remoteLabel
+          : job.workplace === 'hybrid'
+          ? hybridLabel
+          : job.workplace === 'onsite'
+          ? onsiteLabel
+          : '';
+      const metaParts = [job.company, wp, job.location].filter(Boolean).map((p) => String(p).trim());
+      const score = Math.max(10, Math.min(99, Math.round(Number(job.matchScore) || 0)));
+      const badgeBg = score >= 75 ? '#dcfce7' : '#fef3c7';
+      const badgeColor = score >= 75 ? '#166534' : '#92400e';
+      return `
+        <tr>
+          <td style="padding:0 0 10px 0;">
+            <a href="${escapeEmailHtml(jobsUrl)}" style="display:block;text-decoration:none;background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td style="vertical-align:top;padding-right:10px;">
+                    <div style="font-size:14px;font-weight:700;color:#0f172a;line-height:1.35;">${escapeEmailHtml(job.title)}</div>
+                    <div style="font-size:12px;color:#475569;margin-top:4px;line-height:1.4;">${escapeEmailHtml(metaParts.join(' · '))}</div>
+                  </td>
+                  <td align="right" style="vertical-align:top;white-space:nowrap;">
+                    <span style="display:inline-block;padding:4px 9px;border-radius:999px;background-color:${badgeBg};color:${badgeColor};font-size:11px;font-weight:800;">
+                      ${score}% ${escapeEmailHtml(matchLabel)}
+                    </span>
+                  </td>
+                </tr>
+              </table>
+            </a>
+          </td>
+        </tr>`;
+    })
+    .join('');
+
+  const bodyHtml = `
+    <p style="margin:0 0 16px 0;font-size:15px;line-height:1.65;color:#334155;">
+      ${escapeEmailHtml(introText)}
+    </p>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 18px 0;background-color:#0f172a;border-radius:14px;">
+      <tr>
+        <td style="padding:18px 20px;text-align:center;">
+          <div style="font-size:34px;font-weight:800;color:#fbbf24;line-height:1;">${count}</div>
+          <div style="font-size:13px;font-weight:600;color:#e2e8f0;margin-top:6px;">${escapeEmailHtml(statLabel)}</div>
+        </td>
+      </tr>
+    </table>
+    ${
+      jobCardsHtml
+        ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 6px 0;">
+            ${jobCardsHtml}
+          </table>`
+        : ''
+    }
+    ${
+      moreLine
+        ? `<p style="margin:4px 0 16px 0;font-size:13px;font-weight:600;color:#334155;text-align:center;">
+            ${escapeEmailHtml(moreLine)}
+          </p>`
+        : ''
+    }
+    <div style="margin:14px 0 6px 0;padding:14px 16px;background-color:#fffbeb;border-left:4px solid #f59e0b;border-radius:8px;">
+      <p style="margin:0 0 4px 0;font-size:13px;font-weight:700;color:#92400e;">${escapeEmailHtml(tipHeading)}</p>
+      <p style="margin:0;font-size:13px;line-height:1.55;color:#78350f;">${escapeEmailHtml(tipBody)}</p>
+    </div>
+  `;
+
+  const footerReason = pick({
+    pt: `Recebe este alerta às segundas e sextas porque tem um currículo guardado no ResumeSpec. Pode ajustar as suas preferências em ${prefsUrl}.`,
+    en: `You receive this Monday & Friday alert because you have a saved resume on ResumeSpec. Manage preferences at ${prefsUrl}.`,
+    es: `Recibes esta alerta los lunes y viernes porque tienes un currículum guardado en ResumeSpec. Ajusta tus preferencias en ${prefsUrl}.`,
+    fr: `Vous recevez cette alerte le lundi et le vendredi car vous avez un CV enregistré sur ResumeSpec. Gérez vos préférences sur ${prefsUrl}.`,
+    de: `Sie erhalten diesen Montags- und Freitags-Alert, weil Sie einen Lebenslauf bei ResumeSpec gespeichert haben. Einstellungen: ${prefsUrl}.`,
+    it: `Ricevi questo avviso il lunedì e il venerdì perché hai un CV salvato su ResumeSpec. Gestisci le preferenze su ${prefsUrl}.`
+  });
+
+  const replyHint = pick({
+    pt: 'Precisa de ajuda? Responda para ',
+    en: 'Need help? Reply to ',
+    es: '¿Necesitas ayuda? Responde a ',
+    fr: 'Besoin d’aide ? Répondez à ',
+    de: 'Hilfe benötigt? Antworten Sie an ',
+    it: 'Serve aiuto? Rispondi a '
+  });
+
+  const html = renderEmailShell({
+    lang,
+    badge,
+    badgeBg: '#fef3c7',
+    badgeText: '#92400e',
+    preheader: introText,
+    heading,
+    bodyHtml,
+    ctaLabel,
+    ctaUrl: jobsUrl,
+    footerReason,
+    replyHint,
+    supportEmail: input.supportEmail,
+    appUrl: baseUrl
+  });
+
+  const textLines = [
+    heading,
+    '',
+    introText,
+    '',
+    ...previewItems.map((j) => {
+      const score = Math.max(10, Math.min(99, Math.round(Number(j.matchScore) || 0)));
+      const meta = [j.company, j.location].filter(Boolean).join(' · ');
+      return `• ${j.title}${meta ? ` — ${meta}` : ''} (${score}% ${matchLabel})`;
+    }),
+    ...(moreLine ? ['', moreLine] : []),
+    '',
+    `${ctaLabel}: ${jobsUrl}`,
+    '',
+    `${tipHeading} ${tipBody}`,
+    '',
+    `${footerReason} ${replyHint}${input.supportEmail}`
+  ];
+
+  return {
+    lang,
+    subject,
+    preheader: introText,
+    html,
+    text: textLines.join('\n')
+  };
+}
+
+
 export interface AdminBroadcastEmailInput {
   lang: EmailLangCode;
   name: string;

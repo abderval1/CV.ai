@@ -31,9 +31,11 @@ import {
   buildResumeDownloadedEmailTemplate,
   buildLifecycleEmailTemplate,
   buildAdminBroadcastEmailTemplate,
+  buildJobAlertDigestEmailTemplate,
   resolveEmailLang as resolveSharedEmailLang,
   type EmailLangCode as SharedEmailLangCode,
-  type LifecycleEmailKind
+  type LifecycleEmailKind,
+  type JobDigestPreviewItem
 } from './server/emailTemplates.ts';
 
 dotenv.config();
@@ -16645,7 +16647,17 @@ Return ONLY valid JSON: { "improvedText": "..." }
       return res.status(400).json({ error: 'Escopo de configuração inválido.' });
     }
     if (!authStore.adminConfig) authStore.adminConfig = {};
-    const scopePayload = req.body?.data ?? req.body;
+    const rawScopePayload = req.body?.data ?? req.body;
+    let scopePayload = rawScopePayload;
+    if (scope === 'systemBanners' && Array.isArray(rawScopePayload)) {
+      const seenBannerIds = new Set<string>();
+      scopePayload = rawScopePayload.filter((b: any) => {
+        const bid = String(b?.id || '').trim();
+        if (!bid || seenBannerIds.has(bid)) return false;
+        seenBannerIds.add(bid);
+        return true;
+      });
+    }
     authStore.adminConfig[scope] = scopePayload;
     if (scope === 'planQuotas' || scope === 'platformGovernance' || scope === 'editablePlans') {
       lastPublicConfigSyncAt = Date.now();
@@ -17656,7 +17668,8 @@ Return ONLY valid JSON: { "improvedText": "..." }
         passwordResetEmail: true,
         adminBroadcastEmail: true,
         supportReplyEmail: true,
-        adminPaymentAlertEmail: true
+        adminPaymentAlertEmail: true,
+        weeklyJobDigestEmail: true
       }
     });
   });
@@ -17804,6 +17817,9 @@ Return ONLY valid JSON: { "improvedText": "..." }
     return res.json({ history });
   });
 
+  const inFlightBroadcastFingerprints = new Set<string>();
+  const recentBroadcastFingerprints = new Map<string, { sentAt: number; response: any }>();
+
   // Admin: Send promotion, coupon, banner or custom announcement via support@resumespec.com + in-app bell to registered users
   app.post('/api/admin/notifications/broadcast', async (req, res) => {
     const adminPayload = requireAdminSession(req, res);
@@ -17851,6 +17867,41 @@ Return ONLY valid JSON: { "improvedText": "..." }
     if (!sendEmail && !sendBell) {
       return res.status(400).json({ error: 'Selecione pelo menos um canal (E-mail ou Sininho do site).' });
     }
+
+    // Server-side idempotency guard: block accidental duplicate broadcasts (double-click / retry) within 120s
+    const broadcastFingerprint = crypto
+      .createHash('sha256')
+      .update(
+        JSON.stringify({
+          category,
+          audience,
+          title: title.toLowerCase(),
+          message: rawMessage.toLowerCase(),
+          couponCode,
+          sendEmail,
+          sendBell
+        })
+      )
+      .digest('hex');
+
+    if (inFlightBroadcastFingerprints.has(broadcastFingerprint)) {
+      return res.status(409).json({
+        success: false,
+        deduplicated: true,
+        error: 'Este comunicado já está a ser enviado neste momento. Aguarde a conclusão.'
+      });
+    }
+
+    const recentDup = recentBroadcastFingerprints.get(broadcastFingerprint);
+    if (recentDup && Date.now() - recentDup.sentAt < 120_000) {
+      return res.json({
+        ...recentDup.response,
+        deduplicated: true
+      });
+    }
+
+    inFlightBroadcastFingerprints.add(broadcastFingerprint);
+    try {
 
     interface BroadcastRecipientCandidate {
       id: string;
@@ -18061,7 +18112,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
       }
     });
 
-    return res.json({
+    const responsePayload = {
       success: true,
       broadcastId,
       notificationId: notifId,
@@ -18073,7 +18124,16 @@ Return ONLY valid JSON: { "improvedText": "..." }
       provider: getActiveEmailProvider(),
       historyItem,
       recipientsNotified
-    });
+    };
+    recentBroadcastFingerprints.set(broadcastFingerprint, { sentAt: Date.now(), response: responsePayload });
+    if (recentBroadcastFingerprints.size > 100) {
+      const oldestKey = recentBroadcastFingerprints.keys().next().value;
+      if (oldestKey) recentBroadcastFingerprints.delete(oldestKey);
+    }
+    return res.json(responsePayload);
+    } finally {
+      inFlightBroadcastFingerprints.delete(broadcastFingerprint);
+    }
   });
 
   // Admin / Moderator: Mark thread as read by admin
@@ -20856,6 +20916,834 @@ Return ONLY valid JSON: { "improvedText": "..." }
     }
   });
 
+  // -------------------------------------------------------------
+  // WEEKLY JOB-ALERT DIGEST (MONDAY & FRIDAY FROM support@resumespec.com)
+  // -------------------------------------------------------------
+  interface JobDigestHistoryEntry {
+    id: string;
+    runAt: string;
+    dateKey: string;
+    trigger: 'schedule' | 'admin' | 'cron';
+    dryRun: boolean;
+    eligibleUsers: number;
+    matchedUsers: number;
+    emailsSent: number;
+    emailsFailed: number;
+    inAppSent: number;
+    skippedPrefs: number;
+    skippedNoMatches: number;
+    jobPoolSize: number;
+    note?: string;
+  }
+
+  interface JobDigestConfigState {
+    enabled: boolean;
+    daysOfWeek: number[]; // 0=Sun, 1=Mon, ..., 5=Fri
+    sendHourUtc: number;
+    lastRunDateKey?: string;
+    lastRunAt?: string;
+    history: JobDigestHistoryEntry[];
+  }
+
+  const getJobDigestConfig = (): JobDigestConfigState => {
+    if (!authStore.adminConfig || typeof authStore.adminConfig !== 'object') {
+      authStore.adminConfig = {};
+    }
+    const raw = authStore.adminConfig.jobDigest;
+    const days =
+      Array.isArray(raw?.daysOfWeek) && raw.daysOfWeek.length > 0
+        ? Array.from(
+            new Set<number>(
+              raw.daysOfWeek
+                .map((d: any) => Number(d))
+                .filter((d: number) => Number.isInteger(d) && d >= 0 && d <= 6)
+            )
+          ).sort((a, b) => a - b)
+        : [1, 5];
+    const hourRaw = Number(raw?.sendHourUtc);
+    const sendHourUtc =
+      Number.isFinite(hourRaw) && hourRaw >= 0 && hourRaw <= 23 ? Math.floor(hourRaw) : 9;
+    return {
+      enabled: raw?.enabled !== false,
+      daysOfWeek: days.length > 0 ? days : [1, 5],
+      sendHourUtc,
+      lastRunDateKey: typeof raw?.lastRunDateKey === 'string' ? raw.lastRunDateKey : undefined,
+      lastRunAt: typeof raw?.lastRunAt === 'string' ? raw.lastRunAt : undefined,
+      history: Array.isArray(raw?.history) ? raw.history.slice(0, 30) : []
+    };
+  };
+
+  const saveJobDigestConfig = (next: JobDigestConfigState) => {
+    if (!authStore.adminConfig || typeof authStore.adminConfig !== 'object') {
+      authStore.adminConfig = {};
+    }
+    authStore.adminConfig.jobDigest = {
+      ...next,
+      history: Array.isArray(next.history) ? next.history.slice(0, 30) : []
+    };
+    persistAuthStore();
+  };
+
+  const isSubstantiveSavedCv = (resume: any): boolean => {
+    if (!resume || typeof resume !== 'object') return false;
+    if (!resume.id || resume.id === 'resume-default') return false;
+    const data = resume.data && typeof resume.data === 'object' ? resume.data : resume;
+    const hasTitle = Boolean(String(data?.personalDetails?.title || resume.targetJob || '').trim());
+    const hasExp = Array.isArray(data?.experiences) && data.experiences.some((e: any) => String(e?.role || e?.company || '').trim());
+    const hasEdu = Array.isArray(data?.educations) && data.educations.some((e: any) => String(e?.degree || e?.institution || '').trim());
+    const hasComp = Array.isArray(data?.competencies) && data.competencies.some((c: any) => String(c?.category || c?.description || '').trim());
+    const hasSummary = Boolean(String(data?.summary || '').trim().length >= 20);
+    return hasTitle || hasExp || hasEdu || hasComp || hasSummary;
+  };
+
+  const getUserLatestSavedCv = (user: BackendUserRecord): { resume: any; data: any } | null => {
+    const keys = [user.id, user.firebaseUid].filter((k): k is string => Boolean(k && String(k).trim()));
+    const candidates: any[] = [];
+    for (const k of keys) {
+      const list = authStore.resumesByUser?.[k];
+      if (Array.isArray(list)) {
+        for (const item of list) {
+          if (isSubstantiveSavedCv(item)) candidates.push(item);
+        }
+      }
+    }
+    if (candidates.length === 0) return null;
+    const picked = candidates[0];
+    return { resume: picked, data: picked.data && typeof picked.data === 'object' ? picked.data : picked };
+  };
+
+  const getEligibleDigestUsers = (): Array<{ user: BackendUserRecord; resume: any; cv: any }> => {
+    const seenEmails = new Set<string>();
+    const results: Array<{ user: BackendUserRecord; resume: any; cv: any }> = [];
+    const users = Object.values(authStore.users || {});
+    for (const u of users) {
+      if (!u || typeof u !== 'object') continue;
+      if (u.status === 'suspended') continue;
+      const email = String(u.email || '').trim().toLowerCase();
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) continue;
+      if (email.endsWith('@eliminado.rgpd') || email.startsWith('anon-') || String(u.id || '').startsWith('anon-')) {
+        continue;
+      }
+      if (seenEmails.has(email)) continue;
+      const saved = getUserLatestSavedCv(u);
+      if (!saved) continue;
+      seenEmails.add(email);
+      results.push({ user: u, resume: saved.resume, cv: saved.data });
+    }
+    return results;
+  };
+
+  const getUserNotifPrefsServer = (user: BackendUserRecord) => {
+    const keys = [user.id, user.firebaseUid].filter((k): k is string => Boolean(k && String(k).trim()));
+    for (const k of keys) {
+      const prefs = authStore.notificationPrefsByUser?.[k];
+      if (prefs && typeof prefs === 'object') {
+        return {
+          emailEnabled: typeof prefs.emailEnabled === 'boolean' ? prefs.emailEnabled : true,
+          systemEnabled: typeof prefs.systemEnabled === 'boolean' ? prefs.systemEnabled : true
+        };
+      }
+    }
+    return { emailEnabled: true, systemEnabled: true };
+  };
+
+  const collectDedupedDigestJobPool = async (forceRefresh = false): Promise<any[]> => {
+    const unified: any[] = [];
+    for (const job of radarCatalogJobs.values()) unified.push(job);
+    for (const job of linkedInCatalogJobs.values()) unified.push(job);
+    for (const job of jobartisCatalogJobs.values()) unified.push(job);
+    for (const job of angoEmpregoCatalogJobs.values()) unified.push(job);
+
+    if (forceRefresh || unified.length < 80) {
+      const [remotiveMain, arbeitnowJobs, jobicyJobs, remoteOkJobs, himalayasJobs, workingNomadsJobs] =
+        await Promise.all([
+          fetchRemotiveJobs().catch(() => ({ jobs: [], total: 0 })),
+          fetchArbeitnowJobs(6).catch(() => []),
+          fetchJobicyJobs('', 'all').catch(() => []),
+          fetchRemoteOkJobs().catch(() => []),
+          fetchHimalayasJobs(6).catch(() => []),
+          fetchWorkingNomadsJobs().catch(() => [])
+        ]);
+      unified.push(
+        ...(Array.isArray(remotiveMain?.jobs) ? remotiveMain.jobs : []),
+        ...arbeitnowJobs,
+        ...jobicyJobs,
+        ...remoteOkJobs,
+        ...himalayasJobs,
+        ...workingNomadsJobs
+      );
+    }
+
+    const deduped = new Map<string, any>();
+    const seenIds = new Set<string>();
+    for (const job of unified) {
+      if (!job?.title || !job?.company) continue;
+      const jobId = String(job.id || '').trim();
+      if (jobId && seenIds.has(jobId)) continue;
+      const key = `${normalizeTextToken(job.title)}::${normalizeTextToken(job.company)}::${String(job.sourcePortal || '')}`;
+      if (!deduped.has(key)) {
+        deduped.set(key, job);
+        if (jobId) seenIds.add(jobId);
+      }
+    }
+    return Array.from(deduped.values());
+  };
+
+  // Reuses the exact same matching philosophy as /api/jobs/match (no auto country/language exclusions)
+  const computeJobMatchesForDigest = (
+    cv: any,
+    pool: any[],
+    maxPreview = 5
+  ): { totalMatches: number; topJobs: JobDigestPreviewItem[] } => {
+    const personalTitle = String(cv?.personalDetails?.title || '');
+    const summary = String(cv?.summary || '');
+    const competencyCategories = Array.isArray(cv?.competencies)
+      ? cv.competencies.map((c: any) => String(c?.category || '')).join(' ')
+      : '';
+    const competenciesText = Array.isArray(cv?.competencies)
+      ? cv.competencies.map((c: any) => `${c?.category || ''} ${c?.description || ''}`).join(' ')
+      : '';
+    const recentExperiences = Array.isArray(cv?.experiences) ? cv.experiences.slice(0, 10) : [];
+    const experienceRoles = recentExperiences.map((e: any) => String(e?.role || '')).join(' ');
+    const experienceCompanies = recentExperiences.slice(0, 6).map((e: any) => String(e?.company || '')).join(' ');
+    const recentRolesOnly = recentExperiences.slice(0, 2).map((e: any) => String(e?.role || '')).join(' ');
+    const experienceHighlights = recentExperiences
+      .slice(0, 8)
+      .flatMap((e: any) => (Array.isArray(e?.highlights) ? e.highlights.slice(0, 6) : []))
+      .join(' ');
+    const educationDegrees = Array.isArray(cv?.educations)
+      ? cv.educations.slice(0, 8).map((ed: any) => `${ed?.degree || ''} ${ed?.gpaOrHonors || ''}`).join(' ')
+      : '';
+    const trainingsText = Array.isArray(cv?.trainings)
+      ? cv.trainings.slice(0, 20).map((t: any) => String(t || '')).join(' ')
+      : '';
+
+    const cleanPersonalTitle = stripNonDomainNoisePhrases(normalizeTextToken(personalTitle));
+    const cleanExperienceRoles = stripNonDomainNoisePhrases(normalizeTextToken(experienceRoles));
+    const cleanRecentRoles = stripNonDomainNoisePhrases(normalizeTextToken(recentRolesOnly));
+    const cleanEducation = stripNonDomainNoisePhrases(normalizeTextToken(educationDegrees));
+    const cleanCompCategories = stripNonDomainNoisePhrases(normalizeTextToken(competencyCategories));
+    const cleanCompDesc = stripNonDomainNoisePhrases(normalizeTextToken(competenciesText));
+    const cleanHighlights = stripNonDomainNoisePhrases(normalizeTextToken(experienceHighlights));
+    const cleanSummary = stripNonDomainNoisePhrases(normalizeTextToken(summary));
+
+    const recentRoleTokens = tokenizeMeaningful(cleanRecentRoles);
+    const experienceRoleTokens = tokenizeMeaningful(cleanExperienceRoles);
+    const personalTitleTokens = tokenizeMeaningful(cleanPersonalTitle);
+    const educationTokens = tokenizeMeaningful(cleanEducation);
+    const skillTokensRaw = tokenizeMeaningful(`${cleanCompCategories} ${cleanCompDesc}`);
+    const supportingTokensRaw = tokenizeMeaningful(`${cleanSummary} ${cleanHighlights}`);
+
+    type TermMeta = { label: string; weight: number; tier: 'role' | 'edu' | 'skill' | 'support'; isPhrase: boolean };
+    const weightedTerms = new Map<string, TermMeta>();
+    const TIER_PRIORITY: Record<TermMeta['tier'], number> = { role: 4, edu: 3, skill: 2, support: 1 };
+
+    const upsertTerm = (rawKey: string, weight: number, tier: TermMeta['tier'], label?: string, isPhrase = false) => {
+      const clean = normalizeTextToken(rawKey);
+      if (!clean) return;
+      if (!isPhrase && (clean.length < 3 ? !ALLOWED_SHORT_TOKENS.has(clean) : false)) return;
+      if (/^\d+$/.test(clean) || JOB_STOPWORDS.has(clean)) return;
+      if (GENERIC_MATCH_DISPLAY_BLOCKLIST.has(clean) && !CORE_GENERIC_DISPLAY_ALLOWED.has(clean)) return;
+      const existing = weightedTerms.get(clean);
+      if (!existing || existing.weight < weight || (existing.weight === weight && TIER_PRIORITY[tier] > TIER_PRIORITY[existing.tier])) {
+        weightedTerms.set(clean, {
+          label: label || (clean.length <= 3 && ALLOWED_SHORT_TOKENS.has(clean) ? clean.toUpperCase() : clean),
+          weight,
+          tier,
+          isPhrase
+        });
+      }
+    };
+
+    const addTerm = (token: string, weight: number, tier: TermMeta['tier']) => {
+      const clean = normalizeTextToken(token);
+      if (!clean || JOB_STOPWORDS.has(clean)) return;
+      if (clean.length < 3 && !ALLOWED_SHORT_TOKENS.has(clean)) return;
+      upsertTerm(clean, weight, tier, undefined, false);
+      const synonyms = PT_EN_SYNONYM_MAP[clean];
+      if (synonyms) {
+        for (const syn of synonyms) {
+          const synClean = normalizeTextToken(syn);
+          upsertTerm(synClean, weight * 0.92, tier, syn, synClean.includes(' '));
+        }
+      }
+    };
+
+    const applyPhraseSynonyms = (normalizedText: string, baseWeight: number, tier: TermMeta['tier']) => {
+      if (!normalizedText) return;
+      for (const entry of PT_EN_PHRASE_SYNONYMS) {
+        if (entry.pattern.test(normalizedText)) {
+          for (const t of entry.terms) {
+            upsertTerm(t.token, baseWeight * t.boost, tier, t.label, t.token.includes(' '));
+          }
+        }
+      }
+    };
+
+    const coreRoleText = `${cleanPersonalTitle} ${cleanExperienceRoles} ${normalizeTextToken(experienceCompanies)}`;
+    applyPhraseSynonyms(coreRoleText, 3.8, 'role');
+    personalTitleTokens.slice(0, 6).forEach((tok) => addTerm(tok, 3.8, 'role'));
+    recentRoleTokens.slice(0, 8).forEach((tok) => addTerm(tok, 3.6, 'role'));
+    experienceRoleTokens.slice(0, 12).forEach((tok) => addTerm(tok, 3.0, 'role'));
+    applyPhraseSynonyms(cleanEducation, 3.1, 'edu');
+    educationTokens.slice(0, 10).forEach((tok) => addTerm(tok, 2.8, 'edu'));
+    applyPhraseSynonyms(cleanCompDesc, 2.4, 'skill');
+    skillTokensRaw.slice(0, 26).forEach((tok, idx) => addTerm(tok, idx < 12 ? 2.2 : 1.7, 'skill'));
+    applyPhraseSynonyms(`${cleanSummary} ${cleanHighlights}`, 1.3, 'support');
+    supportingTokensRaw.slice(0, 22).forEach((tok) => addTerm(tok, 1.0, 'support'));
+
+    if (weightedTerms.size === 0) {
+      return { totalMatches: 0, topJobs: [] };
+    }
+
+    const titleNormForSeniority = normalizeTextToken(`${personalTitle} ${experienceRoles}`);
+    const candidateSeniority = /diretor|director|vp|head|chief|c-level/.test(titleNormForSeniority)
+      ? 'director'
+      : /gerente|manager|lead|principal|staff|senior|sênior|sr\b/.test(titleNormForSeniority)
+      ? 'senior'
+      : /junior|jr\b|estagio|intern|trainee/.test(titleNormForSeniority)
+      ? 'junior'
+      : 'mid';
+
+    const candidateSectorInfo = inferCandidateSectors({
+      prefRoles: [],
+      personalTitle,
+      experienceRoles,
+      experienceHighlights,
+      educationDegrees,
+      trainingsText,
+      competenciesText,
+      experienceCompanies,
+      competencyCategories
+    });
+    const candidateSectors = candidateSectorInfo.primary;
+    const primaryTopSector = Array.from(candidateSectors)[0] || null;
+    const candidateHasCompliance = candidateSectorInfo.hasComplianceSignal;
+
+    const compiledTerms = Array.from(weightedTerms.entries())
+      .filter(([term, meta]) => term.length >= 2 && (meta.isPhrase || ALLOWED_SHORT_TOKENS.has(term) || term.length >= 3))
+      .map(([term, meta]) => {
+        const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const regex =
+          term.length <= 4 || meta.isPhrase
+            ? new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`, 'i')
+            : new RegExp(`(?:^|[^a-z0-9])${escaped}(?:s|es|ed|ing)?(?:$|[^a-z0-9])`, 'i');
+        return { meta, regex };
+      });
+
+    const matches: Array<{ job: any; score: number }> = [];
+    for (const job of pool) {
+      const jobSector = classifyJobSector(job);
+      const jobTitleNorm = normalizeTextToken(job.title);
+      const jobTagsNorm = normalizeTextToken((Array.isArray(job.tags) ? job.tags : []).join(' '));
+      const jobSkillsNorm = normalizeTextToken((Array.isArray(job.skills) ? job.skills : []).join(' '));
+      const jobCategoryNorm = normalizeTextToken(String(job.category || ''));
+      const jobDescNorm = normalizeTextToken(String(job.descriptionSnippet || '').slice(0, 900));
+
+      let titleDomainScore = 0;
+      let skillStructScore = 0;
+      let descBodyScore = 0;
+      let roleTitleHits = 0;
+      for (const { meta, regex } of compiledTerms) {
+        const inTitle = regex.test(jobTitleNorm);
+        const inSkillsOrTags = !inTitle && regex.test(`${jobSkillsNorm} ${jobTagsNorm}`);
+        const inDesc = !inTitle && !inSkillsOrTags && regex.test(`${jobCategoryNorm} ${jobDescNorm}`);
+        if (inTitle || inSkillsOrTags || inDesc) {
+          const tierMult = meta.tier === 'role' ? 1.0 : meta.tier === 'edu' ? 0.85 : meta.tier === 'skill' ? 0.72 : 0.3;
+          const phraseBonus = meta.isPhrase ? 1.35 : 1.0;
+          if (inTitle) {
+            titleDomainScore += Math.min(20, meta.weight * 5.2 * tierMult * phraseBonus);
+            if (meta.tier === 'role' || meta.tier === 'edu') roleTitleHits += 1;
+          } else if (inSkillsOrTags) {
+            skillStructScore += Math.min(11, meta.weight * 2.8 * tierMult * phraseBonus);
+          } else {
+            descBodyScore += Math.min(4.0, meta.weight * 1.15 * tierMult * phraseBonus);
+          }
+        }
+      }
+
+      const jobIsComplianceRole =
+        /\b(compliance|aml|kyc|fatca|financial crime|anti-money laundering|regulatory|grc|internal audit|auditoria interna|risco|risk officer|risk manager|risk analyst)\b/i.test(
+          `${jobTitleNorm} ${jobTagsNorm}`
+        );
+      const inPrimarySector = primaryTopSector !== null && jobSector === primaryTopSector;
+      const inSecondarySector =
+        candidateSectors.has(jobSector) ||
+        (candidateHasCompliance && (jobSector === 'legal' || jobSector === 'finance') && jobIsComplianceRole);
+      const inCandidateSector = candidateSectors.size === 0 || inSecondarySector;
+
+      const titleScore = Math.min(38, titleDomainScore);
+      const sectorScore = inPrimarySector ? 24 : inSecondarySector ? 16 : 0;
+      const skillScore = Math.min(24, skillStructScore + Math.min(8, descBodyScore));
+
+      const jobSen = String(job.seniority || '').toLowerCase();
+      const isJobInternOrEntry =
+        /\b(intern|internship|estagio|estagiario|estagiaria|praktikant|werkstudent|apprentice|trainee)\b/i.test(jobTitleNorm) ||
+        jobSen === 'intern';
+      let seniorityAdj = 0;
+      if (isJobInternOrEntry && (candidateSeniority === 'senior' || candidateSeniority === 'director' || candidateSeniority === 'mid')) {
+        seniorityAdj = -18;
+      } else if (
+        jobSen &&
+        ((candidateSeniority === 'senior' && (jobSen === 'senior' || jobSen === 'lead')) ||
+          (candidateSeniority === 'director' && (jobSen === 'director' || jobSen === 'senior' || jobSen === 'lead')) ||
+          (candidateSeniority === 'mid' && jobSen === 'mid') ||
+          (candidateSeniority === 'junior' && (jobSen === 'junior' || jobSen === 'entry')))
+      ) {
+        seniorityAdj = 4;
+      }
+
+      const sectorPenalty = !inCandidateSector && candidateSectors.size > 0 ? -12 : 0;
+      const matchScore = Math.max(12, Math.min(96, Math.round(titleScore + sectorScore + skillScore + seniorityAdj + sectorPenalty)));
+
+      if (!inCandidateSector && titleScore < 14) continue;
+      if (titleScore === 0 && skillScore < 4 && !inPrimarySector) continue;
+      if (seniorityAdj <= -18) continue;
+      if (matchScore < 38) continue;
+      if (!roleTitleHits && skillScore < 4 && !inPrimarySector) continue;
+
+      matches.push({ job, score: matchScore });
+    }
+
+    matches.sort((a, b) => b.score - a.score);
+    const topJobs: JobDigestPreviewItem[] = matches.slice(0, maxPreview).map(({ job, score }) => ({
+      title: String(job.title || '').trim(),
+      company: String(job.company || '').trim(),
+      location: Array.isArray(job.locations) && job.locations[0] ? String(job.locations[0]).trim() : undefined,
+      workplace: job.workplace || null,
+      matchScore: score,
+      sourceName: job.sourceName ? String(job.sourceName) : undefined
+    }));
+    return { totalMatches: matches.length, topJobs };
+  };
+
+  let jobDigestRunInProgress = false;
+
+  const getUtcDateKey = (d = new Date()): string => d.toISOString().slice(0, 10);
+
+  const runJobAlertDigestBatch = async (opts: {
+    trigger: 'schedule' | 'admin' | 'cron';
+    force?: boolean;
+    dryRun?: boolean;
+    req?: express.Request;
+  }): Promise<{ skipped?: string; summary?: JobDigestHistoryEntry }> => {
+    if (jobDigestRunInProgress) {
+      return { skipped: 'Um envio de digest já está em execução.' };
+    }
+    const cfg = getJobDigestConfig();
+    const now = new Date();
+    const dateKey = getUtcDateKey(now);
+    if (!opts.force && !opts.dryRun && cfg.lastRunDateKey === dateKey) {
+      return { skipped: `Digest já foi enviado hoje (${dateKey}).` };
+    }
+
+    jobDigestRunInProgress = true;
+    try {
+      const pool = await collectDedupedDigestJobPool(true);
+      const eligible = getEligibleDigestUsers();
+      const appUrl = resolvePublicAppBaseUrl(opts.req);
+      const utcDay = now.getUTCDay();
+      const dayLabel: 'monday' | 'friday' | 'manual' =
+        utcDay === 1 ? 'monday' : utcDay === 5 ? 'friday' : 'manual';
+
+      let matchedUsers = 0;
+      let emailsSent = 0;
+      let emailsFailed = 0;
+      let inAppSent = 0;
+      let skippedPrefs = 0;
+      let skippedNoMatches = 0;
+
+      const emailConfigured = isEmailSendingConfigured();
+
+      for (const entry of eligible) {
+        const { user, resume, cv } = entry;
+        const prefs = getUserNotifPrefsServer(user);
+        if (!prefs.emailEnabled && !prefs.systemEnabled) {
+          skippedPrefs += 1;
+          continue;
+        }
+
+        const { totalMatches, topJobs } = computeJobMatchesForDigest(cv, pool, 5);
+        if (totalMatches === 0) {
+          skippedNoMatches += 1;
+          continue;
+        }
+        matchedUsers += 1;
+
+        const lang = resolveSharedEmailLang(user.preferredLanguage || cv?.language || 'pt');
+        const targetRole = String(cv?.personalDetails?.title || user.targetRole || resume?.targetJob || '').trim();
+        const emailTpl = buildJobAlertDigestEmailTemplate({
+          lang,
+          name: user.name || String(user.email).split('@')[0],
+          targetRole,
+          totalMatches,
+          topJobs,
+          dayOfWeek: dayLabel,
+          appUrl,
+          supportEmail: SUPPORT_EMAIL
+        });
+
+        let emailStatus: 'not_requested' | 'sent' | 'queued' = 'not_requested';
+        if (!opts.dryRun && prefs.emailEnabled && emailConfigured) {
+          const sendRes = await sendResumespecEmail({
+            to: user.email,
+            subject: emailTpl.subject,
+            text: emailTpl.text,
+            html: emailTpl.html,
+            replyTo: SUPPORT_EMAIL
+          });
+          if (sendRes.ok) {
+            emailsSent += 1;
+            emailStatus = 'sent';
+          } else {
+            emailsFailed += 1;
+            emailStatus = 'queued';
+          }
+        }
+
+        if (!opts.dryRun && prefs.systemEnabled) {
+          const inAppTitle =
+            lang === 'pt'
+              ? `${totalMatches} nova${totalMatches === 1 ? '' : 's'} vaga${totalMatches === 1 ? '' : 's'} para o seu CV`
+              : lang === 'es'
+              ? `${totalMatches} nueva${totalMatches === 1 ? '' : 's'} vacante${totalMatches === 1 ? '' : 's'} para tu CV`
+              : lang === 'fr'
+              ? `${totalMatches} nouvelle${totalMatches === 1 ? '' : 's'} offre${totalMatches === 1 ? '' : 's'} pour votre CV`
+              : lang === 'de'
+              ? `${totalMatches} neue${totalMatches === 1 ? 'r' : ''} Job${totalMatches === 1 ? '' : 's'} für Ihren Lebenslauf`
+              : lang === 'it'
+              ? `${totalMatches} nuova${totalMatches === 1 ? '' : 'e'} offerta${totalMatches === 1 ? '' : 'e'} per il tuo CV`
+              : `${totalMatches} new job${totalMatches === 1 ? '' : 's'} match your CV`;
+          const previewTitles = topJobs
+            .slice(0, 2)
+            .map((j) => j.title)
+            .join(' · ');
+          const inAppMsg = previewTitles
+            ? `${previewTitles}. Clique para abrir o painel de Vagas e adaptar o seu CV.`
+            : emailTpl.preheader;
+          const notifId = `job_digest_${dateKey}`;
+          pushInAppNotification(user.id, {
+            id: notifId,
+            eventType: 'resume_update',
+            title: inAppTitle,
+            message: inAppMsg,
+            channelEmail: prefs.emailEnabled,
+            emailDeliveryStatus: emailStatus,
+            targetResource: '/vagas'
+          });
+          if (user.firebaseUid && user.firebaseUid !== user.id) {
+            pushInAppNotification(user.firebaseUid, {
+              id: notifId,
+              eventType: 'resume_update',
+              title: inAppTitle,
+              message: inAppMsg,
+              channelEmail: prefs.emailEnabled,
+              emailDeliveryStatus: emailStatus,
+              targetResource: '/vagas'
+            });
+          }
+          inAppSent += 1;
+        }
+      }
+
+      const summary: JobDigestHistoryEntry = {
+        id: `digest_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
+        runAt: now.toISOString(),
+        dateKey,
+        trigger: opts.trigger,
+        dryRun: Boolean(opts.dryRun),
+        eligibleUsers: eligible.length,
+        matchedUsers,
+        emailsSent,
+        emailsFailed,
+        inAppSent,
+        skippedPrefs,
+        skippedNoMatches,
+        jobPoolSize: pool.length,
+        note: !emailConfigured && !opts.dryRun ? 'SMTP/Resend não configurado — apenas notificações no sininho enviadas.' : undefined
+      };
+
+      const nextCfg: JobDigestConfigState = {
+        ...cfg,
+        ...(opts.dryRun ? {} : { lastRunDateKey: dateKey, lastRunAt: now.toISOString() }),
+        history: [summary, ...(cfg.history || [])].slice(0, 30)
+      };
+      saveJobDigestConfig(nextCfg);
+
+      return { summary };
+    } finally {
+      jobDigestRunInProgress = false;
+    }
+  };
+
+  // Admin: Inspect weekly job-alert digest status, real eligible users count, pool size & history
+  app.get('/api/admin/job-digest/status', async (req, res) => {
+    if (!requireAdminSession(req, res)) return;
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    const cfg = getJobDigestConfig();
+    const eligible = getEligibleDigestUsers();
+    const activeProvider = getActiveEmailProvider();
+    const poolSize =
+      radarCatalogJobs.size +
+      linkedInCatalogJobs.size +
+      jobartisCatalogJobs.size +
+      angoEmpregoCatalogJobs.size;
+    return res.json({
+      enabled: cfg.enabled,
+      daysOfWeek: cfg.daysOfWeek,
+      sendHourUtc: cfg.sendHourUtc,
+      lastRunDateKey: cfg.lastRunDateKey || null,
+      lastRunAt: cfg.lastRunAt || null,
+      history: cfg.history || [],
+      eligibleUsersWithSavedCv: eligible.length,
+      jobPoolSize: poolSize,
+      supportEmail: SUPPORT_EMAIL,
+      fromEmail: DEFAULT_FROM_EMAIL,
+      emailProvider: activeProvider,
+      emailConfigured: activeProvider !== 'none'
+    });
+  });
+
+  // Admin: Update Monday/Friday digest schedule configuration
+  app.post('/api/admin/job-digest/config', (req, res) => {
+    if (!requireAdminSession(req, res)) return;
+    const cfg = getJobDigestConfig();
+    const body = req.body || {};
+    const enabled = typeof body.enabled === 'boolean' ? body.enabled : cfg.enabled;
+    const hourNum = Number(body.sendHourUtc);
+    const sendHourUtc =
+      Number.isFinite(hourNum) && hourNum >= 0 && hourNum <= 23 ? Math.floor(hourNum) : cfg.sendHourUtc;
+    const daysOfWeek =
+      Array.isArray(body.daysOfWeek) && body.daysOfWeek.length > 0
+        ? Array.from(
+            new Set<number>(
+              body.daysOfWeek
+                .map((d: any) => Number(d))
+                .filter((d: number) => Number.isInteger(d) && d >= 0 && d <= 6)
+            )
+          ).sort((a, b) => a - b)
+        : cfg.daysOfWeek;
+    const nextCfg: JobDigestConfigState = {
+      ...cfg,
+      enabled,
+      sendHourUtc,
+      daysOfWeek: daysOfWeek.length > 0 ? daysOfWeek : [1, 5]
+    };
+    saveJobDigestConfig(nextCfg);
+    return res.json({ success: true, config: nextCfg });
+  });
+
+  // Admin: Preview real multilingual job-digest email using cached jobs from the live pool
+  app.get('/api/admin/job-digest/preview', async (req, res) => {
+    const adminPayload = requireAdminSession(req, res);
+    if (!adminPayload) return;
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    const lang = resolveSharedEmailLang(req.query.lang, String(req.headers['accept-language'] || ''));
+    const adminRecord = Object.values(authStore.users || {}).find(
+      (u) => u && String(u.email || '').toLowerCase() === String(adminPayload.email || '').toLowerCase()
+    );
+    const savedCv = adminRecord ? getUserLatestSavedCv(adminRecord) : null;
+    const pool = await collectDedupedDigestJobPool(false);
+    let totalMatches = 0;
+    let topJobs: JobDigestPreviewItem[] = [];
+    let targetRole = String(req.query.role || '').trim().slice(0, 90);
+    if (savedCv) {
+      const computed = computeJobMatchesForDigest(savedCv.data, pool, 5);
+      totalMatches = computed.totalMatches;
+      topJobs = computed.topJobs;
+      if (!targetRole) targetRole = String(savedCv.data?.personalDetails?.title || savedCv.resume?.targetJob || '').trim();
+    }
+    if (topJobs.length === 0 && pool.length > 0) {
+      topJobs = pool.slice(0, 5).map((job) => ({
+        title: String(job.title || '').trim(),
+        company: String(job.company || '').trim(),
+        location: Array.isArray(job.locations) && job.locations[0] ? String(job.locations[0]).trim() : undefined,
+        workplace: job.workplace || null,
+        matchScore: 84,
+        sourceName: job.sourceName ? String(job.sourceName) : undefined
+      }));
+      totalMatches = pool.length;
+    }
+    const displayName =
+      String(req.query.name || adminRecord?.name || adminPayload.email?.split('@')[0] || '').trim().slice(0, 80);
+    const appUrl = resolvePublicAppBaseUrl(req);
+    const rendered = buildJobAlertDigestEmailTemplate({
+      lang,
+      name: displayName,
+      targetRole,
+      totalMatches,
+      topJobs,
+      dayOfWeek: new Date().getUTCDay() === 5 ? 'friday' : 'monday',
+      appUrl,
+      supportEmail: SUPPORT_EMAIL
+    });
+    return res.json({
+      ...rendered,
+      totalMatches,
+      previewJobsCount: topJobs.length,
+      jobPoolSize: pool.length,
+      usedSavedCv: Boolean(savedCv),
+      fromEmail: DEFAULT_FROM_EMAIL,
+      supportEmail: SUPPORT_EMAIL
+    });
+  });
+
+  // Admin: Send a real test job-digest email to a chosen address
+  app.post('/api/admin/job-digest/test', async (req, res) => {
+    const adminPayload = requireAdminSession(req, res);
+    if (!adminPayload) return;
+    if (!checkAuthRateLimit(req, 6, 60_000)) {
+      return res.status(429).json({ error: 'Aguarde um minuto antes de enviar outro e-mail de teste.' });
+    }
+    const targetEmail = String(req.body?.to || adminPayload.email || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail)) {
+      return res.status(400).json({ error: 'Endereço de e-mail de destino inválido.' });
+    }
+    const lang = resolveSharedEmailLang(req.body?.lang, String(req.headers['accept-language'] || ''));
+    const adminRecord = Object.values(authStore.users || {}).find(
+      (u) => u && String(u.email || '').toLowerCase() === String(adminPayload.email || '').toLowerCase()
+    );
+    const savedCv = adminRecord ? getUserLatestSavedCv(adminRecord) : null;
+    const pool = await collectDedupedDigestJobPool(false);
+    let totalMatches = 0;
+    let topJobs: JobDigestPreviewItem[] = [];
+    let targetRole = String(req.body?.role || '').trim().slice(0, 90);
+    if (savedCv) {
+      const computed = computeJobMatchesForDigest(savedCv.data, pool, 5);
+      totalMatches = computed.totalMatches;
+      topJobs = computed.topJobs;
+      if (!targetRole) targetRole = String(savedCv.data?.personalDetails?.title || savedCv.resume?.targetJob || '').trim();
+    }
+    if (topJobs.length === 0 && pool.length > 0) {
+      topJobs = pool.slice(0, 5).map((job) => ({
+        title: String(job.title || '').trim(),
+        company: String(job.company || '').trim(),
+        location: Array.isArray(job.locations) && job.locations[0] ? String(job.locations[0]).trim() : undefined,
+        workplace: job.workplace || null,
+        matchScore: 84,
+        sourceName: job.sourceName ? String(job.sourceName) : undefined
+      }));
+      totalMatches = pool.length;
+    }
+    if (topJobs.length === 0) {
+      return res.status(503).json({ error: 'O catálogo de vagas ainda está vazio. Aguarde alguns segundos e tente novamente.' });
+    }
+    const appUrl = resolvePublicAppBaseUrl(req);
+    const rendered = buildJobAlertDigestEmailTemplate({
+      lang,
+      name: String(req.body?.name || adminRecord?.name || targetEmail.split('@')[0]).trim().slice(0, 80),
+      targetRole,
+      totalMatches,
+      topJobs,
+      dayOfWeek: new Date().getUTCDay() === 5 ? 'friday' : 'monday',
+      appUrl,
+      supportEmail: SUPPORT_EMAIL
+    });
+    const sendRes = await sendResumespecEmail({
+      to: targetEmail,
+      subject: rendered.subject,
+      text: rendered.text,
+      html: rendered.html,
+      replyTo: SUPPORT_EMAIL
+    });
+    if (!sendRes.ok) {
+      return res.status(sendRes.status === 'not_configured' ? 400 : 502).json({
+        success: false,
+        status: sendRes.status,
+        error: sendRes.error || 'Falha ao enviar e-mail de teste do digest.'
+      });
+    }
+    return res.json({
+      success: true,
+      to: targetEmail,
+      lang: rendered.lang,
+      totalMatches,
+      provider: sendRes.provider,
+      from: DEFAULT_FROM_EMAIL
+    });
+  });
+
+  // Admin: Manually trigger the real Monday/Friday job-alert digest right now
+  app.post('/api/admin/job-digest/send-now', async (req, res) => {
+    if (!requireAdminSession(req, res)) return;
+    if (!checkAuthRateLimit(req, 4, 60_000)) {
+      return res.status(429).json({ error: 'Aguarde um minuto antes de iniciar outro envio.' });
+    }
+    const dryRun = Boolean(req.body?.dryRun);
+    const force = Boolean(req.body?.force !== false);
+    const result = await runJobAlertDigestBatch({
+      trigger: 'admin',
+      force,
+      dryRun,
+      req
+    });
+    if (result.skipped) {
+      return res.status(409).json({ success: false, error: result.skipped });
+    }
+    return res.json({ success: true, summary: result.summary });
+  });
+
+  // External Cron endpoint (protected by CRON_SECRET when configured)
+  app.post('/api/cron/job-digest', async (req, res) => {
+    const cronSecret = String(process.env.CRON_SECRET || '').trim();
+    if (!cronSecret) {
+      return res.status(503).json({ error: 'CRON_SECRET não configurado neste ambiente.' });
+    }
+    const authHeader = String(req.headers.authorization || '').trim();
+    const expected = `Bearer ${cronSecret}`;
+    const valid =
+      authHeader.length === expected.length &&
+      crypto.timingSafeEqual(Buffer.from(authHeader), Buffer.from(expected));
+    if (!valid) {
+      return res.status(401).json({ error: 'Não autorizado.' });
+    }
+    const force = Boolean(req.body?.force);
+    const result = await runJobAlertDigestBatch({
+      trigger: 'cron',
+      force,
+      dryRun: false,
+      req
+    });
+    return res.json({ success: !result.skipped, ...result });
+  });
+
+  let jobDigestSchedulerStarted = false;
+  (app as any).__startJobDigestScheduler = () => {
+    if (jobDigestSchedulerStarted || process.env.VERCEL || process.env.VERCEL_ENV) return;
+    jobDigestSchedulerStarted = true;
+    const checkAndRun = async () => {
+      try {
+        const cfg = getJobDigestConfig();
+        if (!cfg.enabled) return;
+        const now = new Date();
+        const day = now.getUTCDay(); // 1 = Monday, 5 = Friday
+        const hour = now.getUTCHours();
+        const dateKey = getUtcDateKey(now);
+        if (!cfg.daysOfWeek.includes(day)) return;
+        if (hour < cfg.sendHourUtc) return;
+        if (cfg.lastRunDateKey === dateKey) return;
+        console.log(`[JobDigest] Starting scheduled digest run for ${dateKey} (UTC day=${day}, hour=${hour})`);
+        const result = await runJobAlertDigestBatch({ trigger: 'schedule', force: false, dryRun: false });
+        if (result.summary) {
+          console.log(
+            `[JobDigest] Done: eligible=${result.summary.eligibleUsers}, matched=${result.summary.matchedUsers}, emails=${result.summary.emailsSent}, inApp=${result.summary.inAppSent}`
+          );
+        }
+      } catch (err: any) {
+        console.error('[JobDigest] Scheduler error:', err?.message || err);
+      }
+    };
+    const timer = setInterval(() => {
+      void checkAndRun();
+    }, 15 * 60 * 1000);
+    timer.unref?.();
+    // Run one deferred check 90s after boot so catalogs finish warming first
+    const bootTimer = setTimeout(() => {
+      void checkAndRun();
+    }, 90_000);
+    bootTimer.unref?.();
+  };
+
   app.get('/api/jobs/detail', async (req, res) => {
     try {
       if (!checkJobsRateLimit(req)) {
@@ -21156,6 +22044,9 @@ export async function startServer() {
     console.log(`🚀 CV Studio Server running on http://${HOST}:${PORT}`);
     if (typeof (app as any).__warmAllPortalsOnBoot === 'function') {
       (app as any).__warmAllPortalsOnBoot();
+    }
+    if (typeof (app as any).__startJobDigestScheduler === 'function') {
+      (app as any).__startJobDigestScheduler();
     }
   });
 }

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import QRCode from 'qrcode';
 import {
   fetchAllUsers,
@@ -55,6 +55,7 @@ import {
 } from '../services/adminModulesService';
 import { getClientAuthToken } from '../utils/authHeaders';
 import { AdminWelcomeEmailCard } from './AdminWelcomeEmailCard';
+import { AdminJobDigestCard } from './AdminJobDigestCard';
 import {
   fetchAdminBroadcastHistory,
   sendAdminBroadcastNotification,
@@ -503,6 +504,11 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
     sendBell: true
   });
   const [isSendingBroadcast, setIsSendingBroadcast] = useState<boolean>(false);
+  const isSendingBroadcastRef = useRef<boolean>(false);
+  const [isPublishingBanner, setIsPublishingBanner] = useState<boolean>(false);
+  const isPublishingBannerRef = useRef<boolean>(false);
+  const [isCreatingCoupon, setIsCreatingCoupon] = useState<boolean>(false);
+  const isCreatingCouponRef = useRef<boolean>(false);
   const [broadcastLastResult, setBroadcastLastResult] = useState<AdminBroadcastResult | null>(null);
   const [broadcastError, setBroadcastError] = useState<string | null>(null);
 
@@ -2736,6 +2742,9 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
   const handleCreateCouponSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newCouponForm.code.trim()) return;
+    if (isCreatingCouponRef.current) return;
+    isCreatingCouponRef.current = true;
+    setIsCreatingCoupon(true);
 
     try {
       const shouldNotify = newCouponForm.notifyUsers;
@@ -2747,7 +2756,7 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
         expiresAt: new Date(Date.now() + newCouponForm.expiresDays * 86400000).toISOString(),
         active: true
       });
-      setCouponsList((prev) => [created, ...prev]);
+      setCouponsList((prev) => [created, ...prev.filter((c) => c.id !== created.id)]);
       setShowNewCouponModal(false);
       setNewCouponForm({
         code: '',
@@ -2775,7 +2784,7 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
             extraRecipients: buildExtraRecipientsFromUsers()
           });
           if (res.historyItem) {
-            setBroadcastHistory((prev) => [res.historyItem!, ...prev].slice(0, 30));
+            setBroadcastHistory((prev) => [res.historyItem!, ...prev.filter((h) => h.id !== res.historyItem!.id)].slice(0, 30));
           }
           showNotification(
             `Cupom ${created.code} ativado! Notificados ${res.totalTargeted} utilizadores (${res.emailsSent} e-mails, ${res.inAppDelivered} sininho).`
@@ -2789,18 +2798,26 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
     } catch (e: any) {
       console.error(e);
       showNotification(e?.message || 'Erro ao criar cupom.');
+    } finally {
+      isCreatingCouponRef.current = false;
+      setIsCreatingCoupon(false);
     }
   };
 
   const handleCreateBannerSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newBannerForm.title.trim() || !newBannerForm.message.trim()) return;
+    if (isPublishingBannerRef.current) return;
+    isPublishingBannerRef.current = true;
+    setIsPublishingBanner(true);
 
     const shouldNotify = newBannerForm.notifyUsers;
+    const trimmedTitle = newBannerForm.title.trim();
+    const trimmedMessage = newBannerForm.message.trim();
     const newBanner: SystemAnnouncementBanner = {
       id: `ban-${Date.now()}`,
-      title: newBannerForm.title,
-      message: newBannerForm.message,
+      title: trimmedTitle,
+      message: trimmedMessage,
       type: newBannerForm.type,
       active: true,
       targetAudience: newBannerForm.targetAudience,
@@ -2812,8 +2829,8 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
     };
 
     try {
-      await saveSystemBanner(newBanner);
-      setBannersList((prev) => [newBanner, ...prev]);
+      await saveSystemBanner(newBanner, bannersList);
+      setBannersList((prev) => [newBanner, ...prev.filter((b) => b.id !== newBanner.id)]);
       setShowNewBannerModal(false);
       setNewBannerForm({
         title: '',
@@ -2852,7 +2869,7 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
             extraRecipients: buildExtraRecipientsFromUsers()
           });
           if (res.historyItem) {
-            setBroadcastHistory((prev) => [res.historyItem!, ...prev].slice(0, 30));
+            setBroadcastHistory((prev) => [res.historyItem!, ...prev.filter((h) => h.id !== res.historyItem!.id)].slice(0, 30));
           }
           showNotification(
             `Banner publicado! Notificados ${res.totalTargeted} utilizadores (${res.emailsSent} e-mails, ${res.inAppDelivered} sininho).`
@@ -2866,11 +2883,15 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
     } catch (e) {
       console.error(e);
       showNotification('Erro ao publicar banner.');
+    } finally {
+      isPublishingBannerRef.current = false;
+      setIsPublishingBanner(false);
     }
   };
 
   const handleSendBroadcastSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSendingBroadcastRef.current) return;
     setBroadcastError(null);
     setBroadcastLastResult(null);
     if (!broadcastForm.title.trim() || !broadcastForm.message.trim()) {
@@ -2881,6 +2902,7 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
       setBroadcastError('Ative pelo menos um canal de envio (E-mail ou Sininho).');
       return;
     }
+    isSendingBroadcastRef.current = true;
     setIsSendingBroadcast(true);
     try {
       const result = await sendAdminBroadcastNotification({
@@ -2899,7 +2921,9 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
       });
       setBroadcastLastResult(result);
       if (result.historyItem) {
-        setBroadcastHistory((prev) => [result.historyItem!, ...prev].slice(0, 30));
+        setBroadcastHistory((prev) =>
+          [result.historyItem!, ...prev.filter((h) => h.id !== result.historyItem!.id)].slice(0, 30)
+        );
       }
       showNotification(
         `Comunicado enviado para ${result.totalTargeted} utilizadores (${result.emailsSent} e-mails, ${result.inAppDelivered} sininho).`
@@ -2907,6 +2931,7 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
     } catch (err: any) {
       setBroadcastError(err?.message || 'Erro ao enviar comunicado em massa.');
     } finally {
+      isSendingBroadcastRef.current = false;
       setIsSendingBroadcast(false);
     }
   };
@@ -6707,7 +6732,7 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                                       type="button"
                                       onClick={async () => {
                                         const next = { ...banner, active: !banner.active };
-                                        await saveSystemBanner(next);
+                                        await saveSystemBanner(next, bannersList);
                                         setBannersList((prev) => prev.map((b) => (b.id === banner.id ? next : b)));
                                         showNotification(`Banner ${next.active ? 'ATIVADO' : 'PAUSADO'}.`);
                                       }}
@@ -8848,6 +8873,7 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                       </button>
                     </div>
                     <AdminWelcomeEmailCard defaultRecipientEmail={user?.email || ''} />
+                    <AdminJobDigestCard defaultRecipientEmail={user?.email || ''} />
                   </>
                 )}
               </>
@@ -9819,12 +9845,17 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                 <button
                   type="button"
                   onClick={() => setShowNewCouponModal(false)}
-                  className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-bold"
+                  disabled={isCreatingCoupon}
+                  className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-bold disabled:opacity-50"
                 >
                   Cancelar
                 </button>
-                <button type="submit" className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-lg">
-                  Ativar Cupom
+                <button
+                  type="submit"
+                  disabled={isCreatingCoupon}
+                  className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-lg disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isCreatingCoupon ? 'A ativar...' : 'Ativar Cupom'}
                 </button>
               </div>
             </form>
@@ -9913,12 +9944,17 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                 <button
                   type="button"
                   onClick={() => setShowNewBannerModal(false)}
-                  className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-bold"
+                  disabled={isPublishingBanner}
+                  className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-bold disabled:opacity-50"
                 >
                   Cancelar
                 </button>
-                <button type="submit" className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-lg">
-                  Publicar Aviso
+                <button
+                  type="submit"
+                  disabled={isPublishingBanner}
+                  className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-lg disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isPublishingBanner ? 'A publicar...' : 'Publicar Aviso'}
                 </button>
               </div>
             </form>

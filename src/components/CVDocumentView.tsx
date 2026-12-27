@@ -2621,12 +2621,6 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                   )}
                 </div>
 
-                <div
-                  className="mt-6 pt-4 border-t text-[10px] text-center"
-                  style={{ borderColor: creativeSidebarContrast.borderColor, color: creativeSidebarContrast.subtleText }}
-                >
-                  {currentTitles.creativeFooter}
-                </div>
               </aside>
 
               {/* Right Main Column (65% width) */}

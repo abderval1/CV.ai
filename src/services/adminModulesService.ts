@@ -931,11 +931,17 @@ export async function fetchSystemBanners(): Promise<SystemAnnouncementBanner[]> 
   return getStored('curriculopro_banners', DEFAULT_BANNERS);
 }
 
-export async function saveSystemBanner(banner: SystemAnnouncementBanner): Promise<void> {
-  const list = await fetchSystemBanners();
-  const idx = list.findIndex((b) => b.id === banner.id);
-  if (idx >= 0) list[idx] = banner;
-  else list.push(banner);
+export async function saveSystemBanner(
+  banner: SystemAnnouncementBanner,
+  existingList?: SystemAnnouncementBanner[]
+): Promise<void> {
+  const baseList = Array.isArray(existingList) ? [...existingList] : await fetchSystemBanners();
+  const dedupedMap = new Map<string, SystemAnnouncementBanner>();
+  for (const b of baseList) {
+    if (b?.id) dedupedMap.set(b.id, b);
+  }
+  dedupedMap.set(banner.id, banner);
+  const list = Array.from(dedupedMap.values());
   setStored('curriculopro_banners', list);
   emitAdminConfigUpdated('banners');
 
