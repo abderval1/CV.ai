@@ -5,6 +5,7 @@ import { useToast } from '../context/ToastContext';
 import { authorizedFetch } from '../utils/authHeaders';
 import { TOOLS_UI_TRANSLATIONS, ToolsUiDictionary, getIntlLocale } from '../i18n/toolsUiTranslations';
 import { LightbulbStepBadge, StudioCreationMode } from './StudioGuideSystem';
+import type { SeoJobPostingItem } from '../utils/seoManager';
 import {
   WORLD_COUNTRIES,
   resolveCountryEntry,
@@ -120,6 +121,7 @@ interface JobMatchesPanelProps {
   guideMode?: StudioCreationMode;
   isAuthenticated?: boolean;
   hasActivePlan?: boolean;
+  onJobsLoadedForSeo?: (jobs: SeoJobPostingItem[]) => void;
 }
 
 interface UrlJobAnalysisResult {
@@ -820,6 +822,7 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
   onSetJobDescription,
   onOpenAuthModal,
   onOpenPricingModal,
+  onJobsLoadedForSeo,
   guideMode = 'guided',
   isAuthenticated = false,
   hasActivePlan = false
@@ -851,15 +854,23 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
       return;
     }
   };
+  const initialQueryFromUrl = useMemo(() => {
+    try {
+      const q = new URLSearchParams(window.location.search).get('q');
+      return q ? q.trim().slice(0, 120) : '';
+    } catch {
+      return '';
+    }
+  }, []);
   const [data, setData] = useState<JobMatchResponse | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  const [searchInput, setSearchInput] = useState<string>('');
-  const [activeSearch, setActiveSearch] = useState<string>('');
+  const [searchInput, setSearchInput] = useState<string>(initialQueryFromUrl);
+  const [activeSearch, setActiveSearch] = useState<string>(initialQueryFromUrl);
   const [workplaceFilter, setWorkplaceFilter] = useState<'all' | 'remote' | 'hybrid' | 'onsite'>('all');
   const [sourceFilter, setSourceFilter] = useState<string>('all');
   const [areaFilter, setAreaFilter] = useState<JobSectorFilterId>('all');
-  const [showAllJobs, setShowAllJobs] = useState<boolean>(false);
+  const [showAllJobs, setShowAllJobs] = useState<boolean>(Boolean(initialQueryFromUrl));
   const [applyPrefsInAllMode, setApplyPrefsInAllMode] = useState<boolean>(false);
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [radarBatch, setRadarBatch] = useState<number>(1);
@@ -1003,7 +1014,11 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
         if (!res.ok) {
           throw new Error(json?.error || ui.errFetch);
         }
-        setData(json as JobMatchResponse);
+        const typed = json as JobMatchResponse;
+        setData(typed);
+        if (onJobsLoadedForSeo && Array.isArray(typed.matchedJobs)) {
+          onJobsLoadedForSeo(typed.matchedJobs.slice(0, 15));
+        }
       } catch (err: any) {
         setError(err?.message || ui.errFetch);
       } finally {

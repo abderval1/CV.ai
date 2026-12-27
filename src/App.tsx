@@ -69,7 +69,7 @@ import {
   logGenerationError,
   emitAdminConfigUpdated
 } from './services/adminModulesService';
-import { applyPageSeo, getPathnameForTab, getTabFromPathname } from './utils/seoManager';
+import { applyPageSeo, getPathnameForTab, getTabFromPathname, type SeoJobPostingItem } from './utils/seoManager';
 import { STUDIO_NAV_TRANSLATIONS } from './i18n/studioNavTranslations';
 import { LINKEDIN_COPY } from './i18n/linkedInCopy';
 import { StudioCreationMode, loadStudioModePrefs, saveStudioModePrefs } from './components/StudioGuideSystem';
@@ -281,6 +281,8 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
+  const [seoJobs, setSeoJobs] = useState<SeoJobPostingItem[]>([]);
+
   // Sync clean SEO URL pathname and full meta/OpenGraph/JSON-LD tags whenever route or language changes
   useEffect(() => {
     try {
@@ -296,9 +298,10 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
       tab: activeTab,
       language: siteLanguage,
       faqs: siteText.landing.faqs,
-      brandName: siteText.brandName
+      brandName: siteText.brandName,
+      jobs: activeTab === 'jobs' ? seoJobs : undefined
     });
-  }, [activeTab, siteLanguage, siteText]);
+  }, [activeTab, siteLanguage, siteText, seoJobs]);
 
   const [mobileViewMode, setMobileViewMode] = useState<'controls' | 'preview'>('controls');
   const [isExportingWord, setIsExportingWord] = useState<boolean>(false);
@@ -1781,6 +1784,7 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
                     onSetJobDescription={setJobDescription}
                     onOpenAuthModal={(prompt) => handleOpenAuth(prompt)}
                     onOpenPricingModal={(msg) => handleOpenPricingModal(msg)}
+                    onJobsLoadedForSeo={(jobsList) => setSeoJobs(jobsList)}
                     guideMode={studioMode}
                     isAuthenticated={isAuthenticated}
                     hasActivePlan={hasActivePlan}

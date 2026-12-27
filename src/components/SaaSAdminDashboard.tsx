@@ -54,6 +54,7 @@ import {
   emitAdminConfigUpdated
 } from '../services/adminModulesService';
 import { getClientAuthToken } from '../utils/authHeaders';
+import { AdminWelcomeEmailCard } from './AdminWelcomeEmailCard';
 import {
   fetchAdminSupportThreads,
   sendAdminSupportReply,
@@ -8351,6 +8352,9 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                     </div>
                   );
                 })()}
+                {activeModule === 'support_chat' && (
+                  <AdminWelcomeEmailCard defaultRecipientEmail={user?.email || ''} />
+                )}
               </>
             )}
           </main>

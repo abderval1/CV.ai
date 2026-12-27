@@ -840,7 +840,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 name: hydratedUser.name,
                 avatarUrl: hydratedUser.avatarUrl,
                 provider: currentFbUser.providerData?.[0]?.providerId === 'password' ? 'password' : 'google',
-                targetRole: hydratedUser.targetRole
+                targetRole: hydratedUser.targetRole,
+                language: (() => {
+                  try { return localStorage.getItem('site_ui_language') || undefined; } catch { return undefined; }
+                })()
               })
             });
 
@@ -1154,7 +1157,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           avatarUrl: profile.avatarUrl,
           provider,
           targetRole: profile.targetRole,
-          rememberMe
+          rememberMe,
+          language: (() => {
+            try { return localStorage.getItem('site_ui_language') || undefined; } catch { return undefined; }
+          })()
         })
       });
       if (response.status === 403) {
@@ -1393,6 +1399,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           password,
           targetRole: cleanRole,
           rememberMe,
+          language: (() => {
+            try { return localStorage.getItem('site_ui_language') || undefined; } catch { return undefined; }
+          })(),
           ...(antiBot || {})
         })
       });

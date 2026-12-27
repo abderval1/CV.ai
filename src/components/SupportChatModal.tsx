@@ -13,8 +13,10 @@ import {
   RefreshCw,
   Paperclip,
   FileText,
-  Image as ImageIcon
+  Image as ImageIcon,
+  Mail
 } from 'lucide-react';
+import { SUPPORT_EMAIL, SUPPORT_MAILTO } from '../config/contact';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage, SiteLanguageCode } from '../context/LanguageContext';
 import { SupportChatMessage, SupportChatThread } from '../types/cv';
@@ -572,9 +574,18 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
         </div>
 
         {/* Support hours notice (Monday–Friday only) */}
-        <div className="px-4 py-2 bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200/70 dark:border-amber-900/60 flex items-center gap-2 text-[11px] text-amber-900 dark:text-amber-200 shrink-0">
-          <Clock className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
-          <span className="leading-snug">{copy.scheduleNotice}</span>
+        <div className="px-4 py-2 bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200/70 dark:border-amber-900/60 flex items-start gap-2 text-[11px] text-amber-900 dark:text-amber-200 shrink-0">
+          <Clock className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+          <div className="leading-snug space-y-0.5">
+            <p>{copy.scheduleNotice}</p>
+            <a
+              href={SUPPORT_MAILTO}
+              className="inline-flex items-center gap-1 font-semibold underline underline-offset-2 hover:text-amber-950 dark:hover:text-amber-100"
+            >
+              <Mail className="w-3 h-3 shrink-0" />
+              <span>{SUPPORT_EMAIL}</span>
+            </a>
+          </div>
         </div>
 
         {/* Thread status strip */}

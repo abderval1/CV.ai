@@ -8,6 +8,24 @@ export interface SeoRouteMeta {
   breadcrumb: string;
 }
 
+export interface SeoJobPostingItem {
+  id: string;
+  title: string;
+  company?: string | null;
+  workplace?: string | null;
+  locations?: string[] | null;
+  employmentType?: string | null;
+  postedAt?: string | null;
+  skills?: string[] | null;
+  category?: string | null;
+  salary?:
+    | string
+    | number
+    | { min?: number | null; max?: number | null; currency?: string | null; period?: string | null }
+    | null;
+  descriptionSnippet?: string | null;
+}
+
 export interface SeoRouteConfig {
   tab: AppTab;
   path: string;
@@ -25,7 +43,7 @@ export const SEO_ROUTE_CONFIGS: SeoRouteConfig[] = [
   { tab: 'editor', path: '/editor', priority: '0.9', changefreq: 'weekly', indexable: true },
   { tab: 'raw', path: '/importar-curriculo', priority: '0.8', changefreq: 'monthly', indexable: true },
   { tab: 'ats', path: '/radar-ats', priority: '0.9', changefreq: 'weekly', indexable: true },
-  { tab: 'jobs', path: '/vagas', priority: '0.85', changefreq: 'daily', indexable: true },
+  { tab: 'jobs', path: '/vagas', priority: '0.95', changefreq: 'daily', indexable: true },
   { tab: 'ai', path: '/otimizador-ia', priority: '0.85', changefreq: 'weekly', indexable: true },
   { tab: 'cover', path: '/carta-apresentacao', priority: '0.85', changefreq: 'weekly', indexable: true },
   { tab: 'interview', path: '/simulador-entrevista', priority: '0.8', changefreq: 'weekly', indexable: true },
@@ -67,9 +85,9 @@ export const SEO_LOCALIZED_DATA: Record<
       home: {
         title: 'ResumeSpec — Criar CV Online, Fazer Currículo & Vagas',
         description:
-          'Crie o seu CV e currículo profissional em minutos. Teste a compatibilidade ATS, adapte à vaga em 1 clique e exporte em Word (.docx) e PDF.',
+          'Crie o seu CV profissional, encontre vagas de emprego remotas e presenciais compatíveis com o seu perfil e exporte em Word (.docx) e PDF.',
         keywords:
-          'criar cv, criar curriculo, fazer curriculo online, criador de curriculo, modelo de curriculo, curriculo ats, modelo harvard cv, europass word docx, radar ats',
+          'criar cv, criar curriculo, fazer curriculo online, vagas de emprego, vagas remotas, ofertas de emprego, curriculo ats, modelo harvard cv, europass word docx, radar ats',
         breadcrumb: 'Início'
       },
       'models-cv': {
@@ -129,12 +147,12 @@ export const SEO_LOCALIZED_DATA: Record<
         breadcrumb: 'Radar ATS'
       },
       jobs: {
-        title: 'Vagas Compatíveis com o seu CV — ResumeSpec',
+        title: 'Vagas de Emprego, Trabalho Remoto & Oportunidades — ResumeSpec',
         description:
-          'Encontre vagas remotas e internacionais alinhadas com as competências do seu currículo e adapte a candidatura com um clique.',
+          'Pesquise vagas de emprego hoje, trabalho remoto, híbrido e presencial em Portugal, Brasil, Angola, Europa e mundo. Filtre por área e candidate-se com CV ATS.',
         keywords:
-          'vagas compativeis curriculo, vagas remotas internacionais, match vagas ia',
-        breadcrumb: 'Vagas Compatíveis'
+          'vagas de emprego, vagas de emprego hoje, ofertas de emprego, trabalho remoto, vagas remotas, oportunidades de emprego, vagas portugal, vagas brasil, vagas angola, emprego online, vagas compativeis curriculo',
+        breadcrumb: 'Vagas de Emprego'
       },
       ai: {
         title: 'Otimizador IA Google XYZ para CV — ResumeSpec',
@@ -189,11 +207,11 @@ export const SEO_LOCALIZED_DATA: Record<
     ],
     routes: {
       home: {
-        title: 'ResumeSpec — Create Resume Online, Resume Builder & ATS Match',
+        title: 'ResumeSpec — Create Resume Online, ATS Builder & Live Jobs',
         description:
-          'Create a resume tailored to any job in 1 click. Check your ATS match score, pick 40+ Word (.docx) & PDF templates, and match live jobs.',
+          'Create an ATS resume in 1 click, browse thousands of live remote and global job openings matched to your skills, and export Word (.docx) & PDF.',
         keywords:
-          'create resume, resume builder, online resume maker, ats resume checker, tailored resume, executive resume template, harvard resume template, europass docx',
+          'create resume, resume builder, job openings, remote jobs, job search, online resume maker, ats resume checker, tailored resume, executive resume template, harvard resume template, europass docx',
         breadcrumb: 'Home'
       },
       'models-cv': {
@@ -253,12 +271,12 @@ export const SEO_LOCALIZED_DATA: Record<
         breadcrumb: 'ATS Radar'
       },
       jobs: {
-        title: 'Matched Jobs for Your Resume — ResumeSpec',
+        title: 'Job Openings, Remote Jobs & Career Opportunities — ResumeSpec',
         description:
-          'Discover remote and global job openings matched to your resume skills and tailor your application in one click.',
+          'Search live job openings, remote, hybrid, and global roles across Tech, Finance, Healthcare, Engineering, and Management. Tailor your resume and apply fast.',
         keywords:
-          'matched remote jobs, resume job matching, executive job search',
-        breadcrumb: 'Job Matches'
+          'job openings, remote jobs, job search, find jobs online, hiring now, career opportunities, global remote jobs, matched jobs for resume, executive jobs',
+        breadcrumb: 'Jobs & Careers'
       },
       ai: {
         title: 'Google XYZ AI Resume Optimizer — ResumeSpec',
@@ -313,11 +331,11 @@ export const SEO_LOCALIZED_DATA: Record<
     ],
     routes: {
       home: {
-        title: 'ResumeSpec — Crear Currículum Online con ATS',
+        title: 'ResumeSpec — Crear Currículum Online, ATS & Ofertas de Empleo',
         description:
-          'Crea tu currículum adaptado a cada oferta en 1 clic. Verifica tu puntuación ATS, elige entre 40+ plantillas y descarga en Word (.docx) y PDF.',
+          'Crea tu currículum adaptado en 1 clic, explora vacantes remotas y globales compatibles con tu perfil y descarga en Word (.docx) y PDF.',
         keywords:
-          'crear curriculum, hacer curriculum online, creador de curriculum, curriculum ats, plantilla harvard curriculum, europass word docx, radar ats',
+          'crear curriculum, hacer curriculum online, ofertas de empleo, vacantes remotas, buscar trabajo, curriculum ats, plantilla harvard curriculum, europass word docx',
         breadcrumb: 'Inicio'
       },
       'models-cv': {
@@ -377,12 +395,12 @@ export const SEO_LOCALIZED_DATA: Record<
         breadcrumb: 'Radar ATS'
       },
       jobs: {
-        title: 'Ofertas Compatibles con tu currículum — ResumeSpec',
+        title: 'Ofertas de Empleo, Trabajo Remoto y Vacantes Hoy — ResumeSpec',
         description:
-          'Encuentra vacantes remotas e internacionales alineadas con las competencias de tu currículum y postula con mayor precisión.',
+          'Busca ofertas de empleo actuales, trabajo remoto, híbrido y presencial en España, Latinoamérica y todo el mundo. Adapta tu currículum y postula al instante.',
         keywords:
-          'ofertas compatibles curriculum, empleo remoto internacional, match empleo ia',
-        breadcrumb: 'Vacantes'
+          'ofertas de empleo, vacantes de empleo, trabajo remoto, buscar empleo online, empleo hoy, vacantes compatibles curriculum, trabajo internacional',
+        breadcrumb: 'Ofertas de Empleo'
       },
       ai: {
         title: 'Optimizador IA Google XYZ para Currículum — ResumeSpec',
@@ -437,11 +455,11 @@ export const SEO_LOCALIZED_DATA: Record<
     ],
     routes: {
       home: {
-        title: 'ResumeSpec — Créer un CV en Ligne & Score ATS',
+        title: 'ResumeSpec — Créer un CV en Ligne, ATS & Offres d’Emploi',
         description:
-          'Créez un CV adapté à chaque offre en 1 clic. Vérifiez votre score ATS, choisissez parmi 40+ modèles A4 et exportez en Word (.docx) et PDF.',
+          'Créez un CV adapté en 1 clic, explorez des offres d’emploi en télétravail et à l’international alignées sur votre profil et exportez en Word et PDF.',
         keywords:
-          'creer un cv, faire un cv en ligne, generateur cv ats, modele cv harvard, europass word docx, lettre de motivation ia',
+          'creer un cv, faire un cv en ligne, offres d emploi, travail a distance, recrutement, generateur cv ats, modele cv harvard, europass word docx',
         breadcrumb: 'Accueil'
       },
       'models-cv': {
@@ -501,11 +519,11 @@ export const SEO_LOCALIZED_DATA: Record<
         breadcrumb: 'Radar ATS'
       },
       jobs: {
-        title: 'Offres d’Emploi Compatibles CV — ResumeSpec',
+        title: 'Offres d’Emploi, Télétravail & Recrutement en Direct — ResumeSpec',
         description:
-          'Trouvez des postes en télétravail et internationaux alignés avec les compétences de votre CV et adaptez votre candidature.',
+          'Recherchez des offres d’emploi en France, Belgique, Suisse, Canada et à l’international en télétravail ou sur site, et adaptez votre CV en un clic.',
         keywords:
-          'offres emploi compatibles cv, emploi remote international, matching emploi ia',
+          'offres d emploi, recherche emploi, emploi teletravail, recrutement, offres emploi compatibles cv, travail international',
         breadcrumb: 'Offres d’Emploi'
       },
       ai: {
@@ -561,11 +579,11 @@ export const SEO_LOCALIZED_DATA: Record<
     ],
     routes: {
       home: {
-        title: 'ResumeSpec — Lebenslauf Erstellen & ATS-Check',
+        title: 'ResumeSpec — Lebenslauf Erstellen, ATS-Check & Stellenangebote',
         description:
-          'Erstellen Sie Ihren Lebenslauf passend zu jeder Stelle mit 1 Klick. Prüfen Sie Ihren ATS-Score und exportieren Sie als Word (.docx) und PDF.',
+          'Erstellen Sie Ihren Lebenslauf passend zu jeder Stelle, entdecken Sie aktuelle Remote- und internationale Stellenangebote und exportieren Sie als Word & PDF.',
         keywords:
-          'lebenslauf erstellen, lebenslauf generator online, ats lebenslauf check, harvard lebenslauf, europass word docx',
+          'lebenslauf erstellen, stellenangebote, jobsuche, remote jobs, lebenslauf generator online, ats lebenslauf check, harvard lebenslauf, europass word docx',
         breadcrumb: 'Startseite'
       },
       'models-cv': {
@@ -625,11 +643,11 @@ export const SEO_LOCALIZED_DATA: Record<
         breadcrumb: 'ATS-Radar'
       },
       jobs: {
-        title: 'Passende Stellen für Ihren Lebenslauf — ResumeSpec',
+        title: 'Stellenangebote, Remote-Jobs & Karrierechancen — ResumeSpec',
         description:
-          'Finden Sie internationale Remote- und Führungspositionen passend zu Ihren Kompetenzen im Lebenslauf.',
+          'Finden Sie aktuelle Stellenangebote im Homeoffice, hybrid und vor Ort in Deutschland, Österreich, der Schweiz und weltweit — passend zu Ihrem Lebenslauf.',
         keywords:
-          'passende jobs lebenslauf, remote stellen international, job matching ki',
+          'stellenangebote, jobsuche, remote jobs, offene stellen, passende jobs lebenslauf, stellenmarkt international',
         breadcrumb: 'Stellenangebote'
       },
       ai: {
@@ -685,11 +703,11 @@ export const SEO_LOCALIZED_DATA: Record<
     ],
     routes: {
       home: {
-        title: 'ResumeSpec — Crea Curriculum Vitae Online & ATS',
+        title: 'ResumeSpec — Crea Curriculum Online, ATS & Offerte di Lavoro',
         description:
-          'Crea un curriculum vitae su misura per ogni annuncio in 1 clic. Verifica il punteggio ATS ed esporta in Word (.docx) e PDF.',
+          'Crea il tuo curriculum su misura, scopri offerte di lavoro da remoto e internazionali in linea con il tuo profilo ed esporta in Word (.docx) e PDF.',
         keywords:
-          'crea curriculum, creare curriculum online, generatore curriculum ats, modello curriculum harvard, europass word docx',
+          'crea curriculum, creare curriculum online, offerte di lavoro, lavoro da remoto, cerca lavoro, generatore curriculum ats, modello curriculum harvard, europass word docx',
         breadcrumb: 'Home'
       },
       'models-cv': {
@@ -749,11 +767,11 @@ export const SEO_LOCALIZED_DATA: Record<
         breadcrumb: 'Radar ATS'
       },
       jobs: {
-        title: 'Offerte Compatibili con il tuo curriculum — ResumeSpec',
+        title: 'Offerte di Lavoro, Lavoro da Remoto & Annunci — ResumeSpec',
         description:
-          'Scopri posizioni remote e internazionali in linea con le competenze del tuo curriculum e adatta la candidatura in un clic.',
+          'Cerca offerte di lavoro aggiornate, posizioni da remoto, ibride e in sede in Italia, Europa e nel mondo. Adatta il CV all’annuncio in un clic.',
         keywords:
-          'offerte lavoro compatibili curriculum, lavoro remoto internazionale, matching lavoro ia',
+          'offerte di lavoro, annunci di lavoro, lavoro da remoto, cerca lavoro online, offerte lavoro compatibili curriculum',
         breadcrumb: 'Offerte di Lavoro'
       },
       ai: {
@@ -820,7 +838,16 @@ export const SEO_PATH_ALIASES: Record<string, AppTab> = {
   '/crea-curriculum': 'editor',
   '/resume-templates': 'models-cv',
   '/cv-templates': 'models-cv',
-  '/ats-checker': 'ats'
+  '/ats-checker': 'ats',
+  '/jobs': 'jobs',
+  '/job-search': 'jobs',
+  '/remote-jobs': 'jobs',
+  '/vagas-emprego': 'jobs',
+  '/emprego': 'jobs',
+  '/ofertas-empleo': 'jobs',
+  '/offres-emploi': 'jobs',
+  '/stellenangebote': 'jobs',
+  '/offerte-lavoro': 'jobs'
 };
 
 export function getTabFromPathname(pathname: string): AppTab {
@@ -856,14 +883,138 @@ function upsertLinkTag(rel: string, href: string, hreflang?: string) {
   el.setAttribute('href', href);
 }
 
+function mapEmploymentTypeForSchema(raw?: string | null): string {
+  const val = String(raw || '').toLowerCase();
+  if (val.includes('part')) return 'PART_TIME';
+  if (val.includes('contract') || val.includes('freelance')) return 'CONTRACTOR';
+  if (val.includes('intern') || val.includes('estag') || val.includes('estág')) return 'INTERN';
+  if (val.includes('temp')) return 'TEMPORARY';
+  return 'FULL_TIME';
+}
+
+function buildJobPostingGraphNodes(
+  jobs: SeoJobPostingItem[] | undefined,
+  resolvedOrigin: string,
+  canonicalUrl: string,
+  routeMeta: SeoRouteMeta,
+  language: SiteLanguageCode
+): Array<Record<string, unknown>> {
+  const validJobs = Array.isArray(jobs)
+    ? jobs.filter((j) => j && String(j.title || '').trim().length > 1).slice(0, 15)
+    : [];
+
+  const nodes: Array<Record<string, unknown>> = [
+    {
+      '@type': 'CollectionPage',
+      '@id': `${canonicalUrl}#jobs-collection`,
+      url: canonicalUrl,
+      name: routeMeta.title,
+      description: routeMeta.description,
+      inLanguage: language,
+      isPartOf: { '@id': `${resolvedOrigin}/#website` }
+    }
+  ];
+
+  if (validJobs.length === 0) {
+    return nodes;
+  }
+
+  const nowMs = Date.now();
+  const defaultPosted = new Date(nowMs - 86400_000).toISOString().split('T')[0];
+  const defaultValidThrough = new Date(nowMs + 45 * 86400_000).toISOString().split('T')[0];
+
+  const itemListElement = validJobs.map((job, idx) => {
+    const cleanTitle = String(job.title || '').trim().slice(0, 160);
+    const cleanCompany = String(job.company || 'Confidential Employer').trim().slice(0, 120);
+    const locs = Array.isArray(job.locations)
+      ? job.locations.map((l) => String(l || '').trim()).filter(Boolean)
+      : [];
+    const workplace = String(job.workplace || '').toLowerCase();
+    const isRemote = workplace === 'remote' || locs.some((l) => /remote|remoto|anywhere|worldwide/i.test(l));
+    const parsedPosted = job.postedAt && !Number.isNaN(Date.parse(job.postedAt))
+      ? new Date(job.postedAt).toISOString().split('T')[0]
+      : defaultPosted;
+    const validThroughMs = Date.parse(parsedPosted) + 45 * 86400_000;
+    const validThrough = Number.isFinite(validThroughMs)
+      ? new Date(Math.max(validThroughMs, nowMs + 14 * 86400_000)).toISOString().split('T')[0]
+      : defaultValidThrough;
+
+    const skillsText =
+      Array.isArray(job.skills) && job.skills.length > 0
+        ? ` Key skills: ${job.skills.slice(0, 8).join(', ')}.`
+        : '';
+    const snippet = String(job.descriptionSnippet || '').trim();
+    const desc =
+      snippet.length >= 40
+        ? snippet.slice(0, 1200)
+        : `${cleanTitle} opportunity at ${cleanCompany}${locs.length ? ` (${locs.slice(0, 2).join(', ')})` : ''}.${skillsText} View details and tailor your ATS resume on ResumeSpec.`;
+
+    const postingUrl = `${resolvedOrigin}/vagas?q=${encodeURIComponent(cleanTitle)}`;
+    const primaryLocation = locs[0] || (isRemote ? 'Remote / Global' : 'International');
+
+    const jobPosting: Record<string, unknown> = {
+      '@type': 'JobPosting',
+      title: cleanTitle,
+      description: desc,
+      datePosted: parsedPosted,
+      validThrough,
+      employmentType: mapEmploymentTypeForSchema(job.employmentType),
+      directApply: true,
+      url: postingUrl,
+      identifier: {
+        '@type': 'PropertyValue',
+        name: 'ResumeSpec',
+        value: String(job.id || `job_${idx + 1}`).slice(0, 120)
+      },
+      hiringOrganization: {
+        '@type': 'Organization',
+        name: cleanCompany
+      },
+      jobLocation: {
+        '@type': 'Place',
+        address: {
+          '@type': 'PostalAddress',
+          addressLocality: primaryLocation
+        }
+      }
+    };
+
+    if (isRemote) {
+      jobPosting.jobLocationType = 'TELECOMMUTE';
+      jobPosting.applicantLocationRequirements = {
+        '@type': 'Country',
+        name: locs.find((l) => !/remote|remoto|anywhere/i.test(l)) || 'Worldwide'
+      };
+    }
+
+    return {
+      '@type': 'ListItem',
+      position: idx + 1,
+      url: postingUrl,
+      item: jobPosting
+    };
+  });
+
+  nodes.push({
+    '@type': 'ItemList',
+    '@id': `${canonicalUrl}#job-list`,
+    name: routeMeta.breadcrumb,
+    numberOfItems: itemListElement.length,
+    itemListElement
+  });
+
+  return nodes;
+}
+
 export interface ApplyPageSeoParams {
   tab: AppTab;
   language: SiteLanguageCode;
   faqs?: Array<{ q: string; a: string }>;
   brandName?: string;
+  jobs?: SeoJobPostingItem[];
 }
 
-export function applyPageSeo({ tab, language, faqs, brandName }: ApplyPageSeoParams): void {
+export function applyPageSeo({ tab, language, faqs, brandName, jobs }: ApplyPageSeoParams): void {
   if (typeof document === 'undefined' || typeof window === 'undefined') return;
 
   const langData = SEO_LOCALIZED_DATA[language] || SEO_LOCALIZED_DATA.en;
@@ -928,6 +1079,13 @@ export function applyPageSeo({ tab, language, faqs, brandName }: ApplyPageSeoPar
       '@id': `${resolvedOrigin}/#organization`,
       name: resolvedBrand,
       url: `${resolvedOrigin}/`,
+      email: 'support@resumespec.com',
+      contactPoint: {
+        '@type': 'ContactPoint',
+        contactType: 'customer support',
+        email: 'support@resumespec.com',
+        availableLanguage: ['Portuguese', 'English', 'Spanish', 'French', 'German', 'Italian']
+      },
       sameAs: ['https://www.trustpilot.com/review/resumespec.com'],
       logo: {
         '@type': 'ImageObject',
@@ -995,6 +1153,11 @@ export function applyPageSeo({ tab, language, faqs, brandName }: ApplyPageSeoPar
     itemListElement: breadcrumbItems
   });
 
+  // Jobs CollectionPage + ItemList of JobPosting structured data on /vagas (and job search results)
+  if (tab === 'jobs') {
+    graph.push(...buildJobPostingGraphNodes(jobs, resolvedOrigin, canonicalUrl, routeMeta, language));
+  }
+
   // FAQPage structured data when on landing page and FAQs are provided
   if (tab === 'home' && faqs && faqs.length > 0) {
     graph.push({
@@ -1039,6 +1202,7 @@ export interface RenderRouteSeoHtmlOptions {
   language?: string | null;
   origin?: string;
   canonicalPathOverride?: string;
+  jobs?: SeoJobPostingItem[];
 }
 
 export function renderRouteSeoHtml({
@@ -1046,7 +1210,8 @@ export function renderRouteSeoHtml({
   pathname,
   language,
   origin = 'https://www.resumespec.com',
-  canonicalPathOverride
+  canonicalPathOverride,
+  jobs
 }: RenderRouteSeoHtmlOptions): string {
   const rawLang = String(language || '').toLowerCase();
   const lang: SiteLanguageCode = ALL_SITE_LANGS.includes(rawLang as SiteLanguageCode)
@@ -1110,6 +1275,9 @@ export function renderRouteSeoHtml({
       try {
         const parsed = JSON.parse(jsonText);
         if (Array.isArray(parsed?.['@graph'])) {
+          parsed['@graph'] = parsed['@graph'].filter(
+            (n: any) => n && n['@type'] !== 'CollectionPage' && n['@type'] !== 'ItemList'
+          );
           for (const node of parsed['@graph']) {
             if (node && node['@type'] === 'WebApplication') {
               node.name = routeMeta.title;
@@ -1118,6 +1286,11 @@ export function renderRouteSeoHtml({
               node.inLanguage = lang;
             }
           }
+          if (tab === 'jobs') {
+            parsed['@graph'].push(
+              ...buildJobPostingGraphNodes(jobs, resolvedOrigin, canonicalUrl, routeMeta, lang)
+            );
+          }
         }
         return `${openTag}\n${JSON.stringify(parsed, null, 2)}\n    ${closeTag}`;
       } catch {
@@ -1125,6 +1298,28 @@ export function renderRouteSeoHtml({
       }
     }
   );
+
+  if (tab === 'jobs' && Array.isArray(jobs) && jobs.length > 0) {
+    const jobListHtml = jobs
+      .filter((j) => j && String(j.title || '').trim())
+      .slice(0, 15)
+      .map((j) => {
+        const title = escapeHtmlAttrValue(String(j.title || '').trim());
+        const company = escapeHtmlAttrValue(String(j.company || '').trim());
+        const locs = Array.isArray(j.locations) ? j.locations.filter(Boolean).slice(0, 2).join(', ') : '';
+        const href = escapeHtmlAttrValue(`/vagas?q=${encodeURIComponent(String(j.title || '').trim())}`);
+        return `<li><a href="${href}">${title}</a>${company ? ` — ${company}` : ''}${locs ? ` (${escapeHtmlAttrValue(locs)})` : ''}</li>`;
+      })
+      .join('');
+    if (jobListHtml) {
+      html = html.replace(
+        /(<noscript>\s*<main[^>]*>)/i,
+        `$1\n      <section aria-label="${escapeHtmlAttrValue(routeMeta.breadcrumb)}"><h2>${escapeHtmlAttrValue(
+          routeMeta.title
+        )}</h2><p>${escapeHtmlAttrValue(routeMeta.description)}</p><ul>${jobListHtml}</ul></section>`
+      );
+    }
+  }
 
   return html;
 }

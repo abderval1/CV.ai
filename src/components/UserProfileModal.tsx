@@ -24,8 +24,10 @@ import {
   Download,
   Trash2,
   Star,
-  AlertTriangle
+  AlertTriangle,
+  Mail
 } from 'lucide-react';
+import { SUPPORT_EMAIL, SUPPORT_MAILTO } from '../config/contact';
 import { useAuth } from '../context/AuthContext';
 import { useCurrency } from '../context/CurrencyContext';
 import { auth } from '../lib/firebase';
@@ -619,6 +621,13 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     {ui.gdprDeleteBtn}
                   </button>
                 </div>
+                <a
+                  href={SUPPORT_MAILTO}
+                  className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600 hover:text-slate-900 underline underline-offset-2"
+                >
+                  <Mail className="w-3.5 h-3.5 shrink-0" />
+                  <span>{SUPPORT_EMAIL}</span>
+                </a>
               </div>
             </div>
           ) : (

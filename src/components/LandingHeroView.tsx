@@ -17,8 +17,10 @@ import {
   UserPlus,
   Linkedin,
   Crown,
-  Wand2
+  Wand2,
+  Mail
 } from 'lucide-react';
+import { SUPPORT_EMAIL, SUPPORT_MAILTO } from '../config/contact';
 import { getJobSectorLabel } from '../data/jobSectors';
 import { CV_TEMPLATES } from '../data/templateCatalog';
 import { GENERIC_DEFAULT_CV, GENERIC_DEFAULT_CV_PT } from '../data/initialCV';
@@ -2854,13 +2856,20 @@ const trustCopy = useMemo(() => {
             © {new Date().getFullYear()} {siteText.brandName}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-4 text-slate-500 dark:text-slate-400">
-            <button
-              type="button"
-              onClick={() => (onNavigateTab ? onNavigateTab('jobs') : onOpenPricing())}
+            <a
+              href="/vagas"
+              onClick={(e) => {
+                e.preventDefault();
+                if (onNavigateTab) {
+                  onNavigateTab('jobs');
+                } else {
+                  onOpenPricing();
+                }
+              }}
               className="hover:text-slate-900 dark:hover:text-white transition-colors"
             >
               {uiCopy.findJobBtn}
-            </button>
+            </a>
             <button
               type="button"
               onClick={() => onOpenShowcase('models-cv')}
@@ -2902,6 +2911,13 @@ const trustCopy = useMemo(() => {
                 />
               </svg>
               <span>Trustpilot</span>
+            </a>
+            <a
+              href={SUPPORT_MAILTO}
+              className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white transition-colors"
+            >
+              <Mail className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>{SUPPORT_EMAIL}</span>
             </a>
           </div>
         </div>

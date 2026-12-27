@@ -10,6 +10,7 @@ import { fileURLToPath } from 'url';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import Stripe from 'stripe';
 import mammoth from 'mammoth';
+import nodemailer, { type Transporter } from 'nodemailer';
 import type { WebSocket } from 'ws';
 import firebaseAppletConfig from './firebase-applet-config.json';
 import {
@@ -19,7 +20,16 @@ import {
   getCountrySpecificPortals,
   normalizeLocationToken
 } from './src/data/worldLocations.ts';
-import { renderRouteSeoHtml } from './src/utils/seoManager.ts';
+import {
+  renderRouteSeoHtml,
+  getTabFromPathname,
+  type SeoJobPostingItem
+} from './src/utils/seoManager.ts';
+import {
+  buildWelcomeEmailTemplate,
+  resolveEmailLang as resolveSharedEmailLang,
+  type EmailLangCode as SharedEmailLangCode
+} from './server/emailTemplates.ts';
 
 dotenv.config();
 
@@ -196,17 +206,18 @@ export function createApiApp() {
     "object-src 'none'",
     "frame-ancestors 'self' https://aistudio.google.com https://*.google.com https://*.googleusercontent.com",
     "form-action 'self' https://checkout.stripe.com https://accounts.google.com",
-    "script-src 'self' 'unsafe-inline' https://js.stripe.com https://apis.google.com https://www.gstatic.com https://accounts.google.com",
+    "script-src 'self' 'unsafe-inline' https://js.stripe.com https://apis.google.com https://www.gstatic.com https://accounts.google.com https://www.googletagmanager.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' data: https://fonts.gstatic.com",
     "img-src 'self' data: blob: https:",
-    "connect-src 'self' https://api.stripe.com https://checkout.stripe.com https://r.stripe.com https://m.stripe.network https://*.googleapis.com https://*.gstatic.com https://*.firebaseio.com https://*.firebaseapp.com wss://*.firebaseio.com https://accounts.google.com",
-    "frame-src 'self' https://js.stripe.com https://hooks.stripe.com https://checkout.stripe.com https://accounts.google.com https://*.firebaseapp.com",
+    "connect-src 'self' https://api.stripe.com https://checkout.stripe.com https://r.stripe.com https://m.stripe.network https://*.googleapis.com https://*.gstatic.com https://*.firebaseio.com https://*.firebaseapp.com wss://*.firebaseio.com https://accounts.google.com https://www.googletagmanager.com https://*.google-analytics.com https://analytics.google.com",
+    "frame-src 'self' https://js.stripe.com https://hooks.stripe.com https://checkout.stripe.com https://accounts.google.com https://*.firebaseapp.com https://www.googletagmanager.com",
     "worker-src 'self' blob:"
   ].join('; ');
 
   app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-XSS-Protection', '0');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader(
       'Permissions-Policy',
@@ -274,6 +285,8 @@ export function createApiApp() {
       } catch {
         return res.status(403).json({ error: 'Cabeçalho de origem inválido.' });
       }
+    } else if (secFetchSite && secFetchSite !== 'same-origin' && secFetchSite !== 'same-site') {
+      return res.status(403).json({ error: 'Origem da solicitação não autorizada (CSRF).' });
     }
     next();
   });
@@ -300,6 +313,65 @@ export function createApiApp() {
       return proofUploadJsonParser(req, res, next);
     }
     return defaultJsonParser(req, res, next);
+  });
+
+  // Recursive sanitizer against prototype pollution keys (__proto__, constructor, prototype) in JSON request bodies
+  const DANGEROUS_PROTO_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+  function stripPrototypePollution(value: any, depth = 0): any {
+    if (!value || typeof value !== 'object' || depth > 12) return value;
+    if (Array.isArray(value)) {
+      for (let i = 0; i < value.length; i++) {
+        value[i] = stripPrototypePollution(value[i], depth + 1);
+      }
+      return value;
+    }
+    if (Buffer.isBuffer(value)) return value;
+    for (const key of Object.keys(value)) {
+      if (DANGEROUS_PROTO_KEYS.has(key)) {
+        delete value[key];
+      } else {
+        value[key] = stripPrototypePollution(value[key], depth + 1);
+      }
+    }
+    return value;
+  }
+
+  // Global per-IP rate limiter for /api/* routes (basic DoS, flooding, and scraping defense)
+  const globalApiRateBuckets = new Map<string, { count: number; resetAt: number }>();
+  const GLOBAL_API_WINDOW_MS = 60 * 1000;
+  const GLOBAL_API_MAX_REQUESTS = 240;
+
+  app.use('/api', (req, res, next) => {
+    if (req.path === '/health' || req.path === '/stripe/webhook') {
+      return next();
+    }
+    if (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) {
+      stripPrototypePollution(req.body);
+    }
+    const now = Date.now();
+    if (globalApiRateBuckets.size > 10000) {
+      for (const [k, v] of globalApiRateBuckets.entries()) {
+        if (now > v.resetAt) globalApiRateBuckets.delete(k);
+      }
+      if (globalApiRateBuckets.size > 10000) globalApiRateBuckets.clear();
+    }
+    const clientKey = String(req.headers['x-forwarded-for'] || req.ip || req.socket.remoteAddress || 'local')
+      .split(',')[0]
+      .trim()
+      .slice(0, 64);
+    const entry = globalApiRateBuckets.get(clientKey);
+    if (!entry || now > entry.resetAt) {
+      globalApiRateBuckets.set(clientKey, { count: 1, resetAt: now + GLOBAL_API_WINDOW_MS });
+      return next();
+    }
+    entry.count += 1;
+    if (entry.count > GLOBAL_API_MAX_REQUESTS) {
+      res.setHeader('Retry-After', String(Math.ceil((entry.resetAt - now) / 1000)));
+      return res.status(429).json({
+        error: 'Demasiados pedidos num curto período. Por favor, aguarde um minuto antes de tentar novamente.'
+      });
+    }
+    next();
   });
 
   let publicConfigHydrateFn: ((force?: boolean) => Promise<void>) | null = null;
@@ -6326,8 +6398,428 @@ Return ONLY valid JSON: { "improvedText": "..." }
     return undefined;
   }
 
+  const SUPPORT_EMAIL = String(process.env.SUPPORT_EMAIL || 'support@resumespec.com').trim();
+  const DEFAULT_FROM_EMAIL = String(
+    process.env.NOTIFICATION_FROM_EMAIL || `ResumeSpec <${SUPPORT_EMAIL}>`
+  ).trim();
+
+  type EmailLangCode = 'pt' | 'en' | 'es' | 'fr' | 'de' | 'it';
+
+  function escapeEmailHtml(raw: unknown): string {
+    return String(raw ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function resolveEmailLang(preferred?: unknown, req?: express.Request): EmailLangCode {
+    const candidates: string[] = [];
+    if (typeof preferred === 'string' && preferred.trim()) {
+      candidates.push(preferred.trim().toLowerCase());
+    }
+    const acceptLang = req ? String(req.headers['accept-language'] || '').trim().toLowerCase() : '';
+    if (acceptLang) {
+      for (const part of acceptLang.split(',')) {
+        const tag = part.split(';')[0]?.trim();
+        if (tag) candidates.push(tag);
+      }
+    }
+    for (const c of candidates) {
+      const base = c.split(/[-_]/)[0];
+      if (base === 'pt' || base === 'en' || base === 'es' || base === 'fr' || base === 'de' || base === 'it') {
+        return base;
+      }
+    }
+    return 'pt';
+  }
+
+  function resolvePublicAppBaseUrl(req?: express.Request): string {
+    const envUrl = String(process.env.APP_URL || '').trim().replace(/^["']|["']$/g, '').replace(/\/+$/, '');
+    if (envUrl && /^https?:\/\//i.test(envUrl)) {
+      return envUrl;
+    }
+    if (req) {
+      const hostHeader = String(req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim();
+      const protoHeader = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
+      if (hostHeader && !/^127\.0\.0\.1|^localhost/i.test(hostHeader)) {
+        return `${protoHeader === 'http' ? 'http' : 'https'}://${hostHeader}`;
+      }
+    }
+    return 'https://www.resumespec.com';
+  }
+
+  function buildBrandedEmailHtml(opts: {
+    lang: EmailLangCode;
+    preheader: string;
+    heading: string;
+    bodyParagraphs: string[];
+    bullets?: string[];
+    ctaLabel?: string;
+    ctaUrl?: string;
+    footerNote: string;
+  }): string {
+    const safePreheader = escapeEmailHtml(opts.preheader);
+    const safeHeading = escapeEmailHtml(opts.heading);
+    const paragraphsHtml = opts.bodyParagraphs
+      .map(
+        (p) =>
+          `<p style="margin:0 0 14px 0;font-size:15px;line-height:1.6;color:#334155;">${escapeEmailHtml(p)}</p>`
+      )
+      .join('');
+    const bulletsHtml =
+      opts.bullets && opts.bullets.length > 0
+        ? `<ul style="margin:16px 0 20px 0;padding:16px 18px 16px 34px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;color:#1e293b;font-size:14px;line-height:1.65;">${opts.bullets
+            .map((b) => `<li style="margin:0 0 6px 0;">${escapeEmailHtml(b)}</li>`)
+            .join('')}</ul>`
+        : '';
+    const ctaHtml =
+      opts.ctaLabel && opts.ctaUrl && /^https?:\/\//i.test(opts.ctaUrl)
+        ? `<div style="margin:24px 0 8px 0;"><a href="${escapeEmailHtml(
+            opts.ctaUrl
+          )}" style="display:inline-block;padding:12px 24px;background:#0f172a;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;border-radius:8px;">${escapeEmailHtml(
+            opts.ctaLabel
+          )}</a></div>`
+        : '';
+    const safeSupport = escapeEmailHtml(SUPPORT_EMAIL);
+    const safeFooterNote = escapeEmailHtml(opts.footerNote);
+    const year = new Date().getFullYear();
+
+    return `<!doctype html>
+<html lang="${opts.lang}">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>${safeHeading}</title>
+  </head>
+  <body style="margin:0;padding:0;background:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;">
+    <span style="display:none;max-height:0;overflow:hidden;opacity:0;">${safePreheader}</span>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f1f5f9;padding:32px 16px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:580px;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;">
+            <tr>
+              <td style="background:#0f172a;padding:22px 28px;">
+                <span style="font-size:18px;font-weight:800;letter-spacing:-0.02em;color:#ffffff;">ResumeSpec</span>
+                <span style="display:inline-block;margin-left:8px;font-size:11px;font-weight:600;color:#fbbf24;text-transform:uppercase;letter-spacing:0.06em;">Official</span>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:28px;">
+                <h1 style="margin:0 0 16px 0;font-size:22px;line-height:1.3;font-weight:800;color:#0f172a;">${safeHeading}</h1>
+                ${paragraphsHtml}
+                ${bulletsHtml}
+                ${ctaHtml}
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:18px 28px;background:#f8fafc;border-top:1px solid #e2e8f0;font-size:12px;line-height:1.55;color:#64748b;">
+                <p style="margin:0 0 6px 0;">${safeFooterNote}</p>
+                <p style="margin:0;">
+                  <a href="mailto:${safeSupport}" style="color:#0f172a;font-weight:600;text-decoration:underline;">${safeSupport}</a>
+                  &nbsp;·&nbsp; © ${year} ResumeSpec
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+  }
+
+  let cachedSmtpTransporter: Transporter | null = null;
+  let cachedSmtpSignature = '';
+
+  function getHostingerSmtpConfig() {
+    const pass = String(process.env.SMTP_PASS || '').trim();
+    if (!pass) return null;
+    const host = String(process.env.SMTP_HOST || 'smtp.hostinger.com').trim();
+    const rawPort = Number(process.env.SMTP_PORT || 465);
+    const port = Number.isFinite(rawPort) && rawPort > 0 && rawPort <= 65535 ? Math.round(rawPort) : 465;
+    const user = String(process.env.SMTP_USER || SUPPORT_EMAIL).trim();
+    const secure = process.env.SMTP_SECURE ? String(process.env.SMTP_SECURE).toLowerCase() === 'true' : port === 465;
+    return { host, port, user, pass, secure };
+  }
+
+  function getActiveEmailProvider(): 'smtp' | 'resend' | 'none' {
+    if (getHostingerSmtpConfig()) return 'smtp';
+    if (String(process.env.RESEND_API_KEY || '').trim()) return 'resend';
+    return 'none';
+  }
+
+  function isEmailSendingConfigured(): boolean {
+    return getActiveEmailProvider() !== 'none';
+  }
+
+  function getSmtpTransporter(cfg: {
+    host: string;
+    port: number;
+    user: string;
+    pass: string;
+    secure: boolean;
+  }): Transporter {
+    const sig = `${cfg.host}:${cfg.port}:${cfg.secure}:${cfg.user}:${cfg.pass.length}`;
+    if (!cachedSmtpTransporter || cachedSmtpSignature !== sig) {
+      cachedSmtpTransporter = nodemailer.createTransport({
+        host: cfg.host,
+        port: cfg.port,
+        secure: cfg.secure,
+        auth: {
+          user: cfg.user,
+          pass: cfg.pass
+        },
+        connectionTimeout: 10000,
+        greetingTimeout: 10000,
+        socketTimeout: 15000
+      });
+      cachedSmtpSignature = sig;
+    }
+    return cachedSmtpTransporter;
+  }
+
+  async function sendResumespecEmail(params: {
+    to: string | string[];
+    subject: string;
+    text: string;
+    html?: string;
+    replyTo?: string;
+  }): Promise<{ ok: boolean; status: 'sent' | 'not_configured' | 'failed'; provider?: 'smtp' | 'resend'; error?: string }> {
+    const recipients = (Array.isArray(params.to) ? params.to : [params.to])
+      .map((r) => String(r || '').trim().toLowerCase())
+      .filter((r) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r));
+    if (recipients.length === 0) {
+      return { ok: false, status: 'failed', error: 'Destinatário de e-mail inválido.' };
+    }
+    const safeReplyTo =
+      params.replyTo && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(params.replyTo.trim())
+        ? params.replyTo.trim()
+        : SUPPORT_EMAIL;
+    const safeSubject = String(params.subject || 'ResumeSpec').slice(0, 180);
+    const safeText = String(params.text || '');
+
+    // 1. Primary: Hostinger SMTP (uses support@resumespec.com directly with zero third-party fees)
+    const smtpCfg = getHostingerSmtpConfig();
+    if (smtpCfg) {
+      try {
+        const transporter = getSmtpTransporter(smtpCfg);
+        await transporter.sendMail({
+          from: DEFAULT_FROM_EMAIL,
+          to: recipients,
+          replyTo: safeReplyTo,
+          subject: safeSubject,
+          text: safeText,
+          ...(params.html ? { html: params.html } : {})
+        });
+        return { ok: true, status: 'sent', provider: 'smtp' };
+      } catch (err: any) {
+        return {
+          ok: false,
+          status: 'failed',
+          provider: 'smtp',
+          error: `Erro SMTP Hostinger: ${String(err?.message || 'falha na ligação/autenticação').slice(0, 180)}`
+        };
+      }
+    }
+
+    // 2. Fallback: Resend API (optional if RESEND_API_KEY is configured instead of SMTP)
+    const apiKey = String(process.env.RESEND_API_KEY || '').trim();
+    if (!apiKey) {
+      return {
+        ok: false,
+        status: 'not_configured',
+        error: 'Configure SMTP_PASS (Hostinger) ou RESEND_API_KEY no painel de Secrets.'
+      };
+    }
+    try {
+      const resp = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          from: DEFAULT_FROM_EMAIL,
+          to: recipients,
+          reply_to: safeReplyTo,
+          subject: safeSubject,
+          text: safeText,
+          ...(params.html ? { html: params.html } : {})
+        })
+      });
+      if (!resp.ok) {
+        const errText = await resp.text().catch(() => '');
+        return {
+          ok: false,
+          status: 'failed',
+          provider: 'resend',
+          error: `Resend HTTP ${resp.status}${errText ? `: ${errText.slice(0, 180)}` : ''}`
+        };
+      }
+      return { ok: true, status: 'sent', provider: 'resend' };
+    } catch (err: any) {
+      return { ok: false, status: 'failed', provider: 'resend', error: err?.message || 'Erro de rede ao enviar e-mail.' };
+    }
+  }
+
+  async function sendWelcomeEmail(user: BackendUserRecord, req?: express.Request, preferredLang?: unknown) {
+    if (!user || !user.email || user.welcomeEmailSentAt) return;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(user.email)) return;
+
+    const acceptLang = req ? String(req.headers['accept-language'] || '') : '';
+    const lang: SharedEmailLangCode = resolveSharedEmailLang(
+      preferredLang || user.preferredLanguage,
+      acceptLang
+    );
+    const appUrl = resolvePublicAppBaseUrl(req);
+    const rendered = buildWelcomeEmailTemplate({
+      lang,
+      name: user.name,
+      email: user.email,
+      targetRole: user.targetRole,
+      plan: user.plan,
+      appUrl,
+      supportEmail: SUPPORT_EMAIL
+    });
+
+    const result = await sendResumespecEmail({
+      to: user.email,
+      subject: rendered.subject,
+      text: rendered.text,
+      html: rendered.html,
+      replyTo: SUPPORT_EMAIL
+    });
+
+    if (result.ok) {
+      user.welcomeEmailSentAt = new Date().toISOString();
+      persistAuthStore();
+    }
+  }
+
+  async function sendPlanActivatedEmail(order: any, user?: BackendUserRecord | null) {
+    if (!order || order.confirmationEmailSentAt) return;
+    const recipient = String(user?.email || order.userEmail || '').trim().toLowerCase();
+    if (!recipient || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) return;
+    const lang = resolveEmailLang(user?.preferredLanguage);
+    const planLabel = String(order.plan || 'pro').toUpperCase();
+    const firstName = String(user?.name || order.userName || '')
+      .trim()
+      .split(/\s+/)[0] || recipient.split('@')[0];
+    const appUrl = resolvePublicAppBaseUrl();
+    const isPt = lang === 'pt';
+    const subject = isPt
+      ? `Plano ${planLabel} ativado — Pedido ${order.orderNumber || ''}`.trim()
+      : `${planLabel} plan activated — Order ${order.orderNumber || ''}`.trim();
+    const heading = isPt
+      ? `O seu plano ${planLabel} está ativo!`
+      : `Your ${planLabel} plan is now active!`;
+    const bodyParagraphs = isPt
+      ? [
+          `Olá, ${firstName}! Confirmamos o seu pedido ${order.orderNumber || ''} e o seu acesso ao plano ${planLabel} já foi libertado.`,
+          'Já pode transferir currículos sem marca, usar as ferramentas premium e aceder a todos os recursos incluídos no seu plano.'
+        ]
+      : [
+          `Hi ${firstName}, your order ${order.orderNumber || ''} has been confirmed and your ${planLabel} plan is ready to use.`,
+          'You now have access to watermark-free exports and all features included in your subscription.'
+        ];
+    const ctaLabel = isPt ? 'Abrir o ResumeSpec' : 'Open ResumeSpec';
+    const footerNote = isPt
+      ? 'Se tiver qualquer dúvida sobre a sua subscrição, responda diretamente para:'
+      : 'If you have any questions about your subscription, reply directly to:';
+    const text = [
+      heading,
+      '',
+      ...bodyParagraphs,
+      '',
+      `${ctaLabel}: ${appUrl}`,
+      '',
+      `${footerNote} ${SUPPORT_EMAIL}`
+    ].join('\n');
+    const html = buildBrandedEmailHtml({
+      lang,
+      preheader: heading,
+      heading,
+      bodyParagraphs,
+      ctaLabel,
+      ctaUrl: appUrl,
+      footerNote
+    });
+
+    const result = await sendResumespecEmail({
+      to: recipient,
+      subject,
+      text,
+      html,
+      replyTo: SUPPORT_EMAIL
+    });
+    if (result.ok) {
+      order.confirmationEmailSentAt = new Date().toISOString();
+      persistAuthStore();
+    }
+  }
+
+  async function sendSupportReplyNotificationEmail(
+    thread: any,
+    msg: SupportChatMessageRecord
+  ) {
+    const recipient = String(thread?.userEmail || '').trim().toLowerCase();
+    if (!recipient || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) return;
+    const targetUser = authStore.users[thread.userId] || findBackendUserByEmail(recipient);
+    const lang = resolveEmailLang(targetUser?.preferredLanguage);
+    const isPt = lang === 'pt';
+    const firstName = String(thread?.userName || targetUser?.name || '')
+      .trim()
+      .split(/\s+/)[0] || recipient.split('@')[0];
+    const excerpt = String(msg?.text || '').trim().slice(0, 600);
+    const appUrl = resolvePublicAppBaseUrl();
+    const subject = isPt
+      ? 'Nova resposta da equipa de suporte — ResumeSpec'
+      : 'New reply from ResumeSpec Support';
+    const heading = isPt
+      ? `Olá, ${firstName}! Respondemos à sua mensagem.`
+      : `Hi ${firstName}, we replied to your message.`;
+    const bodyParagraphs = isPt
+      ? [
+          'A nossa equipa de suporte respondeu ao seu pedido no chat do ResumeSpec:',
+          `“${excerpt}”`,
+          'Pode continuar a conversa no chat da plataforma ou responder diretamente a este e-mail.'
+        ]
+      : [
+          'Our support team replied to your conversation on ResumeSpec:',
+          `“${excerpt}”`,
+          'You can continue the conversation inside the app or reply directly to this email.'
+        ];
+    const ctaLabel = isPt ? 'Ver conversa no suporte' : 'View conversation';
+    const footerNote = isPt
+      ? 'Mensagem enviada pela equipa oficial de suporte:'
+      : 'Sent by the official support team:';
+    const text = [heading, '', ...bodyParagraphs, '', `${ctaLabel}: ${appUrl}`, '', `${footerNote} ${SUPPORT_EMAIL}`].join(
+      '\n'
+    );
+    const html = buildBrandedEmailHtml({
+      lang,
+      preheader: excerpt.slice(0, 110),
+      heading,
+      bodyParagraphs,
+      ctaLabel,
+      ctaUrl: appUrl,
+      footerNote
+    });
+
+    await sendResumespecEmail({
+      to: recipient,
+      subject,
+      text,
+      html,
+      replyTo: SUPPORT_EMAIL
+    });
+  }
+
   function activateOrderAndUserPlan(order: any) {
     if (!order) return null;
+    const wasAlreadyPaid = order.status === 'paid';
     order.status = 'paid';
     order.updatedAt = new Date().toISOString();
     const targetUser =
@@ -6348,6 +6840,9 @@ Return ONLY valid JSON: { "improvedText": "..." }
       });
     }
     persistAuthStore();
+    if (!wasAlreadyPaid && !order.confirmationEmailSentAt) {
+      void sendPlanActivatedEmail(order, targetUser || null);
+    }
     return targetUser || null;
   }
 
@@ -6365,7 +6860,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
   }
 
   async function sendAdminPixAlertEmail(order: any) {
-    if (!process.env.RESEND_API_KEY) return;
+    if (!isEmailSendingConfigured()) return;
     const adminRecipient = Array.from(ADMIN_EMAILS_BACKEND)[0] || 'gugurai923@gmail.com';
     if (!adminRecipient) return;
     const methodLabel =
@@ -6378,34 +6873,23 @@ Return ONLY valid JSON: { "improvedText": "..." }
       String(order.currency || '').toUpperCase() === 'BRL'
         ? `R$ ${Number(order.amount || 0).toFixed(2)} BRL`
         : `$${Number(order.amount || 0).toFixed(2)} ${order.currency || 'USD'}`;
-    try {
-      await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          from: process.env.NOTIFICATION_FROM_EMAIL || 'ResumeSpec <noreply@resumespec.com>',
-          to: [adminRecipient],
-          subject: `[${methodLabel} Pendente] ${order.orderNumber} · ${amountStr}`,
-          text: [
-            `Novo pedido via ${methodLabel} aguardando conferência no extrato bancário:`,
-            `Pedido: ${order.orderNumber}`,
-            `Plano: ${String(order.plan || '').toUpperCase()} (${order.billingCycle})`,
-            `Valor esperado: ${amountStr}`,
-            `E-mail informado: ${order.userEmail}`,
-            `Pagador: ${order.userName}`,
-            `Código / Referência: ${order.stripePaymentIntentId || 'Não informado'}`,
-            `Comprovativo anexado: ${order.receiptUrl ? 'Sim (disponível no Painel Admin e Suporte)' : 'Não'}`,
-            ``,
-            `IMPORTANTE: Confira primeiro o recebimento no extrato oficial do seu banco antes de clicar em Aprovar no Painel Admin.`
-          ].join('\n')
-        })
-      });
-    } catch {
-      // non-fatal email notification failure
-    }
+    await sendResumespecEmail({
+      to: adminRecipient,
+      replyTo: typeof order.userEmail === 'string' ? order.userEmail : SUPPORT_EMAIL,
+      subject: `[${methodLabel} Pendente] ${order.orderNumber} · ${amountStr}`,
+      text: [
+        `Novo pedido via ${methodLabel} aguardando conferência no extrato bancário:`,
+        `Pedido: ${order.orderNumber}`,
+        `Plano: ${String(order.plan || '').toUpperCase()} (${order.billingCycle})`,
+        `Valor esperado: ${amountStr}`,
+        `E-mail informado: ${order.userEmail}`,
+        `Pagador: ${order.userName}`,
+        `Código / Referência: ${order.stripePaymentIntentId || 'Não informado'}`,
+        `Comprovativo anexado: ${order.receiptUrl ? 'Sim (disponível no Painel Admin e Suporte)' : 'Não'}`,
+        ``,
+        `IMPORTANTE: Confira primeiro o recebimento no extrato oficial do seu banco antes de clicar em Aprovar no Painel Admin.`
+      ].join('\n')
+    });
   }
 
   async function resolvePaymentUserFromRequest(
@@ -9921,6 +10405,8 @@ Return ONLY valid JSON: { "improvedText": "..." }
     lastTokenIat?: number;
     revokedBefore?: number;
     planUpdatedAt?: number;
+    preferredLanguage?: string;
+    welcomeEmailSentAt?: string;
     createdAt: string;
     updatedAt: string;
     lastLoginAt?: string;
@@ -11364,6 +11850,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
         password,
         targetRole,
         rememberMe = true,
+        language,
         challengeId,
         challengeToken,
         challengeAnswer
@@ -11568,6 +12055,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
         totalCvGenerated: 0,
         billingCycle: isAdmin ? 'yearly' : 'monthly',
         authProviders: ['password'],
+        preferredLanguage: resolveEmailLang(language, req),
         createdAt: nowIso,
         updatedAt: nowIso,
         lastLoginAt: nowIso
@@ -11575,6 +12063,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
 
       authStore.users[uid] = newUser;
       persistAuthStore();
+      void sendWelcomeEmail(newUser, req, language);
 
       appendServerAuditLog(req, {
         actorUserId: newUser.id,
@@ -11788,7 +12277,8 @@ Return ONLY valid JSON: { "improvedText": "..." }
         avatarUrl,
         provider = 'google',
         targetRole,
-        rememberMe = true
+        rememberMe = true,
+        language
       } = req.body || {};
 
       const headerToken = extractTokenFromRequest(req);
@@ -11963,6 +12453,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
             verified.firebase?.sign_in_provider === 'password' || provider === 'password' ? 'password' : 'google'
           ],
           firebaseUid: cleanUid,
+          preferredLanguage: resolveEmailLang(language, req),
           createdAt: typeof firestoreUser?.createdAt === 'string' ? firestoreUser.createdAt : nowIso,
           updatedAt: nowIso,
           lastLoginAt: nowIso
@@ -11980,6 +12471,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
           details: `Nova conta registada via autenticação federada (${record.authProviders.join(', ')}).`,
           metadata: { provider: record.authProviders[0] || 'google' }
         });
+        void sendWelcomeEmail(record, req, language);
       } else {
         if (fsStatus === 'suspended' || (!firestoreUser && record.status === 'suspended')) {
           appendServerAuditLog(req, {
@@ -12559,26 +13051,15 @@ Return ONLY valid JSON: { "improvedText": "..." }
 
       let emailDeliveryStatus: 'not_requested' | 'sent' | 'queued' = allowEmail ? 'queued' : 'not_requested';
 
-      if (allowEmail && userRecord.email && process.env.RESEND_API_KEY) {
-        try {
-          const emailResp = await fetch('https://api.resend.com/emails', {
-            method: 'POST',
-            headers: {
-              Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-              from: process.env.NOTIFICATION_FROM_EMAIL || 'ResumeSpec <noreply@resumespec.com>',
-              to: [userRecord.email],
-              subject: safeTitle,
-              text: `${safeTitle}\n\n${safeMessage}\n\nGerido nas suas Preferências de Notificações.`
-            })
-          });
-          if (emailResp.ok) {
-            emailDeliveryStatus = 'sent';
-          }
-        } catch {
-          emailDeliveryStatus = 'queued';
+      if (allowEmail && userRecord.email && isEmailSendingConfigured()) {
+        const emailResult = await sendResumespecEmail({
+          to: userRecord.email,
+          subject: safeTitle,
+          text: `${safeTitle}\n\n${safeMessage}\n\nGerido nas suas Preferências de Notificações. Dúvidas: ${SUPPORT_EMAIL}`,
+          replyTo: SUPPORT_EMAIL
+        });
+        if (emailResult.ok) {
+          emailDeliveryStatus = 'sent';
         }
       } else if (allowEmail && process.env.NOTIFICATION_WEBHOOK_URL) {
         try {
@@ -13015,7 +13496,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
         success: true,
         mode: 'email_recovery',
         message:
-          'Por segurança, os códigos de redefinição não são exibidos no navegador. Se esta conta usar login Google, utilize o botão Google acima; caso contrário, solicite o envio oficial ou contacte o suporte administrativo.'
+          `Por segurança, os códigos de redefinição não são exibidos no navegador. Se esta conta usar login Google, utilize o botão Google acima; caso contrário, solicite apoio através de ${SUPPORT_EMAIL}.`
       });
     } catch (err: any) {
       console.error('Erro em /api/auth/forgot-password:', err);
@@ -15029,6 +15510,9 @@ Return ONLY valid JSON: { "improvedText": "..." }
         const adminFbToken = extractFirebaseIdTokenFromRequest(req);
         await redeemCouponOnceOnServer(String(matchedOrder.couponCode), matchedOrder.id, adminFbToken);
       }
+      if (previousStatus !== 'paid' && !matchedOrder.confirmationEmailSentAt) {
+        void sendPlanActivatedEmail(matchedOrder, targetUser || null);
+      }
     }
 
     if (updated) {
@@ -15497,12 +15981,43 @@ Return ONLY valid JSON: { "improvedText": "..." }
   (app as any).__attachSupportChatWs = async (httpServer: http.Server) => {
     const wsPkg = 'ws';
     const { WebSocketServer } = await import(/* @vite-ignore */ wsPkg);
-    const wss = new WebSocketServer({ noServer: true });
+    const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
     httpServer.on('upgrade', (request, socket, head) => {
       try {
         const parsedUrl = new URL(request.url || '/', 'http://localhost');
         if (parsedUrl.pathname !== '/ws/support-chat') {
           return;
+        }
+        // Validate Origin against expected host to mitigate Cross-Site WebSocket Hijacking
+        const wsOrigin = String(request.headers.origin || '').trim();
+        if (wsOrigin) {
+          try {
+            const origParsed = new URL(wsOrigin);
+            const origHost = origParsed.host.toLowerCase();
+            const origHostname = origParsed.hostname.toLowerCase();
+            const allowedWsHosts = new Set<string>();
+            const addWsHost = (raw?: string | string[]) => {
+              const str = Array.isArray(raw) ? raw[0] : raw;
+              if (!str) return;
+              const clean = String(str).split(',')[0].trim().toLowerCase().replace(/^https?:\/\//, '').split('/')[0];
+              if (!clean) return;
+              allowedWsHosts.add(clean);
+              allowedWsHosts.add(clean.replace(/:\d+$/, ''));
+            };
+            addWsHost(request.headers['x-forwarded-host']);
+            addWsHost(request.headers.host);
+            addWsHost(process.env.APP_URL);
+            addWsHost(process.env.VERCEL_PROJECT_PRODUCTION_URL);
+            if (!allowedWsHosts.has(origHost) && !allowedWsHosts.has(origHostname)) {
+              socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
+              socket.destroy();
+              return;
+            }
+          } catch {
+            socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
+            socket.destroy();
+            return;
+          }
         }
         const queryToken = parsedUrl.searchParams.get('token');
         const cookieToken = parseCookies(request.headers.cookie)['ce_session'];
@@ -16069,6 +16584,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
       ].slice(0, 40);
 
       persistAuthStore();
+      void sendSupportReplyNotificationEmail(thread, msg);
 
       const fullThread = sanitizeSupportThreadSummary(thread, true);
       broadcastSupportChatEvent(
@@ -16086,6 +16602,139 @@ Return ONLY valid JSON: { "improvedText": "..." }
     } catch {
       return res.status(500).json({ error: 'Erro ao enviar resposta administrativa.' });
     }
+  });
+
+  // Admin: Inspect official support email configuration status (no secrets exposed)
+  app.get('/api/admin/email/status', (req, res) => {
+    if (!requireAdminSession(req, res)) return;
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    const activeProvider = getActiveEmailProvider();
+    return res.json({
+      supportEmail: SUPPORT_EMAIL,
+      fromEmail: DEFAULT_FROM_EMAIL,
+      provider: activeProvider,
+      smtpHost: activeProvider === 'smtp' ? String(process.env.SMTP_HOST || 'smtp.hostinger.com').trim() : undefined,
+      smtpPort: activeProvider === 'smtp' ? Number(process.env.SMTP_PORT || 465) : undefined,
+      configured: activeProvider !== 'none',
+      automations: {
+        welcomeEmail: true,
+        planActivatedEmail: true,
+        supportReplyEmail: true,
+        adminPaymentAlertEmail: true
+      }
+    });
+  });
+
+  // Admin: Send a real test email from support@resumespec.com to verify SPF/DKIM & Resend key
+  app.post('/api/admin/email/test', async (req, res) => {
+    const adminPayload = requireAdminSession(req, res);
+    if (!adminPayload) return;
+    if (!checkAuthRateLimit(req, 5, 60_000)) {
+      return res.status(429).json({ error: 'Aguarde um minuto antes de enviar outro e-mail de teste.' });
+    }
+    const targetEmail = String(req.body?.to || adminPayload.email || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail)) {
+      return res.status(400).json({ error: 'Endereço de e-mail de destino inválido.' });
+    }
+    const appUrl = resolvePublicAppBaseUrl(req);
+    const result = await sendResumespecEmail({
+      to: targetEmail,
+      subject: 'Teste oficial de envio — ResumeSpec',
+      text: `Este é um e-mail de teste enviado a partir de ${DEFAULT_FROM_EMAIL}.\n\nSe o recebeu corretamente, as mensagens automáticas de boas-vindas, ativação de plano e suporte estão operacionais.\n\nPlataforma: ${appUrl}`,
+      html: buildBrandedEmailHtml({
+        lang: 'pt',
+        preheader: 'Validação do envio oficial de e-mails do ResumeSpec.',
+        heading: 'Configuração de e-mail confirmada!',
+        bodyParagraphs: [
+          `Este teste foi enviado a partir de ${DEFAULT_FROM_EMAIL}.`,
+          'Os e-mails automáticos de boas-vindas no registo, confirmação de plano pago e notificações de resposta do suporte estão prontos a funcionar.'
+        ],
+        ctaLabel: 'Abrir o ResumeSpec',
+        ctaUrl: appUrl,
+        footerNote: 'Enviado pelo painel de administração via:'
+      }),
+      replyTo: SUPPORT_EMAIL
+    });
+    if (!result.ok) {
+      return res.status(result.status === 'not_configured' ? 400 : 502).json({
+        success: false,
+        status: result.status,
+        error: result.error || 'Falha ao enviar e-mail de teste.'
+      });
+    }
+    return res.json({ success: true, to: targetEmail, from: DEFAULT_FROM_EMAIL, provider: result.provider });
+  });
+
+  // Admin: Preview rendered multilingual welcome email HTML/text (safe JSON response for sandboxed iframe)
+  app.get('/api/admin/email/welcome-preview', (req, res) => {
+    const adminPayload = requireAdminSession(req, res);
+    if (!adminPayload) return;
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    const lang = resolveSharedEmailLang(req.query.lang, String(req.headers['accept-language'] || ''));
+    const name = String(req.query.name || 'Maria Silva').slice(0, 80);
+    const targetRole = String(req.query.role || '').slice(0, 90);
+    const appUrl = resolvePublicAppBaseUrl(req);
+    const rendered = buildWelcomeEmailTemplate({
+      lang,
+      name,
+      email: adminPayload.email || SUPPORT_EMAIL,
+      targetRole,
+      plan: 'free',
+      appUrl,
+      supportEmail: SUPPORT_EMAIL
+    });
+    return res.json({
+      ...rendered,
+      fromEmail: DEFAULT_FROM_EMAIL,
+      supportEmail: SUPPORT_EMAIL
+    });
+  });
+
+  // Admin: Send a real test of the multilingual welcome email template from support@resumespec.com
+  app.post('/api/admin/email/test-welcome', async (req, res) => {
+    const adminPayload = requireAdminSession(req, res);
+    if (!adminPayload) return;
+    if (!checkAuthRateLimit(req, 6, 60_000)) {
+      return res.status(429).json({ error: 'Aguarde um minuto antes de enviar outro e-mail de teste.' });
+    }
+    const targetEmail = String(req.body?.to || adminPayload.email || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail)) {
+      return res.status(400).json({ error: 'Endereço de e-mail de destino inválido.' });
+    }
+    const lang = resolveSharedEmailLang(req.body?.lang, String(req.headers['accept-language'] || ''));
+    const name = String(req.body?.name || 'Maria Silva').slice(0, 80);
+    const targetRole = String(req.body?.role || '').slice(0, 90);
+    const appUrl = resolvePublicAppBaseUrl(req);
+    const rendered = buildWelcomeEmailTemplate({
+      lang,
+      name,
+      email: targetEmail,
+      targetRole,
+      plan: 'free',
+      appUrl,
+      supportEmail: SUPPORT_EMAIL
+    });
+    const result = await sendResumespecEmail({
+      to: targetEmail,
+      subject: rendered.subject,
+      text: rendered.text,
+      html: rendered.html,
+      replyTo: SUPPORT_EMAIL
+    });
+    if (!result.ok) {
+      return res.status(result.status === 'not_configured' ? 400 : 502).json({
+        success: false,
+        status: result.status,
+        error: result.error || 'Falha ao enviar e-mail de boas-vindas de teste.'
+      });
+    }
+    return res.json({
+      success: true,
+      to: targetEmail,
+      lang: rendered.lang,
+      from: DEFAULT_FROM_EMAIL,
+      provider: result.provider
+    });
   });
 
   // Admin / Moderator: Mark thread as read by admin
@@ -16713,6 +17362,47 @@ Return ONLY valid JSON: { "improvedText": "..." }
   const linkedInCatalogJobs = new Map<string, any>();
   const jobartisCatalogJobs = new Map<string, any>();
   const angoEmpregoCatalogJobs = new Map<string, any>();
+
+  function getPublicSeoSampleJobs(limit = 15): SeoJobPostingItem[] {
+    const pools = [
+      radarCatalogJobs.values(),
+      linkedInCatalogJobs.values(),
+      jobartisCatalogJobs.values(),
+      angoEmpregoCatalogJobs.values()
+    ];
+    const results: SeoJobPostingItem[] = [];
+    const seenIds = new Set<string>();
+    const iterators = pools.map((p) => p[Symbol.iterator]());
+    while (results.length < limit) {
+      let progressed = false;
+      for (const it of iterators) {
+        if (results.length >= limit) break;
+        const next = it.next();
+        if (next.done || !next.value) continue;
+        progressed = true;
+        const job = next.value;
+        const id = String(job.id || '');
+        const title = String(job.title || '').trim();
+        if (!id || !title || seenIds.has(id)) continue;
+        seenIds.add(id);
+        results.push({
+          id,
+          title,
+          company: job.company || null,
+          workplace: job.workplace || null,
+          locations: Array.isArray(job.locations) ? job.locations : [],
+          employmentType: job.employmentType || null,
+          postedAt: job.postedAt || null,
+          skills: Array.isArray(job.skills) ? job.skills.slice(0, 8) : [],
+          category: job.category || null,
+          salary: job.salary || null,
+          descriptionSnippet: job.descriptionSnippet || null
+        });
+      }
+      if (!progressed) break;
+    }
+    return results;
+  }
 
   function scheduleRadarBackgroundWarmup() {
     if (process.env.VERCEL || radarWarmupRunning) return;
@@ -18358,10 +19048,11 @@ Return ONLY valid JSON: { "improvedText": "..." }
       { path: '/editor', changefreq: 'weekly', priority: '0.9' },
       { path: '/importar-curriculo', changefreq: 'monthly', priority: '0.8' },
       { path: '/radar-ats', changefreq: 'weekly', priority: '0.9' },
-      { path: '/vagas', changefreq: 'daily', priority: '0.85' },
+      { path: '/vagas', changefreq: 'daily', priority: '0.95' },
       { path: '/otimizador-ia', changefreq: 'weekly', priority: '0.85' },
       { path: '/carta-apresentacao', changefreq: 'weekly', priority: '0.85' },
-      { path: '/simulador-entrevista', changefreq: 'weekly', priority: '0.8' }
+      { path: '/simulador-entrevista', changefreq: 'weekly', priority: '0.8' },
+      { path: '/otimizador-linkedin', changefreq: 'weekly', priority: '0.85' }
     ];
 
     const urlEntries = routes
@@ -18434,16 +19125,25 @@ Return ONLY valid JSON: { "improvedText": "..." }
 
   (app as any).__resolveSeoOrigin = resolveSeoOrigin;
   (app as any).__warmAllPortalsOnBoot = warmAllPortalsOnBoot;
+  (app as any).__getPublicSeoSampleJobs = getPublicSeoSampleJobs;
 
   return app;
 }
 
-function injectRouteSeoHtml(rawHtml: string, req: express.Request, origin: string): string {
+function injectRouteSeoHtml(
+  rawHtml: string,
+  req: express.Request,
+  origin: string,
+  sampleJobs?: SeoJobPostingItem[]
+): string {
+  const pathname = req.path || '/';
+  const tab = getTabFromPathname(pathname);
   return renderRouteSeoHtml({
     rawHtml,
-    pathname: req.path || '/',
+    pathname,
     language: typeof req.query?.lang === 'string' ? req.query.lang : null,
-    origin
+    origin,
+    jobs: tab === 'jobs' ? sampleJobs : undefined
   });
 }
 
@@ -18485,8 +19185,12 @@ export async function startServer() {
           typeof (app as any).__resolveSeoOrigin === 'function'
             ? (app as any).__resolveSeoOrigin(req)
             : 'https://www.resumespec.com';
+        const sampleJobs =
+          typeof (app as any).__getPublicSeoSampleJobs === 'function'
+            ? (app as any).__getPublicSeoSampleJobs(15)
+            : [];
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
-        return res.send(injectRouteSeoHtml(cachedDistHtml, req, origin));
+        return res.send(injectRouteSeoHtml(cachedDistHtml, req, origin, sampleJobs));
       } catch {
         return res.sendFile(distIndexPath);
       }

@@ -25,7 +25,16 @@ const ALIAS_DEFAULT_LANG: Record<string, string> = {
   '/crea-curriculum': 'it',
   '/resume-templates': 'en',
   '/cv-templates': 'en',
-  '/ats-checker': 'en'
+  '/ats-checker': 'en',
+  '/jobs': 'en',
+  '/job-search': 'en',
+  '/remote-jobs': 'en',
+  '/vagas-emprego': 'pt',
+  '/emprego': 'pt',
+  '/ofertas-empleo': 'es',
+  '/offres-emploi': 'fr',
+  '/stellenangebote': 'de',
+  '/offerte-lavoro': 'it'
 };
 
 function writeHtmlFile(targetPath: string, content: string): void {
