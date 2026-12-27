@@ -69,6 +69,10 @@ export interface MatchedRadarJob {
   radarUrl: string;
   matchScore: number;
   isAdaptedToProfile?: boolean;
+  locationCompat?: string;
+  jobLanguage?: string;
+  languageNote?: string | null;
+  locationNote?: string | null;
   matchedKeywords: string[];
   fitReason: string;
 }
@@ -939,7 +943,11 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
     const roles = (cv.experiences || []).slice(0, 8).map((e) => e.role).join('|');
     const edus = (cv.educations || []).slice(0, 6).map((ed) => ed.degree).join('|');
     const trains = (cv.trainings || []).slice(0, 8).join('|');
-    return `${title}::${loc}::${comps}::${roles}::${edus}::${trains}`;
+    const langs = (cv.languages || [])
+      .slice(0, 8)
+      .map((l) => `${l.language || ''}:${l.level || ''}`)
+      .join('|');
+    return `${title}::${loc}::${comps}::${roles}::${edus}::${trains}::${langs}`;
   }, [cv]);
 
   const locUi = GLOBAL_LOC_LABELS[siteLanguage] || GLOBAL_LOC_LABELS.en;
@@ -1508,7 +1516,6 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
   const jobs = data?.matchedJobs ?? [];
   const sourceCounts = data?.sourceCounts ?? {};
   const sectorCounts = data?.sectorCounts ?? {};
-  const externalPortals = data?.externalPortals ?? [];
   const sectorLabels = JOB_SECTOR_LABELS[siteLanguage] || JOB_SECTOR_LABELS.en;
   const totalAllSectorsCount = Object.values(sectorCounts).reduce(
     (sum, n) => sum + (Number.isFinite(Number(n)) ? Number(n) : 0),
@@ -2075,56 +2082,6 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
         )}
       </div>
 
-      {/* Direct Pre-filled Links for LinkedIn, Indeed, Glassdoor, Gupy, InfoJobs, Wellfound */}
-      {externalPortals.length > 0 && (
-        <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold text-slate-700">
-              {ui.externalPortalsTitle}
-            </span>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {externalPortals
-              .filter((portal) => !hasPaidPlan || getSafeExternalHttpUrl(portal.url) !== '#')
-              .map((portal) =>
-                hasPaidPlan ? (
-                  <a
-                    key={portal.id}
-                    href={getSafeExternalHttpUrl(portal.url)}
-                    onClick={handleExternalLinkClick}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="px-2.5 py-1 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg text-xs font-medium text-slate-800 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
-                  >
-                    <span>{portal.name}</span>
-                    {typeof portal.liveCount === 'number' && portal.liveCount > 0 && (
-                      <span className="text-[11px] text-slate-500 tabular-nums">
-                        ({portal.liveCount})
-                      </span>
-                    )}
-                    <ExternalLink className="w-3 h-3 text-slate-400" />
-                  </a>
-                ) : (
-                  <button
-                    key={portal.id}
-                    type="button"
-                    onClick={handleLockedJobClick}
-                    className="px-2.5 py-1 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
-                  >
-                    <span>{portal.name}</span>
-                    {typeof portal.liveCount === 'number' && portal.liveCount > 0 && (
-                      <span className="text-[11px] text-slate-500 tabular-nums">
-                        ({portal.liveCount})
-                      </span>
-                    )}
-                    <Lock className="w-3 h-3 text-slate-400" />
-                  </button>
-                )
-              )}
-          </div>
-        </div>
-      )}
-
       {/* Filter & Search Bar + Global Country/Province Filter + Portal Tabs */}
       <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-2.5">
         {/* View Scope Toggle: Adapted to Work Experience & Education vs View All Jobs */}
@@ -2569,6 +2526,12 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
                         {ui.salaryLabel} {salaryLabel}
                       </span>
                     )}
+                  </p>
+                )}
+
+                {(job.languageNote || job.locationNote) && (
+                  <p className="text-[11px] text-amber-800/90 leading-snug">
+                    {[job.locationNote, job.languageNote].filter(Boolean).join(' · ')}
                   </p>
                 )}
 

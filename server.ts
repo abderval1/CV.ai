@@ -18167,122 +18167,353 @@ Return ONLY valid JSON: { "improvedText": "..." }
   const RADAR_BASE_URL = 'https://radar-de-vagas.fly.dev';
   const radarCache = new Map<string, { expiresAt: number; payload: any }>();
 
+  const ALLOWED_SHORT_TOKENS = new Set([
+    'ai', 'ml', 'bi', 'qa', 'ux', 'ui', 'hr', 'rh', 'pr', 'it', 'ti', 'go', 'c#', 'c+',
+    'vr', 'ar', 'fx', 'ap', 'grc', 'aml', 'kyc', 'cdd', 'sox', 'vat', 'erp', 'crm', 'sap',
+    'sql', 'aws', 'gcp', 'api', 'seo', 'sem', 'kpi', 'okr', 'pm', 'po', 'vp', 'cfo', 'coo',
+    'cto', 'ceo', 'cpa', 'cfa', 'esg', 'b2b', 'b2c', 'sre', 'rpa', 'llm', 'nlp', 'ios',
+    'css', 'php', 'net', 'crs', 'irs', 'iva', 'ifrs'
+  ]);
+
   const JOB_STOPWORDS = new Set([
-    'para', 'como', 'sobre', 'entre', 'com', 'sem', 'por', 'dos', 'das', 'nos', 'nas', 'uma', 'uns', 'umas',
-    'que', 'mais', 'muito', 'alta', 'alto', 'nivel', 'area', 'setor', 'experiencia', 'profissional', 'anos',
-    'gestao', 'equipa', 'equipe', 'atendimento', 'trabalho', 'atuacao', 'foco', 'resultados', 'empresa',
-    'empresas', 'processos', 'processo', 'projetos', 'controle', 'desenvolvimento', 'planejamento', 'coordenacao',
-    'operacao', 'operacoes', 'estrategia', 'estrategico', 'crescimento', 'negocios', 'negocio', 'solucoes',
-    'solucao', 'sistemas', 'sistema', 'servico', 'servicos', 'cliente', 'clientes', 'global', 'remoto',
-    'with', 'from', 'that', 'this', 'have', 'will', 'your', 'about', 'into', 'over', 'year', 'years',
-    'work', 'working', 'team', 'experience', 'role', 'skills', 'using', 'based', 'strong', 'proven',
-    'senior', 'junior', 'pleno', 'lead', 'specialist', 'especialista', 'analista', 'assistente', 'auxiliar',
-    'coordenador', 'coordinator', 'manager', 'gerente', 'director', 'diretor', 'executive', 'associate',
-    'officer', 'staff', 'head', 'chief', 'assistant', 'member', 'principal', 'intern', 'trainee',
-    'business', 'real', 'ops', 'operations', 'operation', 'operational', 'general', 'remote', 'hybrid',
-    'onsite', 'full', 'time', 'part', 'contract', 'worldwide', 'international', 'anywhere', 'company',
-    'corporate', 'strategy', 'strategic', 'growth', 'process', 'processes', 'solution', 'solutions',
-    'system', 'systems', 'platform', 'service', 'services', 'people', 'english', 'portuguese', 'spanish',
-    'french', 'german', 'italian', 'daily', 'weekly', 'monthly', 'new', 'best', 'good', 'high', 'low',
-    'key', 'end', 'use', 'help', 'drive', 'build', 'make', 'run', 'day', 'level', 'support', 'client',
-    'clients', 'customer', 'customers', 'management', 'reporting', 'planning', 'leadership', 'communication',
-    'negotiation', 'analysis', 'digital', 'estate', 'home', 'office', 'self', 'fast', 'paced', 'able',
+    // Portuguese function words, pronouns, prepositions, filler & resume boilerplate
+    'para', 'como', 'sobre', 'entre', 'com', 'sem', 'sob', 'tras', 'por', 'pela', 'pelo', 'pelos', 'pelas',
+    'dos', 'das', 'nos', 'nas', 'uma', 'uns', 'umas', 'que', 'mais', 'menos', 'muito', 'muita', 'muitos',
+    'muitas', 'alta', 'alto', 'altos', 'altas', 'nivel', 'niveis', 'area', 'areas', 'setor', 'sector',
+    'experiencia', 'experiencias', 'profissional', 'profissionais', 'ano', 'anos', 'mes', 'meses', 'dia',
+    'dias', 'diaria', 'diario', 'diarias', 'diarios', 'novo', 'nova', 'novos', 'novas', 'forte', 'fortes',
+    'foco', 'resultado', 'resultados', 'empresa', 'empresas', 'organizacao', 'instituicao', 'grupo',
+    'processo', 'processos', 'projeto', 'projetos', 'projecto', 'projectos', 'controle', 'controlo',
+    'desenvolvimento', 'planejamento', 'planeamento', 'coordenacao', 'supervisao', 'gerencia', 'direcao',
+    'direccao', 'chefia', 'estrategia', 'estrategico', 'estrategica', 'estrategicos', 'estrategicas',
+    'crescimento', 'negocio', 'negocios', 'solucao', 'solucoes', 'sistema', 'sistemas', 'servico', 'servicos',
+    'cliente', 'clientes', 'global', 'remoto', 'remota', 'hibrido', 'hibrida', 'presencial', 'plano', 'planos',
+    'oportunidade', 'oportunidades', 'responsavel', 'responsaveis', 'responsabilidade', 'responsabilidades',
+    'atuacao', 'atuação', 'gestao', 'equipa', 'equipas', 'equipe', 'equipes', 'trabalho', 'trabalhos',
+    'atendimento', 'apoio', 'acompanhamento', 'personalizado', 'personalizada', 'eficiente', 'eficiencia',
+    'segmento', 'segmentos', 'particulares', 'historico', 'comprovado', 'comprovada', 'solido', 'solida',
+    'rigoroso', 'rigorosa', 'norma', 'normas', 'interno', 'interna', 'internos', 'internas', 'vigente',
+    'vigentes', 'excelencia', 'capacidade', 'analise', 'analitico', 'analitica', 'consolidado', 'consolidada',
+    'atualidade', 'actualidade', 'direto', 'direta', 'acao', 'acoes', 'corretivo', 'corretiva', 'corretivas',
+    'alocacao', 'recurso', 'recursos', 'monitorizacao', 'monitoramento', 'desvio', 'desvios', 'implementacao',
+    'definicao', 'prioridade', 'prioridades', 'otimizacao', 'optimizacao', 'rentabilidade', 'satisfacao',
+    'reclamacao', 'reclamacoes', 'dinamizacao', 'elaboracao', 'captacao', 'fidelizacao', 'assegurando',
+    'garantindo', 'resultaram', 'demonstrando', 'realizando', 'prestando', 'incluindo', 'atraves', 'pressao',
+    'emocional', 'lideranca', 'relatorio', 'relatorios', 'desempenho', 'finalista', 'todo', 'toda', 'todos',
+    'todas', 'outro', 'outra', 'outros', 'outras', 'cada', 'seu', 'sua', 'seus', 'suas', 'este', 'esta',
+    'estes', 'estas', 'isso', 'isto', 'aquele', 'aquela', 'onde', 'quando', 'porque', 'tambem', 'ainda',
+    'apenas', 'apos', 'antes', 'ate', 'contra', 'desde', 'durante', 'mediante', 'perante', 'segundo',
+    'sendo', 'foi', 'sera', 'fazer', 'pode', 'podem', 'deve', 'devem', 'possui', 'tenho', 'geral', 'gerais',
+    'express', 'simplifica', 'optica', 'utilizador', 'usuario', 'avancado', 'avancada', 'intermedio',
+    'intermediario', 'basico', 'basica', 'nativo', 'nativa', 'fluente', 'iniciante', 'elementar', 'tecnica',
+    'tecnicas', 'tecnico', 'tecnicos', 'soft', 'hard', 'skill', 'skills', 'valor', 'valores', 'mercado',
+    'visao', 'missao', 'impacto', 'cargo', 'funcao', 'funcoes', 'perfil', 'resumo', 'objetivo', 'objectivo',
+    'formacao', 'academica', 'academico', 'certificacao', 'certificacoes', 'competencia', 'competencias',
+    'ferramenta', 'ferramentas', 'idioma', 'idiomas', 'lingua', 'linguas', 'contacto', 'contactos', 'rede',
+    'redes', 'localizacao', 'telefone', 'whatsapp', 'email', 'linkedin', 'modelo', 'criativo', 'inovacao',
     'licenciatura', 'bacharelato', 'mestrado', 'doutorado', 'graduacao', 'pos', 'universidade', 'faculdade',
-    'instituto', 'escola', 'curso', 'formacao', 'diploma', 'certificado', 'certificacao', 'bachelor', 'master',
-    'phd', 'degree', 'university', 'college', 'school', 'honors', 'gpa', 'institute', 'academy', 'training',
+    'instituto', 'escola', 'curso', 'cursos', 'diploma', 'certificado', 'especializada', 'especializado',
+    'qualidade', 'cultura', 'aumento', 'melhoria', 'meios', 'pagamento', 'pagamentos', 'abertura', 'contas',
+    'conta', 'diario', 'diaria', 'venda', 'produto', 'produtos', 'novos', 'novo', 'nova', 'novas', 'operacao',
+    'operacoes', 'operacional', 'gestor', 'gestora',
+    // English stopwords & generic filler
+    'with', 'from', 'that', 'this', 'have', 'will', 'your', 'about', 'into', 'over', 'their', 'they', 'them',
+    'been', 'being', 'were', 'what', 'when', 'where', 'which', 'while', 'who', 'whom', 'would', 'could',
+    'should', 'also', 'more', 'most', 'some', 'such', 'than', 'then', 'only', 'other', 'very', 'well',
+    'just', 'like', 'even', 'both', 'each', 'every', 'many', 'much', 'must', 'need', 'same', 'able',
+    'across', 'after', 'before', 'during', 'through', 'under', 'within', 'without', 'between', 'against',
+    'toward', 'towards', 'upon', 'above', 'below', 'including', 'related', 'responsible', 'ensure',
+    'ensuring', 'manage', 'managing', 'leading', 'develop', 'developing', 'supporting', 'create', 'creating',
+    'deliver', 'delivering', 'provide', 'providing', 'drive', 'driving', 'build', 'building', 'maintain',
+    'maintaining', 'improve', 'improving', 'perform', 'performing', 'ability', 'knowledge', 'understanding',
+    'excellent', 'strong', 'proven', 'hands', 'good', 'best', 'great', 'new', 'current', 'main', 'core',
+    'key', 'own', 'self', 'emotional', 'intelligence', 'general', 'basic', 'intermediate', 'advanced',
+    'native', 'fluent', 'beginner', 'plus', 'preferred', 'required', 'minimum', 'year', 'years', 'month',
+    'months', 'work', 'working', 'team', 'experience', 'role', 'using', 'based', 'business', 'real', 'ops',
+    'operations', 'operation', 'operational', 'remote', 'hybrid', 'onsite', 'full', 'time', 'part', 'contract',
+    'worldwide', 'international', 'anywhere', 'company', 'corporate', 'strategy', 'strategic', 'growth',
+    'process', 'processes', 'solution', 'solutions', 'system', 'systems', 'platform', 'service', 'services',
+    'people', 'english', 'portuguese', 'spanish', 'french', 'german', 'italian', 'daily', 'weekly', 'monthly',
+    'low', 'high', 'end', 'use', 'help', 'make', 'run', 'day', 'level', 'support', 'client', 'clients',
+    'customer', 'customers', 'management', 'reporting', 'planning', 'leadership', 'communication',
+    'negotiation', 'analysis', 'digital', 'estate', 'home', 'office', 'fast', 'paced', 'bachelor', 'master',
+    'phd', 'bsc', 'msc', 'mba', 'bba', 'bachelor', 'master', 'degree', 'university', 'college', 'school', 'honors', 'gpa', 'institute', 'academy', 'training',
+    'course', 'certificate', 'certification',
+    // Generic seniority/rank nouns (kept out of domain scoring so unrelated titles don't collide)
+    'senior', 'junior', 'pleno', 'lead', 'specialist', 'especialista', 'analista', 'analyst', 'assistente',
+    'coordenador', 'coordinator', 'manager', 'gerente', 'director', 'diretor', 'diretora', 'executive',
+    'associate', 'officer', 'staff', 'head', 'chief', 'assistant', 'member', 'principal', 'intern', 'trainee',
+    'subgerente', 'auxiliar', 'estagio', 'estagiario', 'estagiaria', 'praktikant', 'werkstudent',
+    // Short function words across PT/EN/ES/FR/DE
     'de', 'da', 'do', 'em', 'no', 'na', 'ao', 'ou', 'os', 'as', 'in', 'to', 'of', 'at', 'on', 'by', 'or',
-    'is', 'an', 'be', 'el', 'la', 'en', 'un', 'et', 'du', 'au',
-    'and', 'the', 'for', 'are', 'los', 'las', 'con', 'del', 'una', 'sus', 'esta', 'como'
+    'is', 'an', 'be', 'el', 'la', 'en', 'un', 'et', 'du', 'au', 'and', 'the', 'for', 'are', 'los', 'las',
+    'con', 'sin', 'del', 'una', 'uno', 'unos', 'unas', 'sus', 'esta', 'mas', 'muy', 'hacia', 'hasta', 'segun',
+    'pour', 'avec', 'sans', 'dans', 'sur', 'sous', 'chez', 'par', 'des', 'les', 'une', 'aux', 'est', 'sont',
+    'nous', 'vous', 'leur', 'leurs', 'tres', 'bien', 'faire', 'und', 'oder', 'aber', 'mit', 'von', 'bei',
+    'aus', 'fur', 'fuer', 'der', 'die', 'das', 'den', 'dem', 'ein', 'eine', 'einen', 'einem', 'einer',
+    'nicht', 'auch', 'als', 'noch', 'nur', 'wie', 'wir', 'sie', 'ihr', 'ihre', 'wmd', 'mwd'
   ]);
 
   const GENERIC_MATCH_DISPLAY_BLOCKLIST = new Set([
-    'business', 'real', 'ops', 'operations', 'operation', 'operational', 'general', 'global', 'remote',
-    'full', 'time', 'part', 'worldwide', 'international', 'company', 'corporate', 'strategy', 'strategic',
-    'growth', 'process', 'processes', 'solution', 'solutions', 'service', 'services', 'client', 'clients',
-    'customer', 'customers', 'management', 'support', 'coordinator', 'manager', 'director', 'executive',
-    'associate', 'officer', 'assistant', 'specialist', 'analyst', 'lead', 'senior', 'junior', 'team',
-    'work', 'role', 'level', 'data', 'digital', 'system', 'systems', 'platform', 'people', 'reporting',
-    'planning', 'leadership', 'communication', 'analysis', 'estate', 'licenciatura', 'bacharelato', 'mestrado',
-    'doutorado', 'graduacao', 'universidade', 'faculdade', 'instituto', 'curso', 'formacao', 'bachelor',
-    'master', 'degree', 'university', 'college', 'school', 'diploma', 'training',
-    'de', 'da', 'do', 'em', 'no', 'na', 'ao', 'ou', 'os', 'as', 'in', 'to', 'of', 'at', 'on', 'by', 'or',
-    'el', 'la', 'en', 'un', 'et', 'du', 'au'
+    ...JOB_STOPWORDS,
+    'data', 'product', 'produto', 'sales', 'venda', 'vendas', 'commercial', 'comercial', 'marketing',
+    'content', 'design', 'brand', 'software', 'tech', 'technology', 'it', 'ti', 'ai', 'ml'
   ]);
 
+  const CORE_GENERIC_DISPLAY_ALLOWED = new Set([
+    'banking', 'bank', 'banker', 'treasury', 'treasurer', 'compliance', 'audit', 'auditor',
+    'accounting', 'accountant', 'finance', 'financial', 'fintech', 'credit', 'risk', 'aml', 'kyc',
+    'fatca', 'tax', 'economics', 'economist', 'excel', 'sql', 'python', 'react', 'typescript',
+    'javascript', 'java', 'node', 'aws', 'azure', 'gcp', 'docker', 'kubernetes', 'sap', 'erp',
+    'oracle', 'salesforce', 'figma', 'jira', 'scrum', 'agile', 'nursing', 'nurse', 'medical',
+    'pharmacy', 'pharmacist', 'pharma', 'clinical', 'doctor', 'legal', 'lawyer', 'attorney',
+    'counsel', 'hr', 'recruiting', 'payroll', 'logistics', 'supply chain', 'procurement',
+    'civil', 'mechanical', 'electrical', 'architecture', 'teacher', 'education', 'ai', 'ml',
+    'seo', 'marketing', 'sales', 'commercial', 'product', 'data', 'software'
+  ]);
+
+  // Strict single-token PT->EN synonym map (NO bare 'inteligencia'->AI, NO bare 'informatica'->software/IT,
+  // NO bare 'produto'->pm, NO bare 'banco'->database!)
   const PT_EN_SYNONYM_MAP: Record<string, string[]> = {
-    desenvolvedor: ['developer', 'engineer', 'software'],
-    programador: ['developer', 'programmer', 'engineer'],
+    desenvolvedor: ['developer', 'software engineer'],
+    programador: ['developer', 'programmer'],
     engenheiro: ['engineer', 'engineering'],
     engenharia: ['engineering', 'engineer'],
-    software: ['software', 'developer', 'engineer'],
+    software: ['software', 'developer'],
     frontend: ['frontend', 'front-end', 'react', 'typescript'],
     backend: ['backend', 'back-end', 'node', 'python', 'java'],
     fullstack: ['fullstack', 'full-stack', 'developer'],
     dados: ['data', 'analytics', 'bi', 'sql'],
-    analista: ['analyst', 'analytics'],
-    produto: ['product', 'pm'],
     projetos: ['project', 'program', 'scrum', 'agile'],
     projeto: ['project', 'program'],
-    gerente: ['manager', 'lead', 'head'],
-    gestor: ['manager', 'director', 'lead'],
-    diretor: ['director', 'head', 'vp'],
-    financeiro: ['finance', 'financial', 'accounting', 'fintech'],
+    financeiro: ['finance', 'financial', 'accounting'],
+    financeira: ['finance', 'financial', 'accounting'],
     financas: ['finance', 'financial', 'treasury'],
     contabilidade: ['accounting', 'accountant', 'finance'],
-    faturacao: ['billing', 'invoicing', 'finance', 'ap'],
-    pagamentos: ['payments', 'billing', 'fintech'],
+    contabilista: ['accountant', 'accounting', 'controller'],
+    contador: ['accountant', 'accounting', 'controller'],
+    tesoureiro: ['treasury', 'treasurer', 'cash management'],
+    tesouraria: ['treasury', 'treasurer', 'cash management'],
+    bancario: ['banking', 'bank', 'banker'],
+    bancaria: ['banking', 'bank', 'banker'],
+    bancarios: ['banking', 'bank', 'banker'],
+    bancarias: ['banking', 'bank', 'banker'],
+    banca: ['banking', 'bank', 'financial services'],
+    banco: ['banking', 'bank'],
+    cambial: ['foreign exchange', 'fx', 'currency', 'compliance'],
+    cambio: ['foreign exchange', 'fx', 'currency'],
+    credito: ['credit', 'lending', 'loan', 'underwriting'],
+    risco: ['risk', 'risk management'],
+    riscos: ['risk', 'risk management'],
+    aml: ['aml', 'anti-money laundering', 'kyc', 'compliance'],
+    fatca: ['fatca', 'crs', 'regulatory compliance', 'tax compliance'],
+    kyc: ['kyc', 'aml', 'cdd', 'compliance'],
+    faturacao: ['billing', 'invoicing', 'accounts receivable'],
     seguranca: ['security', 'cybersecurity', 'infosec'],
-    nuvem: ['cloud', 'aws', 'azure', 'gcp', 'devops'],
+    nuvem: ['cloud', 'aws', 'azure', 'gcp'],
     infraestrutura: ['infrastructure', 'devops', 'sre', 'cloud'],
-    inteligencia: ['ai', 'artificial intelligence', 'ml'],
-    design: ['design', 'ui', 'ux', 'product design'],
-    marketing: ['marketing', 'growth', 'seo', 'content'],
+    design: ['design', 'ux', 'product design'],
+    marketing: ['marketing', 'digital marketing'],
     vendas: ['sales', 'account executive', 'business development'],
-    comercial: ['sales', 'commercial', 'business development'],
-    suporte: ['support', 'help desk', 'service desk', 'customer'],
-    cliente: ['customer', 'success', 'support'],
-    clientes: ['customer', 'success', 'account'],
-    operacoes: ['operations', 'ops', 'logistics'],
-    logistica: ['logistics', 'supply chain', 'operations'],
-    humanos: ['hr', 'people', 'talent', 'recruiting'],
-    recrutamento: ['recruiting', 'talent', 'hr'],
-    juridico: ['legal', 'counsel', 'compliance'],
-    conformidade: ['compliance', 'audit', 'risk', 'governance'],
-    auditoria: ['audit', 'compliance', 'finance'],
-    qualidade: ['qa', 'quality', 'testing'],
+    comercial: ['commercial', 'sales', 'business development'],
+    suporte: ['support', 'help desk', 'service desk'],
+    logistica: ['logistics', 'supply chain'],
+    humanos: ['hr', 'human resources', 'people'],
+    recrutamento: ['recruiting', 'talent acquisition', 'hr'],
+    juridico: ['legal', 'counsel'],
+    conformidade: ['compliance', 'regulatory', 'governance'],
+    compliance: ['compliance', 'regulatory', 'aml'],
+    auditoria: ['audit', 'auditor', 'internal audit'],
+    auditor: ['audit', 'auditor', 'internal audit'],
     testes: ['qa', 'testing', 'automation'],
-    automacao: ['automation', 'rpa', 'devops'],
-    erp: ['sap', 'erp', 'oracle', 'netsuite'],
+    automacao: ['automation', 'rpa'],
+    erp: ['erp', 'sap', 'oracle', 'netsuite'],
     sap: ['sap', 'erp'],
-    banco: ['database', 'sql', 'dba'],
-    redes: ['network', 'security', 'infrastructure'],
-    saude: ['health', 'healthcare', 'medical', 'nurse', 'clinical'],
-    educacao: ['education', 'learning', 'training', 'teacher'],
-    direito: ['legal', 'attorney', 'counsel', 'compliance'],
+    redes: ['network', 'infrastructure'],
+    saude: ['healthcare', 'medical', 'clinical'],
+    educacao: ['education', 'learning', 'teacher'],
+    direito: ['legal', 'attorney', 'counsel'],
     advogado: ['legal', 'attorney', 'lawyer', 'counsel'],
-    enfermagem: ['nurse', 'nursing', 'healthcare', 'clinical'],
-    medico: ['medical', 'doctor', 'physician', 'clinical'],
-    construcao: ['construction', 'civil', 'architecture', 'engineering'],
+    enfermagem: ['nurse', 'nursing', 'healthcare'],
+    enfermeiro: ['nurse', 'nursing', 'healthcare'],
+    enfermeira: ['nurse', 'nursing', 'healthcare'],
+    medico: ['medical', 'doctor', 'physician'],
+    construcao: ['construction', 'civil', 'architecture'],
     turismo: ['hospitality', 'travel', 'hotel', 'tourism'],
-    informatica: ['software', 'computer science', 'it', 'developer'],
-    computacao: ['computer science', 'software', 'engineering'],
-    administracao: ['administration', 'management', 'operations'],
-    economia: ['economics', 'finance', 'financial', 'analyst'],
-    psicologia: ['psychology', 'hr', 'people', 'recruiting'],
-    pedagogia: ['education', 'teacher', 'pedagogy', 'training'],
-    arquitetura: ['architecture', 'architect', 'design'],
-    comunicacao: ['communications', 'marketing', 'public relations', 'media'],
-    farmacia: ['pharmacy', 'pharmacist', 'pharma', 'healthcare'],
-    nutricao: ['nutrition', 'nutritionist', 'dietitian', 'healthcare'],
-    fisioterapia: ['physiotherapy', 'physical therapist', 'healthcare'],
-    biologia: ['biology', 'biotech', 'healthcare'],
-    quimica: ['chemistry', 'chemical', 'pharma'],
+    computacao: ['computer science', 'software engineering'],
+    administracao: ['administration', 'administrative'],
+    economia: ['economics', 'economist', 'finance', 'financial analyst'],
+    economista: ['economist', 'economics', 'financial analyst'],
+    psicologia: ['psychology', 'hr', 'people'],
+    pedagogia: ['education', 'teacher', 'pedagogy'],
+    arquitetura: ['architecture', 'architect'],
+    comunicacao: ['communications', 'public relations', 'media'],
+    farmacia: ['pharmacy', 'pharmacist', 'pharma'],
+    farmaceutico: ['pharmacist', 'pharmacy', 'pharmaceutical', 'pharma'],
+    farmaceutica: ['pharmacist', 'pharmacy', 'pharmaceutical', 'pharma'],
+    nutricao: ['nutrition', 'nutritionist', 'dietitian'],
+    fisioterapia: ['physiotherapy', 'physical therapist'],
+    biologia: ['biology', 'biotech'],
+    quimica: ['chemistry', 'chemical'],
     mecanica: ['mechanical', 'engineering'],
     civil: ['civil', 'construction', 'engineering'],
     eletrica: ['electrical', 'engineering'],
     eletronica: ['electronics', 'electrical', 'engineering'],
-    remoto: ['remote']
+    excel: ['excel', 'spreadsheet', 'financial modeling'],
+    tributario: ['tax', 'fiscal'],
+    fiscal: ['tax', 'fiscal', 'accounting'],
+    impostos: ['tax', 'fiscal'],
+    orcamento: ['budget', 'budgeting', 'fp&a']
   };
+
+  // Multi-word phrase synonyms (checked BEFORE individual tokens to avoid false ambiguity)
+  const PT_EN_PHRASE_SYNONYMS: Array<{ pattern: RegExp; terms: Array<{ token: string; label: string; boost: number }> }> = [
+    {
+      pattern: /\binteligencia artificial\b|\bmachine learning\b|\bdeep learning\b/i,
+      terms: [
+        { token: 'ai', label: 'AI', boost: 1.0 },
+        { token: 'artificial intelligence', label: 'Artificial Intelligence', boost: 1.0 },
+        { token: 'machine learning', label: 'Machine Learning', boost: 0.95 }
+      ]
+    },
+    {
+      pattern: /\bbanco de dados\b|\bbase de dados\b|\bbases de dados\b/i,
+      terms: [
+        { token: 'database', label: 'database', boost: 1.0 },
+        { token: 'sql', label: 'SQL', boost: 0.9 },
+        { token: 'dba', label: 'DBA', boost: 0.85 }
+      ]
+    },
+    {
+      pattern: /\bengenharia informatica\b|\bciencia da computacao\b|\bciencias da computacao\b|\bsistemas de informacao\b|\bdesenvolvimento de software\b/i,
+      terms: [
+        { token: 'software engineer', label: 'Software Engineer', boost: 1.0 },
+        { token: 'software', label: 'software', boost: 0.9 },
+        { token: 'developer', label: 'developer', boost: 0.9 }
+      ]
+    },
+    {
+      pattern: /\boperacoes bancarias\b|\bbanking operations\b/i,
+      terms: [
+        { token: 'banking operations', label: 'Banking Operations', boost: 1.1 },
+        { token: 'banking', label: 'banking', boost: 1.0 },
+        { token: 'bank', label: 'bank', boost: 0.95 },
+        { token: 'treasury', label: 'treasury', boost: 0.85 }
+      ]
+    },
+    {
+      pattern: /\banti money laundering\b|\banti-money laundering\b|\bprevencao ao branqueamento\b|\bbranqueamento de capitais\b/i,
+      terms: [
+        { token: 'aml', label: 'AML', boost: 1.1 },
+        { token: 'anti-money laundering', label: 'Anti-Money Laundering', boost: 1.05 },
+        { token: 'kyc', label: 'KYC', boost: 0.95 },
+        { token: 'financial crime', label: 'Financial Crime', boost: 0.9 }
+      ]
+    },
+    {
+      pattern: /\blegislacao cambial\b|\bmercado cambial\b|\bforeign exchange\b/i,
+      terms: [
+        { token: 'foreign exchange', label: 'Foreign Exchange', boost: 1.0 },
+        { token: 'fx', label: 'FX', boost: 0.9 },
+        { token: 'regulatory compliance', label: 'Regulatory Compliance', boost: 0.9 }
+      ]
+    },
+    {
+      pattern: /\bcompliance officer\b|\bconformidade normativa\b|\bgestao de risco\b|\bmitigacao de riscos\b/i,
+      terms: [
+        { token: 'compliance', label: 'compliance', boost: 1.05 },
+        { token: 'risk management', label: 'Risk Management', boost: 0.95 },
+        { token: 'regulatory', label: 'regulatory', boost: 0.85 }
+      ]
+    },
+    {
+      pattern: /\brecuperacao de credito\b|\banalise de credito\b|\bcredit risk\b/i,
+      terms: [
+        { token: 'credit risk', label: 'Credit Risk', boost: 1.05 },
+        { token: 'credit', label: 'credit', boost: 0.95 },
+        { token: 'collections', label: 'collections', boost: 0.85 }
+      ]
+    },
+    {
+      pattern: /\banalise financeira\b|\bgestao financeira\b|\bfinancial analysis\b/i,
+      terms: [
+        { token: 'financial analysis', label: 'Financial Analysis', boost: 1.05 },
+        { token: 'finance', label: 'finance', boost: 0.95 },
+        { token: 'financial', label: 'financial', boost: 0.9 }
+      ]
+    },
+    {
+      pattern: /\bcontabilidade geral\b|\bcontabilidade analitica\b/i,
+      terms: [
+        { token: 'accounting', label: 'accounting', boost: 1.0 },
+        { token: 'accountant', label: 'accountant', boost: 0.95 },
+        { token: 'general ledger', label: 'General Ledger', boost: 0.85 }
+      ]
+    },
+    {
+      pattern: /\brecursos humanos\b|\bhuman resources\b/i,
+      terms: [
+        { token: 'human resources', label: 'Human Resources', boost: 1.05 },
+        { token: 'hr', label: 'HR', boost: 0.95 },
+        { token: 'recruiting', label: 'recruiting', boost: 0.85 }
+      ]
+    },
+    {
+      pattern: /\bproduct manager\b|\bgestor de produto\b|\bgestao de produto\b/i,
+      terms: [
+        { token: 'product manager', label: 'Product Manager', boost: 1.05 },
+        { token: 'product management', label: 'Product Management', boost: 1.0 }
+      ]
+    },
+    {
+      pattern: /\bmarketing digital\b|\bdigital marketing\b/i,
+      terms: [
+        { token: 'digital marketing', label: 'Digital Marketing', boost: 1.0 }
+      ]
+    },
+    {
+      pattern: /\bcadeia de suprimentos\b|\bsupply chain\b/i,
+      terms: [
+        { token: 'supply chain', label: 'Supply Chain', boost: 1.05 },
+        { token: 'logistics', label: 'logistics', boost: 0.9 }
+      ]
+    },
+    {
+      pattern: /\bgestao de projetos\b|\bproject management\b|\bgestor de projetos\b/i,
+      terms: [
+        { token: 'project manager', label: 'Project Manager', boost: 1.05 },
+        { token: 'project management', label: 'Project Management', boost: 1.0 }
+      ]
+    },
+    {
+      pattern: /\bcarteira de clientes\b|\baccount management\b/i,
+      terms: [
+        { token: 'relationship manager', label: 'Relationship Manager', boost: 0.95 },
+        { token: 'client portfolio', label: 'Client Portfolio', boost: 0.9 }
+      ]
+    },
+    {
+      pattern: /\bexcel avancado\b|\badvanced excel\b/i,
+      terms: [
+        { token: 'excel', label: 'Excel', boost: 0.85 }
+      ]
+    }
+  ];
+
+  // Phrases indicating generic non-domain literacy/soft-skills that must NEVER trigger tech/AI/marketing sectors
+  function stripNonDomainNoisePhrases(rawNorm: string): string {
+    return (rawNorm || '')
+      .replace(/\binteligencia emocional\b/g, ' ')
+      .replace(/\bemotional intelligence\b/g, ' ')
+      .replace(/\binformatica na optica do utilizador\b/g, ' ')
+      .replace(/\binformatica basica\b/g, ' ')
+      .replace(/\boptica do utilizador\b/g, ' ')
+      .replace(/\bsoft skills?\b/g, ' ')
+      .replace(/\bproduto e servicos? bancarios?\b/g, ' banking ')
+      .replace(/\bprodutos e servicos? bancarios?\b/g, ' banking ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
 
   type JobSectorId =
     | 'tech'
@@ -18313,12 +18544,12 @@ Return ONLY valid JSON: { "improvedText": "..." }
 
   const SECTOR_QUERY_KEYWORDS: Record<JobSectorId, string> = {
     tech: 'Software Engineer Data Cloud',
-    finance: 'Accountant Finance Financial Analyst',
-    health: 'Healthcare Nurse Medical Clinical',
+    finance: 'Banking Finance Financial Analyst Treasury Accountant',
+    health: 'Healthcare Nurse Medical Pharmacist Clinical',
     sales_marketing: 'Sales Marketing Account Executive',
     admin_hr: 'Human Resources Recruiting Administration',
     engineering: 'Civil Mechanical Industrial Engineer',
-    legal: 'Legal Counsel Compliance Attorney',
+    legal: 'Legal Counsel Compliance Attorney AML',
     education: 'Teacher Education Learning Training',
     operations: 'Operations Supply Chain Logistics',
     support: 'Customer Support Success Hospitality',
@@ -18331,8 +18562,11 @@ Return ONLY valid JSON: { "improvedText": "..." }
     const tagsRaw = normalizeTextToken(Array.isArray(job?.tags) ? job.tags.join(' ') : '');
     const primaryText = `${titleRaw} ${categoryRaw} ${tagsRaw}`.trim();
 
+    // 1. Check clearly technical/software/IT/cyber/AI engineering titles FIRST so "AI Finance Agent",
+    //    "Legal AI Architect", "Manager IT Auditor", "IT & Security Lead", "AI-Native ERP Consultant",
+    //    "Mobile Engineer" are never misclassified as Finance or Legal.
     const isTechTitle =
-      /\b(software|developer|programmer|frontend|backend|fullstack|full-stack|devops|sre|cloud|data engineer|data scientist|data analyst|data architect|data governance|chief data|machine learning|deep learning|ai engineer|ai research|ml engineer|qa|tester|automacao|cybersecurity|sysadmin|systems engineer|network engineer|solutions architect|enterprise architect|azure|aws|kubernetes|react|python|typescript|golang|rust)\b/i.test(
+      /\b(software|developer|programmer|coder|frontend|front-end|backend|back-end|fullstack|full-stack|devops|sre|site reliability|cloud engineer|cloud architect|data engineer|data scientist|data analyst|data architect|data governance|chief data|machine learning|deep learning|ai engineer|ai research|ai architect|ai developer|ml engineer|mobile engineer|ios engineer|android engineer|platform engineer|systems engineer|network engineer|solutions architect|enterprise architect|security engineer|security lead|security architect|cybersecurity|infosec|information security|it auditor|it operational risk|it audit|it support|it lead|it manager|erp consultant|sysadmin|qa engineer|test engineer|automation engineer|azure|aws|kubernetes|react|python|typescript|golang|rust|web developer|engineering manager|software architect)\b/i.test(
         titleRaw
       );
     if (isTechTitle) {
@@ -18342,43 +18576,43 @@ Return ONLY valid JSON: { "improvedText": "..." }
     const rules: Array<{ sector: JobSectorId; pattern: RegExp }> = [
       {
         sector: 'health',
-        pattern: /\b(healthcare|medical|nurse|nursing|clinical|doctor|physician|pharma|pharmacist|therapist|behavior analyst|bcba|patient care|hospital|dental|biotech|saude|medico|enfermagem|clinico|farmacia|nutritionist|dietitian)\b/i
+        pattern: /\b(healthcare|medical|nurse|nursing|clinical|doctor|physician|pharma|pharmacist|pharmaceutical|farmacia|farmaceutic[oa]?|medicament[oa]?s?|drogaria|therapist|behavior analyst|bcba|patient care|hospital|dental|biotech|saude|medico|medica|enfermagem|enfermeir[oa]|clinico|clinica|nutritionist|dietitian|nutricao|fisioterapia)\b/i
       },
       {
         sector: 'legal',
-        pattern: /\b(legal|lawyer|attorney|counsel|paralegal|claims compliance|compliance officer|compliance manager|regulatory affairs|juridico|direito|advogado|advocacia)\b/i
+        pattern: /\b(legal|lawyer|attorney|counsel|paralegal|claims compliance|compliance officer|compliance manager|compliance analyst|regulatory affairs|regulatory compliance|financial crime|aml|kyc|grc|juridico|juridica|direito|advogado|advogada|advocacia)\b/i
       },
       {
         sector: 'finance',
-        pattern: /\b(finance|financial|accountant|accounting|cpa|controller|audit|auditor|bookkeeper|tax|treasury|payroll|accounts payable|accounts receivable|fintech|banking|banker|investment|billing|fp&a|loan|loans|mortgage|lending|underwriter|underwriting|credit analyst|credit risk|collections|financeiro|contabilidade|contabil|faturacao|auditoria|tesouraria|credito|emprestimo|hipoteca)\b/i
+        pattern: /\b(finance|financial|accountant|accounting|cpa|cfa|controller|audit|auditor|bookkeeper|tax|treasury|treasurer|payroll|accounts payable|accounts receivable|fintech|banking|banker|bank|banca|bancari[oa]s?|investment|billing|fp&a|loan|loans|mortgage|lending|underwriter|underwriting|credit analyst|credit risk|credit manager|collections|economist|economia|financeir[oa]|financas|contabilidade|contabil|contabilista|contador|faturacao|auditoria|tesouraria|tesoureiro|credito|emprestimo|hipoteca|cambial)\b/i
       },
       {
         sector: 'admin_hr',
-        pattern: /\b(human resources|hr|recruiter|recruiting|talent acquisition|people ops|people operations|executive assistant|office manager|administrative assistant|administration|recursos humanos|recrutamento|administrativo|secretaria)\b/i
+        pattern: /\b(human resources|hr|recruiter|recruiting|talent acquisition|people ops|people operations|executive assistant|office manager|administrative assistant|administration|recursos humanos|recrutamento|administrativo|administrativa|secretaria|secretariado)\b/i
       },
       {
         sector: 'education',
-        pattern: /\b(teacher|tutor|instructor|professor|educator|education|curriculum|e-learning|learning & development|learning partner|instructional design|academic|school|university|educacao|docente|formador|ensino)\b/i
-      },
-      {
-        sector: 'sales_marketing',
-        pattern: /\b(sales|account executive|account manager|account director|account strategist|business development|sdr|bdr|partner manager|marketing|growth|seo|sem|paid media|social media|brand manager|copywriter|e-commerce|retail|vendas|comercial|publicidade)\b/i
-      },
-      {
-        sector: 'support',
-        pattern: /\b(customer support|customer success|customer service|help desk|service desk|support specialist|client partner|hospitality|hotel|travel|tourism|atendimento|suporte ao cliente|turismo)\b/i
+        pattern: /\b(teacher|tutor|instructor|professor|educator|education|curriculum|e-learning|learning & development|learning partner|instructional design|academic|school|university|educacao|docente|formador|formadora|ensino)\b/i
       },
       {
         sector: 'creative',
-        pattern: /\b(ui\/ux|ux design|ui design|product design|graphic design|creative director|illustrator|video editor|multimedia|journalist|editor|writer|communications|public relations|design grafico|comunicacao|jornalismo)\b/i
+        pattern: /\b(ui\/ux|ux design|ui design|product design|graphic design|creative director|illustrator|video editor|multimedia|journalist|editor|copywriter|content writer|seo writer|communications|public relations|design grafico|comunicacao|jornalismo)\b/i
+      },
+      {
+        sector: 'sales_marketing',
+        pattern: /\b(sales|account executive|account manager|account director|account strategist|business development|sdr|bdr|partner manager|marketing|growth|seo|sem|paid media|social media|brand manager|e-commerce|retail|delegado comercial|vendedor|vendedora|vendas|comercial|publicidade|seller)\b/i
+      },
+      {
+        sector: 'support',
+        pattern: /\b(customer support|customer success|customer service|help desk|service desk|support specialist|client partner|hospitality|hotel|travel|tourism|atendimento|suporte ao cliente|turismo|hotelaria)\b/i
       },
       {
         sector: 'engineering',
-        pattern: /\b(civil engineer|mechanical engineer|electrical engineer|industrial engineer|manufacturing|structural engineer|construction|hvac|solar|autocad|engenheiro civil|engenheiro mecanico|engenheiro eletrico|arquitetura|construcao)\b/i
+        pattern: /\b(civil engineer|mechanical engineer|electrical engineer|industrial engineer|manufacturing|structural engineer|construction|hvac|solar|autocad|engenheiro civil|engenharia civil|engenheiro mecanico|engenheiro eletrico|arquitetura|arquitecto|construcao|petroleo|minas)\b/i
       },
       {
         sector: 'operations',
-        pattern: /\b(operations|supply chain|logistics|procurement|warehouse|inventory|freight|fleet|project manager|program manager|programme lead|coo|chief operating|operacoes|logistica|compras|suprimentos)\b/i
+        pattern: /\b(operations|supply chain|logistics|procurement|warehouse|inventory|freight|fleet|project manager|program manager|programme lead|coo|chief operating|operacoes|logistica|compras|suprimentos|armazem|frota)\b/i
       },
       {
         sector: 'tech',
@@ -18403,23 +18637,34 @@ Return ONLY valid JSON: { "improvedText": "..." }
     educationDegrees?: string;
     trainingsText?: string;
     competenciesText: string;
-  }): Set<JobSectorId> {
+    experienceCompanies?: string;
+    competencyCategories?: string;
+  }): { primary: Set<JobSectorId>; scores: Map<JobSectorId, number>; hasComplianceSignal: boolean } {
     const scores = new Map<JobSectorId, number>();
-    const addScore = (text: string, weight: number) => {
-      const clean = normalizeTextToken(text);
+    let hasComplianceSignal = false;
+
+    const addScore = (text: string, weight: number, allowNoiseStripped: boolean = true) => {
+      const rawNorm = normalizeTextToken(text);
+      if (!rawNorm) return;
+      const clean = allowNoiseStripped ? stripNonDomainNoisePhrases(rawNorm) : rawNorm;
       if (!clean) return;
+
+      if (/\b(compliance|aml|kyc|fatca|anti-money laundering|conformidade|legislacao cambial|regulatory|grc|auditoria interna|internal audit)\b/i.test(clean)) {
+        hasComplianceSignal = true;
+      }
+
       const sectorPatterns: Array<{ sector: JobSectorId; pattern: RegExp }> = [
-        { sector: 'tech', pattern: /\b(software|developer|programmer|frontend|backend|fullstack|full-stack|devops|sre|cloud|data engineer|data scientist|data analyst|machine learning|ai engineer|qa|tester|cybersecurity|sysadmin|react|typescript|javascript|python|node|java|golang|kubernetes|docker|aws|azure|gcp|sql|api|desenvolvedor|programador|engenheiro de software|engenharia informatica|informatica|ciencia da computacao|ciencias da computacao|computer science|sistemas de informacao|engenharia de dados|ti\b|it support|scrum)\b/gi },
-        { sector: 'health', pattern: /\b(healthcare|medical|nurse|nursing|clinical|doctor|physician|pharma|pharmacist|therapist|patient|hospital|dental|biotech|saude|medico|medicina|enfermagem|clinico|farmacia|psicolog|nutricion|nutricao|fisioterap|biologia|biomedic)\b/gi },
-        { sector: 'legal', pattern: /\b(legal|lawyer|attorney|counsel|paralegal|compliance|regulatory|contract law|juridico|direito|advogado|advocacia|solicitadoria|ciencias juridicas)\b/gi },
-        { sector: 'finance', pattern: /\b(finance|financial|accountant|accounting|cpa|controller|audit|auditor|bookkeeper|tax|treasury|payroll|fintech|banking|investment|billing|fp&a|loan|mortgage|lending|underwriting|financeiro|financas|economia|contabilidade|contabil|faturacao|auditoria|tesouraria|credito|orcamento|gestao financeira|banca)\b/gi },
-        { sector: 'admin_hr', pattern: /\b(human resources|hr\b|recruiter|recruiting|talent acquisition|people ops|executive assistant|office manager|administrative|administration|business administration|recursos humanos|recrutamento|administrativo|administracao|gestao de empresas|secretaria|dp\b)\b/gi },
-        { sector: 'education', pattern: /\b(teacher|tutor|instructor|professor|educator|education|curriculum|e-learning|instructional|academic|school|university|educacao|docente|formador|ensino|pedagog|pedagogia|letras|ensino basico)\b/gi },
-        { sector: 'sales_marketing', pattern: /\b(sales|account executive|account manager|business development|sdr|bdr|marketing|growth|seo|sem|paid media|social media|brand|copywriter|e-commerce|retail|vendas|comercial|publicidade|relacoes publicas|crm)\b/gi },
-        { sector: 'support', pattern: /\b(customer support|customer success|customer service|help desk|service desk|hospitality|hotel|travel|tourism|atendimento|suporte ao cliente|turismo|hotelaria)\b/gi },
-        { sector: 'creative', pattern: /\b(ui\/ux|ux|ui design|product design|graphic design|creative director|illustrator|video editor|multimedia|journalist|writer|communications|public relations|figma|design grafico|comunicacao social|comunicacao|jornalismo|audiovisual)\b/gi },
-        { sector: 'engineering', pattern: /\b(civil engineer|mechanical engineer|electrical engineer|industrial engineer|manufacturing|structural|construction|hvac|solar|autocad|engenheiro civil|engenharia civil|engenheiro mecanico|engenharia mecanica|engenheiro eletrico|engenharia eletrica|engenharia industrial|eletrotecnica|arquitetura|construcao|agronomia)\b/gi },
-        { sector: 'operations', pattern: /\b(supply chain|logistics|procurement|warehouse|inventory|freight|fleet|project manager|program manager|logistica|compras|suprimentos|armazem|frota|gestor de projetos|gestao de operacoes|comercio internacional)\b/gi }
+        { sector: 'tech', pattern: /\b(software|developer|programmer|frontend|front-end|backend|back-end|fullstack|full-stack|devops|sre|cloud engineer|data engineer|data scientist|data analyst|machine learning|ai engineer|ai developer|inteligencia artificial|qa engineer|cybersecurity|sysadmin|react|typescript|javascript|python|node|java|golang|kubernetes|docker|aws|azure|gcp|desenvolvedor|programador|engenheiro de software|engenharia informatica|ciencia da computacao|ciencias da computacao|computer science|sistemas de informacao|engenharia de dados|it support|banco de dados|base de dados)\b/gi },
+        { sector: 'health', pattern: /\b(healthcare|medical|nurse|nursing|clinical|doctor|physician|pharma|pharmacist|pharmaceutical|therapist|hospital|dental|biotech|saude|medico|medicina|enfermagem|enfermeir[oa]|clinico|farmacia|farmaceutic[oa]|psicolog|nutricion|nutricao|fisioterap|biologia|biomedic)\b/gi },
+        { sector: 'legal', pattern: /\b(legal|lawyer|attorney|counsel|paralegal|compliance|regulatory|contract law|aml|kyc|fatca|juridico|direito|advogado|advogada|advocacia|solicitadoria|ciencias juridicas|conformidade normativa)\b/gi },
+        { sector: 'finance', pattern: /\b(finance|financial|accountant|accounting|cpa|cfa|controller|audit|auditor|bookkeeper|tax|treasury|treasurer|payroll|fintech|banking|banker|bank|investment|billing|fp&a|loan|mortgage|lending|underwriting|credit risk|financeiro|financeira|financas|economia|economista|contabilidade|contabil|contabilista|faturacao|auditoria|tesouraria|tesoureiro|credito|orcamento|gestao financeira|banca|bancari[oa]s?|banco|cambial)\b/gi },
+        { sector: 'admin_hr', pattern: /\b(human resources|recruiter|recruiting|talent acquisition|people ops|executive assistant|office manager|business administration|recursos humanos|recrutamento|administrativo|administracao|gestao de empresas|secretariado)\b/gi },
+        { sector: 'education', pattern: /\b(teacher|tutor|instructor|professor|educator|education|curriculum|e-learning|instructional|academic|educacao|docente|formador|ensino|pedagog|pedagogia|letras|ensino basico)\b/gi },
+        { sector: 'sales_marketing', pattern: /\b(sales manager|account executive|account manager|business development|sdr|bdr|marketing manager|seo|sem|paid media|social media|brand manager|copywriter|e-commerce|retail|vendas|delegado comercial|vendedor|publicidade|relacoes publicas|marketing digital)\b/gi },
+        { sector: 'support', pattern: /\b(customer support|customer success|customer service|help desk|service desk|hospitality|hotel|travel|tourism|suporte ao cliente|turismo|hotelaria)\b/gi },
+        { sector: 'creative', pattern: /\b(ui\/ux|ux design|ui design|product design|graphic design|creative director|illustrator|video editor|multimedia|journalist|writer|public relations|figma|design grafico|comunicacao social|jornalismo|audiovisual)\b/gi },
+        { sector: 'engineering', pattern: /\b(civil engineer|mechanical engineer|electrical engineer|industrial engineer|manufacturing|structural|construction|hvac|solar|autocad|engenheiro civil|engenharia civil|engenheiro mecanico|engenharia mecanica|engenheiro eletrico|engenharia eletrica|engenharia industrial|eletrotecnica|arquitetura|construcao|agronomia|engenharia de petroleos)\b/gi },
+        { sector: 'operations', pattern: /\b(supply chain|logistics|procurement|warehouse|inventory|freight|fleet|project manager|program manager|logistica|compras|suprimentos|armazem|frota|gestor de projetos|cadeia de suprimentos|comercio internacional)\b/gi }
       ];
       for (const sp of sectorPatterns) {
         const matches = clean.match(sp.pattern);
@@ -18429,25 +18674,28 @@ Return ONLY valid JSON: { "improvedText": "..." }
       }
     };
 
-    addScore(input.prefRoles.join(' '), 4.0);
-    addScore(input.experienceRoles, 3.8);
-    addScore(input.educationDegrees || '', 3.4);
-    addScore(input.personalTitle, 3.0);
-    addScore(input.trainingsText || '', 2.2);
-    addScore(input.experienceHighlights || '', 1.8);
-    addScore(input.competenciesText, 1.5);
+    // Role identity and formal degree strongly dominate; supporting highlights/courses get low weight
+    // so a single secondary certificate (e.g. "Marketing Digital", "Basic Computer") never hijacks the profile.
+    addScore(input.prefRoles.join(' '), 5.0);
+    addScore(input.experienceRoles, 4.5);
+    addScore(input.personalTitle, 4.2);
+    addScore(input.experienceCompanies || '', 2.8);
+    addScore(input.educationDegrees || '', 3.6);
+    addScore(input.competencyCategories || '', 1.8);
+    addScore(input.experienceHighlights || '', 0.65);
+    addScore(input.trainingsText || '', 0.35);
 
     const ranked = Array.from(scores.entries()).sort((a, b) => b[1] - a[1]);
-    const result = new Set<JobSectorId>();
-    if (ranked.length === 0) return result;
+    const primary = new Set<JobSectorId>();
+    if (ranked.length === 0) return { primary, scores, hasComplianceSignal };
     const topScore = ranked[0][1];
-    result.add(ranked[0][0]);
+    primary.add(ranked[0][0]);
     for (let i = 1; i < ranked.length; i++) {
-      if (ranked[i][1] >= Math.max(3.4, topScore * 0.35) && result.size < 3) {
-        result.add(ranked[i][0]);
+      if (ranked[i][1] >= Math.max(5.5, topScore * 0.42) && primary.size < 2) {
+        primary.add(ranked[i][0]);
       }
     }
-    return result;
+    return { primary, scores, hasComplianceSignal };
   }
 
   function interleaveJobsBySector(jobs: any[], limit: number = 80): any[] {
@@ -18498,6 +18746,14 @@ Return ONLY valid JSON: { "improvedText": "..." }
 
   function decodeHtmlEntities(str: string): string {
     return (str || '')
+      .replace(/&#x([0-9a-f]+);/gi, (_, hex) => {
+        const code = parseInt(hex, 16);
+        return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : '';
+      })
+      .replace(/&#(\d+);/g, (_, dec) => {
+        const code = parseInt(dec, 10);
+        return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : '';
+      })
       .replace(/&amp;/g, '&')
       .replace(/&lt;/g, '<')
       .replace(/&gt;/g, '>')
@@ -18520,10 +18776,166 @@ Return ONLY valid JSON: { "improvedText": "..." }
     const norm = normalizeTextToken(raw);
     if (!norm) return [];
     return norm
-      .split(/[\s,/|;]+/)
-      .map((t) => t.replace(/^\.+|\.+$/g, '').trim())
-      .filter((t) => t.length >= 2 && !JOB_STOPWORDS.has(t));
+      .split(/[\s,/|;:()[\]]+/)
+      .map((t) => t.replace(/^\.+|\.+$/g, '').replace(/^-+|-+$/g, '').trim())
+      .filter((t) => {
+        if (!t) return false;
+        if (/^\d+$/.test(t) || /^\d+[a-z]{0,2}$/i.test(t)) return false; // drop years, counts, ordinals (10, 2025, 4o)
+        if (JOB_STOPWORDS.has(t)) return false;
+        if (t.length < 3) return ALLOWED_SHORT_TOKENS.has(t);
+        return true;
+      });
   }
+
+  // Generic worldwide candidate location resolver (handles "City, Country", "Province, Country", ISO code, etc.)
+  function resolveCandidateLocationFromCv(rawLocation: string): {
+    country: ReturnType<typeof resolveCountryEntry>;
+    countryHints: string[];
+    cityHints: string[];
+  } {
+    const clean = (rawLocation || '').trim();
+    if (!clean) return { country: null, countryHints: [], cityHints: [] };
+    const parts = clean
+      .split(/[,;|/\n]+/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+
+    let country: ReturnType<typeof resolveCountryEntry> = null;
+    // Try right-to-left (country usually appears last: "City, State, Country")
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const candidate = resolveCountryEntry(parts[i]);
+      if (candidate && candidate.code !== 'remoto_global') {
+        country = candidate;
+        break;
+      }
+    }
+    if (!country) {
+      const whole = resolveCountryEntry(clean);
+      if (whole && whole.code !== 'remoto_global') country = whole;
+    }
+
+    const countryHints = country ? buildCountryMatchHints(country).filter((h) => h.length >= 3) : [];
+    const cityHints: string[] = [];
+    for (const part of parts) {
+      const normP = normalizeLocationToken(part);
+      if (normP.length >= 3 && (!country || (normP !== normalizeLocationToken(country.nameEn) && normP !== normalizeLocationToken(country.namePt)))) {
+        if (!cityHints.includes(normP)) cityHints.push(normP);
+      }
+    }
+    return { country, countryHints, cityHints };
+  }
+
+  // Generic language & proficiency parser (works for all CV language labels in PT/EN/ES/FR/DE/IT)
+  type LangIso = 'pt' | 'en' | 'es' | 'fr' | 'de' | 'it';
+  function normalizeLanguageIso(rawName: string): LangIso | null {
+    const norm = normalizeTextToken(rawName);
+    if (!norm) return null;
+    if (/\b(portugues|portuguese|pt-br|pt-pt|\bpt\b)\b/.test(norm)) return 'pt';
+    if (/\b(ingles|english|ingl|\ben\b)\b/.test(norm)) return 'en';
+    if (/\b(espanhol|spanish|castellano|castelhano|espanol|\bes\b)\b/.test(norm)) return 'es';
+    if (/\b(frances|french|francais|\bfr\b)\b/.test(norm)) return 'fr';
+    if (/\b(alemao|german|deutsch|\bde\b)\b/.test(norm)) return 'de';
+    if (/\b(italiano|italian|\bit\b)\b/.test(norm)) return 'it';
+    return null;
+  }
+
+  function parseLanguageProficiency(rawLevel: string): 1 | 2 | 3 {
+    const norm = normalizeTextToken(rawLevel);
+    if (!norm) return 2;
+    if (/\b(a1|a2|basic|basico|basica|beginner|elementary|elementar|iniciante|nocoes|rudimentar|pouco)\b/.test(norm)) {
+      return 1;
+    }
+    if (/\b(c1|c2|native|nativo|nativa|materna|mother|fluent|fluente|bilingue|bilingual|advanced|avancado|avancada|proficient|proficiencia)\b/.test(norm)) {
+      return 3;
+    }
+    return 2;
+  }
+
+  function parseCandidateLanguages(rawLanguages: any): Map<LangIso, 1 | 2 | 3> {
+    const map = new Map<LangIso, 1 | 2 | 3>();
+    if (!Array.isArray(rawLanguages)) return map;
+    for (const item of rawLanguages) {
+      let iso: LangIso | null = null;
+      let level: 1 | 2 | 3 = 2;
+      if (typeof item === 'string') {
+        iso = normalizeLanguageIso(item);
+        level = parseLanguageProficiency(item);
+      } else if (item && typeof item === 'object') {
+        iso = normalizeLanguageIso(String(item.name || item.language || ''));
+        level = parseLanguageProficiency(String(item.level || item.proficiency || ''));
+      }
+      if (iso) {
+        const prev = map.get(iso);
+        if (!prev || level > prev) map.set(iso, level);
+      }
+    }
+    return map;
+  }
+
+  function detectJobLanguage(job: any): LangIso {
+    const titleRaw = String(job?.title || '');
+    const titleLower = titleRaw.toLowerCase();
+    const descSample = String(job?.descriptionSnippet || '').slice(0, 600).toLowerCase();
+    const combined = `${titleLower} ${descSample}`;
+
+    // Strong explicit German markers
+    if (
+      /\(\s*m\s*\/\s*w\s*\/\s*d\s*\)|\(\s*w\s*\/\s*m\s*\/\s*d\s*\)|\(\s*d\s*\/\s*m\s*\/\s*w\s*\)|\bm\/w\/d\b|\bw\/m\/d\b|\bgn\b/i.test(titleRaw) ||
+      /\b(praktikant\*?in|werkstudent\*?in|mitarbeiter\*?in|sachbearbeiter|buchhalter|entwickler|berater\*?in|vertrieb|kundenservice|bereichsleiter|german speaking)\b/i.test(titleLower) ||
+      /\b(wir suchen|deine aufgaben|was du mitbringst|unser angebot|fuer unsere|für unsere|und wir|sowie)\b/i.test(descSample)
+    ) {
+      return 'de';
+    }
+
+    // Strong explicit French markers
+    if (
+      /\(\s*h\s*\/\s*f\s*\)|\(\s*f\s*\/\s*h\s*\)|\bh\/f\b|\bf\/h\b|\bstage\b|\balternance\b|\bcdi\b|\bcdd\b/i.test(titleRaw) ||
+      /\b(french speaking|france team|responsable|charge d|comptable|developpeur|développeur|ingenieur|ingénieur|conseiller|gestionnaire)\b/i.test(titleLower) ||
+      /\b(nous recherchons|votre mission|votre profil|vous avez|notre equipe|notre équipe|au sein de)\b/i.test(descSample)
+    ) {
+      return 'fr';
+    }
+
+    // Portuguese markers (source portals or clear PT words)
+    if (
+      job?.sourcePortal === 'jobartis' ||
+      job?.sourcePortal === 'angoemprego' ||
+      /\b(portuguese speaking|fala portugues|lingua portuguesa)\b/i.test(combined) ||
+      /\b(coordenador|tesoureiro|contabilista|contabilidade|gestao|operacoes|vendas|comercial|delegado|tecnico|assistente|analista|engenheiro|diretor|gerente|estagio|procura-se|vaga de|em angola|em portugal|no brasil|luanda|lisboa|porto|sao paulo)\b/i.test(
+        normalizeTextToken(titleRaw)
+      ) ||
+      /\b(procuramos|buscamos|requisitos|funcoes|funções|experiência em|experiencia em|local de trabalho|candidatar|remuneração|remuneracao)\b/i.test(descSample)
+    ) {
+      return 'pt';
+    }
+
+    // Spanish markers
+    if (
+      /\b(spanish speaking|habla hispana|en espanol|en español)\b/i.test(combined) ||
+      /\b(nosotros|buscamos|requisitos|nuestra empresa|puesto de|contrato indefinido|trabajo remoto)\b/i.test(descSample)
+    ) {
+      return 'es';
+    }
+
+    // Default to English for international feeds
+    return 'en';
+  }
+
+  function hasWordBoundaryMatch(haystack: string, phrase: string): boolean {
+    if (!haystack || !phrase) return false;
+    const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`, 'i');
+    return regex.test(haystack);
+  }
+
+  const LANG_LABELS_PT: Record<LangIso, string> = {
+    pt: 'Português',
+    en: 'Inglês',
+    es: 'Espanhol',
+    fr: 'Francês',
+    de: 'Alemão',
+    it: 'Italiano'
+  };
 
   function formatSalaryField(salary: any, fallbackCurrency?: string, fallbackPeriod?: string): string | null {
     if (salary == null) return null;
@@ -19421,7 +19833,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
           title = title.replace(/\)\s*0$/, ')').replace(/\s+0$/, '').trim();
           const link = String(post?.link || '').trim();
           if (!title || !link || !/^https?:\/\//i.test(link)) continue;
-          if (/vagas de emprego em angola hoje|radar de oportunidades|vagas do dia|vagas da semana|\d+\s+vagas\s+de\s+emprego/i.test(title)) {
+          if (/vagas de emprego em angola hoje|radar de oportunidades|vagas do dia|vagas da semana|\d+\s+vagas\s+de\s+emprego|\d+\s+oportunidades\s+de\s+emprego|concurso para fornecedores|fornecedores de\b|abertura de contas|bolsa interna|bolsas? de estudo|aposta na economia|empregos e oportunidades|confira aqui|saiba como/i.test(title)) {
             continue;
           }
           const excerpt = stripHtmlTags(decodeHtmlEntities(String(post?.excerpt?.rendered || ''))).slice(0, 1800);
@@ -19531,19 +19943,28 @@ Return ONLY valid JSON: { "improvedText": "..." }
 
       const personalTitle = String(cv?.personalDetails?.title || '');
       const personalLocation = String(cv?.personalDetails?.location || '');
+      const candidateLanguages = parseCandidateLanguages(cv?.languages);
       const summary = String(cv?.summary || '');
+      const competencyCategories = Array.isArray(cv?.competencies)
+        ? cv.competencies.map((c: any) => String(c?.category || '')).join(' ')
+        : '';
       const competenciesText = Array.isArray(cv?.competencies)
         ? cv.competencies.map((c: any) => `${c?.category || ''} ${c?.description || ''}`).join(' ')
         : '';
-      const experienceRoles = Array.isArray(cv?.experiences)
-        ? cv.experiences.slice(0, 10).map((e: any) => String(e?.role || '')).join(' ')
-        : '';
-      const experienceHighlights = Array.isArray(cv?.experiences)
-        ? cv.experiences
-            .slice(0, 8)
-            .flatMap((e: any) => (Array.isArray(e?.highlights) ? e.highlights.slice(0, 6) : []))
-            .join(' ')
-        : '';
+      const recentExperiences = Array.isArray(cv?.experiences) ? cv.experiences.slice(0, 10) : [];
+      const experienceRoles = recentExperiences.map((e: any) => String(e?.role || '')).join(' ');
+      const experienceCompanies = recentExperiences
+        .slice(0, 6)
+        .map((e: any) => String(e?.company || ''))
+        .join(' ');
+      const recentRolesOnly = recentExperiences
+        .slice(0, 2)
+        .map((e: any) => String(e?.role || ''))
+        .join(' ');
+      const experienceHighlights = recentExperiences
+        .slice(0, 8)
+        .flatMap((e: any) => (Array.isArray(e?.highlights) ? e.highlights.slice(0, 6) : []))
+        .join(' ');
       const educationDegrees = Array.isArray(cv?.educations)
         ? cv.educations
             .slice(0, 8)
@@ -19551,70 +19972,121 @@ Return ONLY valid JSON: { "improvedText": "..." }
             .join(' ')
         : '';
       const trainingsText = Array.isArray(cv?.trainings)
-        ? cv.trainings.slice(0, 15).map((t: any) => String(t || '')).join(' ')
+        ? cv.trainings.slice(0, 20).map((t: any) => String(t || '')).join(' ')
         : '';
 
+      // Strip generic non-domain noise phrases (e.g. "Inteligência Emocional", "Informática na óptica do utilizador")
+      const cleanPersonalTitle = stripNonDomainNoisePhrases(normalizeTextToken(personalTitle));
+      const cleanExperienceRoles = stripNonDomainNoisePhrases(normalizeTextToken(experienceRoles));
+      const cleanRecentRoles = stripNonDomainNoisePhrases(normalizeTextToken(recentRolesOnly));
+      const cleanEducation = stripNonDomainNoisePhrases(normalizeTextToken(educationDegrees));
+      const cleanCompCategories = stripNonDomainNoisePhrases(normalizeTextToken(competencyCategories));
+      const cleanCompDesc = stripNonDomainNoisePhrases(normalizeTextToken(competenciesText));
+      const cleanHighlights = stripNonDomainNoisePhrases(normalizeTextToken(experienceHighlights));
+      const cleanSummary = stripNonDomainNoisePhrases(normalizeTextToken(summary));
+
       const prefRoleTokens = tokenizeMeaningful(prefRoles.join(' '));
-      const experienceRoleTokens = tokenizeMeaningful(experienceRoles);
-      const personalTitleTokens = tokenizeMeaningful(personalTitle);
-      const educationTokens = tokenizeMeaningful(`${educationDegrees} ${trainingsText}`);
-      const skillTokensRaw = tokenizeMeaningful(`${competenciesText} ${summary} ${experienceHighlights}`);
+      const recentRoleTokens = tokenizeMeaningful(cleanRecentRoles);
+      const experienceRoleTokens = tokenizeMeaningful(cleanExperienceRoles);
+      const personalTitleTokens = tokenizeMeaningful(cleanPersonalTitle);
+      const educationTokens = tokenizeMeaningful(cleanEducation);
+      const skillTokensRaw = tokenizeMeaningful(`${cleanCompCategories} ${cleanCompDesc}`);
+      // Supporting prose tokens (highlights/summary/courses) get strictly lower weight & NEVER dominate title/domain
+      const supportingTokensRaw = tokenizeMeaningful(`${cleanSummary} ${cleanHighlights}`);
 
-      const weightedTerms = new Map<string, { label: string; weight: number; isRole: boolean }>();
+      // Track term source tier so scoring can separate core identity vs secondary keywords
+      type TermMeta = { label: string; weight: number; tier: 'role' | 'edu' | 'skill' | 'support'; isPhrase: boolean };
+      const weightedTerms = new Map<string, TermMeta>();
+      const TIER_PRIORITY: Record<TermMeta['tier'], number> = { role: 4, edu: 3, skill: 2, support: 1 };
 
-      const addTerm = (token: string, weight: number, isRole: boolean, label?: string) => {
-        const clean = token.trim();
-        if (!clean || clean.length < 2 || JOB_STOPWORDS.has(clean)) return;
+      const upsertTerm = (
+        rawKey: string,
+        weight: number,
+        tier: TermMeta['tier'],
+        label?: string,
+        isPhrase: boolean = false
+      ) => {
+        const clean = normalizeTextToken(rawKey);
+        if (!clean) return;
+        if (!isPhrase && (clean.length < 3 ? !ALLOWED_SHORT_TOKENS.has(clean) : false)) return;
+        if (/^\d+$/.test(clean) || JOB_STOPWORDS.has(clean)) return;
+        if (GENERIC_MATCH_DISPLAY_BLOCKLIST.has(clean) && !CORE_GENERIC_DISPLAY_ALLOWED.has(clean)) return;
         const existing = weightedTerms.get(clean);
-        if (!existing || existing.weight < weight) {
-          weightedTerms.set(clean, { label: label || clean, weight, isRole });
+        if (
+          !existing ||
+          existing.weight < weight ||
+          (existing.weight === weight && TIER_PRIORITY[tier] > TIER_PRIORITY[existing.tier])
+        ) {
+          weightedTerms.set(clean, {
+            label: label || (clean.length <= 3 && ALLOWED_SHORT_TOKENS.has(clean) ? clean.toUpperCase() : clean),
+            weight,
+            tier,
+            isPhrase
+          });
         }
+      };
+
+      const addTerm = (token: string, weight: number, tier: TermMeta['tier'], label?: string) => {
+        const clean = normalizeTextToken(token);
+        if (!clean || JOB_STOPWORDS.has(clean)) return;
+        if (clean.length < 3 && !ALLOWED_SHORT_TOKENS.has(clean)) return;
+        upsertTerm(clean, weight, tier, label, false);
         const synonyms = PT_EN_SYNONYM_MAP[clean];
         if (synonyms) {
           for (const syn of synonyms) {
             const synClean = normalizeTextToken(syn);
-            const synEx = weightedTerms.get(synClean);
-            if (!synEx || synEx.weight < weight * 0.92) {
-              weightedTerms.set(synClean, {
-                label: syn,
-                weight: weight * 0.92,
-                isRole
-              });
+            upsertTerm(synClean, weight * 0.92, tier, syn, synClean.includes(' '));
+          }
+        }
+      };
+
+      const applyPhraseSynonyms = (normalizedText: string, baseWeight: number, tier: TermMeta['tier']) => {
+        if (!normalizedText) return;
+        for (const entry of PT_EN_PHRASE_SYNONYMS) {
+          if (entry.pattern.test(normalizedText)) {
+            for (const t of entry.terms) {
+              upsertTerm(t.token, baseWeight * t.boost, tier, t.label, t.token.includes(' '));
             }
           }
         }
       };
 
-      // User-configured target roles carry highest priority weight
-      prefRoleTokens.forEach((tok) => addTerm(tok, 4.0, true));
+      // 1. User-configured target roles carry highest priority
+      prefRoleTokens.forEach((tok) => addTerm(tok, 4.0, 'role'));
       prefRoles.forEach((rolePhrase) => {
         const normPhrase = normalizeTextToken(rolePhrase);
-        if (normPhrase.length >= 2) {
-          weightedTerms.set(normPhrase, { label: rolePhrase, weight: 4.5, isRole: true });
+        if (normPhrase.length >= 3) {
+          applyPhraseSynonyms(normPhrase, 4.2, 'role');
+          upsertTerm(normPhrase, 4.5, 'role', rolePhrase, normPhrase.includes(' '));
         }
       });
 
-      // Work experience roles and highlights + Education & Training area
-      experienceRoleTokens.forEach((tok, idx) => addTerm(tok, idx < 8 ? 3.6 : 2.8, true));
-      personalTitleTokens.forEach((tok, idx) => addTerm(tok, idx < 4 ? 3.2 : 2.5, true));
-      educationTokens.forEach((tok, idx) => addTerm(tok, idx < 10 ? 3.1 : 2.4, false));
-      skillTokensRaw.forEach((tok, idx) => addTerm(tok, idx < 22 ? 2.1 : 1.4, false));
+      // 2. Core role identity (personal title + work experience roles + banking/employer context phrases)
+      const coreRoleText = `${cleanPersonalTitle} ${cleanExperienceRoles} ${normalizeTextToken(experienceCompanies)}`;
+      applyPhraseSynonyms(coreRoleText, 3.8, 'role');
+      personalTitleTokens.slice(0, 6).forEach((tok) => addTerm(tok, 3.8, 'role'));
+      recentRoleTokens.slice(0, 8).forEach((tok) => addTerm(tok, 3.6, 'role'));
+      experienceRoleTokens.slice(0, 12).forEach((tok) => addTerm(tok, 3.0, 'role'));
 
-      const exactCompTerms: string[] = Array.isArray(cv?.competencies)
-        ? cv.competencies
-            .map((c: any) => normalizeTextToken(String(c?.category || '')))
-            .filter((t: string) => t.length >= 2 && t.length <= 36)
-        : [];
-      exactCompTerms.forEach((phrase) => {
-        if (!JOB_STOPWORDS.has(phrase)) {
-          weightedTerms.set(phrase, { label: phrase, weight: 2.6, isRole: false });
-        }
-      });
+      // 3. Formal education field
+      applyPhraseSynonyms(cleanEducation, 3.1, 'edu');
+      educationTokens.slice(0, 10).forEach((tok) => addTerm(tok, 2.8, 'edu'));
+
+      // 4. Core competencies (structured skills & specialized phrases)
+      applyPhraseSynonyms(cleanCompDesc, 2.4, 'skill');
+      skillTokensRaw.slice(0, 26).forEach((tok, idx) => addTerm(tok, idx < 12 ? 2.2 : 1.7, 'skill'));
+
+      // 5. Supporting highlights / summary (low weight — cannot override domain or role identity!)
+      applyPhraseSynonyms(`${cleanSummary} ${cleanHighlights}`, 1.3, 'support');
+      supportingTokensRaw.slice(0, 22).forEach((tok) => addTerm(tok, 1.0, 'support'));
+
+      // Note: Do NOT dump minor courses/trainingsText into weightedTerms as top terms (avoids a single
+      // "Marketing Digital" or "Informática básica" certificate flooding unrelated jobs!).
 
       const searchQueries: string[] = [];
       const pushQuery = (q: string) => {
         const clean = q.trim();
-        if (clean.length >= 2 && !searchQueries.includes(clean)) {
+        if (clean.length >= 2 && !JOB_STOPWORDS.has(normalizeTextToken(clean)) && !searchQueries.includes(clean)) {
           searchQueries.push(clean);
         }
       };
@@ -19628,7 +20100,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
         if (searchQueries.length >= 4) break;
       }
 
-      for (const tok of [...prefRoleTokens, ...experienceRoleTokens, ...personalTitleTokens, ...educationTokens]) {
+      for (const tok of [...prefRoleTokens, ...personalTitleTokens, ...recentRoleTokens, ...educationTokens]) {
         const syns = PT_EN_SYNONYM_MAP[tok];
         if (syns && syns[0]) pushQuery(syns[0]);
         else pushQuery(tok);
@@ -19636,7 +20108,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
       }
 
       for (const comp of Array.isArray(cv?.competencies) ? cv.competencies : []) {
-        const catTokens = tokenizeMeaningful(String(comp?.category || ''));
+        const catTokens = tokenizeMeaningful(stripNonDomainNoisePhrases(String(comp?.category || '')));
         for (const t of catTokens) {
           const syns = PT_EN_SYNONYM_MAP[t];
           pushQuery(syns?.[0] || t);
@@ -19649,7 +20121,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
         workplace && workplace !== 'all' ? `&workplace=${encodeURIComponent(workplace)}` : '';
 
       // Global Country & Province Resolution (all ~195 countries + provinces/states)
-      const locationNorm = normalizeTextToken(personalLocation);
+      const cvLocResolved = resolveCandidateLocationFromCv(personalLocation);
       const userCountryHints: string[] = [];
       const userProvinceHints: string[] = [];
       const normalizedCountryEntries = prefCountries
@@ -19682,7 +20154,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
       if (normalizedCountryEntries.length > 0) {
         const linkedInLocList: string[] = [];
         for (const entry of normalizedCountryEntries) {
-          userCountryHints.push(...buildCountryMatchHints(entry));
+          userCountryHints.push(...buildCountryMatchHints(entry).filter((h) => h.length >= 3));
           if (entry.code !== 'remoto_global') {
             const locLabel =
               entry.code === 'europa'
@@ -19697,14 +20169,16 @@ Return ONLY valid JSON: { "improvedText": "..." }
         }
         linkedInLocation = linkedInLocList[0] || '';
         secondaryLinkedInLocation = linkedInLocList[1] || (selectedSpecificEntries[0] && cleanProvinces[0] ? selectedSpecificEntries[0].nameEn : '');
-      } else if (locationNorm) {
-        const inferred = resolveCountryEntry(personalLocation);
-        if (inferred) {
-          userCountryHints.push(...buildCountryMatchHints(inferred));
-          linkedInLocation = inferred.code === 'remoto_global' ? '' : inferred.nameEn;
-          primaryCountryCode = inferred.code;
+      } else if (cvLocResolved.country) {
+        userCountryHints.push(...cvLocResolved.countryHints);
+        linkedInLocation = cvLocResolved.country.nameEn;
+        primaryCountryCode = cvLocResolved.country.code;
+        if (cvLocResolved.cityHints.length > 0) {
+          secondaryLinkedInLocation = `${cvLocResolved.cityHints[0]}, ${cvLocResolved.country.nameEn}`;
         }
       }
+      const candidateCityHints =
+        userProvinceHints.length > 0 ? userProvinceHints : cvLocResolved.cityHints;
 
       const sectorFallbackKeyword =
         areaKey !== 'all'
@@ -19933,15 +20407,21 @@ Return ONLY valid JSON: { "improvedText": "..." }
         ALL_JOB_SECTORS.map((s) => [s, 0])
       );
       const allCompatibleJobs: any[] = [];
-      const candidateSectors = inferCandidateSectors({
+      const candidateSectorInfo = inferCandidateSectors({
         prefRoles,
         personalTitle,
         experienceRoles,
         experienceHighlights,
         educationDegrees,
         trainingsText,
-        competenciesText
+        competenciesText,
+        experienceCompanies,
+        competencyCategories
       });
+      const candidateSectors = candidateSectorInfo.primary;
+      const primaryTopSector = Array.from(candidateSectors)[0] || null;
+      const candidateHasCompliance = candidateSectorInfo.hasComplianceSignal;
+      const hasKnownCandidateCountry = userCountryHints.length > 0;
       const isGenericBrowseMode = Boolean(viewAllJobs || diversifyAreas);
       let adaptedCount = 0;
 
@@ -19952,12 +20432,15 @@ Return ONLY valid JSON: { "improvedText": "..." }
         const jobSkillsNorm = normalizeTextToken(job.skills.join(' '));
         const jobCategoryNorm = normalizeTextToken(String(job.category || ''));
         const jobCompanyNorm = normalizeTextToken(job.company);
-        const jobDescNorm = normalizeTextToken(String(job.descriptionSnippet || '').slice(0, 700));
+        const jobDescNorm = normalizeTextToken(String(job.descriptionSnippet || '').slice(0, 900));
         const jobFullNorm = `${jobTitleNorm} ${jobSkillsNorm} ${jobTagsNorm} ${jobCategoryNorm} ${jobCompanyNorm} ${jobDescNorm}`;
 
         if (userSearchNorm) {
           const queryTokens = tokenizeMeaningful(userSearchNorm);
-          const allQueryMatch = queryTokens.every((qt) => jobFullNorm.includes(qt));
+          const allQueryMatch =
+            queryTokens.length > 0
+              ? queryTokens.every((qt) => hasWordBoundaryMatch(jobFullNorm, qt))
+              : jobFullNorm.includes(userSearchNorm);
           if (!allQueryMatch && !jobFullNorm.includes(userSearchNorm)) {
             continue;
           }
@@ -19981,34 +20464,61 @@ Return ONLY valid JSON: { "improvedText": "..." }
           }
         }
 
-        // Country & Province preference filtering & affinity
-        const allowedList = Array.isArray(job.allowedCountries)
-          ? job.allowedCountries.map((c: string) => normalizeLocationToken(c))
+        // Generic worldwide location compatibility classification
+        const allowedList: string[] = Array.isArray(job.allowedCountries)
+          ? job.allowedCountries.map((c: string) => normalizeLocationToken(c)).filter(Boolean)
           : [];
         const locationsList = Array.isArray(job.locations)
-          ? job.locations.map((l: string) => normalizeLocationToken(l)).join(' ')
+          ? job.locations.map((l: string) => normalizeLocationToken(l)).join(' ').trim()
           : '';
+        const hasGlobalKeyword = /\b(anywhere|worldwide|global|international|everywhere|all countries|no restrictions)\b/i.test(
+          `${locationsList} ${allowedList.join(' ')}`
+        );
+        const hasExplicitLocationName =
+          locationsList.length >= 2 &&
+          !/^(anywhere|worldwide|global|remote|international|flexible|unknown|n a)$/i.test(locationsList);
         const isGlobalRemoteJob =
           job.workplace === 'remote' &&
-          allowedList.length === 0 &&
-          (locationsList === '' || /anywhere|worldwide|global|remote|international/i.test(locationsList));
+          (allowedList.length === 0 || hasGlobalKeyword) &&
+          (!hasExplicitLocationName || hasGlobalKeyword);
 
-        const matchesConfiguredCountry = userCountryHints.some(
-          (hint) =>
-            allowedList.includes(hint) ||
-            (hint.length > 2 && locationsList.includes(hint))
-        );
+        const matchesConfiguredCountry =
+          userCountryHints.length > 0 &&
+          userCountryHints.some(
+            (hint) =>
+              allowedList.some((a: string) => a === hint || (hint.length >= 3 && hasWordBoundaryMatch(a, hint))) ||
+              (hint.length >= 3 && hasWordBoundaryMatch(locationsList, hint))
+          );
+
+        const matchesCandidateCity =
+          candidateCityHints.length > 0 &&
+          candidateCityHints.some((cHint) => hasWordBoundaryMatch(locationsList, cHint));
 
         const matchesConfiguredProvince =
           userProvinceHints.length === 0 ||
-          userProvinceHints.some((pHint) => locationsList.includes(pHint));
+          userProvinceHints.some((pHint) => hasWordBoundaryMatch(locationsList, pHint));
 
+        let locationCompat: 'local_city' | 'local_country' | 'global_remote' | 'regional_remote' | 'foreign_onsite' | 'neutral' =
+          'neutral';
+        if (matchesCandidateCity && (matchesConfiguredCountry || !hasKnownCandidateCountry)) {
+          locationCompat = 'local_city';
+        } else if (matchesConfiguredCountry) {
+          locationCompat = 'local_country';
+        } else if (isGlobalRemoteJob) {
+          locationCompat = 'global_remote';
+        } else if (job.workplace === 'remote') {
+          locationCompat = hasKnownCandidateCountry ? 'regional_remote' : 'global_remote';
+        } else if (hasKnownCandidateCountry) {
+          locationCompat = 'foreign_onsite';
+        }
+
+        // Strict country/province enforcement when user explicitly selected filters
         if (prefCountries.length > 0) {
           if (selectedSpecificEntries.length > 0 && !allowGlobalRemote) {
             if (!matchesConfiguredCountry && !isGlobalRemoteJob) {
               continue;
             }
-            if (allowedList.length > 0 && !matchesConfiguredCountry) {
+            if (allowedList.length > 0 && !matchesConfiguredCountry && !hasGlobalKeyword) {
               continue;
             }
           } else if (selectedSpecificEntries.length === 0 && allowGlobalRemote) {
@@ -20026,107 +20536,129 @@ Return ONLY valid JSON: { "improvedText": "..." }
           continue;
         }
 
-        let rawPoints = 0;
-        let titleHits = 0;
+        // Language detection (purely informative — never hides or penalizes jobs automatically)
+        const jobLang = detectJobLanguage(job);
+        const candidateLangLevel = candidateLanguages.get(jobLang) || 0;
+        const langAdj = 0;
+        let languageNote: string | null = null;
+        if (candidateLanguages.size > 0) {
+          if (candidateLangLevel === 1) {
+            languageNote = `Idioma da vaga: ${LANG_LABELS_PT[jobLang]} (perfil indica nível básico)`;
+          } else if (candidateLangLevel === 0) {
+            languageNote = `Idioma da vaga: ${LANG_LABELS_PT[jobLang]}`;
+          }
+        }
+
+        // Score matched domain terms cleanly by tier (Role > Edu > Skill > Support) with strict word boundaries
+        let titleDomainScore = 0;
+        let skillStructScore = 0;
+        let descBodyScore = 0;
+        let roleTitleHits = 0;
         let skillHits = 0;
-        const matchedKeywords: string[] = [];
+        const matchedDisplayCandidates: Array<{ kw: string; priority: number }> = [];
+        const seenNormDisplay = new Set<string>();
 
         for (const [term, meta] of weightedTerms.entries()) {
           if (term.length < 2) continue;
-          if (!userSearchNorm && GENERIC_MATCH_DISPLAY_BLOCKLIST.has(term)) continue;
+          if (!meta.isPhrase && !ALLOWED_SHORT_TOKENS.has(term) && term.length < 3) continue;
+          if (JOB_STOPWORDS.has(term)) continue;
+
           const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          // Strict word boundaries; allow simple English plural/suffix only for longer non-acronym words
           const regex =
-            term.length <= 4
+            term.length <= 4 || meta.isPhrase
               ? new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`, 'i')
               : new RegExp(`(?:^|[^a-z0-9])${escaped}(?:s|es|ed|ing)?(?:$|[^a-z0-9])`, 'i');
 
           const inTitle = regex.test(jobTitleNorm);
-          const inSkillsOrTags = regex.test(`${jobSkillsNorm} ${jobTagsNorm}`);
-          const inCategoryOrDesc = regex.test(`${jobCategoryNorm} ${jobDescNorm}`);
+          const inSkillsOrTags = !inTitle && regex.test(`${jobSkillsNorm} ${jobTagsNorm}`);
+          const inDesc = !inTitle && !inSkillsOrTags && regex.test(`${jobCategoryNorm} ${jobDescNorm}`);
 
-          if (inTitle || inSkillsOrTags || inCategoryOrDesc) {
-            const hitScore = inTitle
-              ? meta.weight * 8.5
-              : inSkillsOrTags
-              ? meta.weight * 5.0
-              : meta.weight * 1.8;
-            rawPoints += hitScore;
-            if (inTitle) titleHits += 1;
-            else skillHits += 1;
+          if (inTitle || inSkillsOrTags || inDesc) {
+            const tierMult =
+              meta.tier === 'role' ? 1.0 : meta.tier === 'edu' ? 0.85 : meta.tier === 'skill' ? 0.72 : 0.3;
+            const phraseBonus = meta.isPhrase ? 1.35 : 1.0;
 
-            const displayKw = meta.label.length <= 2 ? meta.label.toUpperCase() : meta.label;
+            if (inTitle) {
+              const titleWeight = Math.min(20, meta.weight * 5.2 * tierMult * phraseBonus);
+              titleDomainScore += titleWeight;
+              if (meta.tier === 'role' || meta.tier === 'edu') roleTitleHits += 1;
+              else skillHits += 1;
+            } else if (inSkillsOrTags) {
+              skillStructScore += Math.min(11, meta.weight * 2.8 * tierMult * phraseBonus);
+              skillHits += 1;
+            } else {
+              descBodyScore += Math.min(4.0, meta.weight * 1.15 * tierMult * phraseBonus);
+              if (meta.tier !== 'support') skillHits += 1;
+            }
+
+            const rawLabel = meta.label;
+            const displayKw =
+              rawLabel.length <= 3 && ALLOWED_SHORT_TOKENS.has(normalizeTextToken(rawLabel))
+                ? rawLabel.toUpperCase()
+                : rawLabel;
             const normDisplay = normalizeTextToken(displayKw);
+            // Collapse simple PT/EN gender/plural duplicates (e.g. financeiro/financeira, bancario/bancaria)
+            const dedupStem = normDisplay.length >= 6 ? normDisplay.replace(/(?:[ao]s?)$/i, '') : normDisplay;
             if (
-              !GENERIC_MATCH_DISPLAY_BLOCKLIST.has(normDisplay) &&
-              !matchedKeywords.some((k) => k.toLowerCase() === displayKw.toLowerCase())
+              !seenNormDisplay.has(normDisplay) &&
+              !seenNormDisplay.has(dedupStem) &&
+              !(GENERIC_MATCH_DISPLAY_BLOCKLIST.has(normDisplay) && !CORE_GENERIC_DISPLAY_ALLOWED.has(normDisplay)) &&
+              !/^\d+$/.test(normDisplay)
             ) {
-              matchedKeywords.push(displayKw);
+              seenNormDisplay.add(normDisplay);
+              seenNormDisplay.add(dedupStem);
+              const displayPriority = (inTitle ? 100 : inSkillsOrTags ? 50 : 10) + meta.weight * 4 + (meta.isPhrase ? 12 : 0);
+              matchedDisplayCandidates.push({ kw: displayKw, priority: displayPriority });
             }
           }
         }
 
-        const inCandidateSector =
-          candidateSectors.size === 0 || candidateSectors.has(jobSector);
-        const isAdaptedToProfile =
-          inCandidateSector && (titleHits > 0 || skillHits > 0 || rawPoints >= 6) ||
-          (!inCandidateSector && titleHits >= 1 && skillHits >= 2);
+        // Check cross-domain banking/finance <-> compliance adjacency when candidate has explicit compliance/AML/risk roles
+        const jobIsComplianceRole =
+          /\b(compliance|aml|kyc|fatca|financial crime|anti-money laundering|regulatory|grc|internal audit|auditoria interna|risco|risk officer|risk manager|risk analyst)\b/i.test(
+            `${jobTitleNorm} ${jobTagsNorm}`
+          );
+        const inPrimarySector = primaryTopSector !== null && jobSector === primaryTopSector;
+        const inSecondarySector =
+          candidateSectors.has(jobSector) ||
+          (candidateHasCompliance && (jobSector === 'legal' || jobSector === 'finance') && jobIsComplianceRole);
+        const inCandidateSector = candidateSectors.size === 0 || inSecondarySector;
 
-        if (isAdaptedToProfile) {
-          adaptedCount += 1;
+        // Capped component scores (prevents saturation at 98%!)
+        const titleScore = Math.min(38, titleDomainScore);
+        const sectorScore = inPrimarySector ? 24 : inSecondarySector ? 16 : 0;
+        const skillScore = Math.min(24, skillStructScore + Math.min(8, descBodyScore));
+
+        // Location scoring: only boost when the user explicitly selects a country/province filter.
+        // Never auto-penalize or hide international jobs when the dropdown is set to "Todos os Países".
+        let locAdj = 0;
+        let locationNote: string | null = null;
+        if (prefCountries.length > 0 || userProvinceHints.length > 0) {
+          if (locationCompat === 'local_city') {
+            locAdj = 10;
+          } else if (locationCompat === 'local_country') {
+            locAdj = 7;
+          } else if (locationCompat === 'global_remote') {
+            locAdj = 4;
+          }
+        } else if (locationCompat === 'global_remote') {
+          locAdj = 2;
+        }
+        if (locationCompat === 'regional_remote' && job.locations?.[0]) {
+          locationNote = `Remoto restrito (${String(job.locations[0])})`;
         }
 
-        // Enforce strict CV relevance (work experience + education area) unless browsing ALL jobs
-        if (!userSearchNorm && areaKey === 'all' && !isGenericBrowseMode) {
-          if (!inCandidateSector && titleHits === 0) {
-            continue;
-          }
-          if (!inCandidateSector && titleHits === 1 && skillHits < 2) {
-            continue;
-          }
-          if (titleHits === 0 && skillHits < 2 && rawPoints < 12 && !inCandidateSector) {
-            continue;
-          }
-          if (titleHits === 0 && skillHits === 0 && candidateSectors.size > 0 && !inCandidateSector) {
-            continue;
-          }
-          if (titleHits === 0 && skillHits === 0 && rawPoints < 6) {
-            continue;
-          }
-        }
-
-        // Track sector distribution counts across returned scope
-        sectorCountsAll[jobSector] = (sectorCountsAll[jobSector] || 0) + 1;
-
-        if (areaKey !== 'all' && jobSector !== areaKey) {
-          continue;
-        }
-
-        // Sector alignment bonus / mismatch penalty
-        if (candidateSectors.size > 0) {
-          if (inCandidateSector) {
-            rawPoints += 14;
-          } else if (!isGenericBrowseMode && areaKey === 'all') {
-            rawPoints -= 18;
-          }
-        }
-
-        let locationMatched = false;
-        if (userProvinceHints.length > 0 && matchesConfiguredProvince && !isGlobalRemoteJob) {
-          rawPoints += 16;
-          locationMatched = true;
-        } else if (matchesConfiguredCountry) {
-          rawPoints += prefCountries.length > 0 ? 12 : 7;
-          locationMatched = true;
-        } else if (job.workplace === 'remote' && allowedList.length === 0) {
-          rawPoints += 4;
-          locationMatched = true;
-        } else if (isGlobalRemoteJob) {
-          rawPoints += 5;
-          locationMatched = true;
-        }
-
+        // Seniority alignment / mismatch penalty (e.g. don't serve Intern/Praktikant to a 10yr manager!)
         const jobSen = String(job.seniority || '').toLowerCase();
-        if (
+        const isJobInternOrEntry =
+          /\b(intern|internship|estagio|estagiario|estagiaria|praktikant|werkstudent|apprentice|trainee)\b/i.test(
+            jobTitleNorm
+          ) || jobSen === 'intern';
+        let seniorityAdj = 0;
+        if (isJobInternOrEntry && (candidateSeniority === 'senior' || candidateSeniority === 'director' || candidateSeniority === 'mid')) {
+          seniorityAdj = -18;
+        } else if (
           jobSen &&
           ((candidateSeniority === 'senior' && (jobSen === 'senior' || jobSen === 'lead')) ||
             (candidateSeniority === 'director' &&
@@ -20134,38 +20666,57 @@ Return ONLY valid JSON: { "improvedText": "..." }
             (candidateSeniority === 'mid' && jobSen === 'mid') ||
             (candidateSeniority === 'junior' && (jobSen === 'junior' || jobSen === 'entry')))
         ) {
-          rawPoints += 6;
+          seniorityAdj = 4;
         }
 
-        const matchScore =
-          titleHits === 0 && skillHits === 0 && !inCandidateSector
-            ? Math.min(42, Math.max(18, Math.round(20 + Math.max(0, rawPoints))))
-            : userSearchNorm || areaKey !== 'all' || isGenericBrowseMode
-            ? Math.min(96, Math.max(35, Math.round(38 + rawPoints * 1.1)))
-            : Math.min(98, Math.max(32, Math.round(30 + Math.max(0, rawPoints) * 1.12)));
+        const sectorPenalty = !inCandidateSector && candidateSectors.size > 0 ? -12 : 0;
+        const rawScore = titleScore + sectorScore + skillScore + locAdj + langAdj + seniorityAdj + sectorPenalty;
+        const matchScore = Math.max(12, Math.min(96, Math.round(rawScore)));
 
-        const topKeywords = matchedKeywords.slice(0, 6);
+        const isAdaptedToProfile =
+          inCandidateSector && (roleTitleHits > 0 || skillScore >= 5 || titleScore >= 8) && matchScore >= 38;
+
+        if (isAdaptedToProfile) {
+          adaptedCount += 1;
+        }
+
+        // Enforce strict profile compatibility in "Para o meu perfil" (area/role/skills only — never auto-filter by country or language!)
+        const isProfileBrowse = !userSearchNorm && areaKey === 'all' && !isGenericBrowseMode;
+        if (isProfileBrowse) {
+          // 1. Must be in candidate's sector (or compliance-adjacent) OR have strong core title match
+          if (!inCandidateSector && titleScore < 14) {
+            continue;
+          }
+          // 2. Drop weak/irrelevant noise (e.g. generic course keywords or 1 weak body mention)
+          if (titleScore === 0 && skillScore < 4 && !inPrimarySector) {
+            continue;
+          }
+          // 3. Drop interns when candidate is experienced
+          if (seniorityAdj <= -18) {
+            continue;
+          }
+          // 4. Require minimum calibrated match score
+          if (matchScore < 32) {
+            continue;
+          }
+        }
+
+        const topKeywords = matchedDisplayCandidates
+          .sort((a, b) => b.priority - a.priority)
+          .slice(0, 6)
+          .map((x) => x.kw);
+
         const fitParts: string[] = [];
-        if (titleHits > 0) fitParts.push('Alinhamento com experiência e cargo');
-        if (skillHits > 0) fitParts.push(`${skillHits} competência(s) / formação compatível`);
-        if (inCandidateSector && candidateSectors.size > 0) {
-          fitParts.push('Área de experiência/formação compatível');
-        }
-        if (locationMatched) {
-          fitParts.push(
-            userProvinceHints.length > 0 && matchesConfiguredProvince && !isGlobalRemoteJob
-              ? 'Província/Estado compatível'
-              : job.workplace === 'remote'
-              ? 'Remoto compatível'
-              : 'País compatível'
-          );
-        }
+        if (roleTitleHits > 0) fitParts.push('Cargo compatível');
+        else if (inCandidateSector && candidateSectors.size > 0) fitParts.push('Área compatível');
+        if (skillHits > 0) fitParts.push(`${skillHits} competência(s)`);
+        if (locationCompat === 'local_city') fitParts.push('Mesma cidade/província');
+        else if (locationCompat === 'local_country') fitParts.push('Mesmo país');
+        else if (locationCompat === 'global_remote') fitParts.push('Remoto global');
+        if (locationNote) fitParts.push(locationNote);
+        if (languageNote) fitParts.push(languageNote);
 
-        if (typeof sourceCountsAll[job.sourcePortal] === 'number') {
-          sourceCountsAll[job.sourcePortal] += 1;
-        }
-
-        allCompatibleJobs.push({
+        const resultItem = {
           id: job.id,
           title: job.title,
           company: job.company,
@@ -20187,11 +20738,25 @@ Return ONLY valid JSON: { "improvedText": "..." }
           radarUrl: job.portalUrl,
           matchScore,
           isAdaptedToProfile,
+          locationCompat,
+          jobLanguage: jobLang,
+          languageNote,
+          locationNote,
           matchedKeywords: topKeywords,
           fitReason:
             fitParts.join(' · ') ||
             (isGenericBrowseMode ? 'Vaga aberta noutra área profissional' : 'Vaga aberta nesta área profissional')
-        });
+        };
+
+        sectorCountsAll[jobSector] = (sectorCountsAll[jobSector] || 0) + 1;
+        if (areaKey !== 'all' && jobSector !== areaKey) {
+          continue;
+        }
+        if (typeof sourceCountsAll[job.sourcePortal] === 'number') {
+          sourceCountsAll[job.sourcePortal] += 1;
+        }
+
+        allCompatibleJobs.push(resultItem);
       }
 
       allCompatibleJobs.sort((a, b) => {
