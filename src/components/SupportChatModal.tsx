@@ -669,6 +669,8 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
                         attachmentMimeType={msg.attachmentMimeType}
                         attachmentSize={msg.attachmentSize}
                         darkBubble={!isAdminMsg}
+                        threadId={thread?.id}
+                        messageId={msg.id}
                       />
                     )}
                   </div>

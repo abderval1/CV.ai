@@ -805,6 +805,51 @@
       },
       "required": ["id", "threadId", "senderId", "senderName", "senderRole", "text", "createdAt"]
     },
+    "ProofChunk": {
+      "title": "ProofChunk",
+      "description": "Chunked base64 segment of a verified payment proof PDF or image stored in a private subcollection (owner or admin only)",
+      "type": "object",
+      "properties": {
+        "index": {
+          "type": "number",
+          "description": "Zero-based chunk order index (0..4)"
+        },
+        "totalChunks": {
+          "type": "number",
+          "description": "Total number of chunks for the file (1..5)"
+        },
+        "mimeType": {
+          "type": "string",
+          "enum": ["application/pdf", "image/png", "image/jpeg", "image/jpg", "image/webp"],
+          "description": "Verified safe MIME type"
+        },
+        "fileName": {
+          "type": "string",
+          "description": "Sanitized original filename",
+          "maxLength": 160
+        },
+        "size": {
+          "type": "number",
+          "description": "Total binary file size in bytes (<= 2 MB)"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID matching the parent order/thread owner",
+          "maxLength": 128
+        },
+        "data": {
+          "type": "string",
+          "description": "Raw base64 slice of the file (<= 750000 chars)",
+          "maxLength": 750000
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO 8601 creation timestamp",
+          "maxLength": 50
+        }
+      },
+      "required": ["index", "totalChunks", "mimeType", "fileName", "size", "ownerId", "data", "createdAt"]
+    },
     "AnalyticsSession": {
       "title": "AnalyticsSession",
       "description": "Persistent historical visitor session and connection record (guests and registered users)",
@@ -902,6 +947,10 @@
       "schema": "Order",
       "description": "Stores all subscription sales transactions, billing records and payment statuses"
     },
+    "/orders/{orderId}/receiptChunks/{chunkId}": {
+      "schema": "ProofChunk",
+      "description": "Private chunked binary segments of the order payment proof (owner or admin only)"
+    },
     "/coupons/{couponId}": {
       "schema": "Coupon",
       "description": "Stores promotional discount coupon codes and redemption counters"
@@ -929,6 +978,10 @@
     "/supportThreads/{threadId}/messages/{messageId}": {
       "schema": "SupportMessage",
       "description": "Subcollection storing immutable messages exchanged in a support thread"
+    },
+    "/supportThreads/{threadId}/messages/{messageId}/attachmentChunks/{chunkId}": {
+      "schema": "ProofChunk",
+      "description": "Private chunked binary segments of a support chat proof attachment (owner or admin only)"
     },
     "/analyticsSessions/{sessionId}": {
       "schema": "AnalyticsSession",

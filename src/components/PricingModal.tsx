@@ -7,6 +7,8 @@ import { useLanguage } from '../context/LanguageContext';
 import { useToast } from '../context/ToastContext';
 import { SubscriptionPlan, PaymentMethod, BillingCycle } from '../types/cv';
 import { createSaaSOrder, fetchAllCoupons, saveOrderToLocalCache, savePendingManualOrderToFirestore, validateCouponCode } from '../services/saasDbService';
+import { uploadOrderReceiptToFirestore } from '../services/proofStorageService';
+import { syncPaymentProofToSupportFirestore } from '../services/supportChatService';
 import { auth } from '../lib/firebase';
 import { getClientAuthToken } from '../utils/authHeaders';
 import {
@@ -1283,8 +1285,60 @@ export const PricingModal: React.FC<PricingModalProps> = ({
 
         saveOrderToLocalCache(submitData.order);
         const fsSync = await savePendingManualOrderToFirestore(submitData.order);
-
         const isPix = manualMethod === 'pix';
+        let proofMirroredToCloud = false;
+        let supportMirroredToCloud = Boolean(submitData.forwardedToSupport);
+
+        if (auth.currentUser?.uid && pixReceiptFile) {
+          if (fsSync.ok) {
+            const chunkUpload = await uploadOrderReceiptToFirestore(submitData.order.id, {
+              name: pixReceiptFile.name,
+              mimeType: pixReceiptFile.mimeType,
+              base64Data: pixReceiptFile.base64Data,
+              size: pixReceiptFile.size
+            });
+            proofMirroredToCloud = chunkUpload.ok;
+          }
+
+          const methodTitle =
+            manualMethod === 'multicaixa'
+              ? 'Multicaixa Express'
+              : manualMethod === 'transfer'
+              ? 'Transferência IBAN'
+              : 'Pix';
+          const summaryText = [
+            `Comprovativo de pagamento (${methodTitle}) — Pedido ${submitData.order.orderNumber}`,
+            `Plano: ${selectedPlan.toUpperCase()} (${billingCycle})`,
+            `Valor: ${isPix ? `R$ ${Number(submitData.order.amount ?? priceBRL).toFixed(2)} BRL` : `$${submitData.order.amount ?? finalPriceUSD} ${String(submitData.order.currency || 'USD').toUpperCase()}`}`,
+            !isPix ? `IBAN destino: ${effectiveIban} · ${effectiveIbanBeneficiary}` : `Ref. Pix: ${pixRefCode}`,
+            cleanTxRef ? `TxID/Hora: ${cleanTxRef}` : ''
+          ]
+            .filter(Boolean)
+            .join('\n');
+
+          const chatMirrored = await syncPaymentProofToSupportFirestore({
+            orderId: submitData.order.id,
+            orderNumber: submitData.order.orderNumber,
+            summaryText,
+            userPlan: user?.plan,
+            userName: payerClean,
+            userEmail: accountEmailClean,
+            userAvatarUrl: user?.avatarUrl,
+            receiptUrl: submitData.order.receiptUrl,
+            attachment: {
+              name: pixReceiptFile.name,
+              mimeType: pixReceiptFile.mimeType,
+              base64Data: pixReceiptFile.base64Data,
+              size: pixReceiptFile.size || 0
+            },
+            backendThread: submitData.supportThread,
+            backendMessage: submitData.supportMessage
+          });
+          if (chatMirrored) {
+            supportMirroredToCloud = true;
+          }
+        }
+
         setPixPendingDetails({
           orderId: submitData.order.id,
           orderNumber: submitData.order.orderNumber,
@@ -1300,8 +1354,8 @@ export const PricingModal: React.FC<PricingModalProps> = ({
           destinationValue: isPix ? effectivePixKey : effectiveIban,
           beneficiaryName: isPix ? effectivePixBeneficiary : effectiveIbanBeneficiary,
           txId: cleanTxRef ? `${pixRefCode} · ${cleanTxRef}` : pixRefCode,
-          receiptUploaded: Boolean(submitData.receiptUploaded),
-          forwardedToSupport: Boolean(submitData.forwardedToSupport),
+          receiptUploaded: Boolean(submitData.receiptUploaded || proofMirroredToCloud),
+          forwardedToSupport: supportMirroredToCloud,
           activationHours: effectivePixActivationHours
         });
         setPixReceiptFile(null);
@@ -1311,7 +1365,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
           'Comprovativo enviado · Aguardando Aprovação',
           !fsSync.ok && fsSync.reason !== 'no_firebase_auth'
             ? 'Pedido registado no servidor e no seu histórico, mas houve atraso na sincronização com a nuvem. Envie também o comprovativo no Chat de Suporte para agilizar a revisão.'
-            : submitData.forwardedToSupport
+            : supportMirroredToCloud
             ? 'Comprovativo registado no pedido e enviado automaticamente ao Suporte. O Admin irá conferir no extrato antes de ativar.'
             : `${effectivePixActivationHours}. Conferimos no extrato oficial antes de ativar.`
         );

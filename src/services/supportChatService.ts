@@ -19,6 +19,11 @@ import {
   SupportChatThread,
   SupportThreadStatus
 } from '../types/cv';
+import {
+  downloadOrderReceiptFromFirestore,
+  downloadSupportAttachmentFromFirestore,
+  uploadSupportAttachmentToFirestore
+} from './proofStorageService';
 
 export type SupportWsStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
 
@@ -199,41 +204,77 @@ const ATTACHMENT_MIME_EXT_MAP: Record<string, string> = {
 };
 
 export async function fetchSupportAttachmentBlobUrl(
-  attachmentUrl: string
+  attachmentUrl: string,
+  fallbackRef?: { threadId?: string; messageId?: string; orderId?: string }
 ): Promise<{ blobUrl: string; mimeType: string }> {
   const safePath = String(attachmentUrl || '').trim();
   if (!safePath.startsWith('/api/support-chat/attachments/') && !safePath.startsWith('/api/orders/')) {
     throw new Error('URL de anexo inválido.');
   }
   const fbHeaders = await buildSupportAuthHeaders();
-  const res = await authorizedFetch(safePath, {
-    method: 'GET',
-    cache: 'no-store',
-    headers: fbHeaders
-  });
-  if (!res.ok) {
-    const errPayload = await res.json().catch(() => null);
-    if (res.status === 404) {
-      throw new Error(
-        errPayload?.error ||
-          'Ficheiro não encontrado neste servidor. Se foi enviado noutra sessão ou servidor, peça ao cliente para reenviar no chat.'
-      );
+  let serverStatus = 0;
+  let serverErrMsg: string | undefined;
+
+  try {
+    const res = await authorizedFetch(safePath, {
+      method: 'GET',
+      cache: 'no-store',
+      headers: fbHeaders
+    });
+    if (res.ok) {
+      const mimeType = (res.headers.get('content-type') || 'application/octet-stream').split(';')[0].trim();
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      return { blobUrl, mimeType };
     }
-    throw new Error(errPayload?.error || `Não foi possível carregar o comprovativo (HTTP ${res.status}).`);
+    serverStatus = res.status;
+    const errPayload = await res.json().catch(() => null);
+    serverErrMsg = errPayload?.error;
+  } catch (netErr: any) {
+    serverErrMsg = netErr?.message;
   }
-  const mimeType = (res.headers.get('content-type') || 'application/octet-stream').split(';')[0].trim();
-  const blob = await res.blob();
-  const blobUrl = URL.createObjectURL(blob);
-  return { blobUrl, mimeType };
+
+  // Cloud fallback: load chunked proof binary from Firestore when the local server instance lacks the file (404 / restart)
+  if (serverStatus === 404 || serverStatus === 0) {
+    if (fallbackRef?.threadId && fallbackRef?.messageId) {
+      const fsAttach = await downloadSupportAttachmentFromFirestore(
+        fallbackRef.threadId,
+        fallbackRef.messageId
+      );
+      if (fsAttach) {
+        return { blobUrl: fsAttach.blobUrl, mimeType: fsAttach.mimeType };
+      }
+    }
+
+    const orderMatch = safePath.match(/^\/api\/orders\/([a-zA-Z0-9_-]{3,128})\/receipt/);
+    const resolvedOrderId = fallbackRef?.orderId || (orderMatch ? orderMatch[1] : undefined);
+    if (resolvedOrderId) {
+      const fsReceipt = await downloadOrderReceiptFromFirestore(resolvedOrderId);
+      if (fsReceipt) {
+        return { blobUrl: fsReceipt.blobUrl, mimeType: fsReceipt.mimeType };
+      }
+    }
+  }
+
+  if (serverStatus === 404) {
+    throw new Error(
+      serverErrMsg ||
+        'Ficheiro não encontrado neste servidor nem na nuvem. Peça ao cliente para reenviar o comprovativo no Chat de Suporte.'
+    );
+  }
+  throw new Error(
+    serverErrMsg || `Não foi possível carregar o comprovativo (HTTP ${serverStatus || 'erro de rede'}).`
+  );
 }
 
 export async function downloadSupportAttachment(
   attachmentUrl: string,
-  filename?: string
+  filename?: string,
+  fallbackRef?: { threadId?: string; messageId?: string; orderId?: string }
 ): Promise<void> {
   const safePath = String(attachmentUrl || '').trim();
   const downloadPath = safePath.includes('?') ? `${safePath}&download=1` : `${safePath}?download=1`;
-  const { blobUrl, mimeType } = await fetchSupportAttachmentBlobUrl(downloadPath);
+  const { blobUrl, mimeType } = await fetchSupportAttachmentBlobUrl(downloadPath, fallbackRef);
   try {
     const ext = ATTACHMENT_MIME_EXT_MAP[mimeType.toLowerCase()] || '';
     let resolvedName = (filename || 'comprovativo').trim().replace(/[^\w.\-() ]+/g, '_') || 'comprovativo';
@@ -645,6 +686,9 @@ export async function sendUserSupportMessage(
     };
     if (auth.currentUser) {
       await syncSupportToFirestore(normalizedThread, data.message, false, false);
+      if (attachment && isValidFirestoreId(auth.currentUser.uid) && isValidFirestoreId(data.message.id)) {
+        await uploadSupportAttachmentToFirestore(auth.currentUser.uid, data.message.id, attachment);
+      }
     }
     return { thread: normalizedThread, message: data.message };
   } catch (err) {
@@ -695,6 +739,81 @@ export async function sendUserSupportMessage(
       message: msg
     };
   }
+}
+
+/**
+ * Mirrors an automatically forwarded manual payment proof into the authenticated user's Firestore Support Chat
+ * thread along with chunked binary storage so Admin always receives the PDF/image across instances & restarts.
+ */
+export async function syncPaymentProofToSupportFirestore(params: {
+  orderId: string;
+  orderNumber: string;
+  summaryText: string;
+  userPlan?: SubscriptionPlan;
+  userName?: string;
+  userEmail?: string;
+  userAvatarUrl?: string;
+  receiptUrl?: string;
+  attachment: SupportChatAttachmentPayload;
+  backendThread?: SupportChatThread;
+  backendMessage?: SupportChatMessage;
+}): Promise<boolean> {
+  const fbUser = auth.currentUser;
+  if (!fbUser?.uid || !isValidFirestoreId(fbUser.uid)) return false;
+
+  const nowIso = new Date().toISOString();
+  const safeMessageId =
+    params.backendMessage?.id && isValidFirestoreId(params.backendMessage.id)
+      ? params.backendMessage.id
+      : `msg_pay_${String(params.orderId || Date.now()).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80)}`;
+
+  const safeAttachmentUrl =
+    params.backendMessage?.attachmentUrl &&
+    /^\/api\/(support-chat\/attachments|orders)\/[a-zA-Z0-9_\-/]+$/.test(params.backendMessage.attachmentUrl)
+      ? params.backendMessage.attachmentUrl
+      : params.receiptUrl &&
+        /^\/api\/(support-chat\/attachments|orders)\/[a-zA-Z0-9_\-/]+$/.test(params.receiptUrl)
+      ? params.receiptUrl
+      : `/api/orders/${params.orderId}/receipt`;
+
+  const message: SupportChatMessage = {
+    id: safeMessageId,
+    threadId: fbUser.uid,
+    senderId: fbUser.uid,
+    senderName: sanitizeUserName(params.userName || params.backendMessage?.senderName || fbUser.displayName, params.userEmail || fbUser.email),
+    senderRole: 'user',
+    text: String(params.backendMessage?.text || params.summaryText).slice(0, 2000),
+    attachmentUrl: safeAttachmentUrl,
+    attachmentName: String(params.backendMessage?.attachmentName || params.attachment.name).slice(0, 160),
+    attachmentMimeType: String(params.backendMessage?.attachmentMimeType || params.attachment.mimeType).slice(0, 80),
+    attachmentSize: Number(params.backendMessage?.attachmentSize || params.attachment.size) || undefined,
+    createdAt: clampIso(params.backendMessage?.createdAt || nowIso)
+  };
+
+  const thread: SupportChatThread = {
+    id: fbUser.uid,
+    userId: fbUser.uid,
+    userName: sanitizeUserName(params.userName || params.backendThread?.userName || fbUser.displayName, params.userEmail || fbUser.email),
+    userEmail: sanitizeUserEmail(params.userEmail || params.backendThread?.userEmail, fbUser.email),
+    ...(sanitizeAvatarUrl(params.userAvatarUrl || params.backendThread?.userAvatarUrl || fbUser.photoURL)
+      ? { userAvatarUrl: sanitizeAvatarUrl(params.userAvatarUrl || params.backendThread?.userAvatarUrl || fbUser.photoURL) }
+      : {}),
+    userPlan: sanitizePlan(params.userPlan || params.backendThread?.userPlan),
+    status: 'open',
+    lastMessageText: `Comprovativo ${params.orderNumber}: ${params.attachment.name}`.slice(0, 500),
+    lastMessageSenderRole: 'user',
+    lastMessageAt: message.createdAt,
+    unreadByUser: 0,
+    unreadByAdmin: Math.max(1, Number(params.backendThread?.unreadByAdmin) || 1),
+    createdAt: clampIso(params.backendThread?.createdAt || nowIso),
+    updatedAt: message.createdAt
+  };
+
+  const synced = await syncSupportToFirestore(thread, message, false, false);
+  if (synced) {
+    await uploadSupportAttachmentToFirestore(fbUser.uid, safeMessageId, params.attachment);
+  }
+  return synced;
 }
 
 export async function markMySupportThreadRead(): Promise<void> {

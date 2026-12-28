@@ -11,6 +11,8 @@ interface SupportAttachmentCardProps {
   attachmentMimeType?: string;
   attachmentSize?: number;
   darkBubble?: boolean;
+  threadId?: string;
+  messageId?: string;
 }
 
 function formatBytesLabel(bytes?: number): string {
@@ -26,7 +28,9 @@ export const SupportAttachmentCard: React.FC<SupportAttachmentCardProps> = ({
   attachmentName,
   attachmentMimeType,
   attachmentSize,
-  darkBubble = false
+  darkBubble = false,
+  threadId,
+  messageId
 }) => {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [resolvedMime, setResolvedMime] = useState<string>(attachmentMimeType || '');
@@ -52,7 +56,7 @@ export const SupportAttachmentCard: React.FC<SupportAttachmentCardProps> = ({
 
     setIsLoadingPreview(true);
     setErrorMsg(null);
-    fetchSupportAttachmentBlobUrl(attachmentUrl)
+    fetchSupportAttachmentBlobUrl(attachmentUrl, { threadId, messageId })
       .then(({ blobUrl, mimeType }) => {
         if (cancelled) {
           URL.revokeObjectURL(blobUrl);
@@ -77,7 +81,7 @@ export const SupportAttachmentCard: React.FC<SupportAttachmentCardProps> = ({
         URL.revokeObjectURL(activeBlob);
       }
     };
-  }, [attachmentUrl, isImage, isPdf, showPdfPreview]);
+  }, [attachmentUrl, isImage, isPdf, showPdfPreview, threadId, messageId]);
 
   const handleDownload = async () => {
     if (isDownloading) return;
@@ -108,7 +112,10 @@ export const SupportAttachmentCard: React.FC<SupportAttachmentCardProps> = ({
         anchor.click();
         document.body.removeChild(anchor);
       } else {
-        await downloadSupportAttachment(attachmentUrl, attachmentName || 'comprovativo');
+        await downloadSupportAttachment(attachmentUrl, attachmentName || 'comprovativo', {
+          threadId,
+          messageId
+        });
       }
     } catch (err: any) {
       setErrorMsg(err?.message || 'Não foi possível baixar o comprovativo.');

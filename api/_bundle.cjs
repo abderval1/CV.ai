@@ -134495,7 +134495,10 @@ Return ONLY valid JSON: { "improvedText": "..." }
     const filtered = existing.filter((o) => {
       if (!o) return false;
       if (o.id === order.id) return false;
-      if (order.stripePaymentIntentId && o.stripePaymentIntentId === order.stripePaymentIntentId) return false;
+      const isRealStripeRef = (ref) => typeof ref === "string" && /^(pi|in|ch|cs)_/.test(ref.trim());
+      if (isRealStripeRef(order.stripePaymentIntentId) && o.stripePaymentIntentId === order.stripePaymentIntentId) {
+        return false;
+      }
       if (order.stripeSubscriptionId && o.stripeSubscriptionId === order.stripeSubscriptionId && !order.stripePaymentIntentId && !o.stripePaymentIntentId) {
         return false;
       }
@@ -135341,6 +135344,8 @@ Return ONLY valid JSON: { "improvedText": "..." }
       };
       upsertUserOrder(ownerUid, pendingOrder);
       let forwardedToSupport = false;
+      let forwardedSupportThread = void 0;
+      let forwardedSupportMessage = void 0;
       if (matchedAccount && hasAttachment) {
         try {
           const originalFileName = sanitizeTelemetryText(
@@ -135365,7 +135370,10 @@ Return ONLY valid JSON: { "improvedText": "..." }
             }
           });
           forwardedToSupport = Boolean(appended.ok);
-          if (!appended.ok) {
+          if (appended.ok) {
+            forwardedSupportThread = appended.thread;
+            forwardedSupportMessage = appended.message;
+          } else {
             console.error("[ManualPayment][SupportForward] failed:", appended.error);
           }
         } catch (fwdErr) {
@@ -135441,6 +135449,9 @@ Return ONLY valid JSON: { "improvedText": "..." }
           status: "pending",
           stripePaymentIntentId: pendingOrder.stripePaymentIntentId,
           receiptUrl: pendingOrder.receiptUrl,
+          receiptFileName: pendingOrder.receiptFileName,
+          receiptMimeType: pendingOrder.receiptMimeType,
+          receiptSize: pendingOrder.receiptSize,
           createdAt: pendingOrder.createdAt,
           notes: pendingOrder.notes
         },
@@ -135448,6 +135459,8 @@ Return ONLY valid JSON: { "improvedText": "..." }
         receiptUploaded: Boolean(receiptUrl),
         receiptSize: storedSize,
         forwardedToSupport,
+        ...forwardedSupportThread ? { supportThread: forwardedSupportThread } : {},
+        ...forwardedSupportMessage ? { supportMessage: forwardedSupportMessage } : {},
         emailConfigured
       });
     } catch (err) {

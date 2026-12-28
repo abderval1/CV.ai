@@ -7983,6 +7983,8 @@ Return ONLY valid JSON: { "improvedText": "..." }
       // Automatically forward comprovativo & order reference to Support Chat ONLY for the matching account email
       // (prevents an admin or mismatched session from stamping their own email onto another user's support thread)
       let forwardedToSupport = false;
+      let forwardedSupportThread: any = undefined;
+      let forwardedSupportMessage: any = undefined;
       if (matchedAccount && hasAttachment) {
         try {
           const originalFileName = sanitizeTelemetryText(
@@ -8010,7 +8012,10 @@ Return ONLY valid JSON: { "improvedText": "..." }
             }
           });
           forwardedToSupport = Boolean(appended.ok);
-          if (!appended.ok) {
+          if (appended.ok) {
+            forwardedSupportThread = appended.thread;
+            forwardedSupportMessage = appended.message;
+          } else {
             console.error('[ManualPayment][SupportForward] failed:', appended.error);
           }
         } catch (fwdErr: any) {
@@ -8094,6 +8099,9 @@ Return ONLY valid JSON: { "improvedText": "..." }
           status: 'pending',
           stripePaymentIntentId: pendingOrder.stripePaymentIntentId,
           receiptUrl: pendingOrder.receiptUrl,
+          receiptFileName: pendingOrder.receiptFileName,
+          receiptMimeType: pendingOrder.receiptMimeType,
+          receiptSize: pendingOrder.receiptSize,
           createdAt: pendingOrder.createdAt,
           notes: pendingOrder.notes
         },
@@ -8101,6 +8109,8 @@ Return ONLY valid JSON: { "improvedText": "..." }
         receiptUploaded: Boolean(receiptUrl),
         receiptSize: storedSize,
         forwardedToSupport,
+        ...(forwardedSupportThread ? { supportThread: forwardedSupportThread } : {}),
+        ...(forwardedSupportMessage ? { supportMessage: forwardedSupportMessage } : {}),
         emailConfigured
       });
     } catch (err: any) {
