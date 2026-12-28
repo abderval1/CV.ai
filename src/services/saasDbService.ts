@@ -8,6 +8,7 @@ import {
   getDoc,
   query,
   where,
+  orderBy,
   limit
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
@@ -489,25 +490,41 @@ export async function createManualCustomer(
 // -------------------------------------------------------------
 // ORDERS & BILLING TRANSACTIONS
 // -------------------------------------------------------------
-export async function fetchAllOrders(): Promise<SaaSOrder[]> {
+function isRealStripePaymentRef(ref?: string | null): boolean {
+  if (!ref || typeof ref !== 'string') return false;
+  return /^(pi|in|ch|cs)_/.test(ref.trim());
+}
+
+export async function fetchAllOrders(options?: {
+  onError?: (msg: string) => void;
+}): Promise<SaaSOrder[]> {
   const ordersMap = new Map<string, SaaSOrder>();
+  const errors: string[] = [];
 
   try {
-    const { ok, data } = await apiRequest<{ orders?: SaaSOrder[] }>('/api/admin/overview', { method: 'GET' });
+    const { ok, status, data } = await apiRequest<{ orders?: SaaSOrder[] }>('/api/admin/overview', { method: 'GET' });
     if (ok && Array.isArray(data?.orders)) {
       data.orders.forEach((o) => {
         if (o?.id) ordersMap.set(o.id, o);
       });
+    } else if (!ok && status !== 404) {
+      errors.push(`Servidor (/api/admin/overview) respondeu HTTP ${status}.`);
     }
   } catch (e) {
     console.warn('Aviso ao consultar ordens no servidor:', e);
+    errors.push('Falha ao consultar pedidos no servidor.');
   }
 
   if (auth.currentUser) {
     try {
       const ordersCol = collection(db, 'orders');
-      const q = query(ordersCol, limit(100));
-      const snapshot = await getDocs(q);
+      let snapshot;
+      try {
+        snapshot = await getDocs(query(ordersCol, orderBy('createdAt', 'desc'), limit(250)));
+      } catch (orderErr) {
+        console.warn('Aviso Firestore fetchAllOrders (orderBy fallback):', orderErr);
+        snapshot = await getDocs(query(ordersCol, limit(250)));
+      }
 
       snapshot.docs.forEach((d) => {
         const data = d.data();
@@ -546,19 +563,30 @@ export async function fetchAllOrders(): Promise<SaaSOrder[]> {
         ordersMap.set(order.id, order);
       });
     } catch (error: any) {
-      if (String(error?.code || '').includes('permission-denied')) {
-        handleFirestoreError(error, OperationType.LIST, 'orders');
-      } else {
-        console.warn('Aviso Firestore fetchAllOrders:', error);
-      }
+      const code = String(error?.code || '');
+      console.warn('Aviso Firestore fetchAllOrders:', error);
+      errors.push(
+        code.includes('permission-denied')
+          ? 'Permissão negada ao listar pedidos no Firestore. Confirme o login com e-mail verificado de Administrador.'
+          : 'Não foi possível sincronizar todos os pedidos do Firestore neste momento.'
+      );
     }
+  } else {
+    errors.push('Sessão Firebase não detetada no painel Admin — exibindo apenas pedidos do servidor atual.');
+  }
+
+  if (errors.length > 0 && options?.onError) {
+    options.onError(errors.join(' '));
   }
 
   const dedupedByPaymentRef = new Map<string, SaaSOrder>();
   Array.from(ordersMap.values())
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
     .forEach((o) => {
-      const refKey = o.stripePaymentIntentId ? `pi:${o.stripePaymentIntentId}` : `id:${o.id}`;
+      // Only deduplicate by stripePaymentIntentId for real Stripe IDs (never collapse manual MCX/CV ref codes)
+      const refKey = isRealStripePaymentRef(o.stripePaymentIntentId)
+        ? `pi:${o.stripePaymentIntentId}`
+        : `id:${o.id}`;
       const existing = dedupedByPaymentRef.get(refKey);
       if (!existing) {
         dedupedByPaymentRef.set(refKey, o);
@@ -596,21 +624,32 @@ const VALID_FIRESTORE_PAYMENT_METHODS = new Set([
   'multicaixa', 'card', 'transfer', 'pix', 'stripe', 'manual'
 ]);
 
+const VALID_FIRESTORE_ORDER_STATUSES = new Set(['paid', 'pending', 'refunded', 'failed']);
+
 function sanitizeOrderForFirestore(order: Partial<SaaSOrder> & Record<string, any>): Record<string, any> {
   const clean: Record<string, any> = {};
   for (const key of ALLOWED_FIRESTORE_ORDER_KEYS) {
     const val = order[key];
     if (val === undefined || val === null) continue;
-    if (key === 'notes' && typeof val === 'string') {
+    if (key === 'id' && typeof val === 'string') {
+      clean[key] = val.trim().slice(0, 128);
+    } else if (key === 'userId' && typeof val === 'string') {
+      clean[key] = val.trim().slice(0, 128);
+    } else if (key === 'notes' && typeof val === 'string') {
       clean[key] = val.slice(0, 500);
     } else if (key === 'receiptUrl' && typeof val === 'string') {
       clean[key] = val.slice(0, 500);
     } else if (key === 'userName' && typeof val === 'string') {
       clean[key] = val.slice(0, 120);
     } else if (key === 'userEmail' && typeof val === 'string') {
-      clean[key] = val.slice(0, 180);
+      clean[key] = val.trim().slice(0, 180);
     } else if (key === 'orderNumber' && typeof val === 'string') {
-      clean[key] = val.slice(0, 60);
+      clean[key] = (val.trim() || `FAT-${String(order.id || 'ORDER').slice(0, 6).toUpperCase()}`).slice(0, 60);
+    } else if (key === 'currency' && typeof val === 'string') {
+      clean[key] = (val.trim().toUpperCase() || 'USD').slice(0, 10);
+    } else if (key === 'status') {
+      const st = String(val).toLowerCase();
+      clean[key] = VALID_FIRESTORE_ORDER_STATUSES.has(st) ? st : 'pending';
     } else if (key === 'paymentMethod') {
       const pm = String(val).toLowerCase();
       clean[key] = VALID_FIRESTORE_PAYMENT_METHODS.has(pm) ? pm : 'card';
@@ -619,14 +658,26 @@ function sanitizeOrderForFirestore(order: Partial<SaaSOrder> & Record<string, an
     } else if (key === 'plan') {
       clean[key] = val === 'executive' ? 'executive' : val === 'pro' ? 'pro' : 'free';
     } else if (key === 'amount') {
-      clean[key] = Math.max(0, Number(val) || 0);
+      const num = Number(val);
+      clean[key] = Number.isFinite(num) ? Math.max(0, num) : 0;
     } else if (key === 'stripeSubscriptionId' && typeof val === 'string') {
       clean[key] = val.slice(0, 128);
     } else if (key === 'stripePaymentIntentId' && typeof val === 'string') {
       clean[key] = val.slice(0, 128);
+    } else if ((key === 'createdAt' || key === 'updatedAt') && typeof val === 'string') {
+      clean[key] = val.slice(0, 50);
     } else {
       clean[key] = val;
     }
+  }
+  if (!clean.orderNumber) {
+    clean.orderNumber = `FAT-${String(clean.id || 'ORDER').slice(0, 6).toUpperCase()}`;
+  }
+  if (!clean.status) {
+    clean.status = 'pending';
+  }
+  if (typeof clean.amount !== 'number' || !Number.isFinite(clean.amount)) {
+    clean.amount = 0;
   }
   return clean;
 }
@@ -1026,6 +1077,63 @@ export function saveOrderToLocalCache(order: SaaSOrder) {
   }
 }
 
+export interface PendingOrderFirestoreSyncResult {
+  ok: boolean;
+  reason?: 'no_firebase_auth' | 'invalid_order' | 'already_exists' | 'permission_denied' | 'write_error';
+  error?: string;
+}
+
+const VALID_FIRESTORE_ORDER_ID_RE = /^[a-zA-Z0-9_-]{1,128}$/;
+
+/**
+ * Mirrors a submitted pending manual order (Multicaixa Express / IBAN / Pix) into Firestore `orders/{orderId}`
+ * so the Admin CRM always sees it even across different browsers, instances, or server restarts.
+ */
+export async function savePendingManualOrderToFirestore(
+  order: SaaSOrder
+): Promise<PendingOrderFirestoreSyncResult> {
+  if (!auth.currentUser?.uid) {
+    return {
+      ok: false,
+      reason: 'no_firebase_auth',
+      error: 'Sessão Firebase não disponível para sincronizar pedido na nuvem.'
+    };
+  }
+  const cleanId = String(order?.id || '').trim();
+  if (!cleanId || !VALID_FIRESTORE_ORDER_ID_RE.test(cleanId)) {
+    return {
+      ok: false,
+      reason: 'invalid_order',
+      error: 'Identificador do pedido inválido para o Firestore.'
+    };
+  }
+  try {
+    const orderRef = doc(db, 'orders', cleanId);
+    const existingSnap = await getDoc(orderRef).catch(() => null);
+    if (existingSnap?.exists()) {
+      return { ok: true, reason: 'already_exists' };
+    }
+    const cleanOrder = sanitizeOrderForFirestore({
+      ...order,
+      id: cleanId,
+      userId: auth.currentUser.uid,
+      status: 'pending',
+      createdAt: order.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    });
+    await setDoc(orderRef, cleanOrder);
+    return { ok: true };
+  } catch (err: any) {
+    const code = String(err?.code || '');
+    console.warn('Aviso ao sincronizar pedido manual pendente no Firestore:', err);
+    return {
+      ok: false,
+      reason: code.includes('permission-denied') ? 'permission_denied' : 'write_error',
+      error: err?.message || 'Erro ao gravar pedido pendente no Firestore.'
+    };
+  }
+}
+
 export function getLocalCachedOrders(userId?: string, userEmail?: string): SaaSOrder[] {
   try {
     const raw = localStorage.getItem(LOCAL_STORAGE_ORDERS_KEY);
@@ -1085,17 +1193,23 @@ export async function fetchUserOrders(userId: string, userEmail?: string): Promi
     return allOrders.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   }
 
+  const firestoreOrderIds = new Set<string>();
+  let firestoreListSucceeded = false;
+
   try {
     const ordersCol = collection(db, 'orders');
-    if (userId) {
-      const qUserId = query(ordersCol, where('userId', '==', userId), limit(50));
+    const candidateUid = auth.currentUser.uid || userId;
+    if (candidateUid) {
+      const qUserId = query(ordersCol, where('userId', '==', candidateUid), limit(50));
       const snapUserId = await getDocs(qUserId);
+      firestoreListSucceeded = true;
       snapUserId.docs.forEach((d) => {
+        firestoreOrderIds.add(d.id);
         const data = d.data();
         const order: SaaSOrder = {
           id: d.id,
           orderNumber: data.orderNumber || `FAT-${d.id.slice(0, 6).toUpperCase()}`,
-          userId: data.userId || userId,
+          userId: data.userId || candidateUid,
           userName: data.userName || 'Cliente',
           userEmail: data.userEmail || userEmail || '',
           plan: data.plan || 'pro',
@@ -1115,16 +1229,50 @@ export async function fetchUserOrders(userId: string, userEmail?: string): Promi
       });
     }
 
-    if (userEmail && userEmail.includes('@')) {
+    if (userId && userId !== candidateUid) {
       try {
-        const qEmail = query(ordersCol, where('userEmail', '==', userEmail), limit(50));
-        const snapEmail = await getDocs(qEmail);
-        snapEmail.docs.forEach((d) => {
+        const qLegacyUserId = query(ordersCol, where('userId', '==', userId), limit(50));
+        const snapLegacy = await getDocs(qLegacyUserId);
+        snapLegacy.docs.forEach((d) => {
+          firestoreOrderIds.add(d.id);
           const data = d.data();
           const order: SaaSOrder = {
             id: d.id,
             orderNumber: data.orderNumber || `FAT-${d.id.slice(0, 6).toUpperCase()}`,
             userId: data.userId || userId,
+            userName: data.userName || 'Cliente',
+            userEmail: data.userEmail || userEmail || '',
+            plan: data.plan || 'pro',
+            billingCycle: data.billingCycle || 'monthly',
+            amount: Number(data.amount) || 0,
+            currency: data.currency || 'USD',
+            paymentMethod: data.paymentMethod || 'stripe',
+            status: (data.status as OrderStatus) || 'paid',
+            stripeSubscriptionId: data.stripeSubscriptionId,
+            stripePaymentIntentId: data.stripePaymentIntentId,
+            receiptUrl: data.receiptUrl,
+            createdAt: data.createdAt || new Date().toISOString(),
+            notes: data.notes || ''
+          };
+          ordersMap.set(order.id, order);
+          saveOrderToLocalCache(order);
+        });
+      } catch {
+        // ignore if legacy uid differs from auth.uid under strict rules
+      }
+    }
+
+    if (userEmail && userEmail.includes('@')) {
+      try {
+        const qEmail = query(ordersCol, where('userEmail', '==', userEmail), limit(50));
+        const snapEmail = await getDocs(qEmail);
+        snapEmail.docs.forEach((d) => {
+          firestoreOrderIds.add(d.id);
+          const data = d.data();
+          const order: SaaSOrder = {
+            id: d.id,
+            orderNumber: data.orderNumber || `FAT-${d.id.slice(0, 6).toUpperCase()}`,
+            userId: data.userId || candidateUid || userId,
             userName: data.userName || 'Cliente',
             userEmail: data.userEmail || userEmail,
             plan: data.plan || 'pro',
@@ -1148,6 +1296,23 @@ export async function fetchUserOrders(userId: string, userEmail?: string): Promi
     }
   } catch (error) {
     console.warn('Aviso ao consultar pedidos no Firestore, utilizando cache:', error);
+  }
+
+  // Self-healing backfill: mirror any pending manual order from local cache / backend
+  // that does not yet exist in Firestore so Admin CRM immediately sees it.
+  if (firestoreListSucceeded && auth.currentUser?.uid) {
+    const missingPending = Array.from(ordersMap.values())
+      .filter(
+        (o) =>
+          o?.id &&
+          !firestoreOrderIds.has(o.id) &&
+          o.status === 'pending' &&
+          ['pix', 'multicaixa', 'transfer'].includes(String(o.paymentMethod || '').toLowerCase())
+      )
+      .slice(0, 10);
+    if (missingPending.length > 0) {
+      void Promise.allSettled(missingPending.map((o) => savePendingManualOrderToFirestore(o)));
+    }
   }
 
   const allOrders = Array.from(ordersMap.values());

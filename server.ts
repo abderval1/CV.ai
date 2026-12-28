@@ -6862,7 +6862,14 @@ Return ONLY valid JSON: { "improvedText": "..." }
     const filtered = existing.filter((o) => {
       if (!o) return false;
       if (o.id === order.id) return false;
-      if (order.stripePaymentIntentId && o.stripePaymentIntentId === order.stripePaymentIntentId) return false;
+      const isRealStripeRef = (ref: unknown) =>
+        typeof ref === 'string' && /^(pi|in|ch|cs)_/.test(ref.trim());
+      if (
+        isRealStripeRef(order.stripePaymentIntentId) &&
+        o.stripePaymentIntentId === order.stripePaymentIntentId
+      ) {
+        return false;
+      }
       if (
         order.stripeSubscriptionId &&
         o.stripeSubscriptionId === order.stripeSubscriptionId &&
@@ -7109,6 +7116,14 @@ Return ONLY valid JSON: { "improvedText": "..." }
 
   let cachedSmtpTransporter: Transporter | null = null;
   let cachedSmtpSignature = '';
+  let lastEmailDelivery: {
+    ok: boolean;
+    status: 'sent' | 'not_configured' | 'failed';
+    provider?: 'smtp' | 'resend';
+    context?: string;
+    error?: string;
+    at: string;
+  } | null = null;
 
   function getHostingerSmtpConfig() {
     const pass = String(process.env.SMTP_PASS || '').trim();
@@ -7163,12 +7178,22 @@ Return ONLY valid JSON: { "improvedText": "..." }
     text: string;
     html?: string;
     replyTo?: string;
+    context?: string;
   }): Promise<{ ok: boolean; status: 'sent' | 'not_configured' | 'failed'; provider?: 'smtp' | 'resend'; error?: string }> {
+    const emailContext = params.context || 'generic';
+    const recordDelivery = (res: { ok: boolean; status: 'sent' | 'not_configured' | 'failed'; provider?: 'smtp' | 'resend'; error?: string }) => {
+      lastEmailDelivery = { ...res, context: emailContext, at: new Date().toISOString() };
+      if (!res.ok) {
+        console.error(`[Email][${emailContext}] status=${res.status} provider=${res.provider || 'none'} error=${res.error || 'unknown'}`);
+      }
+      return res;
+    };
+
     const recipients = (Array.isArray(params.to) ? params.to : [params.to])
       .map((r) => String(r || '').trim().toLowerCase())
       .filter((r) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r));
     if (recipients.length === 0) {
-      return { ok: false, status: 'failed', error: 'Destinatário de e-mail inválido.' };
+      return recordDelivery({ ok: false, status: 'failed', error: 'Destinatário de e-mail inválido.' });
     }
     const safeReplyTo =
       params.replyTo && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(params.replyTo.trim())
@@ -7190,25 +7215,25 @@ Return ONLY valid JSON: { "improvedText": "..." }
           text: safeText,
           ...(params.html ? { html: params.html } : {})
         });
-        return { ok: true, status: 'sent', provider: 'smtp' };
+        return recordDelivery({ ok: true, status: 'sent', provider: 'smtp' });
       } catch (err: any) {
-        return {
+        return recordDelivery({
           ok: false,
           status: 'failed',
           provider: 'smtp',
           error: `Erro SMTP Hostinger: ${String(err?.message || 'falha na ligação/autenticação').slice(0, 180)}`
-        };
+        });
       }
     }
 
     // 2. Fallback: Resend API (optional if RESEND_API_KEY is configured instead of SMTP)
     const apiKey = String(process.env.RESEND_API_KEY || '').trim();
     if (!apiKey) {
-      return {
+      return recordDelivery({
         ok: false,
         status: 'not_configured',
         error: 'Configure SMTP_PASS (Hostinger) ou RESEND_API_KEY no painel de Secrets.'
-      };
+      });
     }
     try {
       const resp = await fetch('https://api.resend.com/emails', {
@@ -7228,16 +7253,16 @@ Return ONLY valid JSON: { "improvedText": "..." }
       });
       if (!resp.ok) {
         const errText = await resp.text().catch(() => '');
-        return {
+        return recordDelivery({
           ok: false,
           status: 'failed',
           provider: 'resend',
           error: `Resend HTTP ${resp.status}${errText ? `: ${errText.slice(0, 180)}` : ''}`
-        };
+        });
       }
-      return { ok: true, status: 'sent', provider: 'resend' };
+      return recordDelivery({ ok: true, status: 'sent', provider: 'resend' });
     } catch (err: any) {
-      return { ok: false, status: 'failed', provider: 'resend', error: err?.message || 'Erro de rede ao enviar e-mail.' };
+      return recordDelivery({ ok: false, status: 'failed', provider: 'resend', error: err?.message || 'Erro de rede ao enviar e-mail.' });
     }
   }
 
@@ -7266,7 +7291,8 @@ Return ONLY valid JSON: { "improvedText": "..." }
       subject: rendered.subject,
       text: rendered.text,
       html: rendered.html,
-      replyTo: SUPPORT_EMAIL
+      replyTo: SUPPORT_EMAIL,
+      context: 'welcome'
     });
 
     if (result.ok) {
@@ -7433,7 +7459,8 @@ Return ONLY valid JSON: { "improvedText": "..." }
       subject: rendered.subject,
       text: rendered.text,
       html: rendered.html,
-      replyTo: SUPPORT_EMAIL
+      replyTo: SUPPORT_EMAIL,
+      context: `lifecycle_${params.kind}`
     });
 
     if (!params.skipInApp && params.user?.id && params.notifTitle && params.notifMessage) {
@@ -7560,14 +7587,14 @@ Return ONLY valid JSON: { "improvedText": "..." }
     return crypto.createHmac('sha256', AUTH_TOKEN_SECRET).update(`pixpoll:${orderId}`).digest('hex').slice(0, 32);
   }
 
-  async function sendAdminPixAlertEmail(order: any) {
-    if (!isEmailSendingConfigured()) return;
+  async function sendAdminPixAlertEmail(order: any, req?: express.Request): Promise<{ ok: boolean; status: 'sent' | 'not_configured' | 'failed'; error?: string }> {
+    const extraAdminAlert = String(process.env.ADMIN_ALERT_EMAIL || '').trim().toLowerCase();
     const recipients = Array.from(
-      new Set([
-        SUPPORT_EMAIL,
-        ...Array.from(ADMIN_EMAILS_BACKEND),
-        'gugurai923@gmail.com'
-      ].map((e) => String(e || '').trim().toLowerCase()).filter(Boolean))
+      new Set(
+        [SUPPORT_EMAIL, extraAdminAlert]
+          .map((e) => String(e || '').trim().toLowerCase())
+          .filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))
+      )
     );
     const methodLabel =
       order.paymentMethod === 'multicaixa'
@@ -7579,22 +7606,42 @@ Return ONLY valid JSON: { "improvedText": "..." }
       String(order.currency || '').toUpperCase() === 'BRL'
         ? `R$ ${Number(order.amount || 0).toFixed(2)} BRL`
         : `$${Number(order.amount || 0).toFixed(2)} ${order.currency || 'USD'}`;
-    await sendResumespecEmail({
+    const appUrl = resolvePublicAppBaseUrl(req);
+    const textBody = [
+      `Novo pedido via ${methodLabel} aguardando conferência no extrato bancário:`,
+      `Pedido: ${order.orderNumber}`,
+      `Plano: ${String(order.plan || '').toUpperCase()} (${order.billingCycle})`,
+      `Valor esperado: ${amountStr}`,
+      `E-mail informado: ${order.userEmail}`,
+      `Pagador: ${order.userName}`,
+      `Código / Referência: ${order.stripePaymentIntentId || 'Não informado'}`,
+      `Comprovativo anexado: ${order.receiptUrl ? 'Sim (disponível no Painel Admin e Suporte)' : 'Não'}`,
+      ``,
+      `Painel Admin: ${appUrl}/admin`,
+      `IMPORTANTE: Confira primeiro o recebimento no extrato oficial do seu banco antes de clicar em Aprovar no Painel Admin.`
+    ].join('\n');
+
+    return sendResumespecEmail({
       to: recipients,
       replyTo: typeof order.userEmail === 'string' ? order.userEmail : SUPPORT_EMAIL,
       subject: `[${methodLabel} Pendente] ${order.orderNumber} · ${amountStr}`,
-      text: [
-        `Novo pedido via ${methodLabel} aguardando conferência no extrato bancário:`,
-        `Pedido: ${order.orderNumber}`,
-        `Plano: ${String(order.plan || '').toUpperCase()} (${order.billingCycle})`,
-        `Valor esperado: ${amountStr}`,
-        `E-mail informado: ${order.userEmail}`,
-        `Pagador: ${order.userName}`,
-        `Código / Referência: ${order.stripePaymentIntentId || 'Não informado'}`,
-        `Comprovativo anexado: ${order.receiptUrl ? 'Sim (disponível no Painel Admin e Suporte)' : 'Não'}`,
-        ``,
-        `IMPORTANTE: Confira primeiro o recebimento no extrato oficial do seu banco antes de clicar em Aprovar no Painel Admin.`
-      ].join('\n')
+      text: textBody,
+      html: buildBrandedEmailHtml({
+        lang: 'pt',
+        preheader: `Novo comprovativo (${methodLabel}) aguardando aprovação: ${order.orderNumber}`,
+        heading: `Pagamento Pendente: ${order.orderNumber}`,
+        bodyParagraphs: [
+          `Foi submetido um novo pagamento manual via ${methodLabel} aguardando revisão no Painel Admin.`,
+          `Plano: ${String(order.plan || '').toUpperCase()} (${order.billingCycle}) · Valor esperado: ${amountStr}`,
+          `E-mail da conta: ${order.userEmail} · Pagador: ${order.userName}`,
+          `Referência / TxID: ${order.stripePaymentIntentId || 'Não informado'} · Comprovativo anexado: ${order.receiptUrl ? 'Sim' : 'Não'}`,
+          'Confira o depósito no extrato bancário antes de clicar em Aprovar & Ativar no Painel Admin.'
+        ],
+        ctaLabel: 'Abrir Painel Admin',
+        ctaUrl: `${appUrl}/admin`,
+        footerNote: 'Alerta operacional enviado automaticamente para:'
+      }),
+      context: 'admin_manual_payment_alert'
     });
   }
 
@@ -7668,6 +7715,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
           };
           authStore.users[existing.id] = existing;
           persistAuthStore();
+          void sendWelcomeEmail(existing, req);
         }
 
         const cleanEmail = String(existing.email || verified.email || '').trim().toLowerCase();
@@ -7830,8 +7878,14 @@ Return ONLY valid JSON: { "improvedText": "..." }
         sanitizeTelemetryText(body.pixRefCode || '', 40) || `${refPrefix}${Date.now().toString().slice(-6)}`;
 
       const emailBucketId = `pending_${crypto.createHash('sha256').update(rawEmail).digest('hex').slice(0, 16)}`;
-      const matchedAccount = sessionUser
+      const targetAccountByEmail = findBackendUserByEmail(rawEmail);
+      const sessionMatchesEmail = Boolean(
+        sessionUser && String(sessionUser.email || '').trim().toLowerCase() === rawEmail
+      );
+      const matchedAccount = sessionMatchesEmail
         ? sessionUser
+        : sessionUser?.role === 'admin' && targetAccountByEmail
+        ? targetAccountByEmail
         : undefined;
       const ownerUid = matchedAccount?.id || emailBucketId;
 
@@ -7926,9 +7980,10 @@ Return ONLY valid JSON: { "improvedText": "..." }
 
       upsertUserOrder(ownerUid, pendingOrder);
 
-      // Automatically forward comprovativo & order reference to Support Chat when user session is authenticated
+      // Automatically forward comprovativo & order reference to Support Chat ONLY for the matching account email
+      // (prevents an admin or mismatched session from stamping their own email onto another user's support thread)
       let forwardedToSupport = false;
-      if (sessionUser && hasAttachment) {
+      if (matchedAccount && hasAttachment) {
         try {
           const originalFileName = sanitizeTelemetryText(
             body.receiptFileName || `comprovativo-${orderNumber}.${PIX_RECEIPT_MIME_EXT[storedMime || ''] || 'pdf'}`,
@@ -7945,7 +8000,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
             .join('\n');
 
           const appended = appendSupportChatAttachmentMessage({
-            userRec: sessionUser,
+            userRec: matchedAccount,
             text: supportText,
             req,
             attachment: {
@@ -7955,10 +8010,32 @@ Return ONLY valid JSON: { "improvedText": "..." }
             }
           });
           forwardedToSupport = Boolean(appended.ok);
-        } catch {
+          if (!appended.ok) {
+            console.error('[ManualPayment][SupportForward] failed:', appended.error);
+          }
+        } catch (fwdErr: any) {
+          console.error('[ManualPayment][SupportForward] exception:', fwdErr?.message || fwdErr);
           forwardedToSupport = false;
         }
       }
+
+      // Push instant in-app alert notifications to all admin accounts so pending receipts are visible immediately
+      const pendingAmountLabel =
+        currency === 'BRL'
+          ? `R$ ${Number(computedAmount || 0).toFixed(2)} BRL`
+          : `$${Number(computedAmount || 0).toFixed(2)} ${currency}`;
+      Object.values(authStore.users).forEach((u) => {
+        if (u && (u.role === 'admin' || ADMIN_EMAILS_BACKEND.has(String(u.email || '').trim().toLowerCase()))) {
+          pushInAppNotification(u.id, {
+            eventType: 'resume_update',
+            title: `Novo comprovativo pendente: ${pendingOrder.orderNumber}`,
+            message: `${payerName} (${rawEmail}) submeteu ${pendingAmountLabel} via ${methodLabel}. Aguarda revisão e ativação no Painel Admin.`,
+            channelEmail: false,
+            emailDeliveryStatus: 'not_requested',
+            targetResource: '/admin'
+          });
+        }
+      });
 
       persistAuthStore();
       appendServerAuditLog(req, {
@@ -7982,13 +8059,12 @@ Return ONLY valid JSON: { "improvedText": "..." }
         }
       });
 
-      void sendAdminPixAlertEmail(pendingOrder);
-      const pendingAmountLabel =
-        currency === 'BRL'
-          ? `R$ ${Number(computedAmount || 0).toFixed(2)} BRL`
-          : `$${Number(computedAmount || 0).toFixed(2)} ${currency}`;
+      const emailConfigured = isEmailSendingConfigured();
+      void sendAdminPixAlertEmail(pendingOrder, req).catch((e) =>
+        console.error('[ManualPayment][AdminAlertEmail] exception:', e?.message || e)
+      );
       void sendLifecycleEmail({
-        user: sessionUser || null,
+        user: matchedAccount || null,
         email: rawEmail,
         name: payerName,
         kind: 'pix_pending',
@@ -7999,7 +8075,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
         notifMessage: `O seu pagamento (${methodLabel}) está em conferência. Avisaremos por e-mail assim que o plano for ativado.`,
         targetResource: 'subscription/pending',
         req
-      });
+      }).catch((e) => console.error('[ManualPayment][UserEmail] exception:', e?.message || e));
 
       return res.status(201).json({
         success: true,
@@ -8024,7 +8100,8 @@ Return ONLY valid JSON: { "improvedText": "..." }
         pollToken: buildPixPollToken(orderId),
         receiptUploaded: Boolean(receiptUrl),
         receiptSize: storedSize,
-        forwardedToSupport
+        forwardedToSupport,
+        emailConfigured
       });
     } catch (err: any) {
       console.error('Erro em handleManualPaymentSubmit:', err);
@@ -13379,6 +13456,15 @@ Return ONLY valid JSON: { "improvedText": "..." }
         }
         record.lastLoginAt = nowIso;
         record.updatedAt = nowIso;
+        const createdMs = Date.parse(record.createdAt || '') || 0;
+        const isRecentWithoutWelcome =
+          !record.welcomeEmailSentAt &&
+          isEmailSendingConfigured() &&
+          createdMs > 0 &&
+          Date.now() - createdMs < 7 * 24 * 60 * 60 * 1000;
+        if (isRecentWithoutWelcome) {
+          void sendWelcomeEmail(record, req, language);
+        }
         appendServerAuditLog(req, {
           actorUserId: record.id,
           actorEmail: record.email,
@@ -15348,24 +15434,24 @@ Return ONLY valid JSON: { "improvedText": "..." }
     }
   });
 
-  app.get('/api/orders/:orderId/receipt', (req, res) => {
+  app.get('/api/orders/:orderId/receipt', async (req, res) => {
     try {
-      const token = extractTokenFromRequest(req);
-      const payload = token ? verifySessionToken(token) : null;
-      if (!payload?.uid) {
-        return res.status(401).json({ error: 'Sessão não autenticada.' });
+      const authRes = await resolveSupportUserFromRequest(req, 'Sessão não autenticada.');
+      if (!authRes.userRec || !authRes.uid) {
+        return res.status(authRes.status || 401).json({ error: authRes.error || 'Sessão não autenticada.' });
       }
       const orderId = String(req.params.orderId || '').trim();
       if (!/^[a-zA-Z0-9_-]{3,80}$/.test(orderId)) {
         return res.status(400).json({ error: 'Identificador inválido.' });
       }
-      const callerRec = resolveAuthenticatedUserRecord(payload);
-      if (callerRec?.status === 'suspended') {
+      const callerRec = authRes.userRec;
+      if (callerRec.status === 'suspended') {
         return res.status(403).json({ error: 'Esta conta encontra-se suspensa.' });
       }
+      const callerEmail = String(callerRec.email || authRes.email || '').trim().toLowerCase();
       const isAdmin =
-        callerRec?.role === 'admin' || ADMIN_EMAILS_BACKEND.has(String(payload.email || '').toLowerCase());
-      const ownsOrder = getCombinedUserOrders(callerRec || payload.uid).some((o) => o?.id === orderId);
+        callerRec.role === 'admin' || ADMIN_EMAILS_BACKEND.has(callerEmail);
+      const ownsOrder = getCombinedUserOrders(callerRec || authRes.uid).some((o) => o?.id === orderId);
       if (!isAdmin && !ownsOrder) {
         return res.status(403).json({ error: 'Acesso negado ao comprovante.' });
       }
@@ -15465,6 +15551,40 @@ Return ONLY valid JSON: { "improvedText": "..." }
       return null;
     }
     return payload;
+  }
+
+  async function requireAdminSessionAsync(req: express.Request, res: express.Response) {
+    const token = extractTokenFromRequest(req);
+    const hmacPayload = token ? verifySessionToken(token) : null;
+    if (hmacPayload) {
+      return requireAdminSession(req, res);
+    }
+    const authRes = await resolveSupportUserFromRequest(req, 'Sessão administrativa não autenticada.');
+    if (!authRes.userRec || !authRes.uid) {
+      res.status(authRes.status || 401).json({ error: authRes.error || 'Sessão administrativa não autenticada.' });
+      return null;
+    }
+    if (authRes.userRec.status === 'suspended') {
+      res.status(403).json({ error: 'Conta administrativa suspensa.' });
+      return null;
+    }
+    const cleanEmail = String(authRes.userRec.email || authRes.email || '').trim().toLowerCase();
+    const isRootAdmin = Boolean(cleanEmail && ADMIN_EMAILS_BACKEND.has(cleanEmail));
+    const isAdm = isRootAdmin || authRes.userRec.role === 'admin';
+    if (!isAdm) {
+      res.status(403).json({ error: 'Acesso restrito a administradores.' });
+      return null;
+    }
+    return {
+      uid: authRes.uid,
+      email: cleanEmail,
+      role: 'admin' as const,
+      name: authRes.userRec.name,
+      plan: authRes.userRec.plan,
+      creditsRemaining: authRes.userRec.creditsRemaining,
+      iat: Date.now(),
+      exp: Date.now() + 3600_000
+    };
   }
 
   // Public runtime config (non-sensitive frontend settings, plans, banners, templates, snippets, locales)
@@ -16086,8 +16206,8 @@ Return ONLY valid JSON: { "improvedText": "..." }
   });
 
   // Admin Overview Snapshot
-  app.get('/api/admin/overview', (req, res) => {
-    if (!requireAdminSession(req, res)) return;
+  app.get('/api/admin/overview', async (req, res) => {
+    if (!(await requireAdminSessionAsync(req, res))) return;
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     const users = Object.values(authStore.users).map((u) => sanitizeUser(u));
     const ordersMap = new Map<string, any>();
@@ -16101,6 +16221,9 @@ Return ONLY valid JSON: { "improvedText": "..." }
     const orders = Array.from(ordersMap.values()).sort(
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
     );
+    const pendingManualOrdersCount = orders.filter(
+      (o) => o.status === 'pending' && ['pix', 'multicaixa', 'transfer'].includes(o.paymentMethod)
+    ).length;
     const supportChatsUnreadCount = Object.values(authStore.supportChats || {}).reduce(
       (sum, th) => sum + (Number(th?.unreadByAdmin) || 0),
       0
@@ -16116,7 +16239,8 @@ Return ONLY valid JSON: { "improvedText": "..." }
       auditLogs: authStore.auditLogs || [],
       telemetry: buildTelemetrySnapshotWithPresence(),
       aiHealth: getAiHealthSnapshot(),
-      supportChatsUnreadCount
+      supportChatsUnreadCount,
+      pendingManualOrdersCount
     });
   });
 
@@ -16483,7 +16607,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
   });
 
   app.patch('/api/admin/orders/:id', async (req, res) => {
-    const adminPayload = requireAdminSession(req, res);
+    const adminPayload = await requireAdminSessionAsync(req, res);
     if (!adminPayload) return;
     const orderId = String(req.params.id || '');
     const { status, notes } = req.body || {};
@@ -17518,8 +17642,8 @@ Return ONLY valid JSON: { "improvedText": "..." }
   });
 
   // Admin / Moderator: List all support threads
-  app.get('/api/admin/support-chat/threads', (req, res) => {
-    if (!requireAdminSession(req, res)) return;
+  app.get('/api/admin/support-chat/threads', async (req, res) => {
+    if (!(await requireAdminSessionAsync(req, res))) return;
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     const threads = Object.values(authStore.supportChats || {})
       .filter((t) => t && Array.isArray(t.messages) && t.messages.length > 0)
@@ -17530,8 +17654,8 @@ Return ONLY valid JSON: { "improvedText": "..." }
   });
 
   // Admin / Moderator: Send reply to a user's support thread
-  app.post('/api/admin/support-chat/:threadId/messages', (req, res) => {
-    const adminPayload = requireAdminSession(req, res);
+  app.post('/api/admin/support-chat/:threadId/messages', async (req, res) => {
+    const adminPayload = await requireAdminSessionAsync(req, res);
     if (!adminPayload) return;
     try {
       const threadId = String(req.params.threadId || '').trim();
@@ -17664,7 +17788,9 @@ Return ONLY valid JSON: { "improvedText": "..." }
       provider: activeProvider,
       smtpHost: activeProvider === 'smtp' ? String(process.env.SMTP_HOST || 'smtp.hostinger.com').trim() : undefined,
       smtpPort: activeProvider === 'smtp' ? Number(process.env.SMTP_PORT || 465) : undefined,
+      smtpUser: activeProvider === 'smtp' ? String(process.env.SMTP_USER || SUPPORT_EMAIL).trim() : undefined,
       configured: activeProvider !== 'none',
+      lastDelivery: lastEmailDelivery,
       automations: {
         welcomeEmail: true,
         planActivatedEmail: true,

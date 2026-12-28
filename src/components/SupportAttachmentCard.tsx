@@ -84,7 +84,32 @@ export const SupportAttachmentCard: React.FC<SupportAttachmentCardProps> = ({
     setIsDownloading(true);
     setErrorMsg(null);
     try {
-      await downloadSupportAttachment(attachmentUrl, attachmentName || 'comprovativo');
+      if (previewUrl) {
+        const mime = (resolvedMime || attachmentMimeType || '').toLowerCase();
+        const ext =
+          mime === 'application/pdf'
+            ? 'pdf'
+            : mime === 'image/png'
+            ? 'png'
+            : mime === 'image/webp'
+            ? 'webp'
+            : mime.includes('jpeg') || mime.includes('jpg')
+            ? 'jpg'
+            : '';
+        let resolvedName =
+          (attachmentName || 'comprovativo').trim().replace(/[^\w.\-() ]+/g, '_') || 'comprovativo';
+        if (ext && !resolvedName.toLowerCase().endsWith(`.${ext}`)) {
+          resolvedName = `${resolvedName}.${ext}`;
+        }
+        const anchor = document.createElement('a');
+        anchor.href = previewUrl;
+        anchor.download = resolvedName;
+        document.body.appendChild(anchor);
+        anchor.click();
+        document.body.removeChild(anchor);
+      } else {
+        await downloadSupportAttachment(attachmentUrl, attachmentName || 'comprovativo');
+      }
     } catch (err: any) {
       setErrorMsg(err?.message || 'Não foi possível baixar o comprovativo.');
     } finally {

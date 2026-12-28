@@ -213,7 +213,13 @@ export async function fetchSupportAttachmentBlobUrl(
   });
   if (!res.ok) {
     const errPayload = await res.json().catch(() => null);
-    throw new Error(errPayload?.error || 'Não foi possível carregar o comprovativo.');
+    if (res.status === 404) {
+      throw new Error(
+        errPayload?.error ||
+          'Ficheiro não encontrado neste servidor. Se foi enviado noutra sessão ou servidor, peça ao cliente para reenviar no chat.'
+      );
+    }
+    throw new Error(errPayload?.error || `Não foi possível carregar o comprovativo (HTTP ${res.status}).`);
   }
   const mimeType = (res.headers.get('content-type') || 'application/octet-stream').split(';')[0].trim();
   const blob = await res.blob();
@@ -298,6 +304,11 @@ async function syncSupportToFirestore(
           : '';
       const cleanText = `${String(message.text || '').trim()}${attachmentNote}`.trim().slice(0, 2000);
       if (cleanText.length >= 1) {
+        const safeAttachUrl =
+          typeof message.attachmentUrl === 'string' &&
+          /^\/api\/(support-chat\/attachments|orders)\/[a-zA-Z0-9_\-/]+$/.test(message.attachmentUrl.trim())
+            ? message.attachmentUrl.trim().slice(0, 500)
+            : undefined;
         const msgDocData = sanitizeForFirestore({
           id: message.id.trim(),
           threadId: targetThreadId,
@@ -308,6 +319,12 @@ async function syncSupportToFirestore(
           ),
           senderRole: message.senderRole === 'admin' ? 'admin' : 'user',
           text: cleanText,
+          ...(safeAttachUrl ? { attachmentUrl: safeAttachUrl } : {}),
+          ...(message.attachmentName ? { attachmentName: String(message.attachmentName).slice(0, 160) } : {}),
+          ...(message.attachmentMimeType ? { attachmentMimeType: String(message.attachmentMimeType).slice(0, 80) } : {}),
+          ...(typeof message.attachmentSize === 'number' && Number.isFinite(message.attachmentSize) && message.attachmentSize >= 0
+            ? { attachmentSize: Math.round(message.attachmentSize) }
+            : {}),
           createdAt: clampIso(message.createdAt)
         });
         await setDoc(
@@ -825,10 +842,12 @@ export async function fetchAdminSupportThreads(options?: {
   let backendError: string | undefined;
   let fsError: string | undefined;
 
+  const fbAdminHeaders = await buildSupportAuthHeaders();
   const [backendResult, fsRes] = await Promise.all([
     authorizedFetch('/api/admin/support-chat/threads', {
       method: 'GET',
-      cache: 'no-store'
+      cache: 'no-store',
+      headers: fbAdminHeaders
     })
       .then((res) => parseJsonResponse<{ threads: SupportChatThread[]; unreadTotal: number }>(res))
       .catch((err: unknown) => {

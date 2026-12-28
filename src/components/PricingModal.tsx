@@ -6,7 +6,7 @@ import { useCurrency, CURRENCIES } from '../context/CurrencyContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useToast } from '../context/ToastContext';
 import { SubscriptionPlan, PaymentMethod, BillingCycle } from '../types/cv';
-import { createSaaSOrder, fetchAllCoupons, saveOrderToLocalCache, validateCouponCode } from '../services/saasDbService';
+import { createSaaSOrder, fetchAllCoupons, saveOrderToLocalCache, savePendingManualOrderToFirestore, validateCouponCode } from '../services/saasDbService';
 import { auth } from '../lib/firebase';
 import { getClientAuthToken } from '../utils/authHeaders';
 import {
@@ -254,7 +254,6 @@ export const PricingModal: React.FC<PricingModalProps> = ({
   } | null>(null);
   const [pixError, setPixError] = useState<string | null>(null);
   const [pixQrDataUrl, setPixQrDataUrl] = useState<string>('');
-  const [isCheckingPixApproval, setIsCheckingPixApproval] = useState<boolean>(false);
 
   // Coupons
   const [couponCode, setCouponCode] = useState<string>('');
@@ -1199,117 +1198,6 @@ export const PricingModal: React.FC<PricingModalProps> = ({
     setCouponError(null);
   };
 
-  const handleCheckPixActivationNow = async () => {
-    setIsCheckingPixApproval(true);
-    try {
-      const checkOrderId = pixPendingDetails?.orderId;
-      if (checkOrderId) {
-        const ptQuery = pixPendingDetails?.pollToken
-          ? `?pt=${encodeURIComponent(pixPendingDetails.pollToken)}`
-          : '';
-        const res = await fetch(`/api/payments/pix/status/${encodeURIComponent(checkOrderId)}${ptQuery}`, {
-          credentials: 'include',
-          headers: getPaymentAuthHeaders()
-        }).catch(() => null);
-        if (res && res.ok) {
-          const data = await res.json().catch(() => null);
-          if (data?.status === 'paid') {
-            if (user?.id) await refreshUser();
-            const paidOrder = data.order;
-            const usedCycle = normalizeBillingCycle(
-              paidOrder?.billingCycle || pixPendingDetails?.billingCycle || billingCycle
-            );
-            const usedMonths = Math.max(
-              1,
-              Math.round(
-                Number(paidOrder?.monthsPaid || pixPendingDetails?.monthsPaid) > 0
-                  ? Number(paidOrder?.monthsPaid || pixPendingDetails?.monthsPaid)
-                  : getCycleMonths(usedCycle)
-              )
-            );
-            const wasManualIban =
-              paidOrder?.paymentMethod === 'multicaixa' ||
-              paidOrder?.paymentMethod === 'transfer' ||
-              pixPendingDetails?.paymentMethod === 'multicaixa' ||
-              pixPendingDetails?.paymentMethod === 'transfer';
-            const nextBilling =
-              data.subscriptionExpiresAt || addCalendarMonths(new Date(), usedMonths).toISOString();
-            setPixPendingDetails(null);
-            setSuccessDetails({
-              orderNumber: paidOrder?.orderNumber || pixPendingDetails?.orderNumber || 'APROVADO',
-              nextBillingDate: nextBilling,
-              amount: Number(paidOrder?.amount ?? pixPendingDetails?.amount ?? priceBRL),
-              currencyLabel: String(paidOrder?.currency || pixPendingDetails?.currencyLabel || 'BRL').toUpperCase(),
-              billingCycle: usedCycle,
-              monthsPaid: usedMonths,
-              receiptUrl: paidOrder?.receiptUrl,
-              paymentMethodUsed: wasManualIban
-                ? 'Multicaixa Express / IBAN Confirmado'
-                : ui.methodPixConfirmed
-            });
-            setUpgradeSuccess(true);
-            trackConversionEvent('payment_completed', {
-              plan: String(paidOrder?.plan || pixPendingDetails?.plan || selectedPlan),
-              cycle: usedCycle,
-              value: Number(paidOrder?.amount ?? pixPendingDetails?.amount ?? priceBRL),
-              currency: String(paidOrder?.currency || pixPendingDetails?.currencyLabel || 'BRL').toUpperCase(),
-              method: wasManualIban ? 'multicaixa_iban' : 'pix'
-            });
-            showSuccess(ui.toastPixApprovedTitle, ui.toastPixApprovedDesc);
-            return;
-          }
-        }
-      }
-
-      if (user?.id) {
-        const updated = await refreshUser();
-        if (updated && (updated.plan === 'pro' || updated.plan === 'executive')) {
-          const usedCycle = normalizeBillingCycle(
-            updated.billingCycle || pixPendingDetails?.billingCycle || billingCycle
-          );
-          const usedMonths = Math.max(
-            1,
-            Math.round(
-              Number(updated.monthsPaid || pixPendingDetails?.monthsPaid) > 0
-                ? Number(updated.monthsPaid || pixPendingDetails?.monthsPaid)
-                : getCycleMonths(usedCycle)
-            )
-          );
-          const wasManualIban =
-            pixPendingDetails?.paymentMethod === 'multicaixa' ||
-            pixPendingDetails?.paymentMethod === 'transfer';
-          setPixPendingDetails(null);
-          setSuccessDetails({
-            orderNumber: pixPendingDetails?.orderNumber || 'APROVADO',
-            nextBillingDate:
-              updated.subscriptionExpiresAt || addCalendarMonths(new Date(), usedMonths).toISOString(),
-            amount: pixPendingDetails?.amount || priceBRL,
-            currencyLabel: pixPendingDetails?.currencyLabel || 'BRL',
-            billingCycle: usedCycle,
-            monthsPaid: usedMonths,
-            paymentMethodUsed: wasManualIban
-              ? 'Multicaixa Express / IBAN Confirmado'
-              : ui.methodPixConfirmed
-          });
-          setUpgradeSuccess(true);
-          trackConversionEvent('payment_completed', {
-            plan: updated.plan,
-            cycle: usedCycle,
-            value: pixPendingDetails?.amount || priceBRL,
-            currency: pixPendingDetails?.currencyLabel || 'BRL',
-            method: wasManualIban ? 'multicaixa_iban' : 'pix'
-          });
-          showSuccess(ui.toastPixApprovedTitle, ui.toastPixApprovedDesc);
-          return;
-        }
-      }
-
-      showInfo(ui.toastPixPendingTitle, ui.toastPixPendingDesc);
-    } finally {
-      setIsCheckingPixApproval(false);
-    }
-  };
-
   // Primary Checkout / Upgrade Handler
   const handleProcessSubscription = async () => {
     if (selectedPlan === 'free') {
@@ -1394,6 +1282,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
         }
 
         saveOrderToLocalCache(submitData.order);
+        const fsSync = await savePendingManualOrderToFirestore(submitData.order);
 
         const isPix = manualMethod === 'pix';
         setPixPendingDetails({
@@ -1417,9 +1306,12 @@ export const PricingModal: React.FC<PricingModalProps> = ({
         });
         setPixReceiptFile(null);
         setPixTxId('');
+        setPixRefCode(generatePixRefCode(isPix ? 'CV' : 'MCX'));
         showInfo(
           'Comprovativo enviado · Aguardando Aprovação',
-          submitData.forwardedToSupport
+          !fsSync.ok && fsSync.reason !== 'no_firebase_auth'
+            ? 'Pedido registado no servidor e no seu histórico, mas houve atraso na sincronização com a nuvem. Envie também o comprovativo no Chat de Suporte para agilizar a revisão.'
+            : submitData.forwardedToSupport
             ? 'Comprovativo registado no pedido e enviado automaticamente ao Suporte. O Admin irá conferir no extrato antes de ativar.'
             : `${effectivePixActivationHours}. Conferimos no extrato oficial antes de ativar.`
         );
@@ -1895,16 +1787,6 @@ export const PricingModal: React.FC<PricingModalProps> = ({
             </div>
 
             <div className="flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3 pt-2">
-              <button
-                type="button"
-                onClick={handleCheckPixActivationNow}
-                disabled={isCheckingPixApproval}
-                className="w-full sm:w-auto px-6 py-3 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-md transition-all flex items-center justify-center gap-2"
-              >
-                <RefreshCw className={`w-4 h-4 ${isCheckingPixApproval ? 'animate-spin' : ''}`} />
-                <span>{isCheckingPixApproval ? ui.pixCheckingBtn : ui.pixCheckNowBtn}</span>
-              </button>
-
               <button
                 type="button"
                 onClick={() =>

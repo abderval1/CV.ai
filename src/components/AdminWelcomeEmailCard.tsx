@@ -20,7 +20,16 @@ interface AdminEmailStatus {
   provider: 'smtp' | 'resend' | 'none';
   smtpHost?: string;
   smtpPort?: number;
+  smtpUser?: string;
   configured: boolean;
+  lastDelivery?: {
+    ok: boolean;
+    status: 'sent' | 'not_configured' | 'failed';
+    provider?: 'smtp' | 'resend';
+    context?: string;
+    error?: string;
+    at: string;
+  } | null;
 }
 
 export const AdminWelcomeEmailCard: React.FC<{ defaultRecipientEmail?: string }> = ({
@@ -178,6 +187,30 @@ export const AdminWelcomeEmailCard: React.FC<{ defaultRecipientEmail?: string }>
       </div>
 
       <div className="p-5 space-y-4">
+        {status && !status.configured && (
+          <div className="px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs flex items-start gap-2.5">
+            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+            <div className="space-y-0.5">
+              <p className="font-bold">Envio de e-mails desativado neste ambiente</p>
+              <p className="text-[11px] text-amber-900">
+                Configure a variável secreta <span className="font-mono font-bold">SMTP_PASS</span> (para <span className="font-mono">{status.supportEmail || SUPPORT_EMAIL}</span> na Hostinger) ou <span className="font-mono font-bold">RESEND_API_KEY</span> nos Secrets do servidor para ativar e-mails de boas-vindas, comprovativos e alertas.
+              </p>
+            </div>
+          </div>
+        )}
+        {status?.configured && status.lastDelivery && !status.lastDelivery.ok && (
+          <div className="px-3.5 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs flex items-start gap-2.5">
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+            <div className="space-y-0.5">
+              <p className="font-bold">
+                Última tentativa de envio falhou ({status.lastDelivery.context || 'email'})
+              </p>
+              <p className="text-[11px] font-mono break-all">
+                {status.lastDelivery.error || 'Erro desconhecido no provedor de e-mail.'}
+              </p>
+            </div>
+          </div>
+        )}
         <form onSubmit={handleSendTestWelcome} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
           <div className="md:col-span-3">
             <label className="block text-[11px] font-bold text-slate-600 mb-1">Nome de exemplo</label>

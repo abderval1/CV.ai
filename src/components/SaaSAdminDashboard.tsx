@@ -75,6 +75,7 @@ import {
   mergeSupportMessagesList,
   mergeSupportThreads,
   downloadSupportAttachment,
+  fetchSupportAttachmentBlobUrl,
   SupportWsStatus
 } from '../services/supportChatService';
 import {
@@ -310,6 +311,7 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
   // Core Data
   const [usersList, setUsersList] = useState<User[]>([]);
   const [ordersList, setOrdersList] = useState<SaaSOrder[]>([]);
+  const [ordersLoadError, setOrdersLoadError] = useState<string | null>(null);
   const [couponsList, setCouponsList] = useState<SaaSCoupon[]>([]);
   const [promptsList, setPromptsList] = useState<PromptTemplateConfig[]>([]);
   const [aiRouting, setAiRouting] = useState<AiModelRoutingConfig | null>(null);
@@ -584,7 +586,23 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
         broadcastHist
       ] = await Promise.all([
         fetchAllUsers(),
-        fetchAllOrders(),
+        (async () => {
+          let errMsg: string | null = null;
+          try {
+            const loaded = await fetchAllOrders({
+              onError: (msg) => {
+                errMsg = msg;
+              }
+            });
+            setOrdersLoadError(errMsg);
+            return loaded;
+          } catch (err: unknown) {
+            const fallbackMsg =
+              err instanceof Error ? err.message : 'Erro ao carregar pedidos.';
+            setOrdersLoadError(fallbackMsg);
+            return [] as SaaSOrder[];
+          }
+        })(),
         fetchAllCoupons(),
         fetchPromptsConfig(),
         fetchAiRoutingConfig(),
@@ -948,26 +966,17 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
       return;
     }
 
-    if (receiptUrl.startsWith('/api/orders/')) {
+    if (receiptUrl.startsWith('/api/orders/') || receiptUrl.startsWith('/api/support-chat/attachments/')) {
       setInvoiceReceiptLoading(true);
       setInvoiceReceiptError(null);
       setInvoiceReceiptPreviewUrl(null);
       (async () => {
         try {
-          const token = getClientAuthToken();
-          const resp = await fetch(receiptUrl, {
-            credentials: 'include',
-            headers: token ? { Authorization: `Bearer ${token}` } : {}
-          });
-          if (!resp.ok) {
-            throw new Error('Comprovante indisponível ou expirado.');
-          }
-          const contentType = resp.headers.get('content-type') || 'application/octet-stream';
-          const blob = await resp.blob();
-          activeObjectUrl = URL.createObjectURL(blob);
+          const { blobUrl, mimeType } = await fetchSupportAttachmentBlobUrl(receiptUrl);
+          activeObjectUrl = blobUrl;
           if (!cancelled) {
-            setInvoiceReceiptMime(contentType);
-            setInvoiceReceiptPreviewUrl(activeObjectUrl);
+            setInvoiceReceiptMime(mimeType);
+            setInvoiceReceiptPreviewUrl(blobUrl);
           } else if (activeObjectUrl) {
             URL.revokeObjectURL(activeObjectUrl);
           }
@@ -3120,7 +3129,15 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
       id: 'users_support',
       label: 'CRM & Faturas',
       icon: <Users className="w-4 h-4" />,
-      badge: usersList.length
+      badge: (() => {
+        const pendingManual = ordersList.filter(
+          (o) => o.status === 'pending' && ['pix', 'multicaixa', 'transfer'].includes(o.paymentMethod)
+        ).length;
+        return pendingManual > 0 ? pendingManual : usersList.length;
+      })(),
+      badgeAlert: ordersList.some(
+        (o) => o.status === 'pending' && ['pix', 'multicaixa', 'transfer'].includes(o.paymentMethod)
+      )
     },
     {
       id: 'support_chat',
@@ -3280,7 +3297,7 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
               <div className="min-w-0">
                 <p className="font-bold text-slate-900 truncate text-[11px]">Super Admin</p>
                 <p className="text-[10px] text-slate-500 font-mono truncate">
-                  {user?.email || firebaseUser?.email || 'gugurai923@gmail.com'}
+                  {user?.email || firebaseUser?.email || 'admin'}
                 </p>
               </div>
             </div>
@@ -3359,6 +3376,38 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
               </div>
             ) : (
               <>
+                {(() => {
+                  const pendingManualOrders = ordersList.filter(
+                    (o) => o.status === 'pending' && ['pix', 'multicaixa', 'transfer'].includes(o.paymentMethod)
+                  );
+                  if (pendingManualOrders.length === 0) return null;
+                  return (
+                    <div className="bg-amber-50 border border-amber-300 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <AlertTriangle className="w-4.5 h-4.5 text-amber-600 shrink-0" />
+                        <div className="min-w-0">
+                          <p className="text-xs font-extrabold text-amber-950">
+                            {pendingManualOrders.length} pagamento(s) manual pendente(s) aguardando revisão e ativação
+                          </p>
+                          <p className="text-[11px] text-amber-900 truncate">
+                            Confira os comprovativos (Multicaixa Express / IBAN / Pix) antes de aprovar.
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveModule('users_support');
+                          setCrmSubTab('orders');
+                          setOrderStatusFilter('pending_pix');
+                        }}
+                        className="px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg transition-colors shrink-0"
+                      >
+                        Rever &amp; Ativar ({pendingManualOrders.length})
+                      </button>
+                    </div>
+                  );
+                })()}
                 {/* ========================================================= */}
                 {/* MÓDULO 1: DASHBOARD FINANCEIRO, MÉTRICAS & INSIGHTS */}
                 {/* ========================================================= */}
@@ -5701,13 +5750,23 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                       <button
                         type="button"
                         onClick={() => setCrmSubTab('orders')}
-                        className={`px-3 py-1.5 rounded-lg font-bold transition-colors ${
+                        className={`px-3 py-1.5 rounded-lg font-bold transition-colors flex items-center gap-1.5 ${
                           crmSubTab === 'orders'
                             ? 'bg-white text-slate-950 shadow-2xs'
                             : 'text-slate-600 hover:text-slate-900'
                         }`}
                       >
-                        Faturas, Pedidos &amp; Reembolsos ({ordersList.length})
+                        <span>Faturas, Pedidos &amp; Reembolsos ({ordersList.length})</span>
+                        {(() => {
+                          const pendingManual = ordersList.filter(
+                            (o) => o.status === 'pending' && ['pix', 'multicaixa', 'transfer'].includes(o.paymentMethod)
+                          ).length;
+                          return pendingManual > 0 ? (
+                            <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-black leading-none">
+                              {pendingManual}
+                            </span>
+                          ) : null;
+                        })()}
                       </button>
                     </div>
 
@@ -5975,6 +6034,21 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
 
                     {crmSubTab === 'orders' && (
                       <>
+                        {ordersLoadError && (
+                          <div className="bg-amber-50 border border-amber-300 rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-amber-950">
+                            <div className="flex items-center gap-2 font-medium">
+                              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                              <span>{ordersLoadError}</span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => void loadAllModules()}
+                              className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-bold whitespace-nowrap self-start sm:self-auto"
+                            >
+                              Tentar novamente
+                            </button>
+                          </div>
+                        )}
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-slate-200">
                           <div className="flex flex-wrap items-center gap-2 flex-1">
                             <div className="relative flex-1 min-w-[200px] max-w-sm">
@@ -9651,10 +9725,21 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                             : invoiceReceiptMime === 'image/webp'
                             ? 'webp'
                             : 'jpg';
+                        const fileName =
+                          selectedInvoice.receiptFileName ||
+                          `comprovante-${selectedInvoice.orderNumber}.${ext}`;
+                        if (invoiceReceiptPreviewUrl && invoiceReceiptPreviewUrl.startsWith('blob:')) {
+                          const anchor = document.createElement('a');
+                          anchor.href = invoiceReceiptPreviewUrl;
+                          anchor.download = fileName;
+                          document.body.appendChild(anchor);
+                          anchor.click();
+                          document.body.removeChild(anchor);
+                          return;
+                        }
                         void downloadSupportAttachment(
                           selectedInvoice.receiptUrl!,
-                          selectedInvoice.receiptFileName ||
-                            `comprovante-${selectedInvoice.orderNumber}.${ext}`
+                          fileName
                         ).catch((err: unknown) => {
                           showNotification(
                             err instanceof Error ? err.message : 'Erro ao baixar comprovativo.'

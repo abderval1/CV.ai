@@ -777,6 +777,26 @@
           "description": "Message body text",
           "maxLength": 2000
         },
+        "attachmentUrl": {
+          "type": "string",
+          "description": "Relative API path to the verified payment proof or support attachment",
+          "maxLength": 500,
+          "pattern": "^/api/(support-chat/attachments|orders)/[a-zA-Z0-9_\\-/]+$"
+        },
+        "attachmentName": {
+          "type": "string",
+          "description": "Original sanitized attachment filename",
+          "maxLength": 160
+        },
+        "attachmentMimeType": {
+          "type": "string",
+          "description": "Canonical safe attachment MIME type",
+          "maxLength": 80
+        },
+        "attachmentSize": {
+          "type": "number",
+          "description": "Attachment file size in bytes"
+        },
         "createdAt": {
           "type": "string",
           "description": "ISO 8601 message creation timestamp",
