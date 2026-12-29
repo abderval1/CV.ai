@@ -1,30 +1,14 @@
-# ResumeSpec — English Marketing Assets (Pro Simulation)
+# ResumeSpec — English Marketing Video Library (MP4 · Pro Account)
 
-Real screen recordings and animated GIFs captured directly from the live **ResumeSpec** platform in **English** using an active **Pro** session (zero watermarks, unlocked Pro templates, Word/PDF exports, and live global remote job matching). Ready for LinkedIn campaigns and GitHub download.
+High-definition MP4 product demonstrations (`1280x720`, 30 fps H.264 + mobile portrait cut `480x848`) recorded directly from the live **ResumeSpec** platform in **English** using an active **Pro** session (zero watermarks, unlocked Pro templates, AI optimization, ATS Radar, Cover Letter generation, and PDF/Word exports).
 
-## Available Files
+## Available Videos
 
-### 1. Full LinkedIn Overview *(Recommended for LinkedIn Feed)*
-- **`resumespec-demo-linkedin.mp4`** — HD (`1280x720`, 30 fps, H.264), ~2.1 MB.
-- **`resumespec-demo-linkedin.gif`** — Optimized GIF (`854x480`, 12 fps), ~6.3 MB.
-- **Highlights:** Hero value proposition, instant A4 layout switcher (`Ouro Editorial`, `Harvard ATS`, `Europass`), ATS Before/After comparison (`41/100 → 94/100`), 48-template gallery, live Pro global job matching, and multi-currency annual plans (`-25%`).
-
-### 2. Pro Executive CV Studio *(New — Unlocked Pro Features)*
-- **`resumespec-pro-executive-studio.mp4`** — HD (`1280x720`, 30 fps, H.264), ~1.5 MB.
-- **`resumespec-pro-executive-studio.gif`** — Optimized GIF (`854x480`, 12 fps), ~4.6 MB.
-- **Highlights:** Watermark-free Pro Studio with **ATS Score: 100/100**, step-by-step editor (`Personal info`, `Experience`, `Education`), unlocked Pro template switching (`Modern Professional`), live color customization, and **Export Resume (`PDF` & `Word .docx`)**.
-
-### 3. Global Remote Job Matching (Pro Account)
-- **`resumespec-global-remote-jobs-pro.mp4`** — HD (`1280x720`, 30 fps, H.264), ~1.4 MB.
-- **`resumespec-global-remote-jobs-pro.gif`** — Optimized GIF (`854x480`, 12 fps), ~5.4 MB.
-- **Highlights:** Live cross-matching across 10,500+ indexed roles (`LinkedIn`, `Jobicy`, `Remotive`, `Himalayas`, `Arbeitnow`, `RemoteOK`), `Remote` workplace filtering with real match percentages & USD salaries, and live Pro CV restyling beside the job feed.
-
-### 4. 48 Templates & Cover Letters Gallery
-- **`resumespec-templates-and-letters.mp4`** — HD (`1280x720`, 30 fps, H.264), ~1.6 MB.
-- **`resumespec-templates-and-letters.gif`** — Optimized GIF (`854x480`, 12 fps), ~4.9 MB.
-- **Highlights:** `Top 5 Recommended`, `With Photo · Europe`, and `No Photo · ATS` filters, full-size A4 previews, and dedicated **Letter Templates** & **Letter Examples** tabs.
-
-### 5. Mobile Vertical Cut *(LinkedIn Mobile Feed / Reels)*
-- **`resumespec-mobile-linkedin.mp4`** — Portrait (`480x848`, 30 fps, H.264), ~2.1 MB.
-- **`resumespec-mobile-linkedin.gif`** — Optimized GIF (`400x706`, 12 fps), ~8.1 MB.
-- **Highlights:** Full responsive mobile walkthrough featuring live template switching, ATS Before/After (`41/100 → 94/100`), and Annual `-25%` pricing toggle.
+1. **`resumespec-before-after-weak-cv-to-pro.mp4`** *(29s · 1.5 MB)* — **Before & After Transformation:** Starts with a poorly written CV scoring **33/100** (`ATS Radar: 25%`), opens the gap checklist, runs **AI Tailor** (`Run Strategic Job Optimization`), boosts the score to **86/100 (all green checks)**, upgrades layout to **Modern Professional**, and opens **Export Resume (`PDF` & `Word .docx`)**.
+2. **`resumespec-ats-radar-keyword-boost.mp4`** *(11s · 0.7 MB)* — **ATS Radar & Bot Parser:** Highlights missing job keywords, previews **ATS Bot Simulator (Parser)** plain-text parsing, and injects missing terms via **`+ Add All`** to reach **0 missing keywords**.
+3. **`resumespec-ai-cover-letter-pro.mp4`** *(6s · 0.3 MB)* — **AI Cover Letter (Pro):** Generates a tailored executive cover letter in English aligned with the candidate's CV and exports to PDF/Word.
+4. **`resumespec-pro-executive-studio.mp4`** *(20s · 1.5 MB)* — **Pro Executive CV Studio:** Full studio walkthrough with `ATS Score: 100/100`, Pro template switching, live accent colors, and export controls.
+5. **`resumespec-global-remote-jobs-pro.mp4`** *(21s · 1.4 MB)* — **Global Remote Job Matching:** Live cross-matching across 10,500+ international roles (`LinkedIn`, `Jobicy`, `Remotive`, `Himalayas`, `Arbeitnow`, `RemoteOK`), `Remote` filtering, and real-time Pro CV restyling.
+6. **`resumespec-demo-linkedin.mp4`** *(32s · 2.1 MB)* — **Full Platform Overview:** Landing page, instant template switcher, ATS Before/After (`41/100 → 94/100`), template gallery, job matches, and annual pricing (`-25%`).
+7. **`resumespec-templates-and-letters.mp4`** *(16s · 1.6 MB)* — **48 Templates & Cover Letters:** Filterable A4 gallery (`Top 5 Recommended`, `With Photo · Europe`, `No Photo · ATS`) and letter previews.
+8. **`resumespec-mobile-linkedin.mp4`** *(12s · 2.1 MB)* — **Mobile Vertical Cut (`480x848`):** Responsive mobile walkthrough formatted for LinkedIn vertical feeds.

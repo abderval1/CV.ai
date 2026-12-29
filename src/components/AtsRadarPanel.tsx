@@ -46,7 +46,9 @@ export const AtsRadarPanel: React.FC<AtsRadarPanelProps> = ({
   const auditResult = auditCVAgainstJob(cv, jobDescription, siteLanguage);
   const hasJobContext = jobDescription.trim().length >= 20;
 
-  // Flexible Keyword Injection Engine (with duplicate guard)
+  // Flexible Keyword Injection Engine (with duplicate guard & language awareness)
+  const isPt = siteLanguage === 'pt';
+
   const handleAddKeyword = (keyword: string, destination: KeywordDestination = keywordDestination) => {
     const capitalized = keyword.charAt(0).toUpperCase() + keyword.slice(1);
     const normalizedKw = keyword.trim().toLowerCase();
@@ -64,13 +66,17 @@ export const AtsRadarPanel: React.FC<AtsRadarPanelProps> = ({
         {
           id: `comp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           category: capitalized,
-          description: `Experiência comprovada em ${keyword} aplicada a contextos profissionais de alto impacto e conformidade institucional.`
+          description: isPt
+            ? `Experiência comprovada em ${keyword} aplicada a contextos profissionais de alto impacto e conformidade institucional.`
+            : `Proven hands-on expertise in ${keyword} applied to high-impact operational execution and enterprise standards.`
         }
       ];
       onChange({ ...cv, competencies: updatedCompetencies });
     } else if (destination === 'summary') {
       if ((cv.summary || '').toLowerCase().includes(normalizedKw)) return;
-      const addition = ` Especialista em ${keyword} com histórico consistente de geração de resultados e liderança técnica.`;
+      const addition = isPt
+        ? ` Especialista em ${keyword} com histórico consistente de geração de resultados e liderança técnica.`
+        : ` Specialist in ${keyword} with a consistent track record of measurable delivery and cross-functional leadership.`;
       const updatedSummary = cv.summary ? `${cv.summary.trim()}${addition}` : addition.trim();
       onChange({ ...cv, summary: updatedSummary });
     } else if (destination === 'experience') {
@@ -81,7 +87,9 @@ export const AtsRadarPanel: React.FC<AtsRadarPanelProps> = ({
       const firstExp = cv.experiences[0];
       if (firstExp.highlights.some((h) => h.toLowerCase().includes(normalizedKw))) return;
       const updatedExperiences = [...cv.experiences];
-      const newHighlight = `Alavancou ${keyword} em iniciativas de alto impacto, garantindo conformidade operacional e maximização de resultados mensuráveis.`;
+      const newHighlight = isPt
+        ? `Alavancou ${keyword} em iniciativas de alto impacto, garantindo conformidade operacional e maximização de resultados mensuráveis.`
+        : `Leveraged ${keyword} across high-impact initiatives, ensuring operational compliance and measurable performance gains.`;
       updatedExperiences[0] = {
         ...firstExp,
         highlights: [...firstExp.highlights, newHighlight]
@@ -104,7 +112,9 @@ export const AtsRadarPanel: React.FC<AtsRadarPanelProps> = ({
       const newItems = toAdd.map((kw, i) => ({
         id: `comp-all-${Date.now()}-${i}`,
         category: kw.charAt(0).toUpperCase() + kw.slice(1),
-        description: `Domínio prático de ${kw} com foco em entregas estratégicas e boas práticas internacionais.`
+        description: isPt
+          ? `Domínio prático de ${kw} com foco em entregas estratégicas e boas práticas internacionais.`
+          : `Practical proficiency in ${kw} focused on strategic execution and international best practices.`
       }));
       onChange({ ...cv, competencies: [...cv.competencies, ...newItems] });
     } else if (keywordDestination === 'summary') {
@@ -113,7 +123,9 @@ export const AtsRadarPanel: React.FC<AtsRadarPanelProps> = ({
       );
       if (toAdd.length === 0) return;
       const joined = toAdd.join(', ');
-      const addition = ` Domínio técnico aprofundado em ${joined}.`;
+      const addition = isPt
+        ? ` Domínio técnico aprofundado em ${joined}.`
+        : ` Deep practical expertise across ${joined}.`;
       onChange({ ...cv, summary: `${(cv.summary || '').trim()}${addition}`.trim() });
     } else if (keywordDestination === 'experience') {
       if (cv.experiences && cv.experiences.length > 0) {
@@ -123,8 +135,10 @@ export const AtsRadarPanel: React.FC<AtsRadarPanelProps> = ({
           (kw) => !firstExp.highlights.some((h) => h.toLowerCase().includes(kw.trim().toLowerCase()))
         );
         if (toAdd.length === 0) return;
-        const newBullets = toAdd.map(
-          (kw) => `Aplicou ativamente ${kw} em processos executivos críticos, otimizando fluxos de entrega e conformidade internacional.`
+        const newBullets = toAdd.map((kw) =>
+          isPt
+            ? `Aplicou ativamente ${kw} em processos executivos críticos, otimizando fluxos de entrega e conformidade internacional.`
+            : `Applied ${kw} across core operational workflows, streamlining delivery cycles and quality compliance.`
         );
         updatedExperiences[0] = {
           ...firstExp,
@@ -135,7 +149,9 @@ export const AtsRadarPanel: React.FC<AtsRadarPanelProps> = ({
         const newItems = auditResult.missingKeywords.map((kw, i) => ({
           id: `comp-all-${Date.now()}-${i}`,
           category: kw.charAt(0).toUpperCase() + kw.slice(1),
-          description: `Domínio prático de ${kw} com foco em entregas estratégicas e boas práticas internacionais.`
+          description: isPt
+            ? `Domínio prático de ${kw} com foco em entregas estratégicas e boas práticas internacionais.`
+            : `Practical proficiency in ${kw} focused on strategic execution and international best practices.`
         }));
         onChange({ ...cv, competencies: [...cv.competencies, ...newItems] });
       }
