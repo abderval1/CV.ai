@@ -6,6 +6,7 @@ import dns from 'dns/promises';
 import net from 'net';
 import dotenv from 'dotenv';
 import path from 'path';
+import zlib from 'zlib';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import Stripe from 'stripe';
@@ -3974,6 +3975,132 @@ Responda ESTRITAMENTE em JSON:
     }
   });
 
+  // Ultra-fast translation runner prioritizing gemini-3.5-flash-lite (Interactions API, minimal thinking)
+  // with short per-model timeouts and clean fallback chain (never stalls for 70-100s).
+  async function runFastTranslationJson<T = any>(params: {
+    systemInstruction: string;
+    prompt: string;
+    schema: Record<string, any>;
+    temperature?: number;
+    validate?: (parsed: any) => boolean;
+  }): Promise<{ data: T; model: string; latencyMs: number; outputLength: number }> {
+    if (!ai) {
+      throw new Error('GEMINI_API_KEY não configurada no servidor.');
+    }
+
+    type CandidateSpec = {
+      model: string;
+      mode: 'interactions' | 'generateContent';
+      timeoutMs: number;
+      thinkingLevel?: 'minimal' | 'low';
+    };
+
+    const allCandidates: CandidateSpec[] = [
+      { model: 'gemini-3.5-flash-lite', mode: 'interactions', timeoutMs: 12000, thinkingLevel: 'minimal' },
+      { model: 'gemini-3.1-flash-lite', mode: 'generateContent', timeoutMs: 14000 },
+      { model: 'gemini-helium', mode: 'interactions', timeoutMs: 15000, thinkingLevel: 'minimal' }
+    ];
+
+    const now = Date.now();
+    const healthy = allCandidates.filter((c) => (modelCooldownUntil.get(c.model) || 0) <= now);
+    const cooled = allCandidates.filter((c) => (modelCooldownUntil.get(c.model) || 0) > now);
+    const candidates = [...healthy, ...cooled];
+
+    let lastError: any = null;
+    for (const spec of candidates) {
+      const controller = new AbortController();
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      const startedAt = Date.now();
+      try {
+        const timeoutPromise = new Promise<never>((_, reject) => {
+          timer = setTimeout(() => {
+            controller.abort();
+            const timeoutErr: any = new Error(`Timeout (${spec.timeoutMs}ms) calling ${spec.model}`);
+            timeoutErr.isTimeout = true;
+            reject(timeoutErr);
+          }, spec.timeoutMs);
+        });
+
+        let rawText = '';
+        if (spec.mode === 'interactions') {
+          const callPromise = ai.interactions.create({
+            model: spec.model,
+            input: params.prompt,
+            system_instruction: params.systemInstruction,
+            generation_config: {
+              ...(spec.thinkingLevel ? { thinking_level: spec.thinkingLevel } : {})
+            },
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: params.schema
+            },
+            store: false
+          });
+          const interaction = await Promise.race([callPromise, timeoutPromise]);
+          rawText = interaction.output_text || '';
+        } else {
+          const callPromise = ai.models.generateContent({
+            model: spec.model,
+            contents: `${params.systemInstruction}\n\n${params.prompt}`,
+            config: {
+              responseMimeType: 'application/json',
+              abortSignal: controller.signal,
+              ...(typeof params.temperature === 'number' ? { temperature: params.temperature } : {})
+            }
+          });
+          const res = await Promise.race([callPromise, timeoutPromise]);
+          rawText = res.text || '';
+        }
+
+        const parsed = parseAiJson<T>(rawText);
+        if (params.validate && !params.validate(parsed)) {
+          throw new Error(`Resposta JSON de tradução incompleta do modelo ${spec.model}.`);
+        }
+
+        const latencyMs = Date.now() - startedAt;
+        modelCooldownUntil.delete(spec.model);
+        recordModelStat(spec.model, latencyMs, true);
+        return { data: parsed, model: spec.model, latencyMs, outputLength: rawText.length };
+      } catch (err: any) {
+        lastError = err;
+        const latencyMs = Date.now() - startedAt;
+        recordModelStat(spec.model, latencyMs, false, err?.message || String(err));
+        const msg = String(err?.message || '');
+        const isRetryable =
+          err?.isTimeout ||
+          err?.name === 'AbortError' ||
+          msg.includes('Timeout') ||
+          msg.includes('abort') ||
+          msg.includes('503') ||
+          msg.includes('UNAVAILABLE') ||
+          msg.includes('429') ||
+          msg.includes('RESOURCE_EXHAUSTED') ||
+          msg.includes('404') ||
+          msg.includes('NOT_FOUND') ||
+          msg.includes('incompleta') ||
+          err instanceof SyntaxError;
+        if (isRetryable) {
+          if (err?.isTimeout || msg.includes('503') || msg.includes('429') || msg.includes('404')) {
+            modelCooldownUntil.set(spec.model, Date.now() + 45_000);
+          }
+          continue;
+        }
+        throw err;
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    }
+
+    const finalErr: any = lastError || new Error('A tradução demorou mais do que o esperado. Por favor, tente novamente.');
+    if (finalErr?.isTimeout || String(finalErr?.message || '').includes('Timeout')) {
+      const e: any = new Error('A tradução demorou mais do que o esperado (tempo esgotado). Por favor, tente novamente.');
+      e.statusCode = 504;
+      throw e;
+    }
+    throw finalErr;
+  }
+
   // Dedicated AI Translation endpoint for Cover Letters & CV text
   app.post('/api/translate-letter', aiRateLimitMiddleware, async (req, res) => {
     try {
@@ -4011,60 +4138,57 @@ Responda ESTRITAMENTE em JSON:
         en: 'English (International Executive & Corporate Standard)',
         es: 'Spanish (Español Ejecutivo Internacional)',
         fr: 'French (Français Exécutif et Formel)',
-        de: 'German (Deutsch - Formelles Geschäfts- und Führungsdeutsch)'
+        de: 'German (Deutsch - Formelles Geschäfts- und Führungsdeutsch)',
+        it: 'Italian (Italiano Esecutivo e Formale)'
       };
       const targetLangName = langMap[String(targetLanguage || '').toLowerCase()] || targetLanguage || 'English';
 
-      const prompt = `
-You are a senior executive translator specialized in international corporate correspondence, cover letters, and motivation statements.
-${resolvedTranslatePrompt?.systemInstruction ? `ADMIN INSTRUCTION: ${resolvedTranslatePrompt.systemInstruction}\n` : ''}Translate the entire Cover Letter below accurately and naturally into: ${targetLangName}.
+      const systemInstruction = [
+        'You are a fast, precise executive translator for corporate cover letters.',
+        resolvedTranslatePrompt?.systemInstruction || '',
+        `Translate EVERY sentence, header label, salutation, body paragraph, closing, and job title into ${targetLangName}.`,
+        'Preserve personal names, company names, phone numbers, emails, URLs, acronyms (ATS, KPI, OKR, P&L, M&A, NPS, ERP, ROI), metrics, and paragraph breaks exactly.',
+        'Respond strictly in JSON matching {"translatedText": "..."}.'
+      ]
+        .filter(Boolean)
+        .join(' ');
 
-CRITICAL GUIDELINES:
-1. Translate EVERY single sentence and heading written by the user (subject line, header labels like "To:"/"Subject:", opening salutation, all body paragraphs, closing salutation, and job title in the signature).
-2. Preserve personal names, company/organization names, phone numbers, email addresses, URLs, acronyms (ATS, KPI, OKR, P&L, M&A, NPS, ERP, ROI), and specific numbers/metrics exactly as written.
-3. Adapt formal salutations and closings naturally to the executive conventions of ${targetLangName}.
-4. Preserve paragraph breaks and formatting structure cleanly.
-
-Cover letter text to translate:
-${text}
-
-Respond STRICTLY in valid JSON:
-{
-  "translatedText": "Full translated letter text with preserved paragraph breaks"
-}
-      `.trim();
-
-      const response = await generateContentWithRetry(
+      const prompt = `Target language: ${targetLangName}\n\nCover letter:\n${String(text)}`;
+      const result = await runFastTranslationJson<{ translatedText?: string }>({
+        systemInstruction,
         prompt,
-        {
-          responseMimeType: 'application/json',
-          ...(typeof resolvedTranslatePrompt?.temperature === 'number'
-            ? { temperature: resolvedTranslatePrompt.temperature }
-            : {})
+        schema: {
+          type: 'object',
+          properties: {
+            translatedText: { type: 'string' }
+          },
+          required: ['translatedText']
         },
-        { ...(resolvedTranslatePrompt || {}), useCostSaving: true }
-      );
+        temperature: resolvedTranslatePrompt?.temperature,
+        validate: (p) => typeof p?.translatedText === 'string' && p.translatedText.trim().length > 0
+      });
 
-      const parsedRaw = parseAiJson(response.text);
-      const parsed = parsedRaw?.data || parsedRaw;
-      if (!parsed.translatedText) {
+      const translatedText = result.data?.translatedText?.trim();
+      if (!translatedText) {
         return res.status(502).json({ error: 'A IA não retornou o texto traduzido da carta.' });
       }
       recordServerTelemetry({
         type: 'ai_called',
         feature: 'coverLetter',
-        tokens: Math.ceil((prompt.length + (response.text?.length || 0)) / 4)
+        tokens: Math.ceil((prompt.length + result.outputLength) / 4)
       });
-      return res.json(parsed);
+      return res.json({ translatedText });
     } catch (err: any) {
       console.error('Erro na rota /api/translate-letter:', err);
-      return res.status(500).json({ error: sanitizeAiErrorMessage(err, 'Falha ao traduzir a carta.') });
+      const status = Number(err?.statusCode) === 504 ? 504 : 500;
+      return res.status(status).json({ error: sanitizeAiErrorMessage(err, 'Falha ao traduzir a carta.') });
     }
   });
 
   // -------------------------------------------------------------
   // DEDICATED FULL CV TRANSLATION ENDPOINT
-  // Translates entire CVData into target language (PT, EN, ES, FR, DE)
+  // Extracts unique user-written strings, translates compactly via gemini-3.5-flash-lite,
+  // and maps them deterministically back to CVData (fast & zero structural corruption).
   // -------------------------------------------------------------
   app.post('/api/translate-cv', aiRateLimitMiddleware, async (req, res) => {
     try {
@@ -4108,116 +4232,220 @@ Respond STRICTLY in valid JSON:
         return sendAiUsageBlockedResponse(res, usageCheck);
       }
 
-      const resolvedTranslatePrompt = resolveServerPromptConfig('translateDoc', adminPromptConfig);
-      const cvForTranslation = {
-        personalDetails: {
-          name: cvData.personalDetails?.name || '',
-          title: cvData.personalDetails?.title || '',
-          location: cvData.personalDetails?.location || ''
-        },
-        summary: cvData.summary || '',
-        competencies: cvData.competencies || [],
-        experiences: cvData.experiences || [],
-        educations: cvData.educations || [],
-        trainings: cvData.trainings || [],
-        languages: cvData.languages || [],
-        references: cvData.references || []
+      // 1) Collect unique non-empty translatable strings while keeping exact positions
+      const uniqueTexts: string[] = [];
+      const textToIdx = new Map<string, number>();
+      const register = (val: unknown): number | null => {
+        if (typeof val !== 'string') return null;
+        if (!val.trim()) return null;
+        const existingIdx = textToIdx.get(val);
+        if (existingIdx !== undefined) return existingIdx;
+        const idx = uniqueTexts.length;
+        textToIdx.set(val, idx);
+        uniqueTexts.push(val);
+        return idx;
       };
 
-      const prompt = `
-You are a world-class executive career consultant and international translator.
-${resolvedTranslatePrompt?.systemInstruction ? `ADMIN INSTRUCTION: ${resolvedTranslatePrompt.systemInstruction}\n` : ''}Your task is to translate ALL user-written content in the provided CVData JSON into: ${targetLangName} (language code: ${langKey}).
+      const pd = cvData.personalDetails || {};
+      const titleIdx = register(pd.title);
+      const locationIdx = register(pd.location);
+      const summaryIdx = register(cvData.summary);
+      const aboutMeIdx = register(cvData.aboutMe);
+      const quoteIdx = register(cvData.quote);
 
-CRITICAL GUIDELINES:
-1. MANDATORY TARGET LANGUAGE: Every user-written field MUST be output in ${targetLangName}. Even if the input text is in Portuguese, English, Spanish, French, or German, do NOT leave source-language sentences untranslated.
-2. Preserve Identity & Contacts: Keep personalDetails.name and company/university proper brand names intact.
-3. Translate ALL Text Content Written by the User:
-   - personalDetails.title (professional title)
-   - personalDetails.location (city/country/availability phrasing, e.g., "Disponibilidade para Mobilidade Global" -> "Open to Global Relocation")
-   - summary (full executive summary)
-   - Every item in competencies: both 'category' and 'description'
-   - Every item in experiences: 'role', 'period' (e.g., "Presente" -> "Present"/"Actualidad"/"Actuel"/"Heute"), 'location', 'donor' (if present), and EVERY string inside 'highlights'
-   - Every item in educations: 'degree', 'period', 'gpaOrHonors' (if present)
-   - Every string in trainings[]
-   - Every item in languages: both 'language' name and 'level' description
-   - Every item in references: 'institutionAndPosition'
-4. Accuracy & Metrics: Keep ALL numbers, percentages, currencies, company names, and technical acronyms (P&L, KPI, OKR, ROI, NPS, M&A, ERP, AWS, Python, etc.) completely accurate.
-5. Keep array lengths, ordering, and every 'id' field identical to the input.
+      const compRefs = Array.isArray(cvData.competencies)
+        ? cvData.competencies.map((c: any) => ({
+            category: register(c?.category),
+            description: register(c?.description)
+          }))
+        : [];
+      const expRefs = Array.isArray(cvData.experiences)
+        ? cvData.experiences.map((e: any) => ({
+            role: register(e?.role),
+            period: register(e?.period),
+            location: register(e?.location),
+            donor: register(e?.donor),
+            highlights: Array.isArray(e?.highlights) ? e.highlights.map((h: any) => register(h)) : []
+          }))
+        : [];
+      const eduRefs = Array.isArray(cvData.educations)
+        ? cvData.educations.map((ed: any) => ({
+            degree: register(ed?.degree),
+            period: register(ed?.period),
+            gpaOrHonors: register(ed?.gpaOrHonors)
+          }))
+        : [];
+      const trainingRefs = Array.isArray(cvData.trainings)
+        ? cvData.trainings.map((t: any) => register(t))
+        : [];
+      const langRefs = Array.isArray(cvData.languages)
+        ? cvData.languages.map((l: any) => ({
+            language: register(l?.language),
+            level: register(l?.level)
+          }))
+        : [];
+      const refRefs = Array.isArray(cvData.references)
+        ? cvData.references.map((r: any) => ({
+            institutionAndPosition: register(r?.institutionAndPosition)
+          }))
+        : [];
+      const projectRefs = Array.isArray(cvData.projects)
+        ? cvData.projects.map((p: any) => ({
+            title: register(p?.title),
+            period: register(p?.period),
+            description: register(p?.description),
+            metricLabel: register(p?.metricLabel)
+          }))
+        : [];
+      const interestRefs = Array.isArray(cvData.interests)
+        ? cvData.interests.map((it: any) => ({
+            label: register(it?.label)
+          }))
+        : [];
 
-ORIGINAL CV DATA:
-${JSON.stringify(cvForTranslation, null, 2)}
+      if (uniqueTexts.length === 0) {
+        return res.json({ translatedCV: cvData });
+      }
 
-Respond STRICTLY in valid JSON matching the exact CVData schema at top-level (with "personalDetails", "summary", "competencies", "experiences", "educations", "trainings", "languages", "references").
-      `.trim();
+      const resolvedTranslatePrompt = resolveServerPromptConfig('translateDoc', adminPromptConfig);
+      const systemInstruction = [
+        `You are a fast, elite executive CV translator. Translate every string in the input array into ${targetLangName} (code: ${langKey}).`,
+        resolvedTranslatePrompt?.systemInstruction || '',
+        'Rules: Keep the EXACT same array length and index order. Do NOT merge, split, drop, or add items.',
+        'Translate ALL user-written content including titles, availability/mobility phrases, summaries, competencies, roles, periods (e.g. "Presente"->"Present"), highlights, degrees, trainings, language names & levels, and positions.',
+        'Keep numbers, percentages, currencies, proper brand/company names, and acronyms (P&L, KPI, OKR, ROI, NPS, M&A, ERP, AWS, Python) intact.',
+        'Respond strictly in JSON: {"translations": ["..."]}.'
+      ]
+        .filter(Boolean)
+        .join(' ');
 
-      const response = await generateContentWithRetry(
-        prompt,
-        {
-          responseMimeType: 'application/json',
-          ...(typeof resolvedTranslatePrompt?.temperature === 'number'
-            ? { temperature: resolvedTranslatePrompt.temperature }
-            : {})
-        },
-        { ...(resolvedTranslatePrompt || {}), useCostSaving: true }
+      // 2) Split large CVs into parallel batches so even long executive CVs finish in ~1.5-3s
+      const BATCH_SIZE = 40;
+      const batches: string[][] = [];
+      for (let i = 0; i < uniqueTexts.length; i += BATCH_SIZE) {
+        batches.push(uniqueTexts.slice(i, i + BATCH_SIZE));
+      }
+
+      let totalInputChars = 0;
+      let totalOutputChars = 0;
+      const batchResults = await Promise.all(
+        batches.map(async (batch) => {
+          const prompt = `Target: ${targetLangName} (${langKey}). Item count: ${batch.length}.\nInput JSON array:\n${JSON.stringify(batch)}`;
+          totalInputChars += prompt.length;
+          const out = await runFastTranslationJson<{ translations?: string[] }>({
+            systemInstruction,
+            prompt,
+            schema: {
+              type: 'object',
+              properties: {
+                translations: {
+                  type: 'array',
+                  items: { type: 'string' }
+                }
+              },
+              required: ['translations']
+            },
+            temperature: resolvedTranslatePrompt?.temperature,
+            validate: (p) =>
+              Array.isArray(p?.translations) && p.translations.length === batch.length
+          });
+          totalOutputChars += out.outputLength;
+          return out.data.translations!.map((item, idx) =>
+            typeof item === 'string' && item.trim() ? item : batch[idx]
+          );
+        })
       );
+
+      const translatedTexts = batchResults.flat();
+      const pick = (idx: number | null, fallback: any) =>
+        idx !== null && typeof translatedTexts[idx] === 'string' ? translatedTexts[idx] : fallback;
 
       recordServerTelemetry({
         type: 'ai_called',
         feature: 'aiTailor',
-        tokens: Math.ceil((prompt.length + (response.text?.length || 0)) / 4)
+        tokens: Math.ceil((totalInputChars + totalOutputChars) / 4)
       });
 
-      const rawParsed = parseAiJson(response.text);
-      const parsed = rawParsed?.translatedCV || rawParsed?.cvData || rawParsed;
-
-      // Sanitize and deterministically preserve immutable identifiers and visual config
+      // 3) Deterministically rebuild CVData preserving all immutable IDs, contacts, brands & styling
       const mergedCV = {
         ...cvData,
-        ...parsed,
         personalDetails: {
           ...cvData.personalDetails,
-          ...(parsed.personalDetails || {}),
-          name: cvData.personalDetails?.name || parsed.personalDetails?.name || '',
-          phone: cvData.personalDetails?.phone || parsed.personalDetails?.phone || '',
-          email: cvData.personalDetails?.email || parsed.personalDetails?.email || '',
-          linkedin: cvData.personalDetails?.linkedin || parsed.personalDetails?.linkedin || '',
-          website: cvData.personalDetails?.website || parsed.personalDetails?.website || '',
-          photoUrl: cvData.personalDetails?.photoUrl,
-          showPhoto: cvData.personalDetails?.showPhoto
+          title: pick(titleIdx, pd.title),
+          location: pick(locationIdx, pd.location),
+          name: pd.name || '',
+          phone: pd.phone || '',
+          email: pd.email || '',
+          linkedin: pd.linkedin || '',
+          website: pd.website || '',
+          photoUrl: pd.photoUrl,
+          showPhoto: pd.showPhoto
         },
-        competencies: Array.isArray(parsed.competencies)
-          ? parsed.competencies.map((c: any, idx: number) => ({
-              ...cvData.competencies?.[idx],
+        summary: pick(summaryIdx, cvData.summary),
+        ...(cvData.aboutMe !== undefined ? { aboutMe: pick(aboutMeIdx, cvData.aboutMe) } : {}),
+        ...(cvData.quote !== undefined ? { quote: pick(quoteIdx, cvData.quote) } : {}),
+        competencies: Array.isArray(cvData.competencies)
+          ? cvData.competencies.map((c: any, i: number) => ({
               ...c,
-              id: cvData.competencies?.[idx]?.id || c.id || `comp-${idx + 1}`
+              category: pick(compRefs[i]?.category, c.category),
+              description: pick(compRefs[i]?.description, c.description)
             }))
           : cvData.competencies,
-        experiences: Array.isArray(parsed.experiences)
-          ? parsed.experiences.map((exp: any, idx: number) => ({
-              ...cvData.experiences?.[idx],
+        experiences: Array.isArray(cvData.experiences)
+          ? cvData.experiences.map((exp: any, i: number) => ({
               ...exp,
-              id: cvData.experiences?.[idx]?.id || exp.id || `exp-${idx + 1}`,
-              company: cvData.experiences?.[idx]?.company || exp.company || ''
+              role: pick(expRefs[i]?.role, exp.role),
+              period: pick(expRefs[i]?.period, exp.period),
+              ...(exp.location !== undefined ? { location: pick(expRefs[i]?.location, exp.location) } : {}),
+              ...(exp.donor !== undefined ? { donor: pick(expRefs[i]?.donor, exp.donor) } : {}),
+              highlights: Array.isArray(exp.highlights)
+                ? exp.highlights.map((h: any, j: number) => pick(expRefs[i]?.highlights?.[j], h))
+                : exp.highlights
             }))
           : cvData.experiences,
-        educations: Array.isArray(parsed.educations)
-          ? parsed.educations.map((edu: any, idx: number) => ({
-              ...cvData.educations?.[idx],
+        educations: Array.isArray(cvData.educations)
+          ? cvData.educations.map((edu: any, i: number) => ({
               ...edu,
-              id: cvData.educations?.[idx]?.id || edu.id || `edu-${idx + 1}`,
-              institution: cvData.educations?.[idx]?.institution || edu.institution || ''
+              degree: pick(eduRefs[i]?.degree, edu.degree),
+              period: pick(eduRefs[i]?.period, edu.period),
+              ...(edu.gpaOrHonors !== undefined ? { gpaOrHonors: pick(eduRefs[i]?.gpaOrHonors, edu.gpaOrHonors) } : {})
             }))
           : cvData.educations,
-        trainings: Array.isArray(parsed.trainings) ? parsed.trainings : cvData.trainings,
-        languages: Array.isArray(parsed.languages) ? parsed.languages : cvData.languages,
-        references: Array.isArray(parsed.references)
-          ? parsed.references.map((ref: any, idx: number) => ({
-              ...cvData.references?.[idx],
-              ...ref,
-              id: cvData.references?.[idx]?.id || ref.id || `ref-${idx + 1}`,
-              name: cvData.references?.[idx]?.name || ref.name || ''
+        trainings: Array.isArray(cvData.trainings)
+          ? cvData.trainings.map((t: any, i: number) => pick(trainingRefs[i], t))
+          : cvData.trainings,
+        languages: Array.isArray(cvData.languages)
+          ? cvData.languages.map((l: any, i: number) => ({
+              ...l,
+              language: pick(langRefs[i]?.language, l.language),
+              level: pick(langRefs[i]?.level, l.level)
+            }))
+          : cvData.languages,
+        references: Array.isArray(cvData.references)
+          ? cvData.references.map((r: any, i: number) => ({
+              ...r,
+              institutionAndPosition: pick(refRefs[i]?.institutionAndPosition, r.institutionAndPosition)
             }))
           : cvData.references,
+        ...(Array.isArray(cvData.projects)
+          ? {
+              projects: cvData.projects.map((p: any, i: number) => ({
+                ...p,
+                title: pick(projectRefs[i]?.title, p.title),
+                ...(p.period !== undefined ? { period: pick(projectRefs[i]?.period, p.period) } : {}),
+                description: pick(projectRefs[i]?.description, p.description),
+                ...(p.metricLabel !== undefined ? { metricLabel: pick(projectRefs[i]?.metricLabel, p.metricLabel) } : {})
+              }))
+            }
+          : {}),
+        ...(Array.isArray(cvData.interests)
+          ? {
+              interests: cvData.interests.map((it: any, i: number) => ({
+                ...it,
+                label: pick(interestRefs[i]?.label, it.label)
+              }))
+            }
+          : {}),
         templateStyle: cvData.templateStyle,
         accentColor: cvData.accentColor,
         headerColor: cvData.headerColor,
@@ -4230,7 +4458,8 @@ Respond STRICTLY in valid JSON matching the exact CVData schema at top-level (wi
       return res.json({ translatedCV: mergedCV });
     } catch (err: any) {
       console.error('Erro na rota /api/translate-cv:', err);
-      return res.status(500).json({ error: sanitizeAiErrorMessage(err, 'Falha ao traduzir o currículo.') });
+      const status = Number(err?.statusCode) === 504 ? 504 : 500;
+      return res.status(status).json({ error: sanitizeAiErrorMessage(err, 'Falha ao traduzir o currículo.') });
     }
   });
 
@@ -6855,6 +7084,39 @@ Return ONLY valid JSON: { "improvedText": "..." }
     return res.json(diag);
   });
 
+  function getNextSequentialOrderNumber(refDate?: Date | number): string {
+    const dt = refDate instanceof Date ? refDate : new Date(refDate ?? Date.now());
+    const validDt = Number.isFinite(dt.getTime()) ? dt : new Date();
+    const ym = `${validDt.getFullYear()}${String(validDt.getMonth() + 1).padStart(2, '0')}`;
+    const ymPrefix = `INV-${ym}-`;
+    const storedMap =
+      authStore.invoiceSeqByMonth && typeof authStore.invoiceSeqByMonth === 'object'
+        ? authStore.invoiceSeqByMonth
+        : {};
+    const storedSeq = Number(storedMap[ym] || 0);
+    let maxExisting = 0;
+    if (authStore.ordersByUser) {
+      for (const arr of Object.values(authStore.ordersByUser)) {
+        if (!Array.isArray(arr)) continue;
+        for (const o of arr) {
+          const num = String(o?.orderNumber || '');
+          if (!num.startsWith(ymPrefix)) continue;
+          const tail = num.slice(ymPrefix.length);
+          // Ignore legacy random 4-digit suffixes (e.g. 7224); storedSeq tracks counts >= 1000 authoritatively
+          if (/^\d+$/.test(tail)) {
+            const parsed = Number(tail);
+            if (Number.isFinite(parsed) && parsed > 0 && parsed < 1000 && parsed > maxExisting) {
+              maxExisting = parsed;
+            }
+          }
+        }
+      }
+    }
+    const nextSeq = Math.max(maxExisting, storedSeq) + 1;
+    authStore.invoiceSeqByMonth = { ...storedMap, [ym]: nextSeq };
+    return `${ymPrefix}${nextSeq}`;
+  }
+
   function upsertUserOrder(ownerUid: string, order: any) {
     if (!order || !ownerUid) return order;
     if (!authStore.ordersByUser) authStore.ordersByUser = {};
@@ -7655,8 +7917,80 @@ Return ONLY valid JSON: { "improvedText": "..." }
   }> {
     const token = extractTokenFromRequest(req);
     const hmacPayload = token ? verifySessionToken(token) : null;
+    const fbHeader = String(req.headers['x-firebase-id-token'] || '').trim();
+    const candidateFbToken =
+      fbHeader && fbHeader.split('.').length === 3
+        ? fbHeader
+        : token && token.split('.').length === 3
+        ? token
+        : '';
+
+    const resolveFromFbCandidate = async () => {
+      if (!candidateFbToken) return null;
+      const verified = await verifyFirebaseIdToken(candidateFbToken);
+      if (!verified?.sub) return null;
+      let existing =
+        authStore.users[verified.sub] ||
+        Object.values(authStore.users).find((u) => u?.firebaseUid === verified.sub) ||
+        (verified.email_verified && verified.email ? findBackendUserByEmail(verified.email) : undefined);
+
+      if (existing?.status === 'suspended') {
+        return { errorStatus: 403, errorMessage: 'Esta conta encontra-se suspensa.' };
+      }
+
+      const isVerifiedAdmin = Boolean(verified.email_verified && ADMIN_EMAILS_BACKEND.has(verified.email));
+      if (!existing) {
+        const nowIso = new Date().toISOString();
+        existing = {
+          id: verified.sub,
+          firebaseUid: verified.sub,
+          name: verified.name || verified.email.split('@')[0] || 'Cliente',
+          email: verified.email,
+          avatarUrl: verified.picture,
+          role: isVerifiedAdmin ? 'admin' : 'user',
+          status: 'active',
+          plan: 'free',
+          creditsRemaining: 0,
+          creditsUsed: 0,
+          totalCvGenerated: 0,
+          billingCycle: 'monthly',
+          authProviders: ['google'],
+          createdAt: nowIso,
+          updatedAt: nowIso
+        };
+        authStore.users[existing.id] = existing;
+        persistAuthStore();
+        void sendWelcomeEmail(existing, req);
+      }
+
+      const cleanEmail = String(existing.email || verified.email || '').trim().toLowerCase();
+      return {
+        payload: {
+          uid: existing.id,
+          email: cleanEmail,
+          role: existing.role === 'admin' || isVerifiedAdmin ? ('admin' as const) : ('user' as const)
+        },
+        userRecord: existing
+      };
+    };
+
     if (hmacPayload?.uid) {
       const sessionUser = resolveAuthenticatedUserRecord(hmacPayload);
+      if (candidateFbToken) {
+        const fbResolved = await resolveFromFbCandidate();
+        if (
+          fbResolved?.payload &&
+          sessionUser &&
+          fbResolved.payload.email &&
+          String(sessionUser.email || '').trim().toLowerCase() &&
+          fbResolved.payload.email !== String(sessionUser.email || '').trim().toLowerCase()
+        ) {
+          return fbResolved;
+        }
+        if (fbResolved?.payload && !sessionUser) {
+          return fbResolved;
+        }
+      }
       if (sessionUser?.status === 'suspended') {
         return { errorStatus: 403, errorMessage: 'Esta conta encontra-se suspensa.' };
       }
@@ -7673,62 +8007,8 @@ Return ONLY valid JSON: { "improvedText": "..." }
       };
     }
 
-    const fbHeader = String(req.headers['x-firebase-id-token'] || '').trim();
-    const candidateFbToken =
-      fbHeader && fbHeader.split('.').length === 3
-        ? fbHeader
-        : token && token.split('.').length === 3
-        ? token
-        : '';
-
-    if (candidateFbToken) {
-      const verified = await verifyFirebaseIdToken(candidateFbToken);
-      if (verified?.sub) {
-        let existing =
-          authStore.users[verified.sub] ||
-          Object.values(authStore.users).find((u) => u?.firebaseUid === verified.sub) ||
-          (verified.email_verified && verified.email ? findBackendUserByEmail(verified.email) : undefined);
-
-        if (existing?.status === 'suspended') {
-          return { errorStatus: 403, errorMessage: 'Esta conta encontra-se suspensa.' };
-        }
-
-        const isVerifiedAdmin = Boolean(verified.email_verified && ADMIN_EMAILS_BACKEND.has(verified.email));
-        if (!existing) {
-          const nowIso = new Date().toISOString();
-          existing = {
-            id: verified.sub,
-            firebaseUid: verified.sub,
-            name: verified.name || verified.email.split('@')[0] || 'Cliente',
-            email: verified.email,
-            avatarUrl: verified.picture,
-            role: isVerifiedAdmin ? 'admin' : 'user',
-            status: 'active',
-            plan: 'free',
-            creditsRemaining: 0,
-            creditsUsed: 0,
-            totalCvGenerated: 0,
-            billingCycle: 'monthly',
-            authProviders: ['google'],
-            createdAt: nowIso,
-            updatedAt: nowIso
-          };
-          authStore.users[existing.id] = existing;
-          persistAuthStore();
-          void sendWelcomeEmail(existing, req);
-        }
-
-        const cleanEmail = String(existing.email || verified.email || '').trim().toLowerCase();
-        return {
-          payload: {
-            uid: existing.id,
-            email: cleanEmail,
-            role: existing.role === 'admin' || isVerifiedAdmin ? 'admin' : 'user'
-          },
-          userRecord: existing
-        };
-      }
-    }
+    const fbResolved = await resolveFromFbCandidate();
+    if (fbResolved) return fbResolved;
 
     return {};
   }
@@ -7891,8 +8171,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
 
       const orderId = `ord-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
       const now = new Date();
-      const seq = String(Math.floor(1000 + Math.random() * 9000));
-      const orderNumber = `INV-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}-${seq}`;
+      const orderNumber = getNextSequentialOrderNumber(now);
 
       let receiptUrl: string | undefined;
       let storedMime: string | undefined;
@@ -7905,7 +8184,10 @@ Return ONLY valid JSON: { "improvedText": "..." }
         if (!checkUploadRateLimit(req)) {
           return res.status(429).json({ error: 'Demasiados uploads de comprovativo. Aguarde um minuto.' });
         }
-        const stored = storePixReceiptFile(orderId, body.receiptMimeType, body.receiptBase64Data, req, body.receiptFileName);
+        const stored = storePixReceiptFile(orderId, body.receiptMimeType, body.receiptBase64Data, req, body.receiptFileName, {
+          ownerId: ownerUid,
+          ownerEmail: rawEmail
+        });
         if (!stored.ok) {
           return res.status(400).json({ error: stored.error || 'Comprovativo inválido ou bloqueado pela verificação de segurança.' });
         }
@@ -8005,11 +8287,21 @@ Return ONLY valid JSON: { "improvedText": "..." }
             userRec: matchedAccount,
             text: supportText,
             req,
-            attachment: {
-              name: originalFileName,
-              mimeType: String(body.receiptMimeType || storedMime || ''),
-              base64Data: String(body.receiptBase64Data)
-            }
+            existingAttachment: receiptUrl
+              ? {
+                  attachmentUrl: receiptUrl,
+                  attachmentName: originalFileName,
+                  attachmentMimeType: storedMime,
+                  attachmentSize: storedSize
+                }
+              : undefined,
+            attachment: receiptUrl
+              ? undefined
+              : {
+                  name: originalFileName,
+                  mimeType: String(body.receiptMimeType || storedMime || ''),
+                  base64Data: String(body.receiptBase64Data)
+                }
           });
           forwardedToSupport = Boolean(appended.ok);
           if (appended.ok) {
@@ -8184,9 +8476,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
       if (pricing.finalPriceUSD === 0 && pricing.appliedCoupon) {
         const promoSubId = `sub_promo_${crypto.randomUUID().replace(/-/g, '').slice(0, 14)}`;
         const now = new Date();
-        const orderNumber = `INV-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}-${String(
-          Math.floor(1000 + Math.random() * 9000)
-        )}`;
+        const orderNumber = getNextSequentialOrderNumber(now);
 
         const promoOrder: any = {
           id: `ord-${Date.now()}`,
@@ -8540,9 +8830,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
       );
 
       if (!order) {
-        const orderNumber = `INV-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}-${String(
-          Math.floor(1000 + Math.random() * 9000)
-        )}`;
+        const orderNumber = getNextSequentialOrderNumber(now);
         order = {
           id: `ord-${Date.now()}`,
           orderNumber,
@@ -8916,9 +9204,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
           const now = new Date();
           order = {
             id: `ord-${Date.now()}`,
-            orderNumber: `INV-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}-${String(
-              Math.floor(1000 + Math.random() * 9000)
-            )}`,
+            orderNumber: getNextSequentialOrderNumber(now),
             userId: uidKey,
             userName: targetUser?.name || callerEmail || 'Assinante',
             userEmail: promo.userEmail || callerEmail,
@@ -9062,9 +9348,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
         const now = new Date();
         order = {
           id: `ord-${Date.now()}`,
-          orderNumber: `INV-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}-${String(
-            Math.floor(1000 + Math.random() * 9000)
-          )}`,
+          orderNumber: getNextSequentialOrderNumber(now),
           userId: uidKey,
           userName: session.metadata?.userName || session.customer_details?.name || targetUser?.name || 'Assinante',
           userEmail: sessionEmail || targetUser?.email || callerEmail,
@@ -10340,11 +10624,8 @@ Return ONLY valid JSON: { "improvedText": "..." }
     return { plan, billingCycle, monthsPaid };
   }
 
-  function makeDeterministicOrderNumber(refId: string, createdMs: number): string {
-    const dt = new Date(Number.isFinite(createdMs) && createdMs > 0 ? createdMs : Date.now());
-    const ym = `${dt.getUTCFullYear()}${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
-    const suffix = refId.replace(/[^a-zA-Z0-9]/g, '').slice(-6).toUpperCase() || '000000';
-    return `INV-${ym}-${suffix}`;
+  function makeDeterministicOrderNumber(_refId: string, createdMs: number): string {
+    return getNextSequentialOrderNumber(createdMs);
   }
 
   function findExistingOrderByStripeIds(
@@ -11341,6 +11622,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
     resetTokens: Record<string, PasswordResetRecord>;
     resumesByUser?: Record<string, any[]>;
     ordersByUser?: Record<string, any[]>;
+    invoiceSeqByMonth?: Record<string, number>;
     coupons?: any[];
     adminConfig?: Record<string, any>;
     errorLogs?: any[];
@@ -11874,6 +12156,10 @@ Return ONLY valid JSON: { "improvedText": "..." }
             resetTokens: parsed.resetTokens || {},
             resumesByUser: parsed.resumesByUser || {},
             ordersByUser: parsed.ordersByUser || {},
+            invoiceSeqByMonth:
+              parsed.invoiceSeqByMonth && typeof parsed.invoiceSeqByMonth === 'object'
+                ? parsed.invoiceSeqByMonth
+                : {},
             coupons: Array.isArray(parsed.coupons) ? parsed.coupons : [],
             adminConfig: parsed.adminConfig && typeof parsed.adminConfig === 'object' ? parsed.adminConfig : {},
             errorLogs: Array.isArray(parsed.errorLogs) ? parsed.errorLogs : [],
@@ -11912,6 +12198,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
       resetTokens: {},
       resumesByUser: {},
       ordersByUser: {},
+      invoiceSeqByMonth: {},
       coupons: [],
       adminConfig: {},
       errorLogs: [],
@@ -15015,13 +15302,78 @@ Return ONLY valid JSON: { "improvedText": "..." }
   });
 
   const MAX_PROOF_FILE_BYTES = 2 * 1024 * 1024;
+  const MAX_MEMORY_PROOF_ENTRIES = 80;
+  function compressBufferIfSmaller(buf: Buffer): { buffer: Buffer; compressed: boolean } {
+    try {
+      const gz = zlib.gzipSync(buf, { level: 9 });
+      if (gz.length < buf.length * 0.96) {
+        return { buffer: gz, compressed: true };
+      }
+    } catch {
+      // keep raw buffer if gzip fails
+    }
+    return { buffer: buf, compressed: false };
+  }
+  function decompressBufferIfNeeded(buf: Buffer, compression?: string): Buffer {
+    if (compression === 'gzip') {
+      return zlib.gunzipSync(buf);
+    }
+    return buf;
+  }
+  function setBoundedMemoryProof<T>(map: Map<string, T>, key: string, value: T): void {
+    if (map.has(key)) map.delete(key);
+    map.set(key, value);
+    while (map.size > MAX_MEMORY_PROOF_ENTRIES) {
+      const oldest = map.keys().next().value;
+      if (oldest === undefined) break;
+      map.delete(oldest);
+    }
+  }
+  function matchesStoredProofOwner(
+    meta: { ownerId?: string; ownerEmail?: string } | null | undefined,
+    callerRec: BackendUserRecord,
+    callerUid: string,
+    callerEmail: string
+  ): boolean {
+    if (!meta) return false;
+    const mId = String(meta.ownerId || '').trim();
+    const mEmail = String(meta.ownerEmail || '').trim().toLowerCase();
+    if (mEmail && callerEmail && mEmail === callerEmail) return true;
+    if (
+      mId &&
+      (mId === callerUid ||
+        mId === callerRec.id ||
+        (callerRec.firebaseUid && mId === callerRec.firebaseUid))
+    ) {
+      return true;
+    }
+    return false;
+  }
   const memoryPixReceipts = new Map<
     string,
-    { mimeType: string; fileName: string; sha256: string; scannedAt: string; buffer: Buffer }
+    {
+      mimeType: string;
+      fileName: string;
+      sha256: string;
+      scannedAt: string;
+      buffer: Buffer;
+      compressed: boolean;
+      ownerId?: string;
+      ownerEmail?: string;
+    }
   >();
   const memorySupportAttachments = new Map<
     string,
-    { mimeType: string; originalName: string; sha256: string; scannedAt: string; buffer: Buffer }
+    {
+      mimeType: string;
+      originalName: string;
+      sha256: string;
+      scannedAt: string;
+      buffer: Buffer;
+      compressed: boolean;
+      ownerId?: string;
+      ownerEmail?: string;
+    }
   >();
   const PIX_RECEIPT_MIME_EXT: Record<string, string> = {
     'image/png': 'png',
@@ -15253,7 +15605,8 @@ Return ONLY valid JSON: { "improvedText": "..." }
     mimeType: unknown,
     base64Data: unknown,
     req?: express.Request,
-    originalName?: unknown
+    originalName?: unknown,
+    owner?: { ownerId?: string; ownerEmail?: string }
   ): {
     ok: boolean;
     receiptUrl?: string;
@@ -15272,22 +15625,29 @@ Return ONLY valid JSON: { "improvedText": "..." }
       return { ok: false, error: scan.error || 'Comprovativo inválido ou bloqueado.' };
     }
 
-    memoryPixReceipts.set(orderId, {
+    const ownerId = owner?.ownerId ? String(owner.ownerId).trim().slice(0, 128) : undefined;
+    const ownerEmail = owner?.ownerEmail ? String(owner.ownerEmail).trim().toLowerCase().slice(0, 180) : undefined;
+    const storedPayload = compressBufferIfSmaller(scan.buffer);
+    setBoundedMemoryProof(memoryPixReceipts, orderId, {
       mimeType: scan.mimeType,
       fileName: scan.fileName || `comprovativo-${orderId}.${scan.ext}`,
       sha256: scan.sha256,
       scannedAt: scan.scannedAt,
-      buffer: scan.buffer
+      buffer: storedPayload.buffer,
+      compressed: storedPayload.compressed,
+      ownerId,
+      ownerEmail
     });
     try {
       const receiptsDir = path.resolve(AUTH_DATA_DIR, 'receipts');
       if (!fs.existsSync(receiptsDir)) {
         fs.mkdirSync(receiptsDir, { recursive: true });
       }
-      const binPath = resolveReceiptPath(receiptsDir, `${orderId}.${scan.ext}`);
+      const diskFileName = storedPayload.compressed ? `${orderId}.${scan.ext}.gz` : `${orderId}.${scan.ext}`;
+      const binPath = resolveReceiptPath(receiptsDir, diskFileName);
       const metaPath = resolveReceiptPath(receiptsDir, `${orderId}.meta.json`);
       if (binPath && metaPath) {
-        fs.writeFileSync(binPath, scan.buffer, { mode: 0o600 });
+        fs.writeFileSync(binPath, storedPayload.buffer, { mode: 0o600 });
         fs.writeFileSync(
           metaPath,
           JSON.stringify({
@@ -15296,6 +15656,10 @@ Return ONLY valid JSON: { "improvedText": "..." }
             fileName: scan.fileName,
             sha256: scan.sha256,
             size: scan.size,
+            storedSize: storedPayload.buffer.length,
+            compression: storedPayload.compressed ? 'gzip' : 'none',
+            ...(ownerId ? { ownerId } : {}),
+            ...(ownerEmail ? { ownerEmail } : {}),
             scanStatus: 'clean',
             scannedAt: scan.scannedAt
           }),
@@ -15321,7 +15685,8 @@ Return ONLY valid JSON: { "improvedText": "..." }
     mimeType: unknown,
     base64Data: unknown,
     originalName?: unknown,
-    req?: express.Request
+    req?: express.Request,
+    owner?: { ownerId?: string; ownerEmail?: string }
   ): {
     ok: boolean;
     attachmentUrl?: string;
@@ -15339,13 +15704,19 @@ Return ONLY valid JSON: { "improvedText": "..." }
       return { ok: false, error: scan.error || 'Comprovativo inválido ou bloqueado.' };
     }
 
+    const ownerId = owner?.ownerId ? String(owner.ownerId).trim().slice(0, 128) : undefined;
+    const ownerEmail = owner?.ownerEmail ? String(owner.ownerEmail).trim().toLowerCase().slice(0, 180) : undefined;
     const safeName = scan.fileName || `comprovativo.${scan.ext}`;
-    memorySupportAttachments.set(attachmentId, {
+    const storedPayload = compressBufferIfSmaller(scan.buffer);
+    setBoundedMemoryProof(memorySupportAttachments, attachmentId, {
       mimeType: scan.mimeType,
       originalName: safeName,
       sha256: scan.sha256,
       scannedAt: scan.scannedAt,
-      buffer: scan.buffer
+      buffer: storedPayload.buffer,
+      compressed: storedPayload.compressed,
+      ownerId,
+      ownerEmail
     });
 
     try {
@@ -15353,10 +15724,13 @@ Return ONLY valid JSON: { "improvedText": "..." }
       if (!fs.existsSync(attachDir)) {
         fs.mkdirSync(attachDir, { recursive: true });
       }
-      const binPath = resolveReceiptPath(attachDir, `${attachmentId}.${scan.ext}`);
+      const diskFileName = storedPayload.compressed
+        ? `${attachmentId}.${scan.ext}.gz`
+        : `${attachmentId}.${scan.ext}`;
+      const binPath = resolveReceiptPath(attachDir, diskFileName);
       const metaPath = resolveReceiptPath(attachDir, `${attachmentId}.meta.json`);
       if (binPath && metaPath) {
-        fs.writeFileSync(binPath, scan.buffer, { mode: 0o600 });
+        fs.writeFileSync(binPath, storedPayload.buffer, { mode: 0o600 });
         fs.writeFileSync(
           metaPath,
           JSON.stringify({
@@ -15364,6 +15738,10 @@ Return ONLY valid JSON: { "improvedText": "..." }
             ext: scan.ext,
             originalName: safeName,
             size: scan.size,
+            storedSize: storedPayload.buffer.length,
+            compression: storedPayload.compressed ? 'gzip' : 'none',
+            ...(ownerId ? { ownerId } : {}),
+            ...(ownerEmail ? { ownerEmail } : {}),
             sha256: scan.sha256,
             scanStatus: 'clean',
             scannedAt: scan.scannedAt
@@ -15416,7 +15794,10 @@ Return ONLY valid JSON: { "improvedText": "..." }
         return res.status(404).json({ error: 'Pedido não encontrado.' });
       }
       const { mimeType, base64Data, fileName } = req.body || {};
-      const stored = storePixReceiptFile(orderId, mimeType, base64Data, req, fileName);
+      const stored = storePixReceiptFile(orderId, mimeType, base64Data, req, fileName, {
+        ownerId: callerRec?.id || payload.uid,
+        ownerEmail: callerRec?.email || order.userEmail
+      });
       if (!stored.ok || !stored.receiptUrl) {
         return res.status(400).json({ error: stored.error || 'Comprovante inválido ou bloqueado pela verificação de segurança.' });
       }
@@ -15461,30 +15842,50 @@ Return ONLY valid JSON: { "improvedText": "..." }
       const callerEmail = String(callerRec.email || authRes.email || '').trim().toLowerCase();
       const isAdmin =
         callerRec.role === 'admin' || ADMIN_EMAILS_BACKEND.has(callerEmail);
-      const ownsOrder = getCombinedUserOrders(callerRec || authRes.uid).some((o) => o?.id === orderId);
-      if (!isAdmin && !ownsOrder) {
-        return res.status(403).json({ error: 'Acesso negado ao comprovante.' });
-      }
+      const targetOrderUrl = `/api/orders/${orderId}/receipt`;
+      const ownsOrder =
+        getCombinedUserOrders(callerRec || authRes.uid).some((o) => o?.id === orderId) ||
+        Object.values(authStore.supportChats || {}).some((th) => {
+          if (!th || !Array.isArray(th.messages)) return false;
+          const belongsToCaller =
+            th.userId === authRes.uid ||
+            th.id === authRes.uid ||
+            th.userId === callerRec.id ||
+            th.id === callerRec.id ||
+            (callerRec.firebaseUid &&
+              (th.userId === callerRec.firebaseUid || th.firebaseUid === callerRec.firebaseUid || th.id === callerRec.firebaseUid)) ||
+            (callerEmail && String(th.userEmail || '').trim().toLowerCase() === callerEmail);
+          return belongsToCaller && th.messages.some((m) => m?.attachmentUrl === targetOrderUrl);
+        });
 
       const wantsDownload = req.query.download === '1' || req.query.download === 'true';
       const mem = memoryPixReceipts.get(orderId);
       if (mem) {
+        if (!isAdmin && !ownsOrder && !matchesStoredProofOwner(mem, callerRec, authRes.uid, callerEmail)) {
+          return res.status(403).json({ error: 'Acesso negado ao comprovante.' });
+        }
         applySafeReceiptHeaders(res, {
           mimeType: mem.mimeType,
           fileName: mem.fileName,
           wantsDownload,
           sha256: mem.sha256
         });
-        return res.send(mem.buffer);
+        return res.send(decompressBufferIfNeeded(mem.buffer, mem.compressed ? 'gzip' : 'none'));
       }
 
       const receiptsDir = path.resolve(AUTH_DATA_DIR, 'receipts');
       const metaPath = resolveReceiptPath(receiptsDir, `${orderId}.meta.json`);
       if (metaPath && fs.existsSync(metaPath)) {
         const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+        if (!isAdmin && !ownsOrder && !matchesStoredProofOwner(meta, callerRec, authRes.uid, callerEmail)) {
+          return res.status(403).json({ error: 'Acesso negado ao comprovante.' });
+        }
         const safeMime = CANONICAL_SAFE_MIME[String(meta.mimeType || '').toLowerCase()] || '';
         const safeExt = safeMime ? PIX_RECEIPT_MIME_EXT[safeMime] : '';
-        const filePath = safeExt ? resolveReceiptPath(receiptsDir, `${orderId}.${safeExt}`) : null;
+        const isGz = meta.compression === 'gzip';
+        const filePath = safeExt
+          ? resolveReceiptPath(receiptsDir, isGz ? `${orderId}.${safeExt}.gz` : `${orderId}.${safeExt}`)
+          : null;
         if (filePath && fs.existsSync(filePath)) {
           applySafeReceiptHeaders(res, {
             mimeType: safeMime,
@@ -15492,7 +15893,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
             wantsDownload,
             sha256: meta.sha256
           });
-          return res.send(fs.readFileSync(filePath));
+          return res.send(decompressBufferIfNeeded(fs.readFileSync(filePath), isGz ? 'gzip' : 'none'));
         }
       }
 
@@ -17339,14 +17740,6 @@ Return ONLY valid JSON: { "improvedText": "..." }
   ): Promise<{ userRec?: BackendUserRecord; uid?: string; email?: string; status?: number; error?: string }> {
     const token = extractTokenFromRequest(req);
     const payload = token ? verifySessionToken(token) : null;
-    if (payload?.uid) {
-      const userRec = resolveAuthenticatedUserRecord(payload);
-      if (!userRec || userRec.status === 'suspended') {
-        return { status: 403, error: 'Conta indisponível ou suspensa.' };
-      }
-      return { userRec, uid: payload.uid, email: payload.email || userRec.email };
-    }
-
     const fbHeader = String(req.headers['x-firebase-id-token'] || '').trim();
     const candidateFbToken =
       fbHeader && fbHeader.split('.').length === 3
@@ -17355,42 +17748,70 @@ Return ONLY valid JSON: { "improvedText": "..." }
         ? token
         : '';
 
-    if (candidateFbToken) {
-      const verified = await verifyFirebaseIdToken(candidateFbToken);
-      if (verified?.sub) {
-        const existing =
-          authStore.users[verified.sub] ||
-          Object.values(authStore.users).find((u) => u?.firebaseUid === verified.sub) ||
-          (verified.email_verified && verified.email ? findBackendUserByEmail(verified.email) : undefined);
+    const resolveFromFirebaseToken = async (fbTok: string) => {
+      const verified = await verifyFirebaseIdToken(fbTok);
+      if (!verified?.sub) return null;
+      const existing =
+        authStore.users[verified.sub] ||
+        Object.values(authStore.users).find((u) => u?.firebaseUid === verified.sub) ||
+        (verified.email_verified && verified.email ? findBackendUserByEmail(verified.email) : undefined);
 
-        if (existing) {
-          if (existing.status === 'suspended') {
-            return { status: 403, error: 'Conta indisponível ou suspensa.' };
-          }
-          return { userRec: existing, uid: existing.id, email: existing.email || verified.email };
+      if (existing) {
+        if (existing.status === 'suspended') {
+          return { status: 403, error: 'Conta indisponível ou suspensa.' };
         }
-
-        const isAdmin = Boolean(verified.email_verified && ADMIN_EMAILS_BACKEND.has(verified.email));
-        const nowIso = new Date().toISOString();
-        const ephemeralUser: BackendUserRecord = {
-          id: verified.sub,
-          firebaseUid: verified.sub,
-          name: verified.name || verified.email.split('@')[0] || 'Utilizador',
-          email: verified.email,
-          avatarUrl: verified.picture,
-          role: isAdmin ? 'admin' : 'user',
-          status: 'active',
-          plan: 'free',
-          creditsRemaining: 0,
-          creditsUsed: 0,
-          totalCvGenerated: 0,
-          billingCycle: 'monthly',
-          authProviders: ['google'],
-          createdAt: nowIso,
-          updatedAt: nowIso
-        };
-        return { userRec: ephemeralUser, uid: ephemeralUser.id, email: ephemeralUser.email };
+        return { userRec: existing, uid: existing.id, email: existing.email || verified.email };
       }
+
+      const isAdmin = Boolean(verified.email_verified && ADMIN_EMAILS_BACKEND.has(verified.email));
+      const nowIso = new Date().toISOString();
+      const ephemeralUser: BackendUserRecord = {
+        id: verified.sub,
+        firebaseUid: verified.sub,
+        name: verified.name || verified.email.split('@')[0] || 'Utilizador',
+        email: verified.email,
+        avatarUrl: verified.picture,
+        role: isAdmin ? 'admin' : 'user',
+        status: 'active',
+        plan: 'free',
+        creditsRemaining: 0,
+        creditsUsed: 0,
+        totalCvGenerated: 0,
+        billingCycle: 'monthly',
+        authProviders: ['google'],
+        createdAt: nowIso,
+        updatedAt: nowIso
+      };
+      return { userRec: ephemeralUser, uid: ephemeralUser.id, email: ephemeralUser.email };
+    };
+
+    if (payload?.uid) {
+      const userRec = resolveAuthenticatedUserRecord(payload);
+      if (candidateFbToken) {
+        const fbResolved = await resolveFromFirebaseToken(candidateFbToken);
+        // If a stale session cookie/JWT from another account conflicts with the active verified Firebase user, honor the verified Firebase user
+        if (
+          fbResolved?.userRec &&
+          userRec &&
+          String(fbResolved.email || '').trim().toLowerCase() &&
+          String(userRec.email || '').trim().toLowerCase() &&
+          String(fbResolved.email || '').trim().toLowerCase() !== String(userRec.email || '').trim().toLowerCase()
+        ) {
+          return fbResolved;
+        }
+        if (fbResolved?.userRec && !userRec) {
+          return fbResolved;
+        }
+      }
+      if (!userRec || userRec.status === 'suspended') {
+        return { status: 403, error: 'Conta indisponível ou suspensa.' };
+      }
+      return { userRec, uid: payload.uid, email: payload.email || userRec.email };
+    }
+
+    if (candidateFbToken) {
+      const fbResolved = await resolveFromFirebaseToken(candidateFbToken);
+      if (fbResolved) return fbResolved;
     }
 
     return { status: 401, error: unauthMessage };
@@ -17417,6 +17838,12 @@ Return ONLY valid JSON: { "improvedText": "..." }
     userRec: BackendUserRecord;
     text: string;
     req?: express.Request;
+    existingAttachment?: {
+      attachmentUrl: string;
+      attachmentName?: string;
+      attachmentMimeType?: string;
+      attachmentSize?: number;
+    } | null;
     attachment?: { name?: string; mimeType?: string; base64Data?: string } | null;
   }): {
     ok: boolean;
@@ -17426,12 +17853,13 @@ Return ONLY valid JSON: { "improvedText": "..." }
     message?: SupportChatMessageRecord;
   } {
     const rawText = String(params.text || '').trim();
+    const hasExisting = Boolean(params.existingAttachment?.attachmentUrl);
     const hasAttachment = Boolean(
       params.attachment &&
         typeof params.attachment.base64Data === 'string' &&
         params.attachment.base64Data.trim()
     );
-    if (!rawText && !hasAttachment) {
+    if (!rawText && !hasExisting && !hasAttachment) {
       return { ok: false, statusCode: 400, error: 'Escreva uma mensagem ou anexe um comprovativo antes de enviar.' };
     }
 
@@ -17442,14 +17870,25 @@ Return ONLY valid JSON: { "improvedText": "..." }
       attachmentSize?: number;
     } = {};
 
-    if (hasAttachment && params.attachment) {
+    if (hasExisting && params.existingAttachment) {
+      attachmentMeta = {
+        attachmentUrl: params.existingAttachment.attachmentUrl,
+        attachmentName: params.existingAttachment.attachmentName,
+        attachmentMimeType: params.existingAttachment.attachmentMimeType,
+        attachmentSize: params.existingAttachment.attachmentSize
+      };
+    } else if (hasAttachment && params.attachment) {
       const attachmentId = `att_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
       const stored = storeSupportAttachmentFile(
         attachmentId,
         params.attachment.mimeType,
         params.attachment.base64Data,
         params.attachment.name,
-        params.req
+        params.req,
+        {
+          ownerId: params.userRec.firebaseUid || params.userRec.id,
+          ownerEmail: params.userRec.email
+        }
       );
       if (!stored.ok || !stored.attachmentUrl) {
         return {
@@ -17581,29 +18020,34 @@ Return ONLY valid JSON: { "improvedText": "..." }
         return th.messages.some((m) => m?.attachmentUrl === targetPath);
       });
 
-      if (!isAdmin && !ownsAttachment) {
-        return res.status(403).json({ error: 'Acesso negado ao comprovativo.' });
-      }
-
       const wantsDownload = req.query.download === '1' || req.query.download === 'true';
       const mem = memorySupportAttachments.get(attachmentId);
       if (mem) {
+        if (!isAdmin && !ownsAttachment && !matchesStoredProofOwner(mem, callerRec, callerUid, callerEmail)) {
+          return res.status(403).json({ error: 'Acesso negado ao comprovativo.' });
+        }
         applySafeReceiptHeaders(res, {
           mimeType: mem.mimeType,
           fileName: mem.originalName,
           wantsDownload,
           sha256: mem.sha256
         });
-        return res.send(mem.buffer);
+        return res.send(decompressBufferIfNeeded(mem.buffer, mem.compressed ? 'gzip' : 'none'));
       }
 
       const attachDir = path.resolve(AUTH_DATA_DIR, 'support-attachments');
       const metaPath = resolveReceiptPath(attachDir, `${attachmentId}.meta.json`);
       if (metaPath && fs.existsSync(metaPath)) {
         const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+        if (!isAdmin && !ownsAttachment && !matchesStoredProofOwner(meta, callerRec, callerUid, callerEmail)) {
+          return res.status(403).json({ error: 'Acesso negado ao comprovativo.' });
+        }
         const safeMime = CANONICAL_SAFE_MIME[String(meta.mimeType || '').toLowerCase()] || '';
         const safeExt = safeMime ? PIX_RECEIPT_MIME_EXT[safeMime] : '';
-        const filePath = safeExt ? resolveReceiptPath(attachDir, `${attachmentId}.${safeExt}`) : null;
+        const isGz = meta.compression === 'gzip';
+        const filePath = safeExt
+          ? resolveReceiptPath(attachDir, isGz ? `${attachmentId}.${safeExt}.gz` : `${attachmentId}.${safeExt}`)
+          : null;
         if (filePath && fs.existsSync(filePath)) {
           applySafeReceiptHeaders(res, {
             mimeType: safeMime,
@@ -17611,7 +18055,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
             wantsDownload,
             sha256: meta.sha256
           });
-          return res.send(fs.readFileSync(filePath));
+          return res.send(decompressBufferIfNeeded(fs.readFileSync(filePath), isGz ? 'gzip' : 'none'));
         }
       }
 

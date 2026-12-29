@@ -12,6 +12,7 @@ interface SupportAttachmentCardProps {
   attachmentSize?: number;
   darkBubble?: boolean;
   threadId?: string;
+  altThreadId?: string;
   messageId?: string;
 }
 
@@ -30,6 +31,7 @@ export const SupportAttachmentCard: React.FC<SupportAttachmentCardProps> = ({
   attachmentSize,
   darkBubble = false,
   threadId,
+  altThreadId,
   messageId
 }) => {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -56,7 +58,7 @@ export const SupportAttachmentCard: React.FC<SupportAttachmentCardProps> = ({
 
     setIsLoadingPreview(true);
     setErrorMsg(null);
-    fetchSupportAttachmentBlobUrl(attachmentUrl, { threadId, messageId })
+    fetchSupportAttachmentBlobUrl(attachmentUrl, { threadId, altThreadId, messageId })
       .then(({ blobUrl, mimeType }) => {
         if (cancelled) {
           URL.revokeObjectURL(blobUrl);
@@ -81,7 +83,7 @@ export const SupportAttachmentCard: React.FC<SupportAttachmentCardProps> = ({
         URL.revokeObjectURL(activeBlob);
       }
     };
-  }, [attachmentUrl, isImage, isPdf, showPdfPreview, threadId, messageId]);
+  }, [attachmentUrl, isImage, isPdf, showPdfPreview, threadId, altThreadId, messageId]);
 
   const handleDownload = async () => {
     if (isDownloading) return;
@@ -114,6 +116,7 @@ export const SupportAttachmentCard: React.FC<SupportAttachmentCardProps> = ({
       } else {
         await downloadSupportAttachment(attachmentUrl, attachmentName || 'comprovativo', {
           threadId,
+          altThreadId,
           messageId
         });
       }

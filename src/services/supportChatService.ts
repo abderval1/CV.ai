@@ -20,10 +20,11 @@ import {
   SupportThreadStatus
 } from '../types/cv';
 import {
-  downloadOrderReceiptFromFirestore,
-  downloadSupportAttachmentFromFirestore,
+  downloadOrderReceiptWithDiag,
+  downloadSupportAttachmentWithDiag,
   uploadSupportAttachmentToFirestore
 } from './proofStorageService';
+import { prepareCompressedProofFile } from '../utils/proofCompression';
 
 export type SupportWsStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
 
@@ -155,43 +156,12 @@ export interface SupportChatAttachmentPayload {
 }
 
 export async function prepareSupportAttachmentFile(file: File): Promise<SupportChatAttachmentPayload> {
-  const rawMime = String(file.type || '').toLowerCase().trim();
-  const lowerName = String(file.name || '').toLowerCase();
-  const resolvedMime =
-    rawMime ||
-    (lowerName.endsWith('.pdf')
-      ? 'application/pdf'
-      : lowerName.endsWith('.png')
-      ? 'image/png'
-      : lowerName.endsWith('.webp')
-      ? 'image/webp'
-      : lowerName.endsWith('.jpg') || lowerName.endsWith('.jpeg')
-      ? 'image/jpeg'
-      : '');
-
-  if (!ALLOWED_SUPPORT_ATTACHMENT_MIMES.has(resolvedMime)) {
-    throw new Error('Formato inválido. Envie apenas PDF ou foto (PNG, JPG, WebP).');
-  }
-  if (!file.size || file.size <= 0) {
-    throw new Error('O ficheiro selecionado está vazio.');
-  }
-  if (file.size >= MAX_SUPPORT_ATTACHMENT_BYTES) {
-    throw new Error('O comprovativo deve ter menos de 2 MB.');
-  }
-
-  const base64Data = await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () =>
-      typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Falha ao ler ficheiro.'));
-    reader.onerror = () => reject(new Error('Falha ao ler ficheiro.'));
-    reader.readAsDataURL(file);
-  });
-
+  const prepared = await prepareCompressedProofFile(file, 'comprovativo');
   return {
-    name: (file.name || `comprovativo.${resolvedMime === 'application/pdf' ? 'pdf' : 'jpg'}`).slice(0, 140),
-    mimeType: resolvedMime,
-    base64Data,
-    size: file.size
+    name: prepared.name.slice(0, 140),
+    mimeType: prepared.mimeType,
+    base64Data: prepared.base64Data,
+    size: prepared.size
   };
 }
 
@@ -205,7 +175,7 @@ const ATTACHMENT_MIME_EXT_MAP: Record<string, string> = {
 
 export async function fetchSupportAttachmentBlobUrl(
   attachmentUrl: string,
-  fallbackRef?: { threadId?: string; messageId?: string; orderId?: string }
+  fallbackRef?: { threadId?: string; altThreadId?: string; messageId?: string; orderId?: string }
 ): Promise<{ blobUrl: string; mimeType: string }> {
   const safePath = String(attachmentUrl || '').trim();
   if (!safePath.startsWith('/api/support-chat/attachments/') && !safePath.startsWith('/api/orders/')) {
@@ -234,43 +204,59 @@ export async function fetchSupportAttachmentBlobUrl(
     serverErrMsg = netErr?.message;
   }
 
-  // Cloud fallback: load chunked proof binary from Firestore when the local server instance lacks the file (404 / restart)
-  if (serverStatus === 404 || serverStatus === 0) {
-    if (fallbackRef?.threadId && fallbackRef?.messageId) {
-      const fsAttach = await downloadSupportAttachmentFromFirestore(
-        fallbackRef.threadId,
-        fallbackRef.messageId
+  let cloudDiagError: string | undefined;
+
+  // Cloud fallback: load chunked proof binary from Firestore when the server instance lacks the file or rejects access
+  if (serverStatus !== 400) {
+    if (fallbackRef?.messageId) {
+      const candidateThreadIds = Array.from(
+        new Set(
+          [fallbackRef.threadId, fallbackRef.altThreadId]
+            .map((id) => String(id || '').trim())
+            .filter(Boolean)
+        )
       );
-      if (fsAttach) {
-        return { blobUrl: fsAttach.blobUrl, mimeType: fsAttach.mimeType };
+      for (const tid of candidateThreadIds) {
+        const fsAttachDiag = await downloadSupportAttachmentWithDiag(tid, fallbackRef.messageId);
+        if (fsAttachDiag.result) {
+          return { blobUrl: fsAttachDiag.result.blobUrl, mimeType: fsAttachDiag.result.mimeType };
+        }
+        // Keep the most actionable diagnostic (prefer missing_chunk/permission_denied over not_found)
+        if (!cloudDiagError || fsAttachDiag.reason === 'missing_chunk' || (fsAttachDiag.reason === 'permission_denied' && !cloudDiagError.includes('não encontrado'))) {
+          cloudDiagError = fsAttachDiag.error;
+        }
       }
     }
 
     const orderMatch = safePath.match(/^\/api\/orders\/([a-zA-Z0-9_-]{3,128})\/receipt/);
     const resolvedOrderId = fallbackRef?.orderId || (orderMatch ? orderMatch[1] : undefined);
     if (resolvedOrderId) {
-      const fsReceipt = await downloadOrderReceiptFromFirestore(resolvedOrderId);
-      if (fsReceipt) {
-        return { blobUrl: fsReceipt.blobUrl, mimeType: fsReceipt.mimeType };
+      const fsReceiptDiag = await downloadOrderReceiptWithDiag(resolvedOrderId);
+      if (fsReceiptDiag.result) {
+        return { blobUrl: fsReceiptDiag.result.blobUrl, mimeType: fsReceiptDiag.result.mimeType };
+      }
+      if (!cloudDiagError || fsReceiptDiag.reason === 'permission_denied' || fsReceiptDiag.reason === 'missing_chunk') {
+        cloudDiagError = fsReceiptDiag.error;
       }
     }
   }
 
   if (serverStatus === 404) {
+    const baseMsg =
+      serverErrMsg || 'Comprovativo não encontrado neste servidor.';
     throw new Error(
-      serverErrMsg ||
-        'Ficheiro não encontrado neste servidor nem na nuvem. Peça ao cliente para reenviar o comprovativo no Chat de Suporte.'
+      cloudDiagError ? `${baseMsg} ${cloudDiagError}` : `${baseMsg} Peça ao cliente para reenviar no Chat de Suporte.`
     );
   }
-  throw new Error(
-    serverErrMsg || `Não foi possível carregar o comprovativo (HTTP ${serverStatus || 'erro de rede'}).`
-  );
+  const baseErr =
+    serverErrMsg || `Não foi possível carregar o comprovativo (HTTP ${serverStatus || 'erro de rede'}).`;
+  throw new Error(cloudDiagError ? `${baseErr} ${cloudDiagError}` : baseErr);
 }
 
 export async function downloadSupportAttachment(
   attachmentUrl: string,
   filename?: string,
-  fallbackRef?: { threadId?: string; messageId?: string; orderId?: string }
+  fallbackRef?: { threadId?: string; altThreadId?: string; messageId?: string; orderId?: string }
 ): Promise<void> {
   const safePath = String(attachmentUrl || '').trim();
   const downloadPath = safePath.includes('?') ? `${safePath}&download=1` : `${safePath}?download=1`;
@@ -323,21 +309,25 @@ export function mergeSupportMessagesList(
  * Writes the message subcollection doc FIRST so any `onSnapshot` listener on `supportThreads`
  * immediately sees the complete message list without race conditions.
  */
-async function syncSupportToFirestore(
+async function syncSupportToFirestoreWithDiag(
   thread: SupportChatThread,
   message?: SupportChatMessage,
   isAdminAction = false,
   throwOnError = false
-): Promise<boolean> {
+): Promise<{ ok: boolean; error?: string }> {
   const fbUser = auth.currentUser;
-  if (!fbUser) return false;
+  if (!fbUser) return { ok: false, error: 'Sessão Firebase não iniciada.' };
 
-  const candidateId = isAdminAction ? thread.id : fbUser.uid;
-  if (!isValidFirestoreId(candidateId)) return false;
+  const candidateId = isAdminAction
+    ? thread.firebaseUid && isValidFirestoreId(thread.firebaseUid)
+      ? thread.firebaseUid
+      : thread.id
+    : fbUser.uid;
+  if (!isValidFirestoreId(candidateId)) return { ok: false, error: 'Identificador de conversa inválido.' };
   const targetThreadId = candidateId.trim();
 
   try {
-    // 1) Write message FIRST so parent collection snapshots never miss the newly created message
+    // 1) Write message FIRST using pure setDoc (messages rule disallows update) so listeners never miss it
     if (message && isValidFirestoreId(message.id)) {
       const attachmentNote =
         message.attachmentName && !String(message.text || '').includes(message.attachmentName)
@@ -350,29 +340,29 @@ async function syncSupportToFirestore(
           /^\/api\/(support-chat\/attachments|orders)\/[a-zA-Z0-9_\-/]+$/.test(message.attachmentUrl.trim())
             ? message.attachmentUrl.trim().slice(0, 500)
             : undefined;
-        const msgDocData = sanitizeForFirestore({
-          id: message.id.trim(),
-          threadId: targetThreadId,
-          senderId: String(isAdminAction ? message.senderId || fbUser.uid : fbUser.uid).slice(0, 128),
-          senderName: sanitizeUserName(
-            message.senderName,
-            isAdminAction ? fbUser.email : thread.userEmail || fbUser.email
-          ),
-          senderRole: message.senderRole === 'admin' ? 'admin' : 'user',
-          text: cleanText,
-          ...(safeAttachUrl ? { attachmentUrl: safeAttachUrl } : {}),
-          ...(message.attachmentName ? { attachmentName: String(message.attachmentName).slice(0, 160) } : {}),
-          ...(message.attachmentMimeType ? { attachmentMimeType: String(message.attachmentMimeType).slice(0, 80) } : {}),
-          ...(typeof message.attachmentSize === 'number' && Number.isFinite(message.attachmentSize) && message.attachmentSize >= 0
-            ? { attachmentSize: Math.round(message.attachmentSize) }
-            : {}),
-          createdAt: clampIso(message.createdAt)
-        });
-        await setDoc(
-          doc(db, 'supportThreads', targetThreadId, 'messages', message.id.trim()),
-          msgDocData,
-          { merge: true }
-        );
+        const msgRef = doc(db, 'supportThreads', targetThreadId, 'messages', message.id.trim());
+        const existingMsgSnap = await getDoc(msgRef);
+        if (!existingMsgSnap.exists()) {
+          const msgDocData = sanitizeForFirestore({
+            id: message.id.trim(),
+            threadId: targetThreadId,
+            senderId: String(isAdminAction ? message.senderId || fbUser.uid : fbUser.uid).slice(0, 128),
+            senderName: sanitizeUserName(
+              message.senderName,
+              isAdminAction ? fbUser.email : thread.userEmail || fbUser.email
+            ),
+            senderRole: message.senderRole === 'admin' ? 'admin' : 'user',
+            text: cleanText,
+            ...(safeAttachUrl ? { attachmentUrl: safeAttachUrl } : {}),
+            ...(message.attachmentName ? { attachmentName: String(message.attachmentName).slice(0, 160) } : {}),
+            ...(message.attachmentMimeType ? { attachmentMimeType: String(message.attachmentMimeType).slice(0, 80) } : {}),
+            ...(typeof message.attachmentSize === 'number' && Number.isFinite(message.attachmentSize) && message.attachmentSize >= 0
+              ? { attachmentSize: Math.round(message.attachmentSize) }
+              : {}),
+            createdAt: clampIso(message.createdAt)
+          });
+          await setDoc(msgRef, msgDocData);
+        }
       }
     }
 
@@ -431,10 +421,16 @@ async function syncSupportToFirestore(
       updatedAt: clampIso(thread.updatedAt || message?.createdAt)
     });
 
-    await setDoc(threadRef, threadDocData, { merge: true });
-    return true;
+    // Full clean setDoc prevents stray legacy keys on older docs from failing hasOnly(...)
+    await setDoc(threadRef, threadDocData);
+    return { ok: true };
   } catch (error: any) {
-    if (String(error?.code || '').includes('permission-denied')) {
+    const code = String(error?.code || '').trim();
+    const errMsg = code
+      ? `Erro Firestore (${code}): ${error?.message || 'falha ao sincronizar chat.'}`
+      : error?.message || 'Falha ao sincronizar chat na nuvem.';
+    console.warn('[SupportChat] syncSupportToFirestore failed:', errMsg, error);
+    if (code.includes('permission-denied')) {
       try {
         handleFirestoreError(error, OperationType.WRITE, `supportThreads/${targetThreadId}`);
       } catch (wrappedErr) {
@@ -443,8 +439,18 @@ async function syncSupportToFirestore(
     } else if (throwOnError) {
       throw error;
     }
-    return false;
+    return { ok: false, error: errMsg };
   }
+}
+
+async function syncSupportToFirestore(
+  thread: SupportChatThread,
+  message?: SupportChatMessage,
+  isAdminAction = false,
+  throwOnError = false
+): Promise<boolean> {
+  const res = await syncSupportToFirestoreWithDiag(thread, message, isAdminAction, throwOnError);
+  return res.ok;
 }
 
 async function fetchMyFirestoreThread(
@@ -652,6 +658,7 @@ export async function sendUserSupportMessage(
 ): Promise<{
   thread: SupportChatThread;
   message: SupportChatMessage;
+  cloudWarning?: string;
 }> {
   const cleanText = text.trim().slice(0, 2000);
   if (!cleanText && !attachment) {
@@ -684,13 +691,25 @@ export async function sendUserSupportMessage(
       ...data.thread,
       messages: Array.isArray(data.thread.messages) ? data.thread.messages : [data.message]
     };
+    let cloudWarning: string | undefined;
     if (auth.currentUser) {
-      await syncSupportToFirestore(normalizedThread, data.message, false, false);
+      const fsSync = await syncSupportToFirestoreWithDiag(normalizedThread, data.message, false, false);
+      let chunkErr: string | undefined;
       if (attachment && isValidFirestoreId(auth.currentUser.uid) && isValidFirestoreId(data.message.id)) {
-        await uploadSupportAttachmentToFirestore(auth.currentUser.uid, data.message.id, attachment);
+        const chunkRes = await uploadSupportAttachmentToFirestore(auth.currentUser.uid, data.message.id, attachment);
+        if (!chunkRes.ok) {
+          chunkErr = chunkRes.error;
+          console.warn('[SupportChat] Falha ao replicar anexo no Firestore:', chunkRes.error);
+        }
+      }
+      if (!fsSync.ok) {
+        console.warn('[SupportChat] Falha ao replicar mensagem no Firestore:', fsSync.error);
+        cloudWarning = fsSync.error;
+      } else if (chunkErr) {
+        cloudWarning = chunkErr;
       }
     }
-    return { thread: normalizedThread, message: data.message };
+    return { thread: normalizedThread, message: data.message, ...(cloudWarning ? { cloudWarning } : {}) };
   } catch (err) {
     if (attachment) {
       throw err instanceof Error ? err : new Error('Não foi possível enviar o comprovativo para o servidor.');
@@ -757,9 +776,12 @@ export async function syncPaymentProofToSupportFirestore(params: {
   attachment: SupportChatAttachmentPayload;
   backendThread?: SupportChatThread;
   backendMessage?: SupportChatMessage;
-}): Promise<boolean> {
+  skipAttachmentChunks?: boolean;
+}): Promise<{ ok: boolean; error?: string }> {
   const fbUser = auth.currentUser;
-  if (!fbUser?.uid || !isValidFirestoreId(fbUser.uid)) return false;
+  if (!fbUser?.uid || !isValidFirestoreId(fbUser.uid)) {
+    return { ok: false, error: 'Sessão Firebase não iniciada.' };
+  }
 
   const nowIso = new Date().toISOString();
   const safeMessageId =
@@ -767,14 +789,16 @@ export async function syncPaymentProofToSupportFirestore(params: {
       ? params.backendMessage.id
       : `msg_pay_${String(params.orderId || Date.now()).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80)}`;
 
-  const safeAttachmentUrl =
-    params.backendMessage?.attachmentUrl &&
-    /^\/api\/(support-chat\/attachments|orders)\/[a-zA-Z0-9_\-/]+$/.test(params.backendMessage.attachmentUrl)
-      ? params.backendMessage.attachmentUrl
-      : params.receiptUrl &&
-        /^\/api\/(support-chat\/attachments|orders)\/[a-zA-Z0-9_\-/]+$/.test(params.receiptUrl)
-      ? params.receiptUrl
-      : `/api/orders/${params.orderId}/receipt`;
+  // Reuse the single /api/orders/{orderId}/receipt URL whenever we skip duplicate support chunks
+  const safeAttachmentUrl = params.skipAttachmentChunks
+    ? `/api/orders/${params.orderId}/receipt`
+    : params.backendMessage?.attachmentUrl &&
+      /^\/api\/(support-chat\/attachments|orders)\/[a-zA-Z0-9_\-/]+$/.test(params.backendMessage.attachmentUrl)
+    ? params.backendMessage.attachmentUrl
+    : params.receiptUrl &&
+      /^\/api\/(support-chat\/attachments|orders)\/[a-zA-Z0-9_\-/]+$/.test(params.receiptUrl)
+    ? params.receiptUrl
+    : `/api/orders/${params.orderId}/receipt`;
 
   const message: SupportChatMessage = {
     id: safeMessageId,
@@ -809,11 +833,18 @@ export async function syncPaymentProofToSupportFirestore(params: {
     updatedAt: message.createdAt
   };
 
-  const synced = await syncSupportToFirestore(thread, message, false, false);
-  if (synced) {
-    await uploadSupportAttachmentToFirestore(fbUser.uid, safeMessageId, params.attachment);
+  const syncRes = await syncSupportToFirestoreWithDiag(thread, message, false, false);
+  if (!syncRes.ok) {
+    return { ok: false, error: syncRes.error || 'Falha ao enviar comprovativo para o Chat de Suporte na nuvem.' };
   }
-  return synced;
+  if (!params.skipAttachmentChunks) {
+    const chunkRes = await uploadSupportAttachmentToFirestore(fbUser.uid, safeMessageId, params.attachment);
+    if (!chunkRes.ok) {
+      console.warn('[SupportChat] Falha ao guardar anexo na nuvem:', chunkRes.error);
+      return { ok: true, error: chunkRes.error };
+    }
+  }
+  return { ok: true };
 }
 
 export async function markMySupportThreadRead(): Promise<void> {
@@ -878,11 +909,16 @@ export function mergeSupportThreads(
           ? th.userId
           : prev.userId;
 
+      const preferredFbUid =
+        newer.firebaseUid ||
+        older.firebaseUid ||
+        (!th.id.startsWith('usr') ? th.id : !prev.id.startsWith('usr') ? prev.id : undefined);
       const mergedThread: SupportChatThread = {
         ...older,
         ...newer,
         id: preferredId,
         userId: preferredUserId,
+        ...(preferredFbUid ? { firebaseUid: preferredFbUid } : {}),
         messages: mergeSupportMessagesList(older?.messages, newer?.messages)
       };
 
@@ -1017,8 +1053,10 @@ export async function sendAdminSupportReply(
   let backendErr: unknown = null;
 
   try {
+    const fbAdminHeaders = await buildSupportAuthHeaders();
     const res = await authorizedFetch(`/api/admin/support-chat/${encodeURIComponent(threadId)}/messages`, {
       method: 'POST',
+      headers: fbAdminHeaders,
       body: JSON.stringify({ text: cleanText, userMeta: threadHint })
     });
     const data = await parseJsonResponse<{ thread?: SupportChatThread; message?: SupportChatMessage }>(res);
@@ -1104,8 +1142,10 @@ export async function sendAdminSupportReply(
 
 export async function markAdminSupportThreadRead(threadId: string): Promise<void> {
   try {
+    const fbAdminHeaders = await buildSupportAuthHeaders();
     await authorizedFetch(`/api/admin/support-chat/${encodeURIComponent(threadId)}/read`, {
-      method: 'POST'
+      method: 'POST',
+      headers: fbAdminHeaders
     });
   } catch {
     // non-critical read marker failure
@@ -1138,8 +1178,10 @@ export async function updateAdminSupportThreadStatus(
   }
 ): Promise<SupportChatThread> {
   try {
+    const fbAdminHeaders = await buildSupportAuthHeaders();
     const res = await authorizedFetch(`/api/admin/support-chat/${encodeURIComponent(threadId)}`, {
       method: 'PATCH',
+      headers: fbAdminHeaders,
       body: JSON.stringify({ status, userMeta: threadHint })
     });
     const data = await parseJsonResponse<{ thread?: SupportChatThread }>(res);

@@ -68,14 +68,18 @@ export const MultiLanguageDownloadModal: React.FC<MultiLanguageDownloadModalProp
     }
 
     setIsTranslating(true);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 35000);
     try {
       const response = await authorizedFetch('/api/translate-cv', {
         method: 'POST',
         body: JSON.stringify({
           cvData: cv,
           targetLanguage: targetLang
-        })
+        }),
+        signal: controller.signal
       });
+      clearTimeout(timer);
 
       if (response.status === 429 || response.ok) {
         window.dispatchEvent(new CustomEvent('resumespec:ai-usage-updated'));
@@ -123,11 +127,13 @@ export const MultiLanguageDownloadModal: React.FC<MultiLanguageDownloadModalProp
       }
     } catch (err: any) {
       console.error('Falha ao traduzir CV:', err);
-      showError(
-        ui.translationErrorTitle,
-        err.message || ui.translationErrorFallback
-      );
+      const msg =
+        err?.name === 'AbortError'
+          ? 'A tradução excedeu o tempo limite. Tente novamente.'
+          : err.message || ui.translationErrorFallback;
+      showError(ui.translationErrorTitle, msg);
     } finally {
+      clearTimeout(timer);
       setIsTranslating(false);
     }
   };

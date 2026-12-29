@@ -920,10 +920,34 @@ export async function createSaaSOrder(
 ): Promise<SaaSOrder> {
   const orderId = order.id || `ord-${Date.now()}`;
   const now = new Date();
-  const sequence = String(Math.floor(1000 + Math.random() * 9000));
-  const orderNumber =
-    order.orderNumber ||
-    `INV-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}-${sequence}`;
+  let orderNumber = order.orderNumber;
+  if (!orderNumber) {
+    const ym = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const ymPrefix = `INV-${ym}-`;
+    let maxSeq = 0;
+    const scanOrderNumber = (num?: unknown) => {
+      const s = String(num || '');
+      if (!s.startsWith(ymPrefix)) return;
+      const tail = s.slice(ymPrefix.length);
+      if (/^\d+$/.test(tail)) {
+        const parsed = Number(tail);
+        // Ignore legacy 4-digit random suffixes until sequential numbers reach 1000
+        if (Number.isFinite(parsed) && parsed > 0 && parsed < 1000 && parsed > maxSeq) {
+          maxSeq = parsed;
+        }
+      }
+    };
+    getLocalCachedOrders().forEach((o) => scanOrderNumber(o.orderNumber));
+    if (auth.currentUser && isUserAdmin(auth.currentUser.email)) {
+      try {
+        const snap = await getDocs(query(collection(db, 'orders'), orderBy('createdAt', 'desc'), limit(250)));
+        snap.docs.forEach((d) => scanOrderNumber(d.data()?.orderNumber));
+      } catch {
+        // fallback to local scan
+      }
+    }
+    orderNumber = `${ymPrefix}${maxSeq + 1}`;
+  }
 
   const billingCycle: BillingCycle = normalizeBillingCycle(order.billingCycle);
   const monthsPaid = Math.max(
@@ -1065,7 +1089,7 @@ export function saveOrderToLocalCache(order: SaaSOrder) {
   try {
     const raw = localStorage.getItem(LOCAL_STORAGE_ORDERS_KEY);
     const list: SaaSOrder[] = raw ? JSON.parse(raw) : [];
-    const idx = list.findIndex((o) => o.id === order.id || o.orderNumber === order.orderNumber);
+    const idx = list.findIndex((o) => o.id === order.id);
     if (idx === -1) {
       list.unshift(order);
     } else {

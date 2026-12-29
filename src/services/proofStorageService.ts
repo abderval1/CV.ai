@@ -35,6 +35,12 @@ export interface ProofDownloadResult {
   size: number;
 }
 
+export interface ProofDownloadDiagResult {
+  result: ProofDownloadResult | null;
+  reason?: 'no_firebase_auth' | 'invalid_id' | 'not_found' | 'missing_chunk' | 'empty' | 'permission_denied' | 'error';
+  error?: string;
+}
+
 interface StoredProofChunkDoc {
   index: number;
   totalChunks: number;
@@ -115,7 +121,8 @@ async function uploadChunksToSubcollection(
   if (!rawBase64) {
     return { ok: false, chunksWritten: 0, error: 'Ficheiro vazio.' };
   }
-  const approxBytes = proof.size && proof.size > 0 ? Math.round(proof.size) : estimateBase64Bytes(rawBase64);
+  const decodedBytes = estimateBase64Bytes(rawBase64);
+  const approxBytes = decodedBytes > 0 ? decodedBytes : Math.round(Number(proof.size) || 0);
   if (approxBytes <= 0 || approxBytes > MAX_PROOF_BYTES) {
     return { ok: false, chunksWritten: 0, error: 'O comprovativo excede o limite de 2 MB.' };
   }
@@ -156,23 +163,38 @@ async function uploadChunksToSubcollection(
     }
     return { ok: true, chunksWritten: written };
   } catch (err: any) {
-    console.warn('[ProofStorage] Falha ao guardar segmentos no Firestore:', err);
+    const code = String(err?.code || '').trim();
+    console.warn('[ProofStorage] Falha ao guardar segmentos no Firestore:', code, err);
     return {
       ok: false,
       chunksWritten: 0,
-      error: err?.message || 'Erro ao guardar comprovativo na nuvem.'
+      error: code
+        ? `Erro na nuvem (${code}): ${err?.message || 'falha ao guardar comprovativo.'}`
+        : err?.message || 'Erro ao guardar comprovativo na nuvem.'
     };
   }
 }
 
-async function downloadChunksFromSubcollection(
+async function downloadChunksFromSubcollectionWithDiag(
   collectionSegments: string[]
-): Promise<ProofDownloadResult | null> {
-  if (!auth.currentUser) return null;
+): Promise<ProofDownloadDiagResult> {
+  if (!auth.currentUser) {
+    return {
+      result: null,
+      reason: 'no_firebase_auth',
+      error: 'Sessão Firebase não iniciada para ler o comprovativo da nuvem.'
+    };
+  }
   try {
     const firstRef = doc(db, collectionSegments[0], ...collectionSegments.slice(1), 'chunk_0');
     const firstSnap = await getDoc(firstRef);
-    if (!firstSnap.exists()) return null;
+    if (!firstSnap.exists()) {
+      return {
+        result: null,
+        reason: 'not_found',
+        error: 'Anexo não encontrado na nuvem (o utilizador pode não ter enviado via sessão Google ou o upload foi interrompido).'
+      };
+    }
 
     const first = firstSnap.data() as StoredProofChunkDoc;
     const total = Math.max(1, Math.min(MAX_CHUNKS, Number(first.totalChunks) || 1));
@@ -186,27 +208,44 @@ async function downloadChunksFromSubcollection(
         })
       );
       for (const snap of restSnaps) {
-        if (!snap.exists()) return null;
+        if (!snap.exists()) {
+          return {
+            result: null,
+            reason: 'missing_chunk',
+            error: 'Comprovativo incompleto na nuvem (segmento em falta).'
+          };
+        }
         ordered.push(snap.data() as StoredProofChunkDoc);
       }
     }
 
     ordered.sort((a, b) => (Number(a.index) || 0) - (Number(b.index) || 0));
     const combinedBase64 = ordered.map((c) => String(c.data || '')).join('');
-    if (!combinedBase64) return null;
+    if (!combinedBase64) {
+      return { result: null, reason: 'empty', error: 'Comprovativo vazio na nuvem.' };
+    }
 
     const mimeType = normalizeProofMime(first.mimeType, first.fileName) || 'application/octet-stream';
     const blob = base64ToBlob(combinedBase64, mimeType);
     const blobUrl = URL.createObjectURL(blob);
     return {
-      blobUrl,
-      mimeType,
-      fileName: sanitizeFileName(first.fileName, mimeType),
-      size: Number(first.size) || blob.size
+      result: {
+        blobUrl,
+        mimeType,
+        fileName: sanitizeFileName(first.fileName, mimeType),
+        size: Number(first.size) || blob.size
+      }
     };
-  } catch (err) {
-    console.warn('[ProofStorage] Falha ao carregar segmentos no Firestore:', err);
-    return null;
+  } catch (err: any) {
+    const code = String(err?.code || '').trim();
+    console.warn('[ProofStorage] Falha ao carregar segmentos no Firestore:', code, err);
+    return {
+      result: null,
+      reason: code.includes('permission-denied') ? 'permission_denied' : 'error',
+      error: code
+        ? `Falha ao ler comprovativo na nuvem (${code}).`
+        : err?.message || 'Erro ao ler comprovativo na nuvem.'
+    };
   }
 }
 
@@ -221,12 +260,21 @@ export async function uploadOrderReceiptToFirestore(
   return uploadChunksToSubcollection(['orders', cleanOrderId, 'receiptChunks'], proof);
 }
 
+export async function downloadOrderReceiptWithDiag(
+  orderId: string
+): Promise<ProofDownloadDiagResult> {
+  const cleanOrderId = String(orderId || '').trim();
+  if (!VALID_ID_RE.test(cleanOrderId)) {
+    return { result: null, reason: 'invalid_id', error: 'Identificador de pedido inválido.' };
+  }
+  return downloadChunksFromSubcollectionWithDiag(['orders', cleanOrderId, 'receiptChunks']);
+}
+
 export async function downloadOrderReceiptFromFirestore(
   orderId: string
 ): Promise<ProofDownloadResult | null> {
-  const cleanOrderId = String(orderId || '').trim();
-  if (!VALID_ID_RE.test(cleanOrderId)) return null;
-  return downloadChunksFromSubcollection(['orders', cleanOrderId, 'receiptChunks']);
+  const diag = await downloadOrderReceiptWithDiag(orderId);
+  return diag.result;
 }
 
 export async function uploadSupportAttachmentToFirestore(
@@ -245,18 +293,28 @@ export async function uploadSupportAttachmentToFirestore(
   );
 }
 
-export async function downloadSupportAttachmentFromFirestore(
+export async function downloadSupportAttachmentWithDiag(
   threadId: string,
   messageId: string
-): Promise<ProofDownloadResult | null> {
+): Promise<ProofDownloadDiagResult> {
   const cleanThreadId = String(threadId || '').trim();
   const cleanMessageId = String(messageId || '').trim();
-  if (!VALID_ID_RE.test(cleanThreadId) || !VALID_ID_RE.test(cleanMessageId)) return null;
-  return downloadChunksFromSubcollection([
+  if (!VALID_ID_RE.test(cleanThreadId) || !VALID_ID_RE.test(cleanMessageId)) {
+    return { result: null, reason: 'invalid_id', error: 'Identificador de mensagem inválido.' };
+  }
+  return downloadChunksFromSubcollectionWithDiag([
     'supportThreads',
     cleanThreadId,
     'messages',
     cleanMessageId,
     'attachmentChunks'
   ]);
+}
+
+export async function downloadSupportAttachmentFromFirestore(
+  threadId: string,
+  messageId: string
+): Promise<ProofDownloadResult | null> {
+  const diag = await downloadSupportAttachmentWithDiag(threadId, messageId);
+  return diag.result;
 }

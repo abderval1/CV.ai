@@ -436,6 +436,7 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
   const [invoiceReceiptMime, setInvoiceReceiptMime] = useState<string>('');
   const [invoiceReceiptLoading, setInvoiceReceiptLoading] = useState<boolean>(false);
   const [invoiceReceiptError, setInvoiceReceiptError] = useState<string | null>(null);
+  const [invoiceReceiptReloadNonce, setInvoiceReceiptReloadNonce] = useState<number>(0);
   const [impersonatingTargetUser, setImpersonatingTargetUser] = useState<User | null>(null);
   const [impersonateReason, setImpersonateReason] = useState<string>('Diagnóstico de layout reportado pelo cliente');
   const [pendingConfirm, setPendingConfirm] = useState<{
@@ -949,8 +950,14 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
     let activeObjectUrl: string | null = null;
     let cancelled = false;
 
-    const receiptUrl = selectedInvoice?.receiptUrl;
-    if (!receiptUrl) {
+    const isManualOrder =
+      Boolean(selectedInvoice?.paymentMethod) &&
+      ['pix', 'multicaixa', 'transfer'].includes(String(selectedInvoice?.paymentMethod).toLowerCase());
+    const effectiveReceiptUrl =
+      selectedInvoice?.receiptUrl ||
+      (isManualOrder && selectedInvoice?.id ? `/api/orders/${selectedInvoice.id}/receipt` : '');
+
+    if (!effectiveReceiptUrl) {
       setInvoiceReceiptPreviewUrl(null);
       setInvoiceReceiptMime('');
       setInvoiceReceiptLoading(false);
@@ -958,21 +965,24 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
       return;
     }
 
-    if (receiptUrl.startsWith('https://')) {
-      setInvoiceReceiptPreviewUrl(receiptUrl);
+    if (effectiveReceiptUrl.startsWith('https://')) {
+      setInvoiceReceiptPreviewUrl(effectiveReceiptUrl);
       setInvoiceReceiptMime('external');
       setInvoiceReceiptLoading(false);
       setInvoiceReceiptError(null);
       return;
     }
 
-    if (receiptUrl.startsWith('/api/orders/') || receiptUrl.startsWith('/api/support-chat/attachments/')) {
+    if (
+      effectiveReceiptUrl.startsWith('/api/orders/') ||
+      effectiveReceiptUrl.startsWith('/api/support-chat/attachments/')
+    ) {
       setInvoiceReceiptLoading(true);
       setInvoiceReceiptError(null);
       setInvoiceReceiptPreviewUrl(null);
       (async () => {
         try {
-          const { blobUrl, mimeType } = await fetchSupportAttachmentBlobUrl(receiptUrl, {
+          const { blobUrl, mimeType } = await fetchSupportAttachmentBlobUrl(effectiveReceiptUrl, {
             orderId: selectedInvoice?.id
           });
           activeObjectUrl = blobUrl;
@@ -998,7 +1008,7 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
         URL.revokeObjectURL(activeObjectUrl);
       }
     };
-  }, [selectedInvoice?.id, selectedInvoice?.receiptUrl]);
+  }, [selectedInvoice?.id, selectedInvoice?.receiptUrl, selectedInvoice?.paymentMethod, invoiceReceiptReloadNonce]);
 
   const handleRefreshLiveAnalytics = React.useCallback(async () => {
     setIsRefreshingLive(true);
@@ -8891,7 +8901,15 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                                             attachmentMimeType={m.attachmentMimeType}
                                             attachmentSize={m.attachmentSize}
                                             darkBubble={isAdminMsg}
-                                            threadId={activeThread.id}
+                                            threadId={
+                                              activeThread.firebaseUid ||
+                                              (m.threadId && !m.threadId.startsWith('usr') ? m.threadId : activeThread.id)
+                                            }
+                                            altThreadId={
+                                              activeThread.id && activeThread.id !== activeThread.firebaseUid
+                                                ? activeThread.id
+                                                : undefined
+                                            }
                                             messageId={m.id}
                                           />
                                         )}
@@ -9690,7 +9708,8 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
               </div>
             )}
 
-            {selectedInvoice.receiptUrl && (
+            {(selectedInvoice.receiptUrl ||
+              ['pix', 'multicaixa', 'transfer'].includes(String(selectedInvoice.paymentMethod || '').toLowerCase())) && (
               <div className="p-3 rounded-xl bg-teal-50/50 border border-teal-200 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="space-y-0.5">
@@ -9698,12 +9717,15 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                       <span className="text-[10px] font-bold uppercase tracking-wider text-teal-800">
                         Comprovativo Anexado
                       </span>
-                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-100 border border-emerald-200 text-[9.5px] font-bold text-emerald-800">
-                        <ShieldCheck className="w-2.5 h-2.5" />
-                        Verificado · Limpo
-                      </span>
+                      {invoiceReceiptPreviewUrl && (
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-100 border border-emerald-200 text-[9.5px] font-bold text-emerald-800">
+                          <ShieldCheck className="w-2.5 h-2.5" />
+                          Verificado · Limpo
+                        </span>
+                      )}
                     </div>
                     <p className="text-[10px] font-mono text-slate-600">
+                      {selectedInvoice.receiptFileName ? `${selectedInvoice.receiptFileName} · ` : ''}
                       {invoiceReceiptMime === 'application/pdf'
                         ? 'PDF'
                         : invoiceReceiptMime.startsWith('image/')
@@ -9722,6 +9744,16 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5">
+                    {invoiceReceiptError && !invoiceReceiptLoading && (
+                      <button
+                        type="button"
+                        onClick={() => setInvoiceReceiptReloadNonce((n) => n + 1)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 border border-teal-200 text-teal-900 text-[11px] font-bold"
+                      >
+                        <RefreshCw className="w-3 h-3" />
+                        <span>Recarregar</span>
+                      </button>
+                    )}
                     {invoiceReceiptPreviewUrl && invoiceReceiptMime.startsWith('image/') && (
                       <button
                         type="button"
@@ -9755,8 +9787,10 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                           document.body.removeChild(anchor);
                           return;
                         }
+                        const targetUrl =
+                          selectedInvoice.receiptUrl || `/api/orders/${selectedInvoice.id}/receipt`;
                         void downloadSupportAttachment(
-                          selectedInvoice.receiptUrl!,
+                          targetUrl,
                           fileName,
                           { orderId: selectedInvoice.id }
                         ).catch((err: unknown) => {
@@ -9777,7 +9811,7 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                   <p className="text-[11px] text-slate-500">A carregar comprovativo seguro...</p>
                 )}
                 {invoiceReceiptError && (
-                  <p className="text-[11px] text-rose-600">
+                  <p className="text-[11px] text-rose-600 leading-relaxed">
                     {invoiceReceiptError} Verifique também o Chat de Suporte do cliente.
                   </p>
                 )}

@@ -504,6 +504,9 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
         : [];
       setMessages((prev) => mergeMessages(prev, incomingMsgs));
       onUnreadCountChange?.(0);
+      if (res?.cloudWarning) {
+        setErrorMsg(`Mensagem enviada ao servidor, mas falhou na nuvem: ${res.cloudWarning}`);
+      }
     } catch (err: any) {
       setErrorMsg(err?.message || 'Erro ao enviar mensagem.');
     } finally {
@@ -669,7 +672,12 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
                         attachmentMimeType={msg.attachmentMimeType}
                         attachmentSize={msg.attachmentSize}
                         darkBubble={!isAdminMsg}
-                        threadId={thread?.id}
+                        threadId={firebaseUser?.uid || thread?.firebaseUid || msg.threadId || thread?.id}
+                        altThreadId={
+                          msg.threadId && msg.threadId !== (firebaseUser?.uid || thread?.firebaseUid)
+                            ? msg.threadId
+                            : undefined
+                        }
                         messageId={msg.id}
                       />
                     )}

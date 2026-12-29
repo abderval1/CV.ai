@@ -9,6 +9,7 @@ import { SubscriptionPlan, PaymentMethod, BillingCycle } from '../types/cv';
 import { createSaaSOrder, fetchAllCoupons, saveOrderToLocalCache, savePendingManualOrderToFirestore, validateCouponCode } from '../services/saasDbService';
 import { uploadOrderReceiptToFirestore } from '../services/proofStorageService';
 import { syncPaymentProofToSupportFirestore } from '../services/supportChatService';
+import { prepareCompressedProofFile } from '../utils/proofCompression';
 import { auth } from '../lib/firebase';
 import { getClientAuthToken } from '../utils/authHeaders';
 import {
@@ -123,40 +124,21 @@ function generatePixRefCode(prefix = 'CV'): string {
   return out;
 }
 
-async function readProofFileUnder2Mb(file: File): Promise<{ mimeType: string; base64Data: string }> {
-  const rawMime = String(file.type || '').toLowerCase().trim();
-  const lowerName = String(file.name || '').toLowerCase();
-  const resolvedMime =
-    rawMime ||
-    (lowerName.endsWith('.pdf')
-      ? 'application/pdf'
-      : lowerName.endsWith('.png')
-      ? 'image/png'
-      : lowerName.endsWith('.webp')
-      ? 'image/webp'
-      : lowerName.endsWith('.jpg') || lowerName.endsWith('.jpeg')
-      ? 'image/jpeg'
-      : '');
-
-  const allowed = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'application/pdf'];
-  if (!allowed.includes(resolvedMime)) {
-    throw new Error('Formato inválido. Envie apenas PDF ou foto (PNG, JPG, WebP).');
-  }
-  if (!file.size || file.size <= 0) {
-    throw new Error('O ficheiro selecionado está vazio.');
-  }
-  if (file.size >= MAX_PROOF_FILE_BYTES) {
-    throw new Error('O comprovativo deve ter menos de 2 MB.');
-  }
-
-  const rawUrl = await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => (typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Falha ao ler arquivo')));
-    reader.onerror = () => reject(new Error('Falha ao ler arquivo'));
-    reader.readAsDataURL(file);
-  });
-
-  return { mimeType: resolvedMime, base64Data: rawUrl };
+async function readProofFileUnder2Mb(file: File): Promise<{
+  name: string;
+  mimeType: string;
+  base64Data: string;
+  size: number;
+  compressed: boolean;
+}> {
+  const prepared = await prepareCompressedProofFile(file, 'comprovativo');
+  return {
+    name: prepared.name,
+    mimeType: prepared.mimeType,
+    base64Data: prepared.base64Data,
+    size: prepared.size,
+    compressed: prepared.compressed
+  };
 }
 
 function getPaymentAuthHeaders(): Record<string, string> {
@@ -254,6 +236,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
     base64Data: string;
     size?: number;
   } | null>(null);
+  const [isCompressingProof, setIsCompressingProof] = useState<boolean>(false);
   const [pixError, setPixError] = useState<string | null>(null);
   const [pixQrDataUrl, setPixQrDataUrl] = useState<string>('');
 
@@ -335,11 +318,9 @@ export const PricingModal: React.FC<PricingModalProps> = ({
   const [platformSettings, setPlatformSettings] = useState(() => getStoredPlatformSettingsSync());
 
   useEffect(() => {
+    setPixAccountEmail(user?.email || '');
     if (user?.name) {
       setPixSenderName((prev) => prev || user.name);
-    }
-    if (user?.email) {
-      setPixAccountEmail((prev) => prev || user.email);
     }
   }, [user?.name, user?.email]);
 
@@ -350,6 +331,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
     setSuccessDetails(null);
     setCardError(null);
     setPixError(null);
+    setIsCompressingProof(false);
     setPixPendingDetails(null);
     setHostedCheckoutPending(null);
     setIsProcessing(false);
@@ -1113,22 +1095,27 @@ export const PricingModal: React.FC<PricingModalProps> = ({
   };
 
   const handleProcessPixReceiptFile = async (file: File) => {
+    setIsCompressingProof(true);
+    setPixError(null);
     try {
       const prepared = await readProofFileUnder2Mb(file);
       setPixReceiptFile({
-        name: file.name || `comprovativo-${pixRefCode}.${prepared.mimeType === 'application/pdf' ? 'pdf' : 'jpg'}`,
+        name: prepared.name || `comprovativo-${pixRefCode}.${prepared.mimeType === 'application/pdf' ? 'pdf' : 'jpg'}`,
         mimeType: prepared.mimeType,
         base64Data: prepared.base64Data,
-        size: file.size
+        size: prepared.size
       });
       setPixError(null);
     } catch (err: any) {
       setPixError(err?.message || 'Formato inválido. Envie apenas PDF ou foto com menos de 2 MB.');
+    } finally {
+      setIsCompressingProof(false);
     }
   };
 
   const handleSelectPixReceiptFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     void handleProcessPixReceiptFile(file);
   };
@@ -1287,6 +1274,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
         const fsSync = await savePendingManualOrderToFirestore(submitData.order);
         const isPix = manualMethod === 'pix';
         let proofMirroredToCloud = false;
+        let proofCloudError: string | undefined;
         let supportMirroredToCloud = Boolean(submitData.forwardedToSupport);
 
         if (auth.currentUser?.uid && pixReceiptFile) {
@@ -1298,6 +1286,11 @@ export const PricingModal: React.FC<PricingModalProps> = ({
               size: pixReceiptFile.size
             });
             proofMirroredToCloud = chunkUpload.ok;
+            if (!chunkUpload.ok) {
+              proofCloudError = chunkUpload.error;
+            }
+          } else {
+            proofCloudError = fsSync.error;
           }
 
           const methodTitle =
@@ -1316,7 +1309,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
             .filter(Boolean)
             .join('\n');
 
-          const chatMirrored = await syncPaymentProofToSupportFirestore({
+          const chatMirrorRes = await syncPaymentProofToSupportFirestore({
             orderId: submitData.order.id,
             orderNumber: submitData.order.orderNumber,
             summaryText,
@@ -1332,10 +1325,16 @@ export const PricingModal: React.FC<PricingModalProps> = ({
               size: pixReceiptFile.size || 0
             },
             backendThread: submitData.supportThread,
-            backendMessage: submitData.supportMessage
+            backendMessage: submitData.supportMessage,
+            skipAttachmentChunks: proofMirroredToCloud
           });
-          if (chatMirrored) {
+          if (chatMirrorRes.ok) {
             supportMirroredToCloud = true;
+          }
+          if (chatMirrorRes.error) {
+            proofCloudError = proofCloudError
+              ? `${proofCloudError} ${chatMirrorRes.error}`
+              : chatMirrorRes.error;
           }
         }
 
@@ -1361,14 +1360,21 @@ export const PricingModal: React.FC<PricingModalProps> = ({
         setPixReceiptFile(null);
         setPixTxId('');
         setPixRefCode(generatePixRefCode(isPix ? 'CV' : 'MCX'));
-        showInfo(
-          'Comprovativo enviado · Aguardando Aprovação',
-          !fsSync.ok && fsSync.reason !== 'no_firebase_auth'
-            ? 'Pedido registado no servidor e no seu histórico, mas houve atraso na sincronização com a nuvem. Envie também o comprovativo no Chat de Suporte para agilizar a revisão.'
-            : supportMirroredToCloud
-            ? 'Comprovativo registado no pedido e enviado automaticamente ao Suporte. O Admin irá conferir no extrato antes de ativar.'
-            : `${effectivePixActivationHours}. Conferimos no extrato oficial antes de ativar.`
-        );
+        if (proofCloudError) {
+          showError(
+            'Aviso na sincronização do anexo',
+            `Pedido registado no servidor, mas houve falha ao replicar o comprovativo na nuvem: ${proofCloudError} Reenvie também no Chat de Suporte para garantir que o Admin o receba.`
+          );
+        } else {
+          showInfo(
+            'Comprovativo enviado · Aguardando Aprovação',
+            !auth.currentUser?.uid
+              ? 'Pedido e comprovativo enviados ao servidor. Se possível, envie também no Chat de Suporte para revisão mais rápida.'
+              : supportMirroredToCloud
+              ? 'Comprovativo comprimido, registado no pedido e enviado ao Suporte. O Admin irá conferir no extrato antes de ativar.'
+              : `${effectivePixActivationHours}. Conferimos no extrato oficial antes de ativar.`
+          );
+        }
       } catch (err: any) {
         const msg = err?.message || ui.errPixSave;
         setPixError(msg);
@@ -2325,6 +2331,9 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                         setPaymentMethod('multicaixa');
                         setPixError(null);
                         setCardError(null);
+                        if (!pixReceiptFile && pixRefCode.startsWith('CV')) {
+                          setPixRefCode(generatePixRefCode('MCX'));
+                        }
                       }}
                       className={`p-3.5 rounded-2xl border text-left transition-all relative ${
                         paymentMethod === 'multicaixa' || paymentMethod === 'transfer'
@@ -2351,6 +2360,9 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                         setPaymentMethod('pix');
                         setPixError(null);
                         setCardError(null);
+                        if (!pixReceiptFile && pixRefCode.startsWith('MCX')) {
+                          setPixRefCode(generatePixRefCode('CV'));
+                        }
                       }}
                       className={`p-3.5 rounded-2xl border text-left transition-all relative ${
                         paymentMethod === 'pix'
@@ -2669,7 +2681,12 @@ export const PricingModal: React.FC<PricingModalProps> = ({
 
                         <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                           <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-dashed border-amber-500 bg-white hover:bg-amber-50/40 text-xs font-semibold text-slate-700 cursor-pointer transition-colors">
-                            {pixReceiptFile ? (
+                            {isCompressingProof ? (
+                              <>
+                                <RefreshCw className="w-4 h-4 text-amber-700 shrink-0 animate-spin" />
+                                <span>A comprimir comprovativo...</span>
+                              </>
+                            ) : pixReceiptFile ? (
                               <>
                                 <FileCheck2 className="w-4 h-4 text-emerald-600 shrink-0" />
                                 <span className="truncate max-w-[240px] text-emerald-800">
@@ -2686,14 +2703,18 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                               type="file"
                               accept=".pdf,application/pdf,image/png,image/jpeg,image/webp"
                               onChange={handleSelectPixReceiptFile}
+                              disabled={isCompressingProof}
                               className="hidden"
                             />
                           </label>
 
-                          {pixReceiptFile && (
+                          {pixReceiptFile && !isCompressingProof && (
                             <button
                               type="button"
-                              onClick={() => setPixReceiptFile(null)}
+                              onClick={() => {
+                                setPixReceiptFile(null);
+                                setPixError(null);
+                              }}
                               className="text-[11px] text-rose-600 hover:text-rose-800 font-semibold"
                             >
                               Remover anexo
@@ -3037,7 +3058,12 @@ export const PricingModal: React.FC<PricingModalProps> = ({
 
                           <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                             <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-dashed border-teal-400 bg-white hover:bg-teal-50/40 text-xs font-semibold text-slate-700 cursor-pointer transition-colors">
-                              {pixReceiptFile ? (
+                              {isCompressingProof ? (
+                                <>
+                                  <RefreshCw className="w-4 h-4 text-teal-600 shrink-0 animate-spin" />
+                                  <span>A comprimir comprovativo...</span>
+                                </>
+                              ) : pixReceiptFile ? (
                                 <>
                                   <FileCheck2 className="w-4 h-4 text-emerald-600 shrink-0" />
                                   <span className="truncate max-w-[230px] text-emerald-800">
@@ -3054,14 +3080,18 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                                 type="file"
                                 accept=".pdf,application/pdf,image/png,image/jpeg,image/webp"
                                 onChange={handleSelectPixReceiptFile}
+                                disabled={isCompressingProof}
                                 className="hidden"
                               />
                             </label>
 
-                            {pixReceiptFile && (
+                            {pixReceiptFile && !isCompressingProof && (
                               <button
                                 type="button"
-                                onClick={() => setPixReceiptFile(null)}
+                                onClick={() => {
+                                  setPixReceiptFile(null);
+                                  setPixError(null);
+                                }}
                                 className="text-[11px] text-rose-600 hover:text-rose-800 font-semibold"
                               >
                                 Remover anexo
@@ -3137,6 +3167,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                     }}
                     disabled={
                       isProcessing ||
+                      isCompressingProof ||
                       isCheckingHostedStatus ||
                       (paymentMethod === 'pix' && !effectivePixKey && !effectivePixStaticQrImage)
                     }

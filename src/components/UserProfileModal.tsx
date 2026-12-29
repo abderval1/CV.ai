@@ -53,6 +53,7 @@ import {
 } from '../utils/billingCycles';
 import { BILLING_UI_TRANSLATIONS } from '../i18n/billingUiTranslations';
 import { getIntlLocale } from '../i18n/toolsUiTranslations';
+import { downloadSupportAttachment } from '../services/supportChatService';
 
 interface UserProfileModalProps {
   isOpen: boolean;
@@ -1060,7 +1061,15 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                                 {order.plan === 'executive' ? shortPlanNames.executive : shortPlanNames.pro}
                               </strong>{' '}
                               · {formatCycleLabel(order.billingCycle, siteLanguage)} ·{' '}
-                              <span>{isPix ? 'Pix' : ui.cardWord}</span>
+                              <span>
+                                {isPix
+                                  ? 'Pix'
+                                  : order.paymentMethod === 'multicaixa'
+                                  ? 'Multicaixa Express'
+                                  : order.paymentMethod === 'transfer'
+                                  ? 'Transferência IBAN'
+                                  : ui.cardWord}
+                              </span>
                             </span>
 
                             <div className="flex items-center gap-3">
@@ -1075,17 +1084,40 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                                   <span>PDF</span>
                                 </a>
                               )}
-                              {order.receiptUrl && getSafeExternalUrl(order.receiptUrl) && (
-                                <a
-                                  href={getSafeExternalUrl(order.receiptUrl)!}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="text-slate-800 hover:text-slate-950 font-semibold flex items-center gap-1"
-                                >
-                                  <span>{ui.viewReceipt}</span>
-                                  <ArrowUpRight className="w-3 h-3" />
-                                </a>
-                              )}
+                              {order.receiptUrl &&
+                                (getSafeExternalUrl(order.receiptUrl) ? (
+                                  <a
+                                    href={getSafeExternalUrl(order.receiptUrl)!}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-slate-800 hover:text-slate-950 font-semibold flex items-center gap-1"
+                                  >
+                                    <span>{ui.viewReceipt}</span>
+                                    <ArrowUpRight className="w-3 h-3" />
+                                  </a>
+                                ) : order.receiptUrl.startsWith('/api/orders/') ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      void downloadSupportAttachment(
+                                        order.receiptUrl!,
+                                        order.receiptFileName || `comprovante-${order.orderNumber}`,
+                                        { orderId: order.id }
+                                      ).catch((err: unknown) => {
+                                        showError(
+                                          ui.viewReceipt,
+                                          err instanceof Error
+                                            ? err.message
+                                            : 'Não foi possível baixar o comprovativo.'
+                                        );
+                                      });
+                                    }}
+                                    className="text-slate-800 hover:text-slate-950 font-semibold flex items-center gap-1"
+                                  >
+                                    <Download className="w-3 h-3" />
+                                    <span>{ui.viewReceipt}</span>
+                                  </button>
+                                ) : null)}
                             </div>
                           </div>
                         </div>

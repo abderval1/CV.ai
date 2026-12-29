@@ -374,6 +374,7 @@ export interface SupportChatMessage {
 export interface SupportChatThread {
   id: string;
   userId: string;
+  firebaseUid?: string;
   userName: string;
   userEmail: string;
   userAvatarUrl?: string;

@@ -860,18 +860,34 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
       const sourceCvLang = detectCVLanguage(sourceEntry.cv);
       const sourceLetterLang = sourceHasLetter ? detectTextLanguage(sourceEntry.letterBody) : null;
 
+      const fetchWithTimeout = async (url: string, body: Record<string, any>) => {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 35000);
+        try {
+          return await authorizedFetch(url, {
+            method: 'POST',
+            body: JSON.stringify(body),
+            signal: controller.signal
+          });
+        } catch (err: any) {
+          if (err?.name === 'AbortError') {
+            throw new Error('A tradução excedeu o tempo limite. Tente novamente.');
+          }
+          throw err;
+        } finally {
+          clearTimeout(timer);
+        }
+      };
+
       // Always call /api/translate-cv unless visible content is genuinely verified in targetLang already
       const shouldSkipCvTranslation =
         targetLang === currentLang && sourceCvLang === targetLang && actualCvLang === targetLang;
       const cvPromise = shouldSkipCvTranslation
         ? Promise.resolve(sourceEntry.cv)
-        : authorizedFetch('/api/translate-cv', {
-            method: 'POST',
-            body: JSON.stringify({
-              cvData: sourceEntry.cv,
-              targetLanguage: targetLang,
-              adminPromptConfig: adminTranslateConfig
-            })
+        : fetchWithTimeout('/api/translate-cv', {
+            cvData: sourceEntry.cv,
+            targetLanguage: targetLang,
+            adminPromptConfig: adminTranslateConfig
           }).then(async (res) => {
             if (res.status === 429 || res.ok) {
               window.dispatchEvent(new CustomEvent('resumespec:ai-usage-updated'));
@@ -892,13 +908,10 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
         (targetLang === currentLang && sourceLetterLang === targetLang && actualLetterLang === targetLang);
       const letterPromise = shouldSkipLetterTranslation
         ? Promise.resolve(sourceEntry.letterBody)
-        : authorizedFetch('/api/translate-letter', {
-            method: 'POST',
-            body: JSON.stringify({
-              text: sourceEntry.letterBody,
-              targetLanguage: targetLang,
-              adminPromptConfig: adminTranslateConfig
-            })
+        : fetchWithTimeout('/api/translate-letter', {
+            text: sourceEntry.letterBody,
+            targetLanguage: targetLang,
+            adminPromptConfig: adminTranslateConfig
           }).then(async (res) => {
             if (res.status === 429 || res.ok) {
               window.dispatchEvent(new CustomEvent('resumespec:ai-usage-updated'));
