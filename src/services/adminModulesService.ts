@@ -1791,7 +1791,11 @@ function enrichAggregatesFromSessions(
       deviceCounts[s.device] += 1;
     }
 
-    const cc = (s.country || 'ZZ').toUpperCase();
+    let cc = (s.country || 'ZZ').toUpperCase();
+    if ((cc === 'ZZ' || cc === 'XX') && s.timezone) {
+      const inferred = inferCountryFromTimezone(s.timezone);
+      if (inferred) cc = inferred;
+    }
     let cr = countryRollup.get(cc);
     if (!cr) {
       cr = { visits: 0, visitors: new Set(), guests: 0, registered: 0, checkouts: 0, exports: 0, lastVisitAt: s.lastActiveAt || s.startedAt };
@@ -2012,9 +2016,10 @@ function mergeTelemetryPayload(
 export async function fetchServerTelemetry(): Promise<FrontendTelemetryData> {
   const local = getFrontendTelemetry();
   const dbRes = await fetchPersistentAnalyticsSessions();
+  const enrichedDbSessions = await enrichMissingSessionCountries(dbRes.sessions);
   const dbSyncStatus = {
     connected: dbRes.connected,
-    sessionsCount: dbRes.sessions.length,
+    sessionsCount: enrichedDbSessions.length,
     error: dbRes.error,
     lastSyncedAt: new Date().toISOString()
   };
@@ -2026,7 +2031,7 @@ export async function fetchServerTelemetry(): Promise<FrontendTelemetryData> {
         srv,
         {
           ...local,
-          recentSessions: [...dbRes.sessions, ...(local.recentSessions || [])]
+          recentSessions: [...enrichedDbSessions, ...(local.recentSessions || [])]
         },
         dbSyncStatus
       );
@@ -2040,7 +2045,7 @@ export async function fetchServerTelemetry(): Promise<FrontendTelemetryData> {
     {},
     {
       ...local,
-      recentSessions: [...dbRes.sessions, ...(local.recentSessions || [])]
+      recentSessions: [...enrichedDbSessions, ...(local.recentSessions || [])]
     },
     dbSyncStatus
   );
@@ -2050,9 +2055,10 @@ export async function fetchServerTelemetry(): Promise<FrontendTelemetryData> {
 export async function fetchLiveAnalytics(): Promise<FrontendTelemetryData | null> {
   const local = getFrontendTelemetry();
   const dbRes = await fetchPersistentAnalyticsSessions();
+  const enrichedDbSessions = await enrichMissingSessionCountries(dbRes.sessions);
   const dbSyncStatus = {
     connected: dbRes.connected,
-    sessionsCount: dbRes.sessions.length,
+    sessionsCount: enrichedDbSessions.length,
     error: dbRes.error,
     lastSyncedAt: new Date().toISOString()
   };
@@ -2067,7 +2073,7 @@ export async function fetchLiveAnalytics(): Promise<FrontendTelemetryData | null
         },
         {
           ...local,
-          recentSessions: [...dbRes.sessions, ...(local.recentSessions || [])]
+          recentSessions: [...enrichedDbSessions, ...(local.recentSessions || [])]
         },
         dbSyncStatus
       );
@@ -2076,12 +2082,12 @@ export async function fetchLiveAnalytics(): Promise<FrontendTelemetryData | null
     }
   } catch {
     // return Firestore-backed telemetry if server endpoint fails transiently
-    if (dbRes.sessions.length > 0) {
+    if (enrichedDbSessions.length > 0) {
       return mergeTelemetryPayload(
         {},
         {
           ...local,
-          recentSessions: [...dbRes.sessions, ...(local.recentSessions || [])]
+          recentSessions: [...enrichedDbSessions, ...(local.recentSessions || [])]
         },
         dbSyncStatus
       );
@@ -2267,23 +2273,39 @@ function getOrCreateVisitorId(): string {
   }
 }
 
-function getOrCreateSessionId(): string {
-  if (typeof window === 'undefined') return sanitizeRuleId(`sess_${Date.now()}`, 'sess');
+function getOrCreateSessionMeta(): { sessionId: string; startedAtMs: number } {
+  const nowMs = Date.now();
+  if (typeof window === 'undefined') {
+    return { sessionId: sanitizeRuleId(`sess_${nowMs}`, 'sess'), startedAtMs: nowMs };
+  }
   try {
-    const existing = sessionStorage.getItem('curriculo_session_id');
-    if (existing) return sanitizeRuleId(existing, 'sess');
-    const created = sanitizeRuleId(
-      `sess_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
+    const rawMeta = sessionStorage.getItem('curriculo_session_meta_v2');
+    if (rawMeta) {
+      const parsed = JSON.parse(rawMeta);
+      if (parsed?.sessionId && typeof parsed.startedAtMs === 'number' && Number.isFinite(parsed.startedAtMs)) {
+        return {
+          sessionId: sanitizeRuleId(parsed.sessionId, 'sess'),
+          startedAtMs: parsed.startedAtMs
+        };
+      }
+    }
+    const createdId = sanitizeRuleId(
+      `sess_${nowMs.toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
       'sess'
     );
-    sessionStorage.setItem('curriculo_session_id', created);
-    return created;
+    sessionStorage.setItem('curriculo_session_meta_v2', JSON.stringify({ sessionId: createdId, startedAtMs: nowMs }));
+    sessionStorage.setItem('curriculo_session_id', createdId);
+    return { sessionId: createdId, startedAtMs: nowMs };
   } catch {
-    return sanitizeRuleId(`sess_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`, 'sess');
+    return {
+      sessionId: sanitizeRuleId(`sess_${nowMs.toString(36)}_${Math.random().toString(36).slice(2, 8)}`, 'sess'),
+      startedAtMs: nowMs
+    };
   }
 }
 
 const TZ_COUNTRY_HINTS: Record<string, string> = {
+  // Lusofonia & África
   'Africa/Luanda': 'AO',
   'Europe/Lisbon': 'PT',
   'Atlantic/Azores': 'PT',
@@ -2299,40 +2321,140 @@ const TZ_COUNTRY_HINTS: Record<string, string> = {
   'America/Boa_Vista': 'BR',
   'America/Rio_Branco': 'BR',
   'America/Campo_Grande': 'BR',
+  'America/Maceio': 'BR',
+  'America/Araguaina': 'BR',
+  'America/Santarem': 'BR',
+  'America/Noronha': 'BR',
   'Africa/Maputo': 'MZ',
   'Atlantic/Cape_Verde': 'CV',
   'Africa/Bissau': 'GW',
   'Africa/Sao_Tome': 'ST',
+  'Africa/Johannesburg': 'ZA',
+  'Africa/Windhoek': 'NA',
+  'Africa/Kinshasa': 'CD',
+  'Africa/Lubumbashi': 'CD',
+  'Africa/Lagos': 'NG',
+  'Africa/Cairo': 'EG',
+  'Africa/Nairobi': 'KE',
+  'Africa/Casablanca': 'MA',
+  'Africa/El_Aaiun': 'MA',
+  'Africa/Algiers': 'DZ',
+  'Africa/Tunis': 'TN',
+  'Africa/Accra': 'GH',
+  'Africa/Dakar': 'SN',
+  'Africa/Abidjan': 'CI',
+  'Africa/Addis_Ababa': 'ET',
+  'Africa/Kampala': 'UG',
+  'Africa/Dar_es_Salaam': 'TZ',
+  'Africa/Lusaka': 'ZM',
+  'Africa/Harare': 'ZW',
+  'Africa/Gaborone': 'BW',
+  'Africa/Douala': 'CM',
+  // América do Norte (EUA & Canadá)
+  'America/New_York': 'US',
+  'America/Chicago': 'US',
+  'America/Denver': 'US',
+  'America/Los_Angeles': 'US',
+  'America/Phoenix': 'US',
+  'America/Detroit': 'US',
+  'America/Anchorage': 'US',
+  'America/Juneau': 'US',
+  'America/Boise': 'US',
+  'America/Nome': 'US',
+  'Pacific/Honolulu': 'US',
+  'America/Toronto': 'CA',
+  'America/Vancouver': 'CA',
+  'America/Montreal': 'CA',
+  'America/Edmonton': 'CA',
+  'America/Winnipeg': 'CA',
+  'America/Halifax': 'CA',
+  'America/Regina': 'CA',
+  'America/St_Johns': 'CA',
+  'America/Moncton': 'CA',
+  'America/Whitehorse': 'CA',
+  'America/Yellowknife': 'CA',
+  // América Latina
+  'America/Mexico_City': 'MX',
+  'America/Monterrey': 'MX',
+  'America/Tijuana': 'MX',
+  'America/Cancun': 'MX',
+  'America/Bogota': 'CO',
+  'America/Lima': 'PE',
+  'America/Santiago': 'CL',
+  'America/Montevideo': 'UY',
+  'America/Asuncion': 'PY',
+  'America/La_Paz': 'BO',
+  'America/Caracas': 'VE',
+  'America/Guayaquil': 'EC',
+  'America/Costa_Rica': 'CR',
+  'America/Panama': 'PA',
+  // Europa
   'Europe/London': 'GB',
+  'Europe/Belfast': 'GB',
   'Europe/Paris': 'FR',
   'Europe/Madrid': 'ES',
+  'Atlantic/Canary': 'ES',
   'Europe/Berlin': 'DE',
+  'Europe/Busingen': 'DE',
   'Europe/Rome': 'IT',
   'Europe/Zurich': 'CH',
   'Europe/Brussels': 'BE',
   'Europe/Amsterdam': 'NL',
   'Europe/Dublin': 'IE',
   'Europe/Luxembourg': 'LU',
-  'America/New_York': 'US',
-  'America/Chicago': 'US',
-  'America/Denver': 'US',
-  'America/Los_Angeles': 'US',
-  'America/Toronto': 'CA',
-  'Africa/Johannesburg': 'ZA',
-  'Africa/Windhoek': 'NA',
-  'Africa/Kinshasa': 'CD',
-  'Africa/Lubumbashi': 'CD',
-  'Africa/Lagos': 'NG',
+  'Europe/Vienna': 'AT',
+  'Europe/Warsaw': 'PL',
+  'Europe/Stockholm': 'SE',
+  'Europe/Oslo': 'NO',
+  'Europe/Copenhagen': 'DK',
+  'Europe/Helsinki': 'FI',
+  'Europe/Prague': 'CZ',
+  'Europe/Budapest': 'HU',
+  'Europe/Athens': 'GR',
+  'Europe/Bucharest': 'RO',
+  'Europe/Sofia': 'BG',
+  'Europe/Istanbul': 'TR',
+  'Europe/Kiev': 'UA',
+  'Europe/Kyiv': 'UA',
+  'Europe/Moscow': 'RU',
+  // Médio Oriente & Ásia / Pacífico (incl. Israel & Taiwan)
+  'Asia/Jerusalem': 'IL',
+  'Asia/Tel_Aviv': 'IL',
+  'Asia/Taipei': 'TW',
   'Asia/Dubai': 'AE',
-  'Asia/Macau': 'MO'
+  'Asia/Riyadh': 'SA',
+  'Asia/Qatar': 'QA',
+  'Asia/Kuwait': 'KW',
+  'Asia/Macau': 'MO',
+  'Asia/Hong_Kong': 'HK',
+  'Asia/Tokyo': 'JP',
+  'Asia/Seoul': 'KR',
+  'Asia/Singapore': 'SG',
+  'Asia/Kolkata': 'IN',
+  'Asia/Calcutta': 'IN',
+  'Asia/Shanghai': 'CN',
+  'Asia/Chongqing': 'CN',
+  'Asia/Bangkok': 'TH',
+  'Asia/Jakarta': 'ID',
+  'Asia/Manila': 'PH',
+  'Asia/Kuala_Lumpur': 'MY',
+  'Asia/Ho_Chi_Minh': 'VN',
+  'Asia/Saigon': 'VN',
+  'Asia/Karachi': 'PK',
+  'Asia/Dhaka': 'BD',
+  'Pacific/Auckland': 'NZ'
 };
 
-function inferCountryFromTimezone(): string {
+function inferCountryFromTimezone(tzOverride?: string): string {
   try {
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    const tz = (tzOverride || Intl.DateTimeFormat().resolvedOptions().timeZone || '').trim();
+    if (!tz) return '';
     if (TZ_COUNTRY_HINTS[tz]) return TZ_COUNTRY_HINTS[tz];
     if (tz.startsWith('America/Argentina/')) return 'AR';
+    if (tz.startsWith('America/Indiana/') || tz.startsWith('America/Kentucky/') || tz.startsWith('US/')) return 'US';
+    if (tz.startsWith('Canada/')) return 'CA';
     if (tz.startsWith('Australia/')) return 'AU';
+    if (tz.startsWith('Brazil/')) return 'BR';
   } catch {
     // ignore
   }
@@ -2528,6 +2650,15 @@ export async function fetchPersistentAnalyticsSessions(): Promise<{
       if (!data || !data.sessionId) return;
       const hasIdentity = Boolean((data.userEmail && String(data.userEmail).trim()) || data.userType === 'paid' || data.userType === 'admin');
       const normalizedUserType = !hasIdentity && data.userType === 'free' ? 'guest' : data.userType || (hasIdentity ? 'free' : 'guest');
+      let resolvedCountry = String(data.country || 'ZZ').toUpperCase();
+      let resolvedCountrySource = data.countrySource || 'unknown';
+      if ((resolvedCountry === 'ZZ' || resolvedCountry === 'XX') && data.timezone) {
+        const inferred = inferCountryFromTimezone(String(data.timezone));
+        if (inferred) {
+          resolvedCountry = inferred;
+          resolvedCountrySource = 'timezone';
+        }
+      }
       list.push({
         sessionId: String(data.sessionId),
         visitorId: String(data.visitorId || 'anon'),
@@ -2535,8 +2666,8 @@ export async function fetchPersistentAnalyticsSessions(): Promise<{
         userEmail: data.userEmail || undefined,
         userName: data.userName || undefined,
         ip: data.ip || undefined,
-        country: data.country || 'ZZ',
-        countrySource: data.countrySource || 'unknown',
+        country: resolvedCountry,
+        countrySource: resolvedCountrySource,
         region: data.region || undefined,
         city: data.city || undefined,
         postal: data.postal || undefined,
@@ -2597,6 +2728,77 @@ export async function fetchPersistentAnalyticsSessions(): Promise<{
       };
     }
   }
+}
+
+const resolvedGeoBackfillCache = new Map<string, any>();
+async function enrichMissingSessionCountries(
+  sessions: TrackedSessionSummary[]
+): Promise<TrackedSessionSummary[]> {
+  if (!sessions.length) return sessions;
+  const ipsToLookup = Array.from(
+    new Set(
+      sessions
+        .filter((s) => (s.country === 'ZZ' || s.country === 'XX' || !s.country) && s.ip && s.ip !== 'local' && !resolvedGeoBackfillCache.has(s.ip))
+        .map((s) => String(s.ip))
+    )
+  ).slice(0, 15);
+
+  if (ipsToLookup.length > 0) {
+    try {
+      const res = await adminApiFetch('/api/admin/analytics/resolve-ips', {
+        method: 'POST',
+        body: JSON.stringify({ ips: ipsToLookup })
+      });
+      if (res?.resolved && typeof res.resolved === 'object') {
+        for (const [ip, geo] of Object.entries(res.resolved)) {
+          resolvedGeoBackfillCache.set(ip, geo);
+        }
+      }
+    } catch {
+      // non-blocking
+    }
+  }
+
+  const updatesForFirestore: Array<{ sid: string; patch: Record<string, any> }> = [];
+  const next = sessions.map((s) => {
+    const curCountry = (s.country || 'ZZ').toUpperCase();
+    if (curCountry !== 'ZZ' && curCountry !== 'XX') return s;
+    const geo = s.ip ? resolvedGeoBackfillCache.get(s.ip) : null;
+    if (geo && geo.country && geo.country !== 'XX' && geo.country !== 'ZZ') {
+      const patch: Record<string, any> = {
+        country: geo.country,
+        countrySource: geo.countrySource || 'geoip'
+      };
+      if (geo.region && !s.region) patch.region = geo.region;
+      if (geo.city && !s.city) patch.city = geo.city;
+      if (geo.isp && !s.isp) patch.isp = geo.isp;
+      if (geo.org && !s.org) patch.org = geo.org;
+      if (geo.asn && !s.asn) patch.asn = geo.asn;
+      if (geo.timezone && !s.timezone) patch.timezone = geo.timezone;
+      if (typeof geo.latitude === 'number' && s.latitude === undefined) patch.latitude = geo.latitude;
+      if (typeof geo.longitude === 'number' && s.longitude === undefined) patch.longitude = geo.longitude;
+      updatesForFirestore.push({ sid: s.sessionId, patch });
+      return { ...s, ...patch };
+    }
+    const tzCountry = s.timezone ? inferCountryFromTimezone(s.timezone) : '';
+    if (tzCountry) {
+      const patch = { country: tzCountry, countrySource: 'timezone' as const };
+      updatesForFirestore.push({ sid: s.sessionId, patch });
+      return { ...s, ...patch };
+    }
+    return s;
+  });
+
+  if (updatesForFirestore.length > 0) {
+    void Promise.all(
+      updatesForFirestore.slice(0, 20).map(({ sid, patch }) =>
+        setDoc(doc(db, 'analyticsSessions', sanitizeRuleId(sid, 'sess')), stripUndefined(patch), { merge: true }).catch(
+          () => {}
+        )
+      )
+    );
+  }
+  return next;
 }
 
 export async function fetchVisitorEventsHistory(sessionIds: string[]): Promise<AnalyticsHistoryEvent[]> {
@@ -3046,8 +3248,9 @@ export function initTelemetrySession(): void {
   if (typeof window === 'undefined' || sessionTrackerState.initialized) return;
   sessionTrackerState.initialized = true;
   sessionTrackerState.visitorId = getOrCreateVisitorId();
-  sessionTrackerState.sessionId = getOrCreateSessionId();
-  sessionTrackerState.startedAtMs = Date.now();
+  const meta = getOrCreateSessionMeta();
+  sessionTrackerState.sessionId = meta.sessionId;
+  sessionTrackerState.startedAtMs = meta.startedAtMs;
   const env = detectClientEnvironment();
   const netAndScreen = detectClientNetworkAndScreen();
   sessionTrackerState.device = env.device;

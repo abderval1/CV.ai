@@ -638,9 +638,90 @@ export function createApiApp() {
       };
     }
 
-    if (hasHintCountry) {
+    const SERVER_TZ_HINTS: Record<string, string> = {
+      'Africa/Luanda': 'AO',
+      'Europe/Lisbon': 'PT',
+      'Atlantic/Azores': 'PT',
+      'Atlantic/Madeira': 'PT',
+      'America/Sao_Paulo': 'BR',
+      'America/Fortaleza': 'BR',
+      'America/Recife': 'BR',
+      'America/Bahia': 'BR',
+      'America/Manaus': 'BR',
+      'America/Belem': 'BR',
+      'Africa/Maputo': 'MZ',
+      'Atlantic/Cape_Verde': 'CV',
+      'Europe/London': 'GB',
+      'Europe/Belfast': 'GB',
+      'Europe/Paris': 'FR',
+      'Europe/Madrid': 'ES',
+      'Europe/Berlin': 'DE',
+      'Europe/Rome': 'IT',
+      'Europe/Zurich': 'CH',
+      'Europe/Brussels': 'BE',
+      'Europe/Amsterdam': 'NL',
+      'Europe/Dublin': 'IE',
+      'Europe/Luxembourg': 'LU',
+      'Europe/Vienna': 'AT',
+      'Europe/Warsaw': 'PL',
+      'Europe/Stockholm': 'SE',
+      'Europe/Oslo': 'NO',
+      'Europe/Copenhagen': 'DK',
+      'Europe/Helsinki': 'FI',
+      'America/New_York': 'US',
+      'America/Chicago': 'US',
+      'America/Denver': 'US',
+      'America/Los_Angeles': 'US',
+      'America/Phoenix': 'US',
+      'America/Detroit': 'US',
+      'America/Anchorage': 'US',
+      'Pacific/Honolulu': 'US',
+      'America/Toronto': 'CA',
+      'America/Vancouver': 'CA',
+      'America/Montreal': 'CA',
+      'America/Edmonton': 'CA',
+      'America/Winnipeg': 'CA',
+      'America/Halifax': 'CA',
+      'America/Regina': 'CA',
+      'America/Mexico_City': 'MX',
+      'America/Bogota': 'CO',
+      'America/Santiago': 'CL',
+      'America/Lima': 'PE',
+      'Asia/Jerusalem': 'IL',
+      'Asia/Tel_Aviv': 'IL',
+      'Asia/Taipei': 'TW',
+      'Asia/Dubai': 'AE',
+      'Asia/Tokyo': 'JP',
+      'Asia/Seoul': 'KR',
+      'Asia/Singapore': 'SG',
+      'Asia/Kolkata': 'IN',
+      'Asia/Shanghai': 'CN',
+      'Asia/Hong_Kong': 'HK',
+      'Asia/Macau': 'MO',
+      'Africa/Johannesburg': 'ZA',
+      'Africa/Lagos': 'NG',
+      'Africa/Nairobi': 'KE',
+      'Africa/Cairo': 'EG',
+      'Africa/Casablanca': 'MA',
+      'Pacific/Auckland': 'NZ'
+    };
+    const tzName = String(clientTimezone || headerTz || '').trim();
+    const tzCountry =
+      SERVER_TZ_HINTS[tzName] ||
+      (tzName.startsWith('America/Argentina/')
+        ? 'AR'
+        : tzName.startsWith('Australia/')
+        ? 'AU'
+        : tzName.startsWith('Canada/')
+        ? 'CA'
+        : tzName.startsWith('US/') || tzName.startsWith('America/Indiana/')
+        ? 'US'
+        : '');
+    const effectiveHint = hasHintCountry ? hint : tzCountry;
+
+    if (effectiveHint) {
       return {
-        country: hint,
+        country: effectiveHint,
         countrySource: 'timezone',
         region: headerRegion,
         city: headerCity,
@@ -1581,6 +1662,7 @@ export function createApiApp() {
       tel.recentSessions = [session, ...tel.recentSessions].slice(0, 1500);
     } else {
       session = tel.recentSessions[idx];
+      const prevCountry = session.country || 'XX';
       session.lastActiveAt = nowIso;
       if (defaults.userType && (defaults.userType !== 'guest' || !session.registered)) {
         session.userType = defaults.userType;
@@ -1589,11 +1671,15 @@ export function createApiApp() {
       if (defaults.userName) session.userName = String(defaults.userName).slice(0, 80);
       if (defaults.ip && defaults.ip !== 'local') session.ip = String(defaults.ip).slice(0, 64);
       else if (!session.ip && defaults.ip) session.ip = String(defaults.ip).slice(0, 64);
-      if (defaults.country && defaults.country !== 'XX') {
+      if (defaults.country && defaults.country !== 'XX' && defaults.country !== 'ZZ') {
         const srcRank = (s?: string) => (s === 'geoip' ? 4 : s === 'header' ? 3 : s === 'timezone' ? 2 : 1);
-        if (!session.country || session.country === 'XX' || srcRank(defaults.countrySource) >= srcRank(session.countrySource)) {
-          session.country = String(defaults.country).slice(0, 4);
+        const nextCode = String(defaults.country).toUpperCase().slice(0, 4);
+        if (!session.country || session.country === 'XX' || session.country === 'ZZ' || srcRank(defaults.countrySource) >= srcRank(session.countrySource)) {
+          session.country = nextCode;
           if (defaults.countrySource) session.countrySource = defaults.countrySource;
+          if (nextCode !== prevCountry && !tel.countries?.[nextCode]) {
+            touchCountryStat(tel, nextCode, defaults.city || session.city, session.visitorId, 'visit', !session.registered);
+          }
         }
       }
       if (defaults.region) session.region = String(defaults.region).slice(0, 80);
@@ -16245,11 +16331,16 @@ Return ONLY valid JSON: { "improvedText": "..." }
       const type = String(body.type || '');
       const uaParsed = parseUserAgentFallback(String(req.headers['user-agent'] || ''));
       const ip = getClientIp(req);
+      const hasEdgeCountryHeader = Boolean(
+        req.headers['x-vercel-ip-country'] ||
+          req.headers['cf-ipcountry'] ||
+          req.headers['x-appengine-country']
+      );
       let ipGeo = isPublicRoutableIp(ip) ? getCachedIpGeo(ip) : null;
       if (!ipGeo && isPublicRoutableIp(ip) && (type === 'visit' || type === 'heartbeat' || type === 'session_registered')) {
         ipGeo = await Promise.race([
           lookupIpGeoCached(ip),
-          new Promise<null>((resolve) => setTimeout(() => resolve(null), 1200))
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), hasEdgeCountryHeader ? 500 : 1100))
         ]);
       }
       const geo = resolveClientGeo(req, body.countryHint, body.timezone, ipGeo);
@@ -16566,6 +16657,36 @@ Return ONLY valid JSON: { "improvedText": "..." }
       livePresence: buildLivePresenceSnapshot(),
       serverTime: new Date().toISOString()
     });
+  });
+
+  // Retroactive GeoIP lookup for historical sessions missing country (Admin Only)
+  app.post('/api/admin/analytics/resolve-ips', async (req, res) => {
+    if (!requireAdminSession(req, res)) return;
+    try {
+      const ipsRaw = Array.isArray(req.body?.ips) ? req.body.ips : [];
+      const uniqueIps = Array.from(
+        new Set(
+          ipsRaw
+            .map((v: unknown) => String(v || '').trim())
+            .filter((ip: string) => isPublicRoutableIp(ip))
+        )
+      ).slice(0, 15) as string[];
+      const resolved: Record<string, GeoIpResolved> = {};
+      await Promise.all(
+        uniqueIps.map(async (ip) => {
+          const hit = await Promise.race([
+            lookupIpGeoCached(ip),
+            new Promise<null>((resolve) => setTimeout(() => resolve(null), 1800))
+          ]);
+          if (hit && hit.country && hit.country !== 'XX') {
+            resolved[ip] = hit;
+          }
+        })
+      );
+      return res.json({ resolved });
+    } catch {
+      return res.status(500).json({ error: 'Erro ao resolver GeoIP em lote.' });
+    }
   });
 
   // Live Gemini Model Health & Latency Probe (Admin Only)
