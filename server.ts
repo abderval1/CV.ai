@@ -22,10 +22,18 @@ import {
   normalizeLocationToken
 } from './src/data/worldLocations.ts';
 import {
+  ALL_SITE_LANGS,
+  buildRobotsTxt,
+  buildSitemapXml,
   renderRouteSeoHtml,
   getTabFromPathname,
   type SeoJobPostingItem
 } from './src/utils/seoManager.ts';
+import {
+  getSeoHubPageBySlug,
+  renderSeoGuidesIndexHtml,
+  renderSeoHubArticleHtml
+} from './src/data/seoHubPages.ts';
 import {
   buildWelcomeEmailTemplate,
   buildPlanActivatedEmailTemplate,
@@ -7614,38 +7622,90 @@ Return ONLY valid JSON: { "improvedText": "..." }
     }
   }
 
-  async function sendWelcomeEmail(user: BackendUserRecord, req?: express.Request, preferredLang?: unknown) {
-    if (!user || !user.email || user.welcomeEmailSentAt) return;
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(user.email)) return;
+  const welcomeEmailInFlight = new Set<string>();
+  const welcomeEmailDispatchedKeys = new Set<string>();
 
-    const acceptLang = req ? String(req.headers['accept-language'] || '') : '';
-    const lang: SharedEmailLangCode = resolveSharedEmailLang(
-      preferredLang || user.preferredLanguage,
-      acceptLang
-    );
-    const appUrl = resolvePublicAppBaseUrl(req);
-    const rendered = buildWelcomeEmailTemplate({
-      lang,
-      name: user.name,
-      email: user.email,
-      targetRole: user.targetRole,
-      plan: user.plan,
-      appUrl,
-      supportEmail: SUPPORT_EMAIL
-    });
+  function getWelcomeEmailKeys(user: { id?: string; firebaseUid?: string; email?: string }, extraUid?: string): string[] {
+    const keys: string[] = [];
+    const cleanEmail = String(user.email || '').trim().toLowerCase();
+    if (cleanEmail) keys.push(`email:${cleanEmail}`);
+    if (user.id) keys.push(`uid:${user.id}`);
+    if (user.firebaseUid) keys.push(`uid:${user.firebaseUid}`);
+    if (extraUid) keys.push(`uid:${extraUid}`);
+    return Array.from(new Set(keys));
+  }
 
-    const result = await sendResumespecEmail({
-      to: user.email,
-      subject: rendered.subject,
-      text: rendered.text,
-      html: rendered.html,
-      replyTo: SUPPORT_EMAIL,
-      context: 'welcome'
-    });
+  async function sendWelcomeEmail(
+    user: BackendUserRecord,
+    req?: express.Request,
+    preferredLang?: unknown,
+    opts?: { firebaseIdToken?: string; firebaseUid?: string }
+  ): Promise<string | undefined> {
+    if (!user || !user.email || user.welcomeEmailSentAt) return user?.welcomeEmailSentAt;
+    const cleanEmail = String(user.email || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) return undefined;
 
-    if (result.ok) {
-      user.welcomeEmailSentAt = new Date().toISOString();
+    const existingWithSent = findBackendUsersByEmail(cleanEmail).find((u) => Boolean(u.welcomeEmailSentAt));
+    if (existingWithSent?.welcomeEmailSentAt) {
+      user.welcomeEmailSentAt = existingWithSent.welcomeEmailSentAt;
+      syncDuplicateBackendUsers(user);
+      return existingWithSent.welcomeEmailSentAt;
+    }
+
+    const keys = getWelcomeEmailKeys(user, opts?.firebaseUid);
+    if (keys.some((k) => welcomeEmailInFlight.has(k) || welcomeEmailDispatchedKeys.has(k))) {
+      return user.welcomeEmailSentAt;
+    }
+
+    const reservedAt = new Date().toISOString();
+    keys.forEach((k) => welcomeEmailInFlight.add(k));
+    user.welcomeEmailSentAt = reservedAt;
+    syncDuplicateBackendUsers(user);
+    persistAuthStore();
+
+    try {
+      const acceptLang = req ? String(req.headers['accept-language'] || '') : '';
+      const lang: SharedEmailLangCode = resolveSharedEmailLang(
+        preferredLang || user.preferredLanguage,
+        acceptLang
+      );
+      const appUrl = resolvePublicAppBaseUrl(req);
+      const rendered = buildWelcomeEmailTemplate({
+        lang,
+        name: user.name,
+        email: user.email,
+        targetRole: user.targetRole,
+        plan: user.plan,
+        appUrl,
+        supportEmail: SUPPORT_EMAIL
+      });
+
+      const result = await sendResumespecEmail({
+        to: user.email,
+        subject: rendered.subject,
+        text: rendered.text,
+        html: rendered.html,
+        replyTo: SUPPORT_EMAIL,
+        context: 'welcome'
+      });
+
+      if (result.ok) {
+        keys.forEach((k) => welcomeEmailDispatchedKeys.add(k));
+        if (opts?.firebaseIdToken && opts?.firebaseUid) {
+          void markFirestoreWelcomeEmailSent(opts.firebaseUid, opts.firebaseIdToken, reservedAt);
+        }
+        return reservedAt;
+      }
+
+      // Delivery failed or provider unconfigured: clear reservation so state stays accurate
+      user.welcomeEmailSentAt = undefined;
+      for (const dup of findBackendUsersByEmail(cleanEmail)) {
+        if (dup.welcomeEmailSentAt === reservedAt) dup.welcomeEmailSentAt = undefined;
+      }
       persistAuthStore();
+      return undefined;
+    } finally {
+      keys.forEach((k) => welcomeEmailInFlight.delete(k));
     }
   }
 
@@ -8046,7 +8106,6 @@ Return ONLY valid JSON: { "improvedText": "..." }
         };
         authStore.users[existing.id] = existing;
         persistAuthStore();
-        void sendWelcomeEmail(existing, req);
       }
 
       const cleanEmail = String(existing.email || verified.email || '').trim().toLowerCase();
@@ -11765,8 +11824,13 @@ Return ONLY valid JSON: { "improvedText": "..." }
     return out;
   }
 
-  async function fetchFirestoreUserDoc(uid: string, firebaseIdToken: string): Promise<Record<string, any> | null> {
-    if (!uid || !firebaseIdToken || !/^[a-zA-Z0-9_\-]{1,128}$/.test(uid)) return null;
+  async function fetchFirestoreUserDocDetailed(
+    uid: string,
+    firebaseIdToken: string
+  ): Promise<{ status: 'found' | 'not_found' | 'error'; data: Record<string, any> | null }> {
+    if (!uid || !firebaseIdToken || !/^[a-zA-Z0-9_\-]{1,128}$/.test(uid)) {
+      return { status: 'error', data: null };
+    }
     try {
       const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_PROJECT_ID)}/databases/${encodeURIComponent(FIREBASE_DATABASE_ID)}/documents/users/${encodeURIComponent(uid)}`;
       const controller = new AbortController();
@@ -11776,11 +11840,50 @@ Return ONLY valid JSON: { "improvedText": "..." }
         headers: { Authorization: `Bearer ${firebaseIdToken}` },
         signal: controller.signal
       }).finally(() => clearTimeout(timer));
-      if (!resp.ok) return null;
+      if (resp.status === 404) return { status: 'not_found', data: null };
+      if (!resp.ok) return { status: 'error', data: null };
       const json = (await resp.json().catch(() => null)) as { fields?: Record<string, any> } | null;
-      return decodeFirestoreDocFields(json?.fields);
+      return { status: 'found', data: decodeFirestoreDocFields(json?.fields) };
     } catch {
-      return null;
+      return { status: 'error', data: null };
+    }
+  }
+
+  async function fetchFirestoreUserDoc(uid: string, firebaseIdToken: string): Promise<Record<string, any> | null> {
+    const result = await fetchFirestoreUserDocDetailed(uid, firebaseIdToken);
+    return result.data;
+  }
+
+  async function markFirestoreWelcomeEmailSent(
+    uid: string,
+    firebaseIdToken: string,
+    sentAtIso: string
+  ): Promise<boolean> {
+    if (!uid || !firebaseIdToken || !/^[a-zA-Z0-9_\-]{1,128}$/.test(uid)) return false;
+    try {
+      const url =
+        `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_PROJECT_ID)}` +
+        `/databases/${encodeURIComponent(FIREBASE_DATABASE_ID)}` +
+        `/documents/users/${encodeURIComponent(uid)}` +
+        `?updateMask.fieldPaths=welcomeEmailSentAt&currentDocument.exists=true`;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 4500);
+      const resp = await fetch(url, {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${firebaseIdToken}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          fields: {
+            welcomeEmailSentAt: { stringValue: sentAtIso.slice(0, 50) }
+          }
+        }),
+        signal: controller.signal
+      }).finally(() => clearTimeout(timer));
+      return resp.ok;
+    } catch {
+      return false;
     }
   }
 
@@ -12638,6 +12741,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
     const matchedRecs: BackendUserRecord[] = [];
     let maxCv = source.totalCvGenerated || 0;
     let maxCreditsUsed = source.creditsUsed || 0;
+    let welcomeSentAt = source.welcomeEmailSentAt;
     for (const rec of Object.values(authStore.users)) {
       if (!rec || rec === source) continue;
       const sameEmail = Boolean(cleanEmail && rec.email.toLowerCase() === cleanEmail);
@@ -12648,9 +12752,11 @@ Return ONLY valid JSON: { "improvedText": "..." }
       matchedRecs.push(rec);
       maxCv = Math.max(maxCv, rec.totalCvGenerated || 0);
       maxCreditsUsed = Math.max(maxCreditsUsed, rec.creditsUsed || 0);
+      if (!welcomeSentAt && rec.welcomeEmailSentAt) welcomeSentAt = rec.welcomeEmailSentAt;
     }
     source.totalCvGenerated = maxCv;
     source.creditsUsed = maxCreditsUsed;
+    if (welcomeSentAt) source.welcomeEmailSentAt = welcomeSentAt;
     for (const rec of matchedRecs) {
       rec.role = source.role;
       rec.status = source.status;
@@ -12678,6 +12784,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
       if (typeof source.revokedBefore === 'number') {
         rec.revokedBefore = Math.max(rec.revokedBefore || 0, source.revokedBefore);
       }
+      if (welcomeSentAt) rec.welcomeEmailSentAt = welcomeSentAt;
       if (source.updatedAt) rec.updatedAt = source.updatedAt;
       if (source.firebaseUid) rec.firebaseUid = source.firebaseUid;
     }
@@ -13535,7 +13642,8 @@ Return ONLY valid JSON: { "improvedText": "..." }
         provider = 'google',
         targetRole,
         rememberMe = true,
-        language
+        language,
+        isNewUser = false
       } = req.body || {};
 
       const headerToken = extractTokenFromRequest(req);
@@ -13586,7 +13694,12 @@ Return ONLY valid JSON: { "improvedText": "..." }
           : null;
 
       // Fetch authoritative user record from Firestore (obeying firestore.rules via user's ID token)
-      const firestoreUser = await fetchFirestoreUserDoc(cleanUid, rawFirebaseToken);
+      const firestoreResult = await fetchFirestoreUserDocDetailed(cleanUid, rawFirebaseToken);
+      const firestoreUser = firestoreResult.data;
+      const fsWelcomeSentAt =
+        typeof firestoreUser?.welcomeEmailSentAt === 'string' && firestoreUser.welcomeEmailSentAt.trim()
+          ? firestoreUser.welcomeEmailSentAt.trim()
+          : undefined;
       const fsUpdatedMs = firestoreUser
         ? Date.parse(String(firestoreUser.updatedAt || firestoreUser.createdAt || '')) || 0
         : 0;
@@ -13711,24 +13824,45 @@ Return ONLY valid JSON: { "improvedText": "..." }
           ],
           firebaseUid: cleanUid,
           preferredLanguage: resolveEmailLang(language, req),
+          ...(fsWelcomeSentAt ? { welcomeEmailSentAt: fsWelcomeSentAt } : {}),
           createdAt: typeof firestoreUser?.createdAt === 'string' ? firestoreUser.createdAt : nowIso,
           updatedAt: nowIso,
           lastLoginAt: nowIso
         };
+        if (fsWelcomeSentAt) {
+          getWelcomeEmailKeys(record, cleanUid).forEach((k) => welcomeEmailDispatchedKeys.add(k));
+        }
         authStore.users[record.id] = record;
+        const fsCreatedMs = firestoreUser ? Date.parse(String(firestoreUser.createdAt || '')) || 0 : 0;
+        const isJustCreatedFsDoc =
+          firestoreResult.status === 'found' &&
+          fsCreatedMs > 0 &&
+          Math.abs(Date.now() - fsCreatedMs) < 5 * 60 * 1000;
+        const isBrandNewRegistration =
+          isNewUser === true &&
+          !record.welcomeEmailSentAt &&
+          !fsWelcomeSentAt &&
+          (firestoreResult.status === 'not_found' || isJustCreatedFsDoc);
         appendServerAuditLog(req, {
           actorUserId: record.id,
           actorEmail: record.email,
           actorRole: record.role,
-          action: 'account_registered',
+          action: isBrandNewRegistration ? 'account_registered' : 'account_login',
           category: 'profile',
           severity: 'info',
           status: 'success',
           targetResource: `users/${record.id}`,
-          details: `Nova conta registada via autenticação federada (${record.authProviders.join(', ')}).`,
+          details: isBrandNewRegistration
+            ? `Nova conta registada via autenticação federada (${record.authProviders.join(', ')}).`
+            : `Sessão restaurada/autenticada com token RS256 (${record.authProviders.join(', ')}).`,
           metadata: { provider: record.authProviders[0] || 'google' }
         });
-        void sendWelcomeEmail(record, req, language);
+        if (isBrandNewRegistration) {
+          void sendWelcomeEmail(record, req, language, {
+            firebaseIdToken: rawFirebaseToken,
+            firebaseUid: cleanUid
+          });
+        }
       } else {
         if (fsStatus === 'suspended' || (!firestoreUser && record.status === 'suspended')) {
           appendServerAuditLog(req, {
@@ -13839,14 +13973,9 @@ Return ONLY valid JSON: { "improvedText": "..." }
         }
         record.lastLoginAt = nowIso;
         record.updatedAt = nowIso;
-        const createdMs = Date.parse(record.createdAt || '') || 0;
-        const isRecentWithoutWelcome =
-          !record.welcomeEmailSentAt &&
-          isEmailSendingConfigured() &&
-          createdMs > 0 &&
-          Date.now() - createdMs < 7 * 24 * 60 * 60 * 1000;
-        if (isRecentWithoutWelcome) {
-          void sendWelcomeEmail(record, req, language);
+        if (fsWelcomeSentAt && !record.welcomeEmailSentAt) {
+          record.welcomeEmailSentAt = fsWelcomeSentAt;
+          getWelcomeEmailKeys(record, cleanUid).forEach((k) => welcomeEmailDispatchedKeys.add(k));
         }
         appendServerAuditLog(req, {
           actorUserId: record.id,
@@ -13888,7 +14017,8 @@ Return ONLY valid JSON: { "improvedText": "..." }
       return res.json({
         success: true,
         user: sanitizeUser(record),
-        token
+        token,
+        ...(record.welcomeEmailSentAt ? { welcomeEmailSentAt: record.welcomeEmailSentAt } : {})
       });
     } catch (err: any) {
       console.error('Erro em /api/auth/sync-firebase:', err);
@@ -22526,86 +22656,34 @@ Return ONLY valid JSON: { "improvedText": "..." }
     const origin = resolveSeoOrigin(req);
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=3600');
-    return res.send(
-      [
-        'User-agent: *',
-        'Allow: /',
-        'Disallow: /api/',
-        'Disallow: /conta',
-        'Disallow: /admin',
-        '',
-        `Sitemap: ${origin}/sitemap.xml`,
-        ''
-      ].join('\n')
-    );
+    return res.send(buildRobotsTxt(origin));
   });
 
   app.get('/sitemap.xml', (req, res) => {
     const origin = resolveSeoOrigin(req);
-    const lastmod = new Date().toISOString().split('T')[0];
-    const langs = ['pt', 'en', 'es', 'fr', 'de', 'it'] as const;
-    const routes: Array<{ path: string; changefreq: string; priority: string }> = [
-      { path: '/', changefreq: 'weekly', priority: '1.0' },
-      { path: '/modelos-cv', changefreq: 'weekly', priority: '0.9' },
-      { path: '/exemplos-cv', changefreq: 'weekly', priority: '0.9' },
-      { path: '/modelos-carta', changefreq: 'weekly', priority: '0.85' },
-      { path: '/exemplos-carta', changefreq: 'weekly', priority: '0.85' },
-      { path: '/editor', changefreq: 'weekly', priority: '0.9' },
-      { path: '/importar-curriculo', changefreq: 'monthly', priority: '0.8' },
-      { path: '/radar-ats', changefreq: 'weekly', priority: '0.9' },
-      { path: '/vagas', changefreq: 'daily', priority: '0.95' },
-      { path: '/otimizador-ia', changefreq: 'weekly', priority: '0.85' },
-      { path: '/carta-apresentacao', changefreq: 'weekly', priority: '0.85' },
-      { path: '/simulador-entrevista', changefreq: 'weekly', priority: '0.8' },
-      { path: '/otimizador-linkedin', changefreq: 'weekly', priority: '0.85' }
-    ];
-
-    const urlEntries = routes
-      .map((route) => {
-        const loc = `${origin}${route.path}`;
-        const alternates = [
-          ...langs.map((lng) => {
-            const href = lng === 'en' ? loc : `${loc}?lang=${lng}`;
-            return `    <xhtml:link rel="alternate" hreflang="${lng}" href="${href}" />`;
-          }),
-          `    <xhtml:link rel="alternate" hreflang="x-default" href="${loc}" />`
-        ].join('\n');
-        const imageBlock =
-          route.path === '/'
-            ? [
-                '    <image:image>',
-                `      <image:loc>${origin}/og-preview.jpg</image:loc>`,
-                '      <image:title>ResumeSpec Executive Gold A4 Resume Template &amp; ATS Match Preview</image:title>',
-                '    </image:image>'
-              ].join('\n')
-            : '';
-
-        return [
-          '  <url>',
-          `    <loc>${loc}</loc>`,
-          `    <lastmod>${lastmod}</lastmod>`,
-          `    <changefreq>${route.changefreq}</changefreq>`,
-          `    <priority>${route.priority}</priority>`,
-          alternates,
-          imageBlock,
-          '  </url>'
-        ]
-          .filter(Boolean)
-          .join('\n');
-      })
-      .join('\n');
-
-    const xml = [
-      '<?xml version="1.0" encoding="UTF-8"?>',
-      '<?xml-stylesheet type="text/xsl" href="/sitemap.xsl"?>',
-      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">',
-      urlEntries,
-      '</urlset>'
-    ].join('\n');
-
     res.setHeader('Content-Type', 'application/xml; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=3600');
-    return res.send(xml);
+    return res.send(buildSitemapXml(origin));
+  });
+
+  app.get('/guides', (req, res) => {
+    const origin = resolveSeoOrigin(req);
+    const rawLang = typeof req.query?.lang === 'string' ? req.query.lang.toLowerCase() : 'en';
+    const lang = ALL_SITE_LANGS.includes(rawLang as any) ? (rawLang as any) : 'en';
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    return res.send(renderSeoGuidesIndexHtml(lang, origin));
+  });
+
+  app.get(['/compare/*', '/guides/*'], (req, res, next) => {
+    const page = getSeoHubPageBySlug(req.path);
+    if (!page) return next();
+    const origin = resolveSeoOrigin(req);
+    const rawLang = typeof req.query?.lang === 'string' ? req.query.lang.toLowerCase() : 'en';
+    const lang = ALL_SITE_LANGS.includes(rawLang as any) ? (rawLang as any) : 'en';
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    return res.send(renderSeoHubArticleHtml(page, lang, origin));
   });
 
   serverErrorStoreSink = (entry) => {

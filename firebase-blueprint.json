@@ -103,6 +103,11 @@
           "description": "Last update timestamp in ISO format",
           "maxLength": 50
         },
+        "welcomeEmailSentAt": {
+          "type": "string",
+          "description": "ISO timestamp recorded once when the initial registration welcome email is dispatched",
+          "maxLength": 50
+        },
         "notes": {
           "type": "string",
           "description": "Internal administrative notes about the customer",
@@ -148,6 +153,43 @@
         }
       },
       "required": ["id", "userId", "title"]
+    },
+    "JobApplication": {
+      "title": "JobApplication",
+      "description": "A tracked job application belonging to a user, synced with the Job Application Tracker",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier of the application", "maxLength": 128 },
+        "userId": { "type": "string", "description": "ID of the owner matching auth UID", "maxLength": 128 },
+        "title": { "type": "string", "description": "Job title or role", "maxLength": 160 },
+        "company": { "type": "string", "description": "Company or employer name", "maxLength": 140 },
+        "status": {
+          "type": "string",
+          "enum": ["saved", "applied", "interview", "offer", "rejected"],
+          "description": "Current pipeline stage"
+        },
+        "workplace": {
+          "type": "string",
+          "enum": ["remote", "hybrid", "onsite", "unknown"],
+          "description": "Work arrangement"
+        },
+        "location": { "type": "string", "description": "City, country, or Remote", "maxLength": 140 },
+        "salary": { "type": "string", "description": "Expected or listed salary range", "maxLength": 100 },
+        "applyUrl": { "type": "string", "description": "External job posting URL", "maxLength": 600 },
+        "sourceName": { "type": "string", "description": "Job portal or referral source", "maxLength": 80 },
+        "matchScore": { "type": "number", "description": "Optional ATS/job match score (0-100)" },
+        "appliedAt": { "type": "string", "description": "ISO timestamp or date when submitted", "maxLength": 50 },
+        "followUpDate": { "type": "string", "description": "YYYY-MM-DD follow-up reminder date", "maxLength": 20 },
+        "resumeId": { "type": "string", "description": "Linked saved resume ID", "maxLength": 128 },
+        "resumeTitle": { "type": "string", "description": "Linked saved resume label", "maxLength": 150 },
+        "contactName": { "type": "string", "description": "Recruiter or hiring manager name", "maxLength": 120 },
+        "contactEmail": { "type": "string", "description": "Recruiter contact email", "maxLength": 180 },
+        "notes": { "type": "string", "description": "Private notes, interview takeaways, or next steps", "maxLength": 2000 },
+        "jobDescription": { "type": "string", "description": "Saved job description excerpt for tailoring/interview prep", "maxLength": 4000 },
+        "createdAt": { "type": "string", "description": "Creation timestamp in ISO format", "maxLength": 50 },
+        "updatedAt": { "type": "string", "description": "Last update timestamp in ISO format", "maxLength": 50 }
+      },
+      "required": ["id", "userId", "title", "company", "status", "createdAt", "updatedAt"]
     },
     "Order": {
       "title": "Order",
@@ -934,6 +976,10 @@
     "/users/{userId}/resumes/{resumeId}": {
       "schema": "Resume",
       "description": "Subcollection of saved resumes and tailored versions created by the user"
+    },
+    "/users/{userId}/applications/{applicationId}": {
+      "schema": "JobApplication",
+      "description": "Subcollection of tracked job applications, stages, follow-up reminders, and notes"
     },
     "/users/{userId}/preferences/{prefId}": {
       "schema": "NotificationPreferences",

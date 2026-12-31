@@ -203,6 +203,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
   const { siteLanguage } = useLanguage();
   const { showSuccess, showError, showInfo } = useToast();
 
+  const isPt = siteLanguage === 'pt';
   const billingDict = BILLING_UI_TRANSLATIONS[siteLanguage] || BILLING_UI_TRANSLATIONS.en;
   const ui = billingDict.pricingModal;
   const shortPlanNames = billingDict.plans.shortNames;
@@ -1881,12 +1882,21 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                 <div className="space-y-1 text-xs">
                   <div className="flex items-center gap-2 font-black text-emerald-900">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>Pagamento com cartão concluído — pronto para ativar</span>
+                    <span>
+                      {isPt
+                        ? 'Pagamento com cartão concluído — pronto para ativar'
+                        : 'Card payment completed — ready to activate'}
+                    </span>
                   </div>
                   <p className="text-[11px] text-emerald-900 leading-snug">
                     {!(user?.id || auth.currentUser)
-                      ? 'Entre ou crie uma conta com o mesmo e-mail usado no pagamento com cartão para desbloquear o seu plano imediatamente.'
-                      : hostedReturnError || 'Clique para confirmar e liberar os recursos do seu plano na conta.'}
+                      ? isPt
+                        ? 'Entre ou crie uma conta com o mesmo e-mail usado no pagamento com cartão para desbloquear o seu plano imediatamente.'
+                        : 'Sign in or create an account with the same email used at checkout to unlock your plan immediately.'
+                      : hostedReturnError ||
+                        (isPt
+                          ? 'Clique para confirmar e liberar os recursos do seu plano na conta.'
+                          : 'Confirm to verify your Stripe session and unlock full plan access immediately.')}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -1896,27 +1906,31 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                         type="button"
                         onClick={() =>
                           onRequireAuth(
-                            'Entre com o e-mail usado no pagamento com cartão para ativar o plano.',
+                            isPt
+                              ? 'Entre com o e-mail usado no pagamento com cartão para ativar o plano.'
+                              : 'Sign in with the email used during checkout to activate your plan.',
                             'login',
                             { plan: pendingHostedReturn.plan, cycle: pendingHostedReturn.cycle }
                           )
                         }
                         className="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl transition-colors"
                       >
-                        Entrar e Ativar
+                        {isPt ? 'Entrar e Ativar' : 'Sign In & Activate'}
                       </button>
                       <button
                         type="button"
                         onClick={() =>
                           onRequireAuth(
-                            'Crie sua conta com o e-mail usado no pagamento com cartão para ativar o plano.',
+                            isPt
+                              ? 'Crie sua conta com o e-mail usado no pagamento com cartão para ativar o plano.'
+                              : 'Create an account with your checkout email to activate your plan.',
                             'register',
                             { plan: pendingHostedReturn.plan, cycle: pendingHostedReturn.cycle }
                           )
                         }
                         className="px-3 py-2 bg-white border border-emerald-300 hover:bg-emerald-100 text-emerald-900 font-bold text-xs rounded-xl transition-colors"
                       >
-                        Criar Conta
+                        {ui.guestCreateBtn}
                       </button>
                     </>
                   ) : (
@@ -1933,7 +1947,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                       className="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-bold text-xs rounded-xl transition-colors inline-flex items-center gap-1.5"
                     >
                       <RefreshCw className={`w-3.5 h-3.5 ${isProcessing ? 'animate-spin' : ''}`} />
-                      <span>Verificar e Ativar Plano</span>
+                      <span>{isPt ? 'Verificar e Ativar Plano' : 'Verify & Activate Plan'}</span>
                     </button>
                   )}
                 </div>
@@ -2317,11 +2331,13 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                       <div className="flex items-center justify-between mb-1">
                         <CreditCard className="w-4 h-4 text-slate-800" />
                         <span className="text-[9px] font-bold uppercase bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-mono">
-                          Ativação Automática
+                          {isPt ? 'Ativação Automática' : 'Instant Activation'}
                         </span>
                       </div>
                       <div className="font-bold text-xs text-slate-900">{ui.cardOptionTitle}</div>
-                      <div className="text-[10px] text-slate-500">Cartão &amp; Checkout Seguro na hora</div>
+                      <div className="text-[10px] text-slate-500">
+                        {isPt ? 'Cartão & Checkout Seguro na hora' : 'Stripe Card & Instant Checkout'}
+                      </div>
                     </button>
 
                     {/* Multicaixa Express / IBAN */}
@@ -2344,7 +2360,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                       <div className="flex items-center justify-between mb-1">
                         <Landmark className="w-4 h-4 text-amber-700" />
                         <span className="text-[9px] font-bold uppercase bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded font-mono">
-                          Comprovativo Suporte
+                          {isPt ? 'Comprovativo Suporte' : 'Manual Receipt'}
                         </span>
                       </div>
                       <div className="font-bold text-xs text-slate-900">Multicaixa Express / IBAN</div>
@@ -2373,12 +2389,12 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                       <div className="flex items-center justify-between mb-1">
                         <QrCode className="w-4 h-4 text-teal-600" />
                         <span className="text-[9px] font-bold uppercase bg-teal-50 text-teal-700 px-1.5 py-0.5 rounded font-mono">
-                          Comprovativo Suporte
+                          {isPt ? 'Comprovativo Suporte' : 'Manual Receipt'}
                         </span>
                       </div>
                       <div className="font-bold text-xs text-slate-900">{ui.pixOptionTitle}</div>
                       <div className="text-[10px] text-teal-700 font-semibold">
-                        Enviar comprovativo no Suporte
+                        {isPt ? 'Enviar comprovativo no Suporte' : 'Upload transfer receipt'}
                       </div>
                     </button>
                   </div>
@@ -2394,7 +2410,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                           </span>
                         </div>
                         <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold uppercase">
-                          Ativação Automática Segura
+                          {isPt ? 'Ativação Automática Segura' : 'Stripe Secure Instant Activation'}
                         </span>
                       </div>
 
@@ -2410,10 +2426,12 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                           <ExternalLink className="w-7 h-7 text-emerald-700 mx-auto" />
                           <div className="space-y-1">
                             <h4 className="text-xs font-bold text-slate-900">
-                              Checkout Seguro Pronto
+                              {isPt ? 'Checkout Seguro Pronto' : 'Stripe Secure Checkout Ready'}
                             </h4>
                             <p className="text-[11px] text-slate-600 max-w-md mx-auto">
-                              Clique abaixo para concluir o pagamento em uma nova aba protegida. Assim que confirmar, o seu plano será ativado automaticamente.
+                              {isPt
+                                ? 'Clique abaixo para concluir o pagamento em uma nova aba protegida. Assim que confirmar, o seu plano será ativado automaticamente.'
+                                : 'Click below to complete your card payment in a protected Stripe tab. Your plan activates automatically upon confirmation.'}
                             </p>
                           </div>
                           <div className="flex flex-wrap items-center justify-center gap-2">
@@ -2423,7 +2441,9 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                               rel="noopener noreferrer"
                               className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-sm transition-colors"
                             >
-                              <span>Abrir Pagamento Seguro com Cartão</span>
+                              <span>
+                                {isPt ? 'Abrir Pagamento Seguro com Cartão' : 'Open Secure Stripe Card Checkout'}
+                              </span>
                               <ExternalLink className="w-3.5 h-3.5" />
                             </a>
                             {hostedCheckoutPending.sessionId && (
@@ -2444,7 +2464,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                                     isCheckingHostedStatus || isProcessing ? 'animate-spin' : ''
                                   }`}
                                 />
-                                <span>Verificar pagamento agora</span>
+                                <span>{isPt ? 'Verificar pagamento agora' : 'Verify payment now'}</span>
                               </button>
                             )}
                           </div>
@@ -2462,14 +2482,22 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                               </p>
                             </div>
                             <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1 text-[10px] font-semibold text-slate-600">
-                              <span className="px-2 py-0.5 rounded bg-white border border-slate-200">Cartão Crédito/Débito</span>
+                              <span className="px-2 py-0.5 rounded bg-white border border-slate-200">
+                                {isPt ? 'Cartão Crédito/Débito' : 'Credit / Debit Card'}
+                              </span>
                               <span className="px-2 py-0.5 rounded bg-white border border-slate-200">Apple Pay / Google Pay</span>
-                              <span className="px-2 py-0.5 rounded bg-white border border-slate-200">Pagamento Express</span>
-                              <span className="px-2 py-0.5 rounded bg-white border border-slate-200">PCI-DSS Certificado</span>
+                              <span className="px-2 py-0.5 rounded bg-white border border-slate-200">
+                                {isPt ? 'Pagamento Express' : 'Stripe Link Express'}
+                              </span>
+                              <span className="px-2 py-0.5 rounded bg-white border border-slate-200">
+                                {isPt ? 'PCI-DSS Certificado' : 'PCI-DSS Level 1'}
+                              </span>
                             </div>
                             {gatewayConfig && !gatewayConfig.checkoutReady && !activeStripePaymentLinkHref && (
                               <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5 max-w-md mx-auto">
-                                O gateway de cartão aguarda configuração de produção. Enquanto isso, pode concluir via Pix ou Multicaixa Express / IBAN.
+                                {isPt
+                                  ? 'O gateway de cartão aguarda configuração de produção. Enquanto isso, pode concluir via Pix ou Multicaixa Express / IBAN.'
+                                  : 'Card gateway is awaiting production configuration. Meanwhile, you may pay via Pix or Multicaixa Express / IBAN.'}
                               </p>
                             )}
                           </div>
@@ -3207,7 +3235,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                     ) : hostedCheckoutPending ? (
                       <React.Fragment key="btn-hosted-verify">
                         <RefreshCw className="w-4 h-4 text-emerald-300" />
-                        <span>Verificar pagamento agora</span>
+                        <span>{isPt ? 'Verificar pagamento agora' : 'Verify payment now'}</span>
                         <ArrowRight className="w-3.5 h-3.5 text-white/80" />
                       </React.Fragment>
                     ) : (

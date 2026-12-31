@@ -1,10 +1,24 @@
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { CVData } from '../types/cv';
 import { useLanguage, SiteLanguageCode } from '../context/LanguageContext';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { authorizedFetch } from '../utils/authHeaders';
 import { TOOLS_UI_TRANSLATIONS, ToolsUiDictionary, getIntlLocale } from '../i18n/toolsUiTranslations';
+import { APPLICATION_TRACKER_COPY } from '../i18n/applicationTrackerCopy';
 import { LightbulbStepBadge, StudioCreationMode } from './StudioGuideSystem';
+import { JobApplicationTracker } from './JobApplicationTracker';
+import type { JobApplication, ApplicationStatus } from '../types/applicationTracker';
+import {
+  createApplicationId,
+  deleteRemoteApplication,
+  loadLocalApplications,
+  normalizeJobApplication,
+  patchRemoteApplication,
+  saveLocalApplications,
+  subscribeToUserApplications,
+  upsertRemoteApplication
+} from '../services/applicationTrackerService';
 import type { SeoJobPostingItem } from '../utils/seoManager';
 import {
   WORLD_COUNTRIES,
@@ -39,7 +53,9 @@ import {
   Link2,
   Sparkles,
   CheckCircle2,
-  Lock
+  Lock,
+  Bookmark,
+  BookmarkCheck
 } from 'lucide-react';
 
 export interface MatchedRadarJob {
@@ -832,12 +848,17 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
   hasActivePlan = false
 }) => {
   const { siteLanguage } = useLanguage();
+  const { user, firebaseUser } = useAuth();
   const { showSuccess } = useToast();
   const ui = (TOOLS_UI_TRANSLATIONS[siteLanguage] || TOOLS_UI_TRANSLATIONS.en).jobMatches;
   const applyUi = APPLY_FLOW_COPY[siteLanguage] || APPLY_FLOW_COPY.en;
   const analyzerUi = URL_ANALYZER_COPY[siteLanguage] || URL_ANALYZER_COPY.en;
+  const trackerCopy = APPLICATION_TRACKER_COPY[siteLanguage] || APPLICATION_TRACKER_COPY.en;
   const intlLocale = getIntlLocale(siteLanguage);
   const hasPaidPlan = Boolean(isAuthenticated && hasActivePlan);
+  const isPtUi = siteLanguage === 'pt';
+  const trackerOwnerId = firebaseUser?.uid || user?.id || 'guest';
+  const isTrackerCloudSynced = Boolean(firebaseUser?.uid);
 
   const handleLockedJobClick = () => {
     if (!isAuthenticated) {
@@ -891,10 +912,39 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
   const [urlAnalysisResult, setUrlAnalysisResult] = useState<UrlJobAnalysisResult | null>(null);
   const [hasAppliedUrlAdaptation, setHasAppliedUrlAdaptation] = useState<boolean>(false);
 
-  const [viewTab, setViewTab] = useState<'matches' | 'applied'>('matches');
+  const [viewTab, setViewTab] = useState<'matches' | 'applied'>(() => {
+    try {
+      const p = window.location.pathname.toLowerCase();
+      const v = new URLSearchParams(window.location.search).get('view');
+      if (v === 'tracker' || p.includes('tracker') || p.includes('candidatura')) return 'applied';
+    } catch {
+      // ignore
+    }
+    return 'matches';
+  });
   const [appliedJobs, setAppliedJobs] = useState<AppliedJobRecord[]>(() => loadAppliedJobs());
+  const [trackedApps, setTrackedApps] = useState<JobApplication[]>(() =>
+    loadLocalApplications(trackerOwnerId)
+  );
   const [quickApplyJob, setQuickApplyJob] = useState<MatchedRadarJob | null>(null);
   const [quickApplyStep, setQuickApplyStep] = useState<1 | 2>(1);
+
+  // Sync tracked applications with Firestore when authenticated via Firebase
+  useEffect(() => {
+    if (!firebaseUser?.uid) {
+      setTrackedApps(loadLocalApplications(trackerOwnerId));
+      return;
+    }
+    const unsub = subscribeToUserApplications(firebaseUser.uid, (remoteApps) => {
+      setTrackedApps(remoteApps);
+      saveLocalApplications(remoteApps);
+    });
+    return () => unsub();
+  }, [firebaseUser?.uid, trackerOwnerId]);
+
+  useEffect(() => {
+    saveLocalApplications(trackedApps);
+  }, [trackedApps]);
 
   const [preferences, setPreferences] = useState<JobPreferences>(() => loadSavedPreferences());
   const [isConfigOpen, setIsConfigOpen] = useState<boolean>(false);
@@ -1362,6 +1412,87 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
     }
   };
 
+  const handleUpsertTrackedApp = async (app: JobApplication) => {
+    const normalized = normalizeJobApplication(app, trackerOwnerId);
+    setTrackedApps((prev) => {
+      const rest = prev.filter((item) => item.id !== normalized.id);
+      return [normalized, ...rest];
+    });
+    if (firebaseUser?.uid) {
+      await upsertRemoteApplication(firebaseUser.uid, normalized);
+    }
+  };
+
+  const handleUpdateTrackedStatus = async (id: string, status: ApplicationStatus) => {
+    const nowIso = new Date().toISOString();
+    setTrackedApps((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              status,
+              appliedAt: status === 'applied' && !item.appliedAt ? nowIso.slice(0, 10) : item.appliedAt,
+              updatedAt: nowIso
+            }
+          : item
+      )
+    );
+    if (firebaseUser?.uid) {
+      const existing = trackedApps.find((item) => item.id === id);
+      await patchRemoteApplication(firebaseUser.uid, id, {
+        status,
+        ...(status === 'applied' && !existing?.appliedAt ? { appliedAt: nowIso.slice(0, 10) } : {})
+      });
+    }
+  };
+
+  const handleDeleteTrackedApp = async (id: string) => {
+    setTrackedApps((prev) => prev.filter((item) => item.id !== id));
+    if (firebaseUser?.uid) {
+      await deleteRemoteApplication(firebaseUser.uid, id);
+    }
+  };
+
+  const handleSaveJobToTracker = (job: MatchedRadarJob, status: ApplicationStatus = 'saved') => {
+    const appId = createApplicationId(job.id);
+    const nowIso = new Date().toISOString();
+    const salaryText =
+      typeof job.salary === 'string'
+        ? job.salary
+        : typeof job.salary === 'number'
+        ? String(job.salary)
+        : job.salary && (job.salary.min || job.salary.max)
+        ? `${job.salary.currency || ''} ${job.salary.min || ''}${job.salary.min && job.salary.max ? '–' : ''}${job.salary.max || ''}`.trim()
+        : undefined;
+    const app = normalizeJobApplication(
+      {
+        id: appId,
+        title: job.title,
+        company: job.company,
+        status,
+        workplace:
+          job.workplace === 'remote' || job.workplace === 'hybrid' || job.workplace === 'onsite'
+            ? job.workplace
+            : 'unknown',
+        location: Array.isArray(job.locations) ? job.locations.slice(0, 2).join(', ') : undefined,
+        salary: salaryText,
+        applyUrl: job.applyUrl,
+        sourceName: job.sourceName,
+        matchScore: job.matchScore,
+        appliedAt: status === 'applied' ? nowIso.slice(0, 10) : undefined,
+        resumeTitle: cv.personalDetails?.title || undefined,
+        jobDescription: job.descriptionSnippet ? String(job.descriptionSnippet).slice(0, 3800) : undefined,
+        createdAt: nowIso,
+        updatedAt: nowIso
+      },
+      trackerOwnerId
+    );
+    void handleUpsertTrackedApp(app);
+    if (status === 'saved') {
+      showSuccess(trackerCopy.savedToastTitle, `${job.title} — ${job.company}`);
+    }
+  };
+
   const handleMarkAsApplied = (job: MatchedRadarJob) => {
     setAppliedJobs((prev) => {
       if (prev.some((item) => item.id === job.id)) return prev;
@@ -1378,10 +1509,7 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
         ...prev
       ];
     });
-  };
-
-  const handleRemoveApplied = (jobId: string) => {
-    setAppliedJobs((prev) => prev.filter((item) => item.id !== jobId));
+    handleSaveJobToTracker(job, 'applied');
   };
 
   const handleAnalyzeJobLink = async (e: React.FormEvent) => {
@@ -1503,6 +1631,17 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
   };
 
   const appliedJobIds = useMemo(() => new Set(appliedJobs.map((j) => j.id)), [appliedJobs]);
+  const trackedAppIds = useMemo(() => new Set(trackedApps.map((a) => a.id)), [trackedApps]);
+  const dueFollowUpsCount = useMemo(() => {
+    const today = new Date().toISOString().slice(0, 10);
+    return trackedApps.filter(
+      (a) =>
+        Boolean(a.followUpDate) &&
+        a.followUpDate! <= today &&
+        a.status !== 'rejected' &&
+        a.status !== 'offer'
+    ).length;
+  }, [trackedApps]);
 
   const activePrefCount =
     preferences.countries.length +
@@ -1683,6 +1822,35 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
                 </span>
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={() => {
+                const nowIso = new Date().toISOString();
+                const app = normalizeJobApplication(
+                  {
+                    id: createApplicationId(`${urlAnalysisResult.company}-${urlAnalysisResult.jobTitle}-${jobUrlInput || ''}`),
+                    title: urlAnalysisResult.jobTitle,
+                    company: urlAnalysisResult.company || 'Target Company',
+                    location: urlAnalysisResult.location || undefined,
+                    applyUrl: jobUrlInput.trim() || undefined,
+                    status: 'saved',
+                    matchScore: urlAnalysisResult.compatibilityScore,
+                    resumeTitle: cv.personalDetails?.title || undefined,
+                    jobDescription: (urlAnalysisResult.cleanedJobDescription || pastedJobText || '').slice(0, 3800),
+                    createdAt: nowIso,
+                    updatedAt: nowIso
+                  },
+                  trackerOwnerId
+                );
+                void handleUpsertTrackedApp(app);
+                showSuccess(trackerCopy.savedToastTitle, `${app.title} — ${app.company}`);
+              }}
+              className="w-full py-2 px-3 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors"
+            >
+              <Bookmark className="w-3.5 h-3.5" />
+              <span>{trackerCopy.saveToTrackerBtn}</span>
+            </button>
           </div>
         )}
       </div>
@@ -1727,83 +1895,26 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
               : 'text-slate-600 dark:text-slate-300 hover:text-slate-950'
           }`}
         >
-          {applyUi.tabApplied} ({appliedJobs.length})
+          {trackerCopy.heading} ({trackedApps.length})
+          {dueFollowUpsCount > 0 && (
+            <span className="ml-1.5 inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold">
+              {dueFollowUpsCount}
+            </span>
+          )}
         </button>
       </div>
 
       {viewTab === 'applied' ? (
-        appliedJobs.length === 0 ? (
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 text-center space-y-2.5">
-            <Briefcase className="w-6 h-6 text-slate-400 mx-auto" />
-            <p className="text-sm font-bold text-slate-900 dark:text-white">{applyUi.emptyAppliedTitle}</p>
-            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
-              {applyUi.emptyAppliedDesc}
-            </p>
-            <button
-              type="button"
-              onClick={() => setViewTab('matches')}
-              className="px-4 py-2 bg-amber-400 hover:bg-amber-300 text-slate-950 rounded-lg text-xs font-bold transition-colors"
-            >
-              {applyUi.tabMatches}
-            </button>
-          </div>
-        ) : (
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl divide-y divide-slate-200 dark:divide-slate-800 overflow-hidden">
-            {appliedJobs.map((item) => (
-              <div key={item.id} className="p-4 flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-bold">
-                      <Check className="w-3 h-3" />
-                      <span>{applyUi.appliedBadge}</span>
-                    </span>
-                    <span className="text-[11px] font-mono text-slate-500 tabular-nums">
-                      {item.matchScore}%
-                    </span>
-                  </div>
-                  <p className="text-sm font-bold text-slate-950 dark:text-white mt-1 truncate">
-                    {item.title}
-                  </p>
-                  <p className="text-xs text-slate-600 dark:text-slate-400">
-                    {item.company} · {item.sourceName} · {applyUi.appliedOnLabel}{' '}
-                    {new Date(item.appliedAt).toLocaleDateString(intlLocale)}
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  {hasPaidPlan ? (
-                    <a
-                      href={getSafeExternalHttpUrl(item.applyUrl)}
-                      onClick={handleExternalLinkClick}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
-                    >
-                      <span>{applyUi.openPortalBtn}</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={handleLockedJobClick}
-                      className="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
-                    >
-                      <Lock className="w-3 h-3" />
-                      <span>{applyUi.openPortalBtn}</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveApplied(item.id)}
-                    className="px-2.5 py-1.5 text-xs font-medium text-slate-500 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors"
-                  >
-                    {applyUi.removeAppliedBtn}
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )
+        <JobApplicationTracker
+          applications={trackedApps}
+          isCloudSynced={isTrackerCloudSynced}
+          onUpsert={handleUpsertTrackedApp}
+          onUpdateStatus={handleUpdateTrackedStatus}
+          onDelete={handleDeleteTrackedApp}
+          onDiscoverJobs={() => setViewTab('matches')}
+          onTailorForApplication={(desc, tab) => onApplyJobToTailor(desc, tab)}
+          activeResumeLabel={cv.personalDetails?.title || undefined}
+        />
       ) : (
         <>
       {/* Header & Live Multi-Portal Count Strip */}
@@ -2146,16 +2257,24 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
               <span className={applyPrefsInAllMode ? 'text-amber-900 font-medium' : 'text-blue-900 font-medium'}>
                 {applyPrefsInAllMode
                   ? preferences.countries.length > 0
-                    ? `Filtro de país/região ativo (${preferences.countries.map((c) => getCountryDisplayName(c, siteLanguage)).join(', ')}) a limitar as vagas mostradas.`
-                    : 'Filtros de localização/contrato ativos a limitar as vagas mostradas.'
-                  : 'A mostrar vagas de todo o mundo (os filtros de país/contrato foram ignorados para exibir todas as vagas).'}
+                    ? isPtUi
+                      ? `Filtro de país/região ativo (${preferences.countries.map((c) => getCountryDisplayName(c, siteLanguage)).join(', ')}) a limitar as vagas mostradas.`
+                      : `Country/region filter active (${preferences.countries.map((c) => getCountryDisplayName(c, siteLanguage)).join(', ')}) limiting displayed roles.`
+                    : isPtUi
+                    ? 'Filtros de localização/contrato ativos a limitar as vagas mostradas.'
+                    : 'Location/contract filters are currently limiting displayed roles.'
+                  : isPtUi
+                  ? 'A mostrar vagas de todo o mundo (os filtros de país/contrato foram ignorados para exibir todas as vagas).'
+                  : 'Showing worldwide jobs (country and contract filters paused so all open roles appear).'}
               </span>
               <button
                 type="button"
                 onClick={() => setApplyPrefsInAllMode((prev) => !prev)}
                 className="px-2.5 py-1 bg-slate-900 hover:bg-slate-800 text-white rounded-md text-[11px] font-bold whitespace-nowrap transition-colors"
               >
-                {applyPrefsInAllMode ? 'Ver todo o mundo' : 'Aplicar o meu filtro de país'}
+                {applyPrefsInAllMode
+                  ? isPtUi ? 'Ver todo o mundo' : 'Show worldwide'
+                  : isPtUi ? 'Aplicar o meu filtro de país' : 'Apply my country filter'}
               </button>
             </div>
           )}
@@ -2574,19 +2693,50 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
                     )}
                   </div>
 
-                  <button
-                    type="button"
-                    disabled={tailoringJobId === job.id}
-                    onClick={() => void handleTailorForJob(job, 'ats')}
-                    className="px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-950 hover:bg-slate-100 rounded-lg inline-flex items-center gap-1.5 transition-colors disabled:opacity-50 whitespace-nowrap shrink-0"
-                  >
-                    {tailoringJobId === job.id ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      <Target className="w-3.5 h-3.5 text-amber-600" />
-                    )}
-                    <span>{ui.adaptAtsBtn}</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(() => {
+                      const isTracked = trackedAppIds.has(createApplicationId(job.id));
+                      return (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            isTracked ? setViewTab('applied') : handleSaveJobToTracker(job, 'saved')
+                          }
+                          className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 border ${
+                            isTracked
+                              ? 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'
+                              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                          }`}
+                        >
+                          {isTracked ? (
+                            <>
+                              <BookmarkCheck className="w-3.5 h-3.5" />
+                              <span>{trackerCopy.savedInTrackerBtn}</span>
+                            </>
+                          ) : (
+                            <>
+                              <Bookmark className="w-3.5 h-3.5" />
+                              <span>{trackerCopy.saveToTrackerBtn}</span>
+                            </>
+                          )}
+                        </button>
+                      );
+                    })()}
+
+                    <button
+                      type="button"
+                      disabled={tailoringJobId === job.id}
+                      onClick={() => void handleTailorForJob(job, 'ats')}
+                      className="px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-950 hover:bg-slate-100 rounded-lg inline-flex items-center gap-1.5 transition-colors disabled:opacity-50 whitespace-nowrap shrink-0"
+                    >
+                      {tailoringJobId === job.id ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Target className="w-3.5 h-3.5 text-amber-600" />
+                      )}
+                      <span>{ui.adaptAtsBtn}</span>
+                    </button>
+                  </div>
                 </div>
               </article>
             );
@@ -2596,10 +2746,13 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
           {data?.hasMore && <div ref={loadMoreSentinelRef} className="h-1 w-full" aria-hidden="true" />}
           <div className="p-4 bg-slate-50/70 flex flex-col sm:flex-row items-center justify-between gap-3">
             <span className="text-xs text-slate-600 tabular-nums">
-              A mostrar <strong className="text-slate-900">{jobs.length.toLocaleString(intlLocale)}</strong> de{' '}
-              <strong className="text-slate-900">{compatibleCount.toLocaleString(intlLocale)}</strong> vagas sincronizadas
+              {isPtUi ? 'A mostrar' : 'Showing'}{' '}
+              <strong className="text-slate-900">{jobs.length.toLocaleString(intlLocale)}</strong>{' '}
+              {isPtUi ? 'de' : 'of'}{' '}
+              <strong className="text-slate-900">{compatibleCount.toLocaleString(intlLocale)}</strong>{' '}
+              {isPtUi ? 'vagas sincronizadas' : 'synced jobs'}
               {totalPlatformJobs > compatibleCount
-                ? ` · Total nos portais: ${totalPlatformJobs.toLocaleString(intlLocale)}`
+                ? ` · ${isPtUi ? 'Total nos portais' : 'Total across portals'}: ${totalPlatformJobs.toLocaleString(intlLocale)}`
                 : ''}
             </span>
 
@@ -2617,10 +2770,10 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
                 )}
                 <span>
                   {isLoadingMore
-                    ? 'A carregar mais vagas...'
+                    ? isPtUi ? 'A carregar mais vagas...' : 'Loading more jobs...'
                     : showAllJobs
-                    ? 'Carregar próximo lote (+500 vagas)'
-                    : 'Carregar mais vagas'}
+                    ? isPtUi ? 'Carregar próximo lote (+500 vagas)' : 'Load next batch (+500 jobs)'
+                    : isPtUi ? 'Carregar mais vagas' : 'Load more jobs'}
                 </span>
               </button>
             )}

@@ -1,5 +1,6 @@
 import type { SiteLanguageCode } from '../i18n/siteTranslations';
 import type { AppTab } from '../components/Header';
+import { SEO_HUB_PAGES } from '../data/seoHubPages';
 
 export interface SeoRouteMeta {
   title: string;
@@ -76,8 +77,9 @@ export const SEO_LOCALIZED_DATA: Record<
     appCategory: 'BusinessApplication',
     featureList: [
       'Modelos de Currículo A4 Executivos, Harvard e Europass compatíveis com ATS',
-      'Radar ATS em tempo real com pontuação contra Workday, Greenhouse e Taleo',
-      'Otimização com IA na fórmula Google XYZ e tradução integral em 5 idiomas',
+      'Radar ATS em tempo real com pontuação contra Workday, Greenhouse, Taleo e Gupy',
+      'Vagas remotas e globais com pontuação de compatibilidade + Tracker de Candidaturas',
+      'Otimização com IA na fórmula Google XYZ e tradução integral em 6 idiomas',
       'Exportação nativa editável em Word (.docx) e PDF de alta resolução',
       'Gerador de Carta de Apresentação Executiva e Simulador de Entrevista STAR'
     ],
@@ -201,17 +203,18 @@ export const SEO_LOCALIZED_DATA: Record<
     featureList: [
       'Executive, Harvard & Europass A4 Resume Templates built for ATS parsers',
       'Real-time ATS Radar scoring against Workday, Greenhouse & Taleo',
+      'Job Application Tracker with Board & List views, follow-up reminders & CSV export',
       'AI bullet rewriting with Google XYZ formula and 5-language translation',
       'Native editable Word (.docx) and high-resolution PDF exports',
       'AI Cover Letter Builder and STAR Behavioral Interview Simulator'
     ],
     routes: {
       home: {
-        title: 'ResumeSpec — Create Resume Online, ATS Builder & Live Jobs',
+        title: 'ResumeSpec — AI Resume Builder, ATS Checker & Job Tracker',
         description:
-          'Create an ATS resume in 1 click, browse thousands of live remote and global job openings matched to your skills, and export Word (.docx) & PDF.',
+          'Build an ATS-verified resume in minutes, match live remote and global jobs, track every application in Kanban/List view, and export Word (.docx) & PDF.',
         keywords:
-          'create resume, resume builder, job openings, remote jobs, job search, online resume maker, ats resume checker, tailored resume, executive resume template, harvard resume template, europass docx',
+          'ai resume builder, create resume online, ats resume checker, job application tracker, remote jobs, resume.io alternative, harvard resume template, europass docx, editable word resume',
         breadcrumb: 'Home'
       },
       'models-cv': {
@@ -271,12 +274,12 @@ export const SEO_LOCALIZED_DATA: Record<
         breadcrumb: 'ATS Radar'
       },
       jobs: {
-        title: 'Job Openings, Remote Jobs & Career Opportunities — ResumeSpec',
+        title: 'Remote Jobs, Global Openings & Job Application Tracker — ResumeSpec',
         description:
-          'Search live job openings, remote, hybrid, and global roles across Tech, Finance, Healthcare, Engineering, and Management. Tailor your resume and apply fast.',
+          'Search live remote, hybrid, and global roles matched to your resume, tailor with AI, and track every stage and follow-up in one job application tracker.',
         keywords:
-          'job openings, remote jobs, job search, find jobs online, hiring now, career opportunities, global remote jobs, matched jobs for resume, executive jobs',
-        breadcrumb: 'Jobs & Careers'
+          'job application tracker, remote jobs, job openings, job search, track job applications, matched jobs for resume, executive jobs, global remote careers',
+        breadcrumb: 'Jobs & Tracker'
       },
       ai: {
         title: 'Google XYZ AI Resume Optimizer — ResumeSpec',
@@ -325,7 +328,8 @@ export const SEO_LOCALIZED_DATA: Record<
     featureList: [
       'Plantillas de Currículum A4 Ejecutivas, Harvard y Europass compatibles con ATS',
       'Radar ATS en tiempo real frente a Workday, Greenhouse y Taleo',
-      'Optimización IA con fórmula Google XYZ y traducción en 5 idiomas',
+      'Empleos remotos globales y Tracker de Postulaciones (Kanban y CSV)',
+      'Optimización IA con fórmula Google XYZ y traducción en 6 idiomas',
       'Exportación nativa editable a Word (.docx) y PDF de alta resolución',
       'Generador de Carta de Presentación y Simulador de Entrevista STAR'
     ],
@@ -449,7 +453,8 @@ export const SEO_LOCALIZED_DATA: Record<
     featureList: [
       'Modèles de CV A4 Exécutifs, Harvard et Europass compatibles ATS',
       'Radar ATS en temps réel face à Workday, Greenhouse et Taleo',
-      'Optimisation IA Google XYZ et traduction intégrale en 5 langues',
+      'Offres en télétravail mondial et tableau de suivi des candidatures (Kanban & CSV)',
+      'Optimisation IA Google XYZ et traduction intégrale en 6 langues',
       'Export natif Word (.docx) modifiable et PDF haute résolution',
       'Générateur de Lettre de Motivation et Simulateur d’Entretien STAR'
     ],
@@ -573,7 +578,8 @@ export const SEO_LOCALIZED_DATA: Record<
     featureList: [
       'A4-Lebenslauf-Vorlagen im Executive-, Harvard- und Europass-Stil (ATS-konform)',
       'Echtzeit-ATS-Radar gegen Workday, Greenhouse und Taleo',
-      'KI-Optimierung nach Google-XYZ-Formel und Übersetzung in 5 Sprachen',
+      'Passende globale Remote-Jobs & integrierter Bewerbungstracker (Kanban & CSV)',
+      'KI-Optimierung nach Google-XYZ-Formel und Übersetzung in 6 Sprachen',
       'Nativer bearbeitbarer Word- (.docx) und hochauflösender PDF-Export',
       'KI-Anschreiben-Generator und STAR-Interview-Simulator'
     ],
@@ -697,7 +703,8 @@ export const SEO_LOCALIZED_DATA: Record<
     featureList: [
       'Modelli di Curriculum A4 Executive, Harvard ed Europass compatibili con ATS',
       'Radar ATS in tempo reale per Workday, Greenhouse e Taleo',
-      'Ottimizzazione IA Google XYZ e traduzione completa in 5 lingue',
+      'Offerte remote globali e Tracker Candidature integrato (Kanban e CSV)',
+      'Ottimizzazione IA Google XYZ e traduzione completa in 6 lingue',
       'Esportazione nativa modificabile in Word (.docx) e PDF alta risoluzione',
       'Generatore Lettera di Presentazione e Simulatore Colloquio STAR'
     ],
@@ -825,6 +832,51 @@ export function getPathnameForTab(tab: AppTab): string {
   return getRouteConfigForTab(tab).path;
 }
 
+export function getPreferredPathForTab(tab: AppTab, language: SiteLanguageCode): string {
+  const localizedPreferred: Partial<Record<SiteLanguageCode, Partial<Record<AppTab, string>>>> = {
+    en: {
+      home: '/',
+      'models-cv': '/resume-templates',
+      'examples-cv': '/exemplos-cv',
+      'models-cover': '/modelos-carta',
+      'examples-cover': '/exemplos-carta',
+      editor: '/resume-builder',
+      raw: '/importar-curriculo',
+      ats: '/ats-checker',
+      jobs: '/jobs',
+      ai: '/otimizador-ia',
+      cover: '/carta-apresentacao',
+      interview: '/simulador-entrevista',
+      linkedin: '/otimizador-linkedin',
+      profile: '/conta'
+    },
+    pt: {
+      home: '/',
+      'models-cv': '/modelos-cv',
+      editor: '/editor',
+      ats: '/radar-ats',
+      jobs: '/vagas'
+    },
+    es: {
+      editor: '/crear-curriculum',
+      jobs: '/ofertas-empleo'
+    },
+    fr: {
+      editor: '/creer-cv',
+      jobs: '/offres-emploi'
+    },
+    de: {
+      editor: '/lebenslauf-erstellen',
+      jobs: '/stellenangebote'
+    },
+    it: {
+      editor: '/crea-curriculum',
+      jobs: '/offerte-lavoro'
+    }
+  };
+  return localizedPreferred[language]?.[tab] || getRouteConfigForTab(tab).path;
+}
+
 export const SEO_PATH_ALIASES: Record<string, AppTab> = {
   '/create-resume': 'editor',
   '/resume-builder': 'editor',
@@ -838,10 +890,21 @@ export const SEO_PATH_ALIASES: Record<string, AppTab> = {
   '/crea-curriculum': 'editor',
   '/resume-templates': 'models-cv',
   '/cv-templates': 'models-cv',
+  '/resume-examples': 'examples-cv',
+  '/cover-letter-templates': 'models-cover',
+  '/cover-letter-examples': 'examples-cover',
+  '/import-resume': 'raw',
   '/ats-checker': 'ats',
+  '/ats-resume-checker': 'ats',
+  '/ai-resume-optimizer': 'ai',
+  '/cover-letter-builder': 'cover',
+  '/interview-simulator': 'interview',
+  '/linkedin-optimizer': 'linkedin',
   '/jobs': 'jobs',
   '/job-search': 'jobs',
   '/remote-jobs': 'jobs',
+  '/job-tracker': 'jobs',
+  '/application-tracker': 'jobs',
   '/vagas-emprego': 'jobs',
   '/emprego': 'jobs',
   '/ofertas-empleo': 'jobs',
@@ -949,7 +1012,8 @@ function buildJobPostingGraphNodes(
         ? snippet.slice(0, 1200)
         : `${cleanTitle} opportunity at ${cleanCompany}${locs.length ? ` (${locs.slice(0, 2).join(', ')})` : ''}.${skillsText} View details and tailor your ATS resume on ResumeSpec.`;
 
-    const postingUrl = `${resolvedOrigin}/vagas?q=${encodeURIComponent(cleanTitle)}`;
+    const jobsPath = getPreferredPathForTab('jobs', language);
+    const postingUrl = `${resolvedOrigin}${jobsPath}?q=${encodeURIComponent(cleanTitle)}`;
     const primaryLocation = locs[0] || (isRemote ? 'Remote / Global' : 'International');
 
     const jobPosting: Record<string, unknown> = {
@@ -1030,7 +1094,19 @@ export function applyPageSeo({ tab, language, faqs, brandName, jobs }: ApplyPage
     language === 'en'
       ? `${resolvedOrigin}${canonicalPath}`
       : `${resolvedOrigin}${canonicalPath}?lang=${language}`;
-  const ogImageUrl = `${resolvedOrigin}/og-gold-cv.jpg`;
+  const ROUTE_PREVIEW_MAP: Partial<Record<AppTab, { path: string; width: number; height: number; alt: string }>> = {
+    home: { path: '/og-gold-cv.jpg', width: 1200, height: 630, alt: 'ResumeSpec Executive Gold A4 Resume Template Preview' },
+    'models-cv': { path: '/previews/resumespec-resume-templates.jpg', width: 1280, height: 720, alt: 'ATS Professional, Modern Professional & Reverse Chronological Resume Templates' },
+    'examples-cv': { path: '/previews/resumespec-europass-cv-english.jpg', width: 1200, height: 1697, alt: 'ResumeSpec English Europass CV Template Example' },
+    'models-cover': { path: '/previews/resumespec-cover-letter-templates.jpg', width: 1280, height: 720, alt: 'Executive, Modern & Harvard Cover Letter Templates' },
+    'examples-cover': { path: '/previews/resumespec-cover-letter-templates.jpg', width: 1280, height: 720, alt: 'Executive Cover Letter Examples — ResumeSpec' },
+    editor: { path: '/previews/resumespec-executive-resume-studio.jpg', width: 1280, height: 720, alt: 'ResumeSpec Live Harvard Executive Resume Builder with ATS Score 100/100' },
+    ats: { path: '/previews/resumespec-ats-resume-checker.jpg', width: 1280, height: 720, alt: 'ResumeSpec ATS Radar Compatibility Checker & Missing Keyword Report' },
+    ai: { path: '/previews/resumespec-before-after-resume.jpg', width: 1280, height: 720, alt: 'ResumeSpec AI Resume Optimizer Before and After Summary Upgrade' }
+  };
+  const routePreview = ROUTE_PREVIEW_MAP[tab] || ROUTE_PREVIEW_MAP.home!;
+  const ogImageUrl = `${resolvedOrigin}${routePreview.path}`;
+  const squareLogoUrl = `${resolvedOrigin}/icon-512.png`;
   const robotsDirective = routeConfig.indexable
     ? 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'
     : 'noindex, nofollow';
@@ -1042,6 +1118,7 @@ export function applyPageSeo({ tab, language, faqs, brandName, jobs }: ApplyPage
   upsertMetaTag('name', 'keywords', routeMeta.keywords);
   upsertMetaTag('name', 'robots', robotsDirective);
   upsertMetaTag('name', 'application-name', resolvedBrand);
+  upsertMetaTag('name', 'thumbnail', ogImageUrl);
 
   // OpenGraph
   upsertMetaTag('property', 'og:type', 'website');
@@ -1050,19 +1127,28 @@ export function applyPageSeo({ tab, language, faqs, brandName, jobs }: ApplyPage
   upsertMetaTag('property', 'og:description', routeMeta.description);
   upsertMetaTag('property', 'og:url', canonicalUrl);
   upsertMetaTag('property', 'og:locale', OG_LOCALE_MAP[language] || 'en_US');
+  // Sync og:locale:alternate dynamically so social crawlers see all supported locales
+  document.head.querySelectorAll('meta[property="og:locale:alternate"]').forEach((el) => el.remove());
+  for (const altLang of ALL_SITE_LANGS) {
+    if (altLang === language) continue;
+    const altMeta = document.createElement('meta');
+    altMeta.setAttribute('property', 'og:locale:alternate');
+    altMeta.setAttribute('content', OG_LOCALE_MAP[altLang]);
+    document.head.appendChild(altMeta);
+  }
   upsertMetaTag('property', 'og:image', ogImageUrl);
   upsertMetaTag('property', 'og:image:secure_url', ogImageUrl);
   upsertMetaTag('property', 'og:image:type', 'image/jpeg');
-  upsertMetaTag('property', 'og:image:width', '1200');
-  upsertMetaTag('property', 'og:image:height', '630');
-  upsertMetaTag('property', 'og:image:alt', routeMeta.title);
+  upsertMetaTag('property', 'og:image:width', String(routePreview.width));
+  upsertMetaTag('property', 'og:image:height', String(routePreview.height));
+  upsertMetaTag('property', 'og:image:alt', routePreview.alt);
 
   // Twitter / X
   upsertMetaTag('name', 'twitter:card', 'summary_large_image');
   upsertMetaTag('name', 'twitter:title', routeMeta.title);
   upsertMetaTag('name', 'twitter:description', routeMeta.description);
   upsertMetaTag('name', 'twitter:image', ogImageUrl);
-  upsertMetaTag('name', 'twitter:image:alt', routeMeta.title);
+  upsertMetaTag('name', 'twitter:image:alt', routePreview.alt);
 
   // Canonical & multilingual hreflang alternates
   upsertLinkTag('canonical', canonicalUrl);
@@ -1089,10 +1175,24 @@ export function applyPageSeo({ tab, language, faqs, brandName, jobs }: ApplyPage
       sameAs: ['https://www.trustpilot.com/review/resumespec.com'],
       logo: {
         '@type': 'ImageObject',
-        url: ogImageUrl,
-        width: 1200,
-        height: 630
+        url: squareLogoUrl,
+        width: 512,
+        height: 512
       }
+    },
+    {
+      '@type': 'WebPage',
+      '@id': `${canonicalUrl}#webpage`,
+      url: canonicalUrl,
+      name: routeMeta.title,
+      primaryImageOfPage: {
+        '@type': 'ImageObject',
+        url: ogImageUrl,
+        width: routePreview.width,
+        height: routePreview.height,
+        caption: routePreview.alt
+      },
+      isPartOf: { '@id': `${resolvedOrigin}/#website` }
     },
     {
       '@type': 'WebSite',
@@ -1103,7 +1203,7 @@ export function applyPageSeo({ tab, language, faqs, brandName, jobs }: ApplyPage
       publisher: { '@id': `${resolvedOrigin}/#organization` },
       potentialAction: {
         '@type': 'SearchAction',
-        target: `${resolvedOrigin}/vagas?q={search_term_string}`,
+        target: `${resolvedOrigin}${language === 'pt' ? '/vagas' : '/jobs'}?q={search_term_string}`,
         'query-input': 'required name=search_term_string'
       }
     },
@@ -1299,7 +1399,28 @@ export function renderRouteSeoHtml({
     }
   );
 
+  // Build unique, route-specific crawler-readable <noscript> HTML so no two routes look duplicate
+  const navItemsHtml = SEO_ROUTE_CONFIGS.filter((r) => r.indexable)
+    .map((r) => {
+      const m = langData.routes[r.tab] || langData.routes.home;
+      const href = escapeHtmlAttrValue(
+        lang === 'en' ? getPreferredPathForTab(r.tab, 'en') : `${r.path}?lang=${lang}`
+      );
+      return `<li><a href="${href}">${escapeHtmlAttrValue(m.breadcrumb)} — ${escapeHtmlAttrValue(m.title)}</a></li>`;
+    })
+    .join('\n          ');
+
+  const guidesLinksHtml = SEO_HUB_PAGES.slice(0, 11)
+    .map((p) => {
+      const pc = p.localized[lang] || p.localized.en;
+      const href = escapeHtmlAttrValue(lang === 'en' ? p.slug : `${p.slug}?lang=${lang}`);
+      return `<li><a href="${href}">${escapeHtmlAttrValue(pc.h1)}</a></li>`;
+    })
+    .join('\n          ');
+
+  let jobsSectionHtml = '';
   if (tab === 'jobs' && Array.isArray(jobs) && jobs.length > 0) {
+    const jobsPath = getPreferredPathForTab('jobs', lang);
     const jobListHtml = jobs
       .filter((j) => j && String(j.title || '').trim())
       .slice(0, 15)
@@ -1307,19 +1428,259 @@ export function renderRouteSeoHtml({
         const title = escapeHtmlAttrValue(String(j.title || '').trim());
         const company = escapeHtmlAttrValue(String(j.company || '').trim());
         const locs = Array.isArray(j.locations) ? j.locations.filter(Boolean).slice(0, 2).join(', ') : '';
-        const href = escapeHtmlAttrValue(`/vagas?q=${encodeURIComponent(String(j.title || '').trim())}`);
+        const href = escapeHtmlAttrValue(`${jobsPath}?q=${encodeURIComponent(String(j.title || '').trim())}`);
         return `<li><a href="${href}">${title}</a>${company ? ` — ${company}` : ''}${locs ? ` (${escapeHtmlAttrValue(locs)})` : ''}</li>`;
       })
       .join('');
     if (jobListHtml) {
-      html = html.replace(
-        /(<noscript>\s*<main[^>]*>)/i,
-        `$1\n      <section aria-label="${escapeHtmlAttrValue(routeMeta.breadcrumb)}"><h2>${escapeHtmlAttrValue(
-          routeMeta.title
-        )}</h2><p>${escapeHtmlAttrValue(routeMeta.description)}</p><ul>${jobListHtml}</ul></section>`
-      );
+      jobsSectionHtml = `<section aria-label="${escapeHtmlAttrValue(routeMeta.breadcrumb)}"><h2>${escapeHtmlAttrValue(
+        routeMeta.breadcrumb
+      )}</h2><ul>${jobListHtml}</ul></section>`;
     }
   }
 
+  const featureBulletsHtml = langData.featureList
+    .map((f) => `<li>${escapeHtmlAttrValue(f)}</li>`)
+    .join('');
+
+  const previewGalleryHtml = `<section aria-label="Resume Template Previews">
+          <h2>${lang === 'pt' ? 'Pré-visualizações de Modelos de Currículo' : 'Resume Template Previews'}</h2>
+          <figure style="margin:12px 0"><img src="${escapeHtmlAttrValue(`${resolvedOrigin}/previews/resumespec-resume-templates.jpg`)}" alt="ATS Professional, Modern Professional &amp; Reverse Chronological Resume Templates" width="1280" height="720" style="max-width:100%;height:auto;border-radius:10px" /><figcaption>ATS Professional (100% ATS), Modern Professional &amp; Reverse Chronological Resume Templates</figcaption></figure>
+          <figure style="margin:12px 0"><img src="${escapeHtmlAttrValue(`${resolvedOrigin}/previews/resumespec-executive-resume-studio.jpg`)}" alt="Harvard Executive Resume Builder Preview — ATS Score 100/100" width="1280" height="720" style="max-width:100%;height:auto;border-radius:10px" /><figcaption>Harvard Executive A4 Resume Builder — Live ATS Score 100/100</figcaption></figure>
+          <figure style="margin:12px 0"><img src="${escapeHtmlAttrValue(`${resolvedOrigin}/previews/resumespec-europass-cv-english.jpg`)}" alt="Modern English Europass CV Template Example" width="1200" height="1697" style="max-width:420px;height:auto;border-radius:10px" /><figcaption>English Europass CV Template Example</figcaption></figure>
+          <figure style="margin:12px 0"><img src="${escapeHtmlAttrValue(`${resolvedOrigin}/previews/resumespec-cover-letter-templates.jpg`)}" alt="Executive, Modern &amp; Harvard Cover Letter Templates" width="1280" height="720" style="max-width:100%;height:auto;border-radius:10px" /><figcaption>Executive, Modern &amp; Harvard Cover Letter Templates</figcaption></figure>
+          <figure style="margin:12px 0"><img src="${escapeHtmlAttrValue(`${resolvedOrigin}/previews/resumespec-ats-resume-checker.jpg`)}" alt="ATS Radar Resume Compatibility Checker &amp; Missing Keywords" width="1280" height="720" style="max-width:100%;height:auto;border-radius:10px" /><figcaption>ATS Radar Compatibility Check &amp; Missing Keyword Highlights</figcaption></figure>
+        </section>`;
+
+  const customNoscript = `<noscript>
+      <main style="max-width:800px;margin:40px auto;padding:24px;font-family:system-ui,sans-serif;color:#0f172a;line-height:1.55">
+        <h1>${escapedTitle}</h1>
+        <p>${escapedDesc}</p>
+        ${previewGalleryHtml}
+        ${jobsSectionHtml}
+        <section><h2>ResumeSpec</h2><ul>${featureBulletsHtml}</ul></section>
+        <nav aria-label="Primary sections"><ul>
+          ${navItemsHtml}
+        </ul></nav>
+        <section><h2>Guides &amp; Comparisons</h2><ul>
+          <li><a href="${escapeHtmlAttrValue(lang === 'en' ? '/guides' : `/guides?lang=${lang}`)}">All Guides &amp; Comparisons</a></li>
+          ${guidesLinksHtml}
+        </ul></section>
+      </main>
+    </noscript>`;
+
+  html = html.replace(/<noscript>[\s\S]*?<\/noscript>/i, customNoscript);
+
+  // Also sync route-specific og:image / twitter:image / meta thumbnail in prerendered HTML
+  const routeStaticPreview: Partial<Record<AppTab, string>> = {
+    home: '/og-gold-cv.jpg',
+    'models-cv': '/previews/resumespec-resume-templates.jpg',
+    'examples-cv': '/previews/resumespec-europass-cv-english.jpg',
+    'models-cover': '/previews/resumespec-cover-letter-templates.jpg',
+    'examples-cover': '/previews/resumespec-cover-letter-templates.jpg',
+    editor: '/previews/resumespec-executive-resume-studio.jpg',
+    ats: '/previews/resumespec-ats-resume-checker.jpg',
+    ai: '/previews/resumespec-before-after-resume.jpg'
+  };
+  const chosenPreviewUrl = escapeHtmlAttrValue(`${resolvedOrigin}${routeStaticPreview[tab] || '/og-gold-cv.jpg'}`);
+  html = html
+    .replace(/<meta\s+name="thumbnail"\s+content="[^"]*"\s*\/?>/i, `<meta name="thumbnail" content="${chosenPreviewUrl}" />`)
+    .replace(/<meta\s+property="og:image"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:image" content="${chosenPreviewUrl}" />`)
+    .replace(/<meta\s+property="og:image:secure_url"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:image:secure_url" content="${chosenPreviewUrl}" />`)
+    .replace(/<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:image" content="${chosenPreviewUrl}" />`);
+
   return html;
+}
+
+export const INDEXNOW_KEY = 'e7a4b9c2f1d84e6a9b3c7d2f5e8a1b4c';
+
+export function buildRobotsTxt(origin = 'https://www.resumespec.com'): string {
+  const cleanOrigin = origin.replace(/\/+$/, '');
+  return [
+    'User-agent: *',
+    'Allow: /',
+    'Disallow: /api/',
+    'Disallow: /conta',
+    'Disallow: /admin',
+    'Disallow: /__seo/',
+    '',
+    '# Explicitly welcome AI Search & Answer Engines for citations',
+    'User-agent: OAI-SearchBot',
+    'Allow: /',
+    'User-agent: GPTBot',
+    'Allow: /',
+    'User-agent: ClaudeBot',
+    'Allow: /',
+    'User-agent: PerplexityBot',
+    'Allow: /',
+    'User-agent: Google-Extended',
+    'Allow: /',
+    'User-agent: Bingbot',
+    'Allow: /',
+    'User-agent: Applebot',
+    'Allow: /',
+    '',
+    `Sitemap: ${cleanOrigin}/sitemap.xml`,
+    `# LLMs discovery: ${cleanOrigin}/llms.txt`,
+    ''
+  ].join('\n');
+}
+
+export function buildSitemapXml(origin = 'https://www.resumespec.com', lastmodDate?: string): string {
+  const cleanOrigin = origin.replace(/\/+$/, '');
+  const lastmod = lastmodDate || new Date().toISOString().split('T')[0];
+
+  const renderAlternates = (pathSlug: string): string => {
+    const loc = `${cleanOrigin}${pathSlug}`;
+    return [
+      ...ALL_SITE_LANGS.map((lng) => {
+        const href = lng === 'en' ? loc : `${loc}?lang=${lng}`;
+        return `    <xhtml:link rel="alternate" hreflang="${lng}" href="${href}" />`;
+      }),
+      `    <xhtml:link rel="alternate" hreflang="x-default" href="${loc}" />`
+    ].join('\n');
+  };
+
+  const renderImageEntries = (routePath: string): string => {
+    const map: Record<string, Array<{ file: string; title: string }>> = {
+      '/': [
+        { file: '/og-gold-cv.jpg', title: 'ResumeSpec Executive Gold A4 Resume Template Preview' },
+        { file: '/previews/resumespec-resume-templates.jpg', title: 'ATS Professional, Modern Professional &amp; Reverse Chronological Resume Templates' },
+        { file: '/previews/resumespec-europass-cv-english.jpg', title: 'Modern English Europass CV Template Example' },
+        { file: '/icon-512.png', title: 'ResumeSpec Official Logo' }
+      ],
+      '/modelos-cv': [
+        { file: '/previews/resumespec-resume-templates.jpg', title: 'ATS-Verified Resume Templates Gallery — ResumeSpec' },
+        { file: '/previews/resumespec-executive-resume-studio.jpg', title: 'Harvard Executive A4 Resume Template' },
+        { file: '/previews/resumespec-europass-cv-english.jpg', title: 'Europass CV Template in English' }
+      ],
+      '/resume-templates': [
+        { file: '/previews/resumespec-resume-templates.jpg', title: 'ATS Resume Templates Gallery — ResumeSpec' },
+        { file: '/previews/resumespec-executive-resume-studio.jpg', title: 'Harvard Executive Resume Template' },
+        { file: '/previews/resumespec-europass-cv-english.jpg', title: 'Modern English Europass CV Template' }
+      ],
+      '/exemplos-cv': [
+        { file: '/previews/resumespec-europass-cv-english.jpg', title: 'English Europass CV Example — ResumeSpec' },
+        { file: '/og-gold-cv.jpg', title: 'Executive Gold Resume Example — ResumeSpec' }
+      ],
+      '/modelos-carta': [
+        { file: '/previews/resumespec-cover-letter-templates.jpg', title: 'Executive, Modern &amp; Harvard Cover Letter Templates' }
+      ],
+      '/exemplos-carta': [
+        { file: '/previews/resumespec-cover-letter-templates.jpg', title: 'Executive Cover Letter Examples — ResumeSpec' }
+      ],
+      '/editor': [
+        { file: '/previews/resumespec-executive-resume-studio.jpg', title: 'ResumeSpec Live A4 Resume Builder &amp; Editor' }
+      ],
+      '/resume-builder': [
+        { file: '/previews/resumespec-executive-resume-studio.jpg', title: 'ResumeSpec Live Harvard Executive Resume Builder' }
+      ],
+      '/radar-ats': [
+        { file: '/previews/resumespec-ats-resume-checker.jpg', title: 'ATS Radar Compatibility Score &amp; Keyword Check' }
+      ],
+      '/ats-checker': [
+        { file: '/previews/resumespec-ats-resume-checker.jpg', title: 'Free ATS Resume Checker &amp; Missing Keyword Highlights' }
+      ],
+      '/otimizador-ia': [
+        { file: '/previews/resumespec-before-after-resume.jpg', title: 'AI Resume Optimizer Before &amp; After Upgrade' }
+      ],
+      '/guides/harvard-resume-template': [
+        { file: '/previews/resumespec-executive-resume-studio.jpg', title: 'Harvard Resume Template Preview — ResumeSpec' }
+      ],
+      '/guides/europass-cv-guide': [
+        { file: '/previews/resumespec-europass-cv-english.jpg', title: 'Modern English Europass CV Template Preview' }
+      ],
+      '/guides/ats-resume-guide': [
+        { file: '/previews/resumespec-ats-resume-checker.jpg', title: 'ATS Resume Checker &amp; Optimization Preview' }
+      ]
+    };
+    const imgs = map[routePath];
+    if (!imgs || imgs.length === 0) return '';
+    return imgs
+      .map(
+        (img) =>
+          `    <image:image>\n      <image:loc>${cleanOrigin}${img.file}</image:loc>\n      <image:title>${img.title}</image:title>\n    </image:image>`
+      )
+      .join('\n');
+  };
+
+  const primaryEntries = SEO_ROUTE_CONFIGS.filter((r) => r.indexable).map((route) => {
+    const loc = `${cleanOrigin}${route.path}`;
+    const imageBlock = renderImageEntries(route.path);
+    return [
+      '  <url>',
+      `    <loc>${loc}</loc>`,
+      `    <lastmod>${lastmod}</lastmod>`,
+      `    <changefreq>${route.changefreq}</changefreq>`,
+      `    <priority>${route.priority}</priority>`,
+      renderAlternates(route.path),
+      imageBlock,
+      '  </url>'
+    ]
+      .filter(Boolean)
+      .join('\n');
+  });
+
+  // High-value English keyword URLs (kept in sync with prerendered dist/ pages)
+  const keywordAliasEntries = [
+    { path: '/jobs', changefreq: 'daily', priority: '0.95' },
+    { path: '/remote-jobs', changefreq: 'daily', priority: '0.9' },
+    { path: '/job-tracker', changefreq: 'weekly', priority: '0.9' },
+    { path: '/resume-templates', changefreq: 'weekly', priority: '0.9' },
+    { path: '/resume-builder', changefreq: 'weekly', priority: '0.9' },
+    { path: '/ats-checker', changefreq: 'weekly', priority: '0.9' }
+  ].map((alias) =>
+    [
+      '  <url>',
+      `    <loc>${cleanOrigin}${alias.path}</loc>`,
+      `    <lastmod>${lastmod}</lastmod>`,
+      `    <changefreq>${alias.changefreq}</changefreq>`,
+      `    <priority>${alias.priority}</priority>`,
+      renderAlternates(alias.path),
+      renderImageEntries(alias.path),
+      '  </url>'
+    ]
+      .filter(Boolean)
+      .join('\n')
+  );
+
+  // Guides index + all competitor comparisons, ATS guides & role guides (6 languages each via hreflang)
+  const guidesIndexEntry = [
+    '  <url>',
+    `    <loc>${cleanOrigin}/guides</loc>`,
+    `    <lastmod>${lastmod}</lastmod>`,
+    '    <changefreq>weekly</changefreq>',
+    '    <priority>0.9</priority>',
+    renderAlternates('/guides'),
+    '  </url>'
+  ].join('\n');
+
+  const hubEntries = SEO_HUB_PAGES.map((page) =>
+    [
+      '  <url>',
+      `    <loc>${cleanOrigin}${page.slug}</loc>`,
+      `    <lastmod>${page.updatedAt || lastmod}</lastmod>`,
+      `    <changefreq>${page.changefreq}</changefreq>`,
+      `    <priority>${page.priority}</priority>`,
+      renderAlternates(page.slug),
+      renderImageEntries(page.slug),
+      '  </url>'
+    ]
+      .filter(Boolean)
+      .join('\n')
+  );
+
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<?xml-stylesheet type="text/xsl" href="/sitemap.xsl"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"',
+    '        xmlns:xhtml="http://www.w3.org/1999/xhtml"',
+    '        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">',
+    ...primaryEntries,
+    ...keywordAliasEntries,
+    guidesIndexEntry,
+    ...hubEntries,
+    '</urlset>',
+    ''
+  ].join('\n');
 }

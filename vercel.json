@@ -15,13 +15,19 @@
       ]
     },
     {
-      "source": "/(og-preview.jpg|og-gold-cv.jpg)",
+      "source": "/(og-preview.jpg|og-gold-cv.jpg|favicon.ico|favicon.svg|favicon-48x48.png|favicon-96x96.png|favicon-144x144.png|icon-192.png|icon-512.png|apple-touch-icon.png)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=86400" }
       ]
     },
     {
-      "source": "/(sitemap.xml|sitemap.xsl|robots.txt)",
+      "source": "/previews/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=604800" }
+      ]
+    },
+    {
+      "source": "/(sitemap.xml|sitemap.xsl|robots.txt|llms.txt)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=3600" }
       ]
@@ -64,29 +70,54 @@
       "destination": "/__seo/it/index.html"
     },
     {
-      "source": "/:route(modelos-cv|exemplos-cv|modelos-carta|exemplos-carta|editor|importar-curriculo|radar-ats|vagas|otimizador-ia|carta-apresentacao|simulador-entrevista|otimizador-linkedin)",
+      "source": "/:route(modelos-cv|exemplos-cv|modelos-carta|exemplos-carta|editor|importar-curriculo|radar-ats|vagas|otimizador-ia|carta-apresentacao|simulador-entrevista|otimizador-linkedin|jobs|remote-jobs|job-tracker|resume-templates|resume-builder|ats-checker|guides)",
       "has": [{ "type": "query", "key": "lang", "value": "pt" }],
       "destination": "/__seo/pt/:route.html"
     },
     {
-      "source": "/:route(modelos-cv|exemplos-cv|modelos-carta|exemplos-carta|editor|importar-curriculo|radar-ats|vagas|otimizador-ia|carta-apresentacao|simulador-entrevista|otimizador-linkedin)",
+      "source": "/:route(modelos-cv|exemplos-cv|modelos-carta|exemplos-carta|editor|importar-curriculo|radar-ats|vagas|otimizador-ia|carta-apresentacao|simulador-entrevista|otimizador-linkedin|jobs|remote-jobs|job-tracker|resume-templates|resume-builder|ats-checker|guides)",
       "has": [{ "type": "query", "key": "lang", "value": "es" }],
       "destination": "/__seo/es/:route.html"
     },
     {
-      "source": "/:route(modelos-cv|exemplos-cv|modelos-carta|exemplos-carta|editor|importar-curriculo|radar-ats|vagas|otimizador-ia|carta-apresentacao|simulador-entrevista|otimizador-linkedin)",
+      "source": "/:route(modelos-cv|exemplos-cv|modelos-carta|exemplos-carta|editor|importar-curriculo|radar-ats|vagas|otimizador-ia|carta-apresentacao|simulador-entrevista|otimizador-linkedin|jobs|remote-jobs|job-tracker|resume-templates|resume-builder|ats-checker|guides)",
       "has": [{ "type": "query", "key": "lang", "value": "fr" }],
       "destination": "/__seo/fr/:route.html"
     },
     {
-      "source": "/:route(modelos-cv|exemplos-cv|modelos-carta|exemplos-carta|editor|importar-curriculo|radar-ats|vagas|otimizador-ia|carta-apresentacao|simulador-entrevista|otimizador-linkedin)",
+      "source": "/:route(modelos-cv|exemplos-cv|modelos-carta|exemplos-carta|editor|importar-curriculo|radar-ats|vagas|otimizador-ia|carta-apresentacao|simulador-entrevista|otimizador-linkedin|jobs|remote-jobs|job-tracker|resume-templates|resume-builder|ats-checker|guides)",
       "has": [{ "type": "query", "key": "lang", "value": "de" }],
       "destination": "/__seo/de/:route.html"
     },
     {
-      "source": "/:route(modelos-cv|exemplos-cv|modelos-carta|exemplos-carta|editor|importar-curriculo|radar-ats|vagas|otimizador-ia|carta-apresentacao|simulador-entrevista|otimizador-linkedin)",
+      "source": "/:route(modelos-cv|exemplos-cv|modelos-carta|exemplos-carta|editor|importar-curriculo|radar-ats|vagas|otimizador-ia|carta-apresentacao|simulador-entrevista|otimizador-linkedin|jobs|remote-jobs|job-tracker|resume-templates|resume-builder|ats-checker|guides)",
       "has": [{ "type": "query", "key": "lang", "value": "it" }],
       "destination": "/__seo/it/:route.html"
+    },
+    {
+      "source": "/:section(compare|guides)/:slug(.*)",
+      "has": [{ "type": "query", "key": "lang", "value": "pt" }],
+      "destination": "/__seo/pt/:section/:slug.html"
+    },
+    {
+      "source": "/:section(compare|guides)/:slug(.*)",
+      "has": [{ "type": "query", "key": "lang", "value": "es" }],
+      "destination": "/__seo/es/:section/:slug.html"
+    },
+    {
+      "source": "/:section(compare|guides)/:slug(.*)",
+      "has": [{ "type": "query", "key": "lang", "value": "fr" }],
+      "destination": "/__seo/fr/:section/:slug.html"
+    },
+    {
+      "source": "/:section(compare|guides)/:slug(.*)",
+      "has": [{ "type": "query", "key": "lang", "value": "de" }],
+      "destination": "/__seo/de/:section/:slug.html"
+    },
+    {
+      "source": "/:section(compare|guides)/:slug(.*)",
+      "has": [{ "type": "query", "key": "lang", "value": "it" }],
+      "destination": "/__seo/it/:section/:slug.html"
     },
     {
       "source": "/(.*)",

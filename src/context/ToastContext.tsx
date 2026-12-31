@@ -6,6 +6,7 @@ import {
   X,
   XCircle
 } from 'lucide-react';
+import { useLanguage } from './LanguageContext';
 
 export type ToastType = 'success' | 'error' | 'info' | 'warning';
 
@@ -38,6 +39,8 @@ const ToastCard: React.FC<{ toast: ToastItem; onDismiss: (id: string) => void }>
   toast,
   onDismiss
 }) => {
+  const { siteLanguage } = useLanguage();
+  const isPt = siteLanguage === 'pt';
   const duration = toast.duration ?? 4500;
   const [progress, setProgress] = useState<number>(100);
 
@@ -67,7 +70,7 @@ const ToastCard: React.FC<{ toast: ToastItem; onDismiss: (id: string) => void }>
       iconBg: 'bg-emerald-100 text-emerald-700 ring-2 ring-emerald-200/60',
       icon: <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-600" />,
       progressBar: 'bg-gradient-to-r from-emerald-500 to-teal-500',
-      badge: 'Sucesso',
+      badge: isPt ? 'Sucesso' : 'Success',
       badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-200'
     },
     error: {
@@ -75,7 +78,7 @@ const ToastCard: React.FC<{ toast: ToastItem; onDismiss: (id: string) => void }>
       iconBg: 'bg-rose-100 text-rose-700 ring-2 ring-rose-200/60',
       icon: <XCircle className="w-5 h-5 shrink-0 text-rose-600" />,
       progressBar: 'bg-gradient-to-r from-rose-500 to-red-500',
-      badge: 'Erro',
+      badge: isPt ? 'Erro' : 'Error',
       badgeClass: 'bg-rose-50 text-rose-800 border-rose-200'
     },
     warning: {
@@ -83,7 +86,7 @@ const ToastCard: React.FC<{ toast: ToastItem; onDismiss: (id: string) => void }>
       iconBg: 'bg-amber-100 text-amber-700 ring-2 ring-amber-200/60',
       icon: <AlertCircle className="w-5 h-5 shrink-0 text-amber-600" />,
       progressBar: 'bg-gradient-to-r from-amber-500 to-yellow-500',
-      badge: 'Aviso',
+      badge: isPt ? 'Aviso' : 'Warning',
       badgeClass: 'bg-amber-50 text-amber-900 border-amber-200'
     },
     info: {
@@ -91,7 +94,7 @@ const ToastCard: React.FC<{ toast: ToastItem; onDismiss: (id: string) => void }>
       iconBg: 'bg-slate-100 text-slate-800 ring-1 ring-slate-200',
       icon: <Info className="w-5 h-5 shrink-0 text-slate-700" />,
       progressBar: 'bg-slate-800',
-      badge: 'Informação',
+      badge: isPt ? 'Informação' : 'Info',
       badgeClass: 'bg-slate-100 text-slate-800 border-slate-200'
     }
   }[toast.type];

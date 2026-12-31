@@ -110,7 +110,8 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
 }) => {
   const { user, isAuthenticated, hasActivePlan } = useAuth();
   const { showSuccess, showWarning, showError } = useToast();
-  const { studioText } = useLanguage();
+  const { studioText, siteLanguage } = useLanguage();
+  const isPt = siteLanguage === 'pt';
   void onExportWord;
   void isExportingWord;
   const [zoomLevel, setZoomLevel] = useState<number>(100);
@@ -395,14 +396,30 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
 
   const handleCopyPlainText = () => {
     if (exportRequiresPaidPlan && !isAuthenticated) {
-      showWarning('Registo Obrigatório', 'Inicie sessão ou crie uma conta para copiar o texto formatado.');
-      onOpenAuthModal?.('O registo é obrigatório para copiar o texto do currículo.');
+      showWarning(
+        isPt ? 'Registo Obrigatório' : 'Sign In Required',
+        isPt
+          ? 'Inicie sessão ou crie uma conta para copiar o texto formatado.'
+          : 'Please sign in or create an account to copy formatted text.'
+      );
+      onOpenAuthModal?.(
+        isPt
+          ? 'O registo é obrigatório para copiar o texto do currículo.'
+          : 'An account is required to copy your resume text.'
+      );
       return;
     }
     if (!canExportClean) {
-      showWarning('Plano Requerido', 'A cópia do texto formatado requer um plano Pro ou Executive ativo.');
+      showWarning(
+        isPt ? 'Plano Requerido' : 'Plan Required',
+        isPt
+          ? 'A cópia do texto formatado requer um plano Pro ou Executive ativo.'
+          : 'Copying formatted resume text requires an active Pro or Executive plan.'
+      );
       onOpenPricingModal?.(
-        'A extração e cópia do texto completo do currículo para formulários e candidaturas requer um plano Pro ou Executivo VIP ativo.'
+        isPt
+          ? 'A extração e cópia do texto completo do currículo para formulários e candidaturas requer um plano Pro ou Executivo VIP ativo.'
+          : 'Extracting and copying your full resume text for job applications requires an active Pro or Executive plan.'
       );
       return;
     }
@@ -422,7 +439,7 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
         [
           exp.company + (exp.location ? ` - ${exp.location}` : ''),
           `${exp.role} (${exp.period})`,
-          exp.donor ? `Projeto/Financiador: ${exp.donor}` : '',
+          exp.donor ? `${isPt ? 'Projeto/Financiador' : 'Project/Donor'}: ${exp.donor}` : '',
           ...exp.highlights.map((h) => `• ${h}`)
         ]
           .filter(Boolean)
@@ -438,7 +455,12 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
 
     navigator.clipboard.writeText(text);
     setCopied(true);
-    showSuccess('Texto Copiado!', 'O texto formatado do currículo foi copiado para a área de transferência.');
+    showSuccess(
+      isPt ? 'Texto Copiado!' : 'Text Copied!',
+      isPt
+        ? 'O texto formatado do currículo foi copiado para a área de transferência.'
+        : 'Formatted resume text has been copied to your clipboard.'
+    );
     setTimeout(() => setCopied(false), 2500);
   };
 
@@ -450,11 +472,20 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
         severity: 'warning',
         status: 'blocked',
         targetResource: 'resumes/json',
-        details: 'Exportação JSON de backup bloqueada: utilizador não autenticado.',
+        details: 'JSON backup export blocked: unauthenticated user.',
         metadata: { format: 'json', reason: 'unauthenticated' }
       });
-      showWarning('Registo Obrigatório', 'O registo é obrigatório para descarregar o backup JSON.');
-      onOpenAuthModal?.('O registo é obrigatório para descarregar o ficheiro de backup do currículo.');
+      showWarning(
+        isPt ? 'Registo Obrigatório' : 'Sign In Required',
+        isPt
+          ? 'O registo é obrigatório para descarregar o backup JSON.'
+          : 'Please sign in to download a JSON backup.'
+      );
+      onOpenAuthModal?.(
+        isPt
+          ? 'O registo é obrigatório para descarregar o ficheiro de backup do currículo.'
+          : 'An account is required to download your resume backup file.'
+      );
       return;
     }
     if (!hasActivePlan) {
@@ -464,18 +495,27 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
         severity: 'warning',
         status: 'blocked',
         targetResource: 'resumes/json',
-        details: 'Exportação JSON de backup bloqueada: plano ativo exigido.',
+        details: 'JSON backup export blocked: active plan required.',
         metadata: { format: 'json', reason: 'plan_required' }
       });
-      showWarning('Plano Requerido', 'A exportação de backup requer um plano Pro ou Executive ativo.');
-      onOpenPricingModal?.('A exportação do ficheiro de backup em JSON requer um plano Pro ou Executive ativo.');
+      showWarning(
+        isPt ? 'Plano Requerido' : 'Plan Required',
+        isPt
+          ? 'A exportação de backup requer um plano Pro ou Executive ativo.'
+          : 'Exporting a JSON backup requires an active Pro or Executive plan.'
+      );
+      onOpenPricingModal?.(
+        isPt
+          ? 'A exportação do ficheiro de backup em JSON requer um plano Pro ou Executive ativo.'
+          : 'Exporting your JSON backup file requires an active Pro or Executive plan.'
+      );
       return;
     }
     const url = URL.createObjectURL(new Blob([JSON.stringify(cv, null, 2)], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url;
-    const sanitizedName = cv.personalDetails.name.trim().replace(/\s+/g, '_') || 'Curriculo';
-    a.download = `CV_${sanitizedName}_backup.json`;
+    const sanitizedName = cv.personalDetails.name.trim().replace(/\s+/g, '_') || 'Resume';
+    a.download = `Resume_${sanitizedName}_backup.json`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -486,19 +526,26 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
       severity: 'info',
       status: 'success',
       targetResource: 'resumes/json',
-      details: `Backup estruturado JSON do currículo exportado (${sanitizedName}).`,
+      details: `Structured JSON resume backup exported (${sanitizedName}).`,
       metadata: { format: 'json', templateStyle: cv.templateStyle }
     });
     if (user) {
       void dispatchUserNotification({
         user,
         eventType: 'export',
-        title: 'Backup JSON Exportado',
-        message: `Ficheiro CV_${sanitizedName}_backup.json descarregado com sucesso.`,
+        title: isPt ? 'Backup JSON Exportado' : 'JSON Backup Exported',
+        message: isPt
+          ? `Ficheiro Resume_${sanitizedName}_backup.json descarregado com sucesso.`
+          : `Resume_${sanitizedName}_backup.json downloaded successfully.`,
         targetResource: 'resumes/json'
       });
     }
-    showSuccess('Backup JSON Exportado!', `Ficheiro CV_${sanitizedName}_backup.json descarregado com sucesso.`);
+    showSuccess(
+      isPt ? 'Backup JSON Exportado!' : 'JSON Backup Exported!',
+      isPt
+        ? `Ficheiro Resume_${sanitizedName}_backup.json descarregado com sucesso.`
+        : `Resume_${sanitizedName}_backup.json downloaded successfully.`
+    );
   };
 
   const handleImportJSON = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -506,13 +553,29 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
     if (!file) return;
 
     if (!isAuthenticated) {
-      showWarning('Registo Obrigatório', 'Inicie sessão para importar backups.');
-      onOpenAuthModal?.('O registo é obrigatório para restaurar backups do currículo.');
+      showWarning(
+        isPt ? 'Registo Obrigatório' : 'Sign In Required',
+        isPt ? 'Inicie sessão para importar backups.' : 'Please sign in to import backups.'
+      );
+      onOpenAuthModal?.(
+        isPt
+          ? 'O registo é obrigatório para restaurar backups do currículo.'
+          : 'An account is required to restore resume backups.'
+      );
       return;
     }
     if (!hasActivePlan) {
-      showWarning('Plano Requerido', 'A importação de backups JSON requer um plano Pro ou Executive ativo.');
-      onOpenPricingModal?.('A importação e restauração de backups é exclusiva para assinantes Pro e Executivo VIP.');
+      showWarning(
+        isPt ? 'Plano Requerido' : 'Plan Required',
+        isPt
+          ? 'A importação de backups JSON requer um plano Pro ou Executive ativo.'
+          : 'Importing JSON backups requires an active Pro or Executive plan.'
+      );
+      onOpenPricingModal?.(
+        isPt
+          ? 'A importação e restauração de backups é exclusiva para assinantes Pro e Executivo VIP.'
+          : 'Importing and restoring backups is exclusive to Pro and Executive subscribers.'
+      );
       return;
     }
 
@@ -522,14 +585,33 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
         const parsed = JSON.parse(event.target?.result as string);
         if (parsed && parsed.personalDetails) {
           onChange(parsed);
-          setJsonImportSuccess('Currículo importado do backup JSON com sucesso!');
-          showSuccess('Currículo Importado!', 'Ficheiro JSON restaurado e sincronizado no documento.');
+          setJsonImportSuccess(
+            isPt
+              ? 'Currículo importado do backup JSON com sucesso!'
+              : 'Resume imported from JSON backup!'
+          );
+          showSuccess(
+            isPt ? 'Currículo Importado!' : 'Resume Imported!',
+            isPt
+              ? 'Ficheiro JSON restaurado e sincronizado no documento.'
+              : 'JSON file restored and synced to your document.'
+          );
           setTimeout(() => setJsonImportSuccess(null), 3000);
         } else {
-          showError('Ficheiro Inválido', 'O arquivo JSON selecionado não possui a estrutura correta.');
+          showError(
+            isPt ? 'Ficheiro Inválido' : 'Invalid File',
+            isPt
+              ? 'O arquivo JSON selecionado não possui a estrutura correta.'
+              : 'The selected JSON file does not match the expected resume format.'
+          );
         }
       } catch {
-        showError('Erro de Importação', 'Não foi possível ler o arquivo JSON selecionado.');
+        showError(
+          isPt ? 'Erro de Importação' : 'Import Error',
+          isPt
+            ? 'Não foi possível ler o arquivo JSON selecionado.'
+            : 'Could not read the selected JSON file.'
+        );
       }
     };
     reader.readAsText(file);
@@ -783,7 +865,7 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
               title="Personalizar cor principal, cabeçalho e barras do currículo"
             >
               <Palette className="w-3.5 h-3.5 shrink-0" />
-              <span>Cores</span>
+              <span>{isPt ? 'Cores' : 'Colors'}</span>
               <span className="flex items-center -space-x-1 shrink-0">
                 <span
                   className="w-2.5 h-2.5 rounded-full border border-white shadow-2xs"
@@ -1344,8 +1426,12 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
               )}
               <span>
                 {isTranslatingContent && translatingTargetLang
-                  ? `A traduzir (${translatingTargetLang.toUpperCase()})...`
-                  : `Traduzir: ${docLang.toUpperCase()}`}
+                  ? isPt
+                    ? `A traduzir (${translatingTargetLang.toUpperCase()})...`
+                    : `Translating (${translatingTargetLang.toUpperCase()})...`
+                  : isPt
+                  ? `Traduzir: ${docLang.toUpperCase()}`
+                  : `Translate: ${docLang.toUpperCase()}`}
               </span>
               <ChevronDown className={`w-3 h-3 shrink-0 transition-transform ${langMenuOpen ? 'rotate-180' : ''}`} />
             </button>
@@ -1469,8 +1555,17 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
           <div className="flex items-center gap-2 min-w-0">
             <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
             <span className="text-[11px] text-slate-300">
-              <strong className="text-white">Modo Sem Foto:</strong> O modelo{' '}
-              <strong className="text-white">{currentTemplate.name}</strong> oculta a foto para evitar rejeição nos sistemas automáticos (EUA/UK).
+              {isPt ? (
+                <>
+                  <strong className="text-white">Modo Sem Foto:</strong> O modelo{' '}
+                  <strong className="text-white">{currentTemplate.name}</strong> oculta a foto para evitar rejeição nos sistemas automáticos (EUA/UK).
+                </>
+              ) : (
+                <>
+                  <strong className="text-white">ATS No-Photo Mode:</strong>{' '}
+                  <strong className="text-white">{currentTemplate.name}</strong> hides headshots to ensure maximum ATS compatibility (US/UK).
+                </>
+              )}
             </span>
           </div>
           <button
@@ -1478,7 +1573,7 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
             onClick={() => setStyle('european_europass')}
             className="text-[11px] font-bold text-blue-400 hover:text-blue-300 underline underline-offset-2 shrink-0 sm:ml-2"
           >
-            Mudar para Modelo com Foto →
+            {isPt ? 'Mudar para Modelo com Foto →' : 'Switch to Photo Template →'}
           </button>
         </div>
       )}

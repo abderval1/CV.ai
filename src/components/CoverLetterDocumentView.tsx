@@ -44,7 +44,8 @@ export const CoverLetterDocumentView: React.FC<CoverLetterDocumentViewProps> = (
 }) => {
   const { isAuthenticated, hasActivePlan } = useAuth();
   const { showSuccess, showWarning } = useToast();
-  const { studioText } = useLanguage();
+  const { studioText, siteLanguage } = useLanguage();
+  const isPt = siteLanguage === 'pt';
   void onExportWord;
   void isExportingWord;
   const [zoomLevel, setZoomLevel] = useState<number>(100);
@@ -125,25 +126,46 @@ export const CoverLetterDocumentView: React.FC<CoverLetterDocumentViewProps> = (
 
   const handleCopy = () => {
     if (exportRequiresPaidPlan && !isAuthenticated) {
-      showWarning('Registo Obrigatório', 'Faça login para copiar o texto da carta.');
-      onOpenAuthModal?.('O registo é obrigatório para copiar a sua carta de apresentação.');
+      showWarning(
+        isPt ? 'Registo Obrigatório' : 'Sign In Required',
+        isPt
+          ? 'Faça login para copiar o texto da carta.'
+          : 'Please sign in to copy your cover letter.'
+      );
+      onOpenAuthModal?.(
+        isPt
+          ? 'O registo é obrigatório para copiar a sua carta de apresentação.'
+          : 'An account is required to copy your cover letter.'
+      );
       return;
     }
     if (!canExportClean) {
-      showWarning('Plano Requerido', 'A cópia do texto da carta requer um plano Pro ou Executive ativo.');
+      showWarning(
+        isPt ? 'Plano Requerido' : 'Plan Required',
+        isPt
+          ? 'A cópia do texto da carta requer um plano Pro ou Executive ativo.'
+          : 'Copying cover letter text requires an active Pro or Executive plan.'
+      );
       onOpenPricingModal?.(
-        'A cópia do texto completo da carta de apresentação é exclusiva para assinantes Pro e Executivo VIP.'
+        isPt
+          ? 'A cópia do texto completo da carta de apresentação é exclusiva para assinantes Pro e Executivo VIP.'
+          : 'Copying the full cover letter text is exclusive to Pro and Executive subscribers.'
       );
       return;
     }
     navigator.clipboard.writeText(letterBody);
     setCopied(true);
-    showSuccess('Copiado!', 'O texto da carta foi copiado para a área de transferência.');
+    showSuccess(
+      isPt ? 'Copiado!' : 'Copied!',
+      isPt
+        ? 'O texto da carta foi copiado para a área de transferência.'
+        : 'Cover letter text copied to your clipboard.'
+    );
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const candidateName = cv.personalDetails.name || 'Seu Nome Completo';
-  const candidateTitle = cv.personalDetails.title || 'Título Profissional Executivo';
+  const candidateName = cv.personalDetails.name || (isPt ? 'Seu Nome Completo' : 'Your Full Name');
+  const candidateTitle = cv.personalDetails.title || (isPt ? 'Título Profissional Executivo' : 'Professional Title');
   const candidateContacts = [
     cv.personalDetails.location,
     cv.personalDetails.phone,

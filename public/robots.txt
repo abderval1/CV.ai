@@ -5,4 +5,21 @@ Disallow: /conta
 Disallow: /admin
 Disallow: /__seo/
 
+# Explicitly welcome AI Search & Answer Engines for citations
+User-agent: OAI-SearchBot
+Allow: /
+User-agent: GPTBot
+Allow: /
+User-agent: ClaudeBot
+Allow: /
+User-agent: PerplexityBot
+Allow: /
+User-agent: Google-Extended
+Allow: /
+User-agent: Bingbot
+Allow: /
+User-agent: Applebot
+Allow: /
+
 Sitemap: https://www.resumespec.com/sitemap.xml
+# LLMs discovery: https://www.resumespec.com/llms.txt

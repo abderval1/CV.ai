@@ -174,20 +174,25 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     }
   };
 
+  const isPt = siteLanguage === 'pt';
+
   const handleReactivateSubscription = async () => {
     setIsReactivating(true);
     try {
       const targetSubId = subDetails?.stripeSubscriptionId || user.stripeSubscriptionId;
       const res = await reactivateUserSubscription(user.id, targetSubId || undefined);
       if (res.success) {
-        showSuccess('Renovação reativada', res.message);
+        showSuccess(isPt ? 'Renovação reativada' : 'Renewal reactivated', res.message);
         await refreshUser().catch(() => null);
         await loadOrders();
       } else {
-        showError('Não foi possível reativar', res.message);
+        showError(isPt ? 'Não foi possível reativar' : 'Could not reactivate', res.message);
       }
     } catch (err: any) {
-      showError('Erro ao reativar', err?.message || 'Tente novamente mais tarde.');
+      showError(
+        isPt ? 'Erro ao reativar' : 'Reactivation error',
+        err?.message || (isPt ? 'Tente novamente mais tarde.' : 'Please try again later.')
+      );
     } finally {
       setIsReactivating(false);
     }
@@ -198,10 +203,10 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     try {
       const res = await setDefaultCard(pmId);
       if (res.success) {
-        showSuccess('Cartão principal', res.message);
+        showSuccess(isPt ? 'Cartão principal' : 'Default card updated', res.message);
         await loadOrders();
       } else {
-        showError('Erro no cartão', res.message);
+        showError(isPt ? 'Erro no cartão' : 'Card error', res.message);
       }
     } finally {
       setCardBusyId(null);
@@ -218,10 +223,10 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
       }
       setCardRemoveWarning(null);
       if (res.success) {
-        showSuccess('Cartão removido', res.message);
+        showSuccess(isPt ? 'Cartão removido' : 'Card removed', res.message);
         await loadOrders();
       } else {
-        showError('Erro ao remover cartão', res.message);
+        showError(isPt ? 'Erro ao remover cartão' : 'Error removing card', res.message);
       }
     } finally {
       setCardBusyId(null);
@@ -841,7 +846,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                         className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-bold text-xs transition-colors flex items-center gap-1.5 shadow-2xs"
                       >
                         <ExternalLink className="w-3.5 h-3.5 text-amber-400" />
-                        <span>Adicionar / Atualizar Cartão</span>
+                        <span>{ui.manageCardInvoicesBtn}</span>
                       </button>
                     )}
 

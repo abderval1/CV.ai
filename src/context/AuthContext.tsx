@@ -9,6 +9,7 @@ import {
   signInWithPopup,
   signInWithRedirect,
   getRedirectResult,
+  getAdditionalUserInfo,
   signOut,
   onAuthStateChanged,
   signInWithEmailAndPassword,
@@ -669,7 +670,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           } catch {
             // fallback to backend sync
           }
-          const synced = await syncFirebaseUserToBackend(result.user, profile, 'google', true, hasFirestoreDoc);
+          const isBrandNewGoogleSignup = Boolean(
+            getAdditionalUserInfo(result)?.isNewUser && !hasFirestoreDoc
+          );
+          const synced = await syncFirebaseUserToBackend(
+            result.user,
+            profile,
+            'google',
+            true,
+            hasFirestoreDoc,
+            isBrandNewGoogleSignup
+          );
           if (!cancelled) {
             if (activeResumesOwnerRef.current !== synced.id) {
               resetResumesForUserSwitch(synced.id);
@@ -757,6 +768,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           };
 
           let hasAuthoritativeFirestoreProfile = false;
+          let firestoreHadDocBeforeCreate = false;
+          let existingWelcomeEmailSentAt: string | undefined;
           try {
             const docSnap = await withTimeout(
               getDoc(userDocRef),
@@ -765,7 +778,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             );
             if (docSnap.exists()) {
               hasAuthoritativeFirestoreProfile = true;
+              firestoreHadDocBeforeCreate = true;
               const data = docSnap.data();
+              existingWelcomeEmailSentAt =
+                typeof data.welcomeEmailSentAt === 'string' && data.welcomeEmailSentAt.trim()
+                  ? data.welcomeEmailSentAt.trim()
+                  : undefined;
               if (data.status === 'suspended') {
                 await signOut(auth).catch(() => {});
                 setStoredAuthToken(null);
@@ -843,7 +861,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 targetRole: hydratedUser.targetRole,
                 language: (() => {
                   try { return localStorage.getItem('site_ui_language') || undefined; } catch { return undefined; }
-                })()
+                })(),
+                isNewUser: !firestoreHadDocBeforeCreate && isFreshFirebaseSignup(currentFbUser)
               })
             });
 
@@ -852,6 +871,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               setStoredAuthToken(null);
               setUser(null);
               return;
+            }
+            if (
+              response.ok &&
+              hasAuthoritativeFirestoreProfile &&
+              !existingWelcomeEmailSentAt &&
+              typeof data?.welcomeEmailSentAt === 'string' &&
+              data.welcomeEmailSentAt.trim()
+            ) {
+              void updateDoc(userDocRef, {
+                welcomeEmailSentAt: data.welcomeEmailSentAt.trim()
+              }).catch(() => {});
             }
             if (response.ok && data?.token) {
               setStoredAuthToken(data.token, true);
@@ -1133,12 +1163,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     })();
   }, [authLoading, user?.id, user?.email, user?.plan, user?.subscriptionExpiresAt, user?.role, originalAdminUser]);
 
+  const isFreshFirebaseSignup = (fbUser: FirebaseUser): boolean => {
+    const createdMs = Date.parse(fbUser.metadata?.creationTime || '') || 0;
+    const lastSignInMs = Date.parse(fbUser.metadata?.lastSignInTime || '') || createdMs;
+    if (!createdMs) return false;
+    const ageMs = Date.now() - createdMs;
+    return ageMs >= -60_000 && ageMs < 5 * 60 * 1000 && Math.abs(lastSignInMs - createdMs) < 60_000;
+  };
+
   const syncFirebaseUserToBackend = async (
     fbUser: FirebaseUser,
     profile: User,
     provider: 'google' | 'password',
     rememberMe = true,
-    profileIsAuthoritative = false
+    profileIsAuthoritative = false,
+    isNewUser = false
   ) => {
     try {
       const fbIdToken = await fbUser.getIdToken();
@@ -1158,6 +1197,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           provider,
           targetRole: profile.targetRole,
           rememberMe,
+          isNewUser: Boolean(isNewUser),
           language: (() => {
             try { return localStorage.getItem('site_ui_language') || undefined; } catch { return undefined; }
           })()
@@ -1167,6 +1207,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const err: any = new Error(data.error || 'Conta suspensa.');
         err.code = data.code || 'auth/user-disabled';
         throw err;
+      }
+      if (
+        response.ok &&
+        isNewUser &&
+        typeof data?.welcomeEmailSentAt === 'string' &&
+        data.welcomeEmailSentAt.trim()
+      ) {
+        void updateDoc(doc(db, 'users', fbUser.uid), {
+          welcomeEmailSentAt: data.welcomeEmailSentAt.trim()
+        }).catch(() => {});
       }
       if (response.ok && data?.token) {
         setStoredAuthToken(data.token, rememberMe);
@@ -1239,7 +1289,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           } catch {
             // fallback to backend sync
           }
-          const synced = await syncFirebaseUserToBackend(result.user, profile, 'google', true, hasFirestoreDoc);
+          const isBrandNewGoogleSignup = Boolean(
+            getAdditionalUserInfo(result)?.isNewUser && !hasFirestoreDoc
+          );
+          const synced = await syncFirebaseUserToBackend(
+            result.user,
+            profile,
+            'google',
+            true,
+            hasFirestoreDoc,
+            isBrandNewGoogleSignup
+          );
           if (activeResumesOwnerRef.current !== synced.id) {
             resetResumesForUserSwitch(synced.id);
           }

@@ -57,7 +57,7 @@ service cloud.firestore {
                'phone', 'company', 'avatarUrl', 'creditsRemaining', 'creditsUsed',
                'totalCvGenerated', 'billingCycle', 'subscriptionExpiresAt',
                'stripeCustomerId', 'stripeSubscriptionId', 'stripeStatus',
-               'createdAt', 'updatedAt', 'lastLoginAt', 'notes'
+               'createdAt', 'updatedAt', 'lastLoginAt', 'notes', 'welcomeEmailSentAt'
              ]) &&
              data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
              data.name is string && data.name.size() <= 120 &&
@@ -78,6 +78,7 @@ service cloud.firestore {
              isValidOptionalString(data, 'updatedAt', 50) &&
              isValidOptionalString(data, 'lastLoginAt', 50) &&
              isValidOptionalString(data, 'notes', 1000) &&
+             isValidOptionalString(data, 'welcomeEmailSentAt', 50) &&
              isValidOptionalNumber(data, 'creditsRemaining', 0) &&
              isValidOptionalNumber(data, 'creditsUsed', 0) &&
              isValidOptionalNumber(data, 'totalCvGenerated', 0);
@@ -93,6 +94,37 @@ service cloud.firestore {
              isValidOptionalString(data, 'updatedAt', 50) &&
              isValidOptionalString(data, 'createdAt', 50) &&
              (!('data' in data) || data.data is map);
+    }
+
+    function isValidJobApplication(data) {
+      return data.keys().hasAll(['id', 'userId', 'title', 'company', 'status', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'id', 'userId', 'title', 'company', 'status', 'workplace', 'location',
+               'salary', 'applyUrl', 'sourceName', 'matchScore', 'appliedAt',
+               'followUpDate', 'resumeId', 'resumeTitle', 'contactName', 'contactEmail',
+               'notes', 'jobDescription', 'createdAt', 'updatedAt'
+             ]) &&
+             isValidId(data.id) &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.company is string && data.company.size() >= 1 && data.company.size() <= 140 &&
+             data.status in ['saved', 'applied', 'interview', 'offer', 'rejected'] &&
+             (!('workplace' in data) || data.workplace == null || data.workplace in ['remote', 'hybrid', 'onsite', 'unknown']) &&
+             isValidOptionalString(data, 'location', 140) &&
+             isValidOptionalString(data, 'salary', 100) &&
+             isValidOptionalString(data, 'applyUrl', 600) &&
+             isValidOptionalString(data, 'sourceName', 80) &&
+             (!('matchScore' in data) || data.matchScore == null || (data.matchScore is number && data.matchScore >= 0 && data.matchScore <= 100)) &&
+             isValidOptionalString(data, 'appliedAt', 50) &&
+             isValidOptionalString(data, 'followUpDate', 20) &&
+             isValidOptionalString(data, 'resumeId', 128) &&
+             isValidOptionalString(data, 'resumeTitle', 150) &&
+             isValidOptionalString(data, 'contactName', 120) &&
+             isValidOptionalString(data, 'contactEmail', 180) &&
+             isValidOptionalString(data, 'notes', 2000) &&
+             isValidOptionalString(data, 'jobDescription', 4000) &&
+             data.createdAt is string && data.createdAt.size() >= 10 && data.createdAt.size() <= 50 &&
+             data.updatedAt is string && data.updatedAt.size() >= 10 && data.updatedAt.size() <= 50;
     }
 
     function isValidOrder(data) {
@@ -367,6 +399,13 @@ service cloud.firestore {
           (
             incoming().diff(existing()).affectedKeys().hasOnly(['name', 'targetRole', 'phone', 'company', 'avatarUrl', 'totalCvGenerated', 'updatedAt']) ||
             (
+              (!('welcomeEmailSentAt' in existing()) || existing().welcomeEmailSentAt == null) &&
+              ('welcomeEmailSentAt' in incoming()) &&
+              incoming().welcomeEmailSentAt is string &&
+              incoming().welcomeEmailSentAt.size() >= 10 &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['welcomeEmailSentAt'])
+            ) ||
+            (
               incoming().get('stripeStatus', '') == 'canceled' &&
               incoming().diff(existing()).affectedKeys().hasOnly(['stripeStatus', 'notes', 'updatedAt'])
             )
@@ -396,6 +435,31 @@ service cloud.firestore {
         allow delete: if isSignedIn() &&
                          (request.auth.uid == userId || isAdmin()) &&
                          isValidId(resumeId);
+      }
+
+      // User tracked job applications subcollection (additive, non-breaking)
+      match /applications/{applicationId} {
+        allow get: if isSignedIn() && (request.auth.uid == userId || isAdmin()) && isValidId(applicationId);
+        allow list: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+
+        allow create: if isSignedIn() &&
+                         (request.auth.uid == userId || isAdmin()) &&
+                         isValidId(applicationId) &&
+                         isValidJobApplication(incoming()) &&
+                         incoming().id == applicationId &&
+                         (incoming().userId == request.auth.uid || isAdmin());
+
+        allow update: if isSignedIn() &&
+                         (request.auth.uid == userId || isAdmin()) &&
+                         isValidId(applicationId) &&
+                         isValidJobApplication(incoming()) &&
+                         incoming().id == existing().id &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt;
+
+        allow delete: if isSignedIn() &&
+                         (request.auth.uid == userId || isAdmin()) &&
+                         isValidId(applicationId);
       }
 
       // User notification preferences subcollection

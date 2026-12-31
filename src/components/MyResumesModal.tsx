@@ -157,6 +157,7 @@ export const MyResumesModal: React.FC<MyResumesModalProps> = ({
 
   if (!isOpen) return null;
 
+  const isPt = siteLanguage === 'pt';
   const isAdminUser = user?.role === 'admin';
   const activeQuota = planQuotas.find((q) => q.planId === (user?.plan || 'free'));
   const maxResumesLimit =
@@ -201,17 +202,24 @@ export const MyResumesModal: React.FC<MyResumesModalProps> = ({
       setNewTitle('');
       setSaveSuccess(true);
       showSuccess(
-        'Currículo Salvo!',
-        `"${savedTitle}" foi guardado com sucesso na sua conta.`
+        isPt ? 'Currículo Salvo!' : 'Resume Saved!',
+        isPt
+          ? `"${savedTitle}" foi guardado com sucesso na sua conta.`
+          : `"${savedTitle}" has been saved to your account.`
       );
       setTimeout(() => setSaveSuccess(false), 2000);
     } catch (err: any) {
       console.error('Erro ao guardar nova versão do currículo:', err);
       const rawMsg = String(err?.message || '');
       const friendlyDetail = rawMsg.includes('permission')
-        ? 'Sem permissão na nuvem para guardar esta versão. Verifique a sua sessão e tente novamente.'
-        : rawMsg || 'Não foi possível guardar a nova versão do currículo. Tente novamente.';
-      showError('Erro ao Salvar', friendlyDetail);
+        ? isPt
+          ? 'Sem permissão na nuvem para guardar esta versão. Verifique a sua sessão e tente novamente.'
+          : 'Cloud permission denied while saving this version. Please verify your session and try again.'
+        : rawMsg ||
+          (isPt
+            ? 'Não foi possível guardar a nova versão do currículo. Tente novamente.'
+            : 'Could not save this resume version. Please try again.');
+      showError(isPt ? 'Erro ao Salvar' : 'Save Error', friendlyDetail);
     } finally {
       setIsSaving(false);
     }
@@ -250,14 +258,21 @@ export const MyResumesModal: React.FC<MyResumesModalProps> = ({
   const handleSelectResume = (cv: CVData, title?: string, id?: string) => {
     if (id) setActiveResumeId(id);
     onLoadResume(cv);
-    showSuccess('Currículo Carregado!', `"${title || 'Currículo'}" está pronto para edição.`);
+    showSuccess(
+      isPt ? 'Currículo Carregado!' : 'Resume Loaded!',
+      isPt
+        ? `"${title || 'Currículo'}" está pronto para edição.`
+        : `"${title || 'Resume'}" is ready to edit.`
+    );
     onClose();
   };
 
   const handleCreateNewBlank = () => {
     if (!hasActivePlan && !isAdminUser && savedResumes.length >= (maxResumesLimit ?? 1)) {
       onOpenPricingModal?.(
-        'A criação de múltiplas versões de currículos a partir do zero é exclusiva para assinantes Pro e Executivo VIP.'
+        isPt
+          ? 'A criação de múltiplas versões de currículos a partir do zero é exclusiva para assinantes Pro e Executivo VIP.'
+          : 'Creating multiple resume versions from scratch requires an active Pro or Executive plan.'
       );
       return;
     }

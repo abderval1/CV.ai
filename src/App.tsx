@@ -69,7 +69,7 @@ import {
   logGenerationError,
   emitAdminConfigUpdated
 } from './services/adminModulesService';
-import { applyPageSeo, getPathnameForTab, getTabFromPathname, type SeoJobPostingItem } from './utils/seoManager';
+import { applyPageSeo, getPreferredPathForTab, getTabFromPathname, type SeoJobPostingItem } from './utils/seoManager';
 import { STUDIO_NAV_TRANSLATIONS } from './i18n/studioNavTranslations';
 import { LINKEDIN_COPY } from './i18n/linkedInCopy';
 import { StudioCreationMode, loadStudioModePrefs, saveStudioModePrefs } from './components/StudioGuideSystem';
@@ -286,9 +286,11 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
   // Sync clean SEO URL pathname and full meta/OpenGraph/JSON-LD tags whenever route or language changes
   useEffect(() => {
     try {
-      const targetPath = getPathnameForTab(activeTab);
       const currentPath = window.location.pathname === '/' ? '/' : window.location.pathname.replace(/\/+$/, '').toLowerCase();
-      if (currentPath !== targetPath) {
+      const currentPathTab = getTabFromPathname(currentPath);
+      const targetPath = getPreferredPathForTab(activeTab, siteLanguage);
+      // Keep valid SEO alias URLs intact (e.g. /resume-templates, /job-tracker, /remote-jobs, /crear-curriculum)
+      if (currentPathTab !== activeTab) {
         window.history.pushState({ tab: activeTab }, '', `${targetPath}${window.location.search}`);
       }
     } catch {

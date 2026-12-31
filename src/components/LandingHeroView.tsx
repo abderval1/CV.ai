@@ -19,6 +19,7 @@ import { GENERIC_DEFAULT_CV, GENERIC_DEFAULT_CV_PT } from '../data/initialCV';
 import { HOME_CONVERSION_COPY } from '../i18n/homeConversionCopy';
 import { useCurrency } from '../context/CurrencyContext';
 import { useLanguage } from '../context/LanguageContext';
+import { getPreferredPathForTab } from '../utils/seoManager';
 import {
   CONVERSION_COPY,
   getPerDayPriceUSD,
@@ -1316,7 +1317,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
                 </p>
               </div>
               <a
-                href="/vagas"
+                href={getPreferredPathForTab('jobs', siteLanguage)}
                 onClick={(e) => {
                   if (onNavigateTab) {
                     e.preventDefault();
@@ -1345,7 +1346,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
                 </p>
               </div>
               <a
-                href="/otimizador-linkedin"
+                href={getPreferredPathForTab('linkedin', siteLanguage)}
                 onClick={(e) => {
                   if (onNavigateTab) {
                     e.preventDefault();
@@ -1362,72 +1363,205 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
         </div>
       </section>
 
-      {/* 7. QUIET FOOTER */}
+      {/* 7. CRAWLABLE MULTILINGUAL SEO FOOTER */}
       <footer className="bg-white dark:bg-[#0B0F17]">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
-          <p>
-            © {new Date().getFullYear()} {siteText.brandName}
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
-            <a
-              href="/vagas"
-              onClick={(e) => {
-                if (onNavigateTab) {
-                  e.preventDefault();
-                  onNavigateTab('jobs');
-                }
-              }}
-              className="hover:text-slate-900 dark:hover:text-white transition-colors"
-            >
-              {hc.jobsCardTitle}
-            </a>
-            <a
-              href="/otimizador-linkedin"
-              onClick={(e) => {
-                if (onNavigateTab) {
-                  e.preventDefault();
-                  onNavigateTab('linkedin');
-                }
-              }}
-              className="hover:text-slate-900 dark:hover:text-white transition-colors"
-            >
-              LinkedIn
-            </a>
-            <button
-              type="button"
-              onClick={() => onOpenShowcase('models-cv')}
-              className="hover:text-slate-900 dark:hover:text-white transition-colors"
-            >
-              {l.linkCvModels}
-            </button>
-            <button
-              type="button"
-              onClick={onStartGuided || onStartCreating}
-              className="hover:text-slate-900 dark:hover:text-white transition-colors"
-            >
-              {siteText.header.navEditor}
-            </button>
-            <a
-              href="https://www.trustpilot.com/review/resumespec.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white transition-colors"
-            >
-              <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 shrink-0" aria-hidden="true">
-                <polygon
-                  points="12,1.8 14.9,8.7 22.3,9.2 16.6,14.1 18.4,21.4 12,17.4 5.6,21.4 7.4,14.1 1.7,9.2 9.1,8.7"
-                  fill="#00B67A"
-                />
-              </svg>
-              <span>Trustpilot</span>
-            </a>
-            <a
-              href={SUPPORT_MAILTO}
-              className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white transition-colors"
-            >
-              <Mail className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>{SUPPORT_EMAIL}</span>
-            </a>
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8 text-xs text-slate-600 dark:text-slate-400">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-6">
+            <div className="space-y-2.5">
+              <p className="font-semibold text-slate-900 dark:text-white uppercase tracking-wider text-[11px]">
+                {siteLanguage === 'pt' ? 'Ferramentas' : siteLanguage === 'es' ? 'Herramientas' : siteLanguage === 'fr' ? 'Outils' : siteLanguage === 'de' ? 'Tools' : siteLanguage === 'it' ? 'Strumenti' : 'Tools'}
+              </p>
+              <ul className="space-y-1.5">
+                <li>
+                  <a
+                    href={getPreferredPathForTab('editor', siteLanguage)}
+                    onClick={(e) => {
+                      if (onStartGuided || onStartCreating) {
+                        e.preventDefault();
+                        (onStartGuided || onStartCreating)();
+                      }
+                    }}
+                    className="hover:text-slate-950 dark:hover:text-white transition-colors"
+                  >
+                    {siteText.header.navEditor}
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href={getPreferredPathForTab('models-cv', siteLanguage)}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onOpenShowcase('models-cv');
+                    }}
+                    className="hover:text-slate-950 dark:hover:text-white transition-colors"
+                  >
+                    {l.linkCvModels}
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href={getPreferredPathForTab('ats', siteLanguage)}
+                    onClick={(e) => {
+                      if (onNavigateTab) {
+                        e.preventDefault();
+                        onNavigateTab('ats');
+                      }
+                    }}
+                    className="hover:text-slate-950 dark:hover:text-white transition-colors"
+                  >
+                    ATS Radar
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href={getPreferredPathForTab('jobs', siteLanguage)}
+                    onClick={(e) => {
+                      if (onNavigateTab) {
+                        e.preventDefault();
+                        onNavigateTab('jobs');
+                      }
+                    }}
+                    className="hover:text-slate-950 dark:hover:text-white transition-colors"
+                  >
+                    {hc.jobsCardTitle}
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href={siteLanguage === 'en' ? '/job-tracker' : `/job-tracker?lang=${siteLanguage}`}
+                    className="hover:text-slate-950 dark:hover:text-white transition-colors"
+                  >
+                    {siteLanguage === 'pt' ? 'Tracker de Candidaturas' : siteLanguage === 'es' ? 'Tracker de Postulaciones' : siteLanguage === 'fr' ? 'Suivi Candidatures' : siteLanguage === 'de' ? 'Bewerbungstracker' : siteLanguage === 'it' ? 'Tracker Candidature' : 'Job Application Tracker'}
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href={getPreferredPathForTab('linkedin', siteLanguage)}
+                    onClick={(e) => {
+                      if (onNavigateTab) {
+                        e.preventDefault();
+                        onNavigateTab('linkedin');
+                      }
+                    }}
+                    className="hover:text-slate-950 dark:hover:text-white transition-colors"
+                  >
+                    LinkedIn Optimizer
+                  </a>
+                </li>
+              </ul>
+            </div>
+
+            <div className="space-y-2.5">
+              <p className="font-semibold text-slate-900 dark:text-white uppercase tracking-wider text-[11px]">
+                {siteLanguage === 'pt' ? 'Guias ATS & Carreira' : siteLanguage === 'es' ? 'Guías ATS' : siteLanguage === 'fr' ? 'Guides ATS' : siteLanguage === 'de' ? 'Ratgeber' : siteLanguage === 'it' ? 'Guide ATS' : 'ATS & Career Guides'}
+              </p>
+              <ul className="space-y-1.5">
+                <li>
+                  <a href={siteLanguage === 'en' ? '/guides' : `/guides?lang=${siteLanguage}`} className="hover:text-slate-950 dark:hover:text-white transition-colors">
+                    {siteLanguage === 'pt' ? 'Todos os Guias' : siteLanguage === 'es' ? 'Todas las Guías' : siteLanguage === 'fr' ? 'Tous les Guides' : siteLanguage === 'de' ? 'Alle Ratgeber' : siteLanguage === 'it' ? 'Tutte le Guide' : 'All Guides'}
+                  </a>
+                </li>
+                <li>
+                  <a href={siteLanguage === 'en' ? '/guides/ats-resume-guide' : `/guides/ats-resume-guide?lang=${siteLanguage}`} className="hover:text-slate-950 dark:hover:text-white transition-colors">
+                    ATS Resume Guide
+                  </a>
+                </li>
+                <li>
+                  <a href={siteLanguage === 'en' ? '/guides/harvard-resume-template' : `/guides/harvard-resume-template?lang=${siteLanguage}`} className="hover:text-slate-950 dark:hover:text-white transition-colors">
+                    Harvard Template
+                  </a>
+                </li>
+                <li>
+                  <a href={siteLanguage === 'en' ? '/guides/europass-cv-guide' : `/guides/europass-cv-guide?lang=${siteLanguage}`} className="hover:text-slate-950 dark:hover:text-white transition-colors">
+                    Europass CV Guide
+                  </a>
+                </li>
+                <li>
+                  <a href={siteLanguage === 'en' ? '/guides/google-xyz-resume-formula' : `/guides/google-xyz-resume-formula?lang=${siteLanguage}`} className="hover:text-slate-950 dark:hover:text-white transition-colors">
+                    Google XYZ Formula
+                  </a>
+                </li>
+                <li>
+                  <a href={siteLanguage === 'en' ? '/guides/remote-jobs-global-search' : `/guides/remote-jobs-global-search?lang=${siteLanguage}`} className="hover:text-slate-950 dark:hover:text-white transition-colors">
+                    Global Remote Jobs
+                  </a>
+                </li>
+              </ul>
+            </div>
+
+            <div className="space-y-2.5">
+              <p className="font-semibold text-slate-900 dark:text-white uppercase tracking-wider text-[11px]">
+                {siteLanguage === 'pt' ? 'Comparar' : siteLanguage === 'es' ? 'Comparativas' : siteLanguage === 'fr' ? 'Comparatifs' : siteLanguage === 'de' ? 'Vergleiche' : siteLanguage === 'it' ? 'Confronti' : 'Compare'}
+              </p>
+              <ul className="space-y-1.5">
+                <li>
+                  <a href={siteLanguage === 'en' ? '/compare/resumespec-vs-resume-io' : `/compare/resumespec-vs-resume-io?lang=${siteLanguage}`} className="hover:text-slate-950 dark:hover:text-white transition-colors">
+                    ResumeSpec vs Resume.io
+                  </a>
+                </li>
+                <li>
+                  <a href={siteLanguage === 'en' ? '/compare/resumespec-vs-zety' : `/compare/resumespec-vs-zety?lang=${siteLanguage}`} className="hover:text-slate-950 dark:hover:text-white transition-colors">
+                    ResumeSpec vs Zety
+                  </a>
+                </li>
+                <li>
+                  <a href={siteLanguage === 'en' ? '/compare/resumespec-vs-novoresume' : `/compare/resumespec-vs-novoresume?lang=${siteLanguage}`} className="hover:text-slate-950 dark:hover:text-white transition-colors">
+                    ResumeSpec vs NovoResume
+                  </a>
+                </li>
+                <li>
+                  <a href={siteLanguage === 'en' ? '/compare/resumespec-vs-canva' : `/compare/resumespec-vs-canva?lang=${siteLanguage}`} className="hover:text-slate-950 dark:hover:text-white transition-colors">
+                    ResumeSpec vs Canva
+                  </a>
+                </li>
+                <li>
+                  <a href={siteLanguage === 'en' ? '/compare/resumespec-vs-enhancv' : `/compare/resumespec-vs-enhancv?lang=${siteLanguage}`} className="hover:text-slate-950 dark:hover:text-white transition-colors">
+                    ResumeSpec vs Enhancv
+                  </a>
+                </li>
+              </ul>
+            </div>
+
+            <div className="space-y-2.5">
+              <p className="font-semibold text-slate-900 dark:text-white uppercase tracking-wider text-[11px]">
+                {siteLanguage === 'pt' ? 'Idiomas' : siteLanguage === 'es' ? 'Idiomas' : siteLanguage === 'fr' ? 'Langues' : siteLanguage === 'de' ? 'Sprachen' : siteLanguage === 'it' ? 'Lingue' : 'Languages'}
+              </p>
+              <ul className="space-y-1.5">
+                <li><a href="/" className="hover:text-slate-950 dark:hover:text-white transition-colors">English</a></li>
+                <li><a href="/?lang=pt" className="hover:text-slate-950 dark:hover:text-white transition-colors">Português</a></li>
+                <li><a href="/?lang=es" className="hover:text-slate-950 dark:hover:text-white transition-colors">Español</a></li>
+                <li><a href="/?lang=fr" className="hover:text-slate-950 dark:hover:text-white transition-colors">Français</a></li>
+                <li><a href="/?lang=de" className="hover:text-slate-950 dark:hover:text-white transition-colors">Deutsch</a></li>
+                <li><a href="/?lang=it" className="hover:text-slate-950 dark:hover:text-white transition-colors">Italiano</a></li>
+              </ul>
+            </div>
+          </div>
+
+          <div className="pt-6 border-t border-slate-200/80 dark:border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
+            <p>© {new Date().getFullYear()} {siteText.brandName}</p>
+            <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+              <a
+                href="https://www.trustpilot.com/review/resumespec.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white transition-colors"
+              >
+                <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 shrink-0" aria-hidden="true">
+                  <polygon
+                    points="12,1.8 14.9,8.7 22.3,9.2 16.6,14.1 18.4,21.4 12,17.4 5.6,21.4 7.4,14.1 1.7,9.2 9.1,8.7"
+                    fill="#00B67A"
+                  />
+                </svg>
+                <span>Trustpilot</span>
+              </a>
+              <a
+                href={SUPPORT_MAILTO}
+                className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white transition-colors"
+              >
+                <Mail className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{SUPPORT_EMAIL}</span>
+              </a>
+            </div>
           </div>
         </div>
       </footer>
