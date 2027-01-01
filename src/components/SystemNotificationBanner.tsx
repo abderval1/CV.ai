@@ -4,7 +4,39 @@ import { SystemAnnouncementBanner } from '../types/adminModules';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { BILLING_UI_TRANSLATIONS } from '../i18n/billingUiTranslations';
+import { localizeBannerCopy } from '../utils/notificationI18n';
 import { Info, AlertTriangle, Tag, Wrench, X, ArrowRight } from 'lucide-react';
+
+const BANNER_TRANSLATION_STORAGE_KEY = 'rs_banner_tr_v1';
+
+interface TranslatedBannerFields {
+  title: string;
+  message: string;
+  actionLabel?: string;
+}
+
+function readBannerTranslationCache(): Record<string, TranslatedBannerFields> {
+  try {
+    const raw = localStorage.getItem(BANNER_TRANSLATION_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeBannerTranslationCache(key: string, value: TranslatedBannerFields) {
+  try {
+    const cache = readBannerTranslationCache();
+    cache[key] = value;
+    const keys = Object.keys(cache);
+    if (keys.length > 60) {
+      delete cache[keys[0]];
+    }
+    localStorage.setItem(BANNER_TRANSLATION_STORAGE_KEY, JSON.stringify(cache));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 interface SystemNotificationBannerProps {
   onOpenPricing?: () => void;
@@ -15,10 +47,13 @@ export const SystemNotificationBanner: React.FC<SystemNotificationBannerProps> =
   onOpenPricing,
   onNavigateTab
 }) => {
-  const { user, isPro, isExecutive } = useAuth();
+  const { isPro, isExecutive } = useAuth();
   const { siteLanguage } = useLanguage();
   const closeTitle = (BILLING_UI_TRANSLATIONS[siteLanguage] || BILLING_UI_TRANSLATIONS.en).pricingModal.closeAria;
   const [banners, setBanners] = useState<SystemAnnouncementBanner[]>([]);
+  const [dynamicTranslations, setDynamicTranslations] = useState<Record<string, TranslatedBannerFields>>(() =>
+    readBannerTranslationCache()
+  );
   const [dismissedIds, setDismissedIds] = useState<string[]>(() => {
     try {
       const raw = localStorage.getItem('curriculopro_dismissed_banners');
@@ -50,6 +85,55 @@ export const SystemNotificationBanner: React.FC<SystemNotificationBannerProps> =
     return () => window.removeEventListener('admin-config-updated', handler);
   }, [isPro, isExecutive]);
 
+  const visibleBanners = banners.filter((b) => !dismissedIds.includes(b.id));
+  const current = visibleBanners[0];
+
+  const instant = current
+    ? localizeBannerCopy(
+        { title: current.title, message: current.message, actionLabel: current.actionLabel },
+        siteLanguage
+      )
+    : null;
+
+  const translationCacheKey = current
+    ? `${siteLanguage}|${current.title}|${current.message}|${current.actionLabel || ''}`
+    : '';
+
+  useEffect(() => {
+    if (!current || !instant || instant.matched || siteLanguage === 'pt') return;
+    if (dynamicTranslations[translationCacheKey]) return;
+
+    let cancelled = false;
+    fetch('/api/translate-banner', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: current.title,
+        message: current.message,
+        actionLabel: current.actionLabel,
+        targetLang: siteLanguage
+      })
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data || data.fallback) return;
+        const translated: TranslatedBannerFields = {
+          title: String(data.title || instant.title),
+          message: String(data.message || instant.message),
+          actionLabel: data.actionLabel ? String(data.actionLabel) : instant.actionLabel
+        };
+        writeBannerTranslationCache(translationCacheKey, translated);
+        setDynamicTranslations((prev) => ({ ...prev, [translationCacheKey]: translated }));
+      })
+      .catch(() => {
+        // Keep instant/original text silently on network errors
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [current, instant?.matched, siteLanguage, translationCacheKey, dynamicTranslations]);
+
   const handleDismiss = (id: string) => {
     const next = [...dismissedIds, id];
     setDismissedIds(next);
@@ -60,10 +144,16 @@ export const SystemNotificationBanner: React.FC<SystemNotificationBannerProps> =
     }
   };
 
-  const visibleBanners = banners.filter((b) => !dismissedIds.includes(b.id));
-  if (visibleBanners.length === 0) return null;
+  if (!current || !instant) return null;
 
-  const current = visibleBanners[0];
+  const resolvedCopy =
+    !instant.matched && dynamicTranslations[translationCacheKey]
+      ? dynamicTranslations[translationCacheKey]
+      : instant;
+
+  const displayTitle = resolvedCopy.title;
+  const displayMessage = resolvedCopy.message;
+  const displayActionLabel = resolvedCopy.actionLabel;
 
   const getStyle = () => {
     switch (current.type) {
@@ -97,19 +187,22 @@ export const SystemNotificationBanner: React.FC<SystemNotificationBannerProps> =
     >
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0 max-w-5xl mx-auto flex-1 justify-center sm:justify-start text-center sm:text-left">
         {getIcon()}
-        <span className="font-bold">{current.title}:</span>
-        <span className="opacity-90 line-clamp-2 sm:line-clamp-1">{current.message}</span>
-        {current.actionLabel && (
+        <span className="font-bold">{displayTitle}:</span>
+        <span className="opacity-90 line-clamp-2 sm:line-clamp-1">{displayMessage}</span>
+        {displayActionLabel && (
           <button
             type="button"
             onClick={() => {
-              if (current.actionUrl === '#pricing') onOpenPricing?.();
-              else if (current.actionUrl === '#templates' && onNavigateTab) onNavigateTab('editor');
+              const target = (current.actionUrl || '').trim();
+              if (target === '#pricing') onOpenPricing?.();
+              else if ((target === '#templates' || target === '#editor') && onNavigateTab) onNavigateTab('editor');
+              else if (target === '#jobs' && onNavigateTab) onNavigateTab('jobs');
+              else if (target === '#cover_letter' && onNavigateTab) onNavigateTab('cover_letter');
               else if (onOpenPricing) onOpenPricing();
             }}
             className="font-bold underline underline-offset-2 flex items-center gap-1 shrink-0 hover:opacity-80"
           >
-            <span>{current.actionLabel}</span>
+            <span>{displayActionLabel}</span>
             <ArrowRight className="w-3 h-3" />
           </button>
         )}

@@ -704,6 +704,23 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       } catch {
         // ignore event dispatch errors
       }
+      if (user?.id) {
+        try {
+          const token =
+            localStorage.getItem('curriculopro_auth_token') ||
+            sessionStorage.getItem('curriculopro_auth_token');
+          const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+          if (token) headers.Authorization = `Bearer ${token}`;
+          void fetch('/api/auth/profile', {
+            method: 'PATCH',
+            credentials: 'include',
+            headers,
+            body: JSON.stringify({ preferredLanguage: lang })
+          }).catch(() => {});
+        } catch {
+          // ignore network/storage errors
+        }
+      }
     },
     [user?.id]
   );

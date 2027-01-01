@@ -973,9 +973,37 @@ export const PricingModal: React.FC<PricingModalProps> = ({
           stopped = true;
           clearInterval(interval);
           setPixPendingDetails(null);
-          const rejectMsg = 'Comprovativo recusado ou não confirmado no extrato. Verifique e envie novamente no Suporte.';
-          setPixError(rejectMsg);
-          showError('Pagamento Não Aprovado', rejectMsg);
+          const rejectCopy = {
+            pt: {
+              title: 'Pagamento Não Aprovado',
+              msg: 'Comprovativo recusado ou não confirmado no extrato. Verifique e envie novamente no Suporte.'
+            },
+            en: {
+              title: 'Payment Not Approved',
+              msg: 'Receipt declined or not confirmed on the statement. Please check and resend it via Support.'
+            },
+            es: {
+              title: 'Pago No Aprobado',
+              msg: 'Comprobante rechazado o no confirmado en el extracto. Revísalo y vuelve a enviarlo por Soporte.'
+            },
+            fr: {
+              title: 'Paiement non approuvé',
+              msg: 'Justificatif refusé ou non confirmé. Vérifiez et renvoyez-le via le Support.'
+            },
+            de: {
+              title: 'Zahlung nicht bestätigt',
+              msg: 'Beleg abgelehnt oder nicht im Kontoauszug bestätigt. Bitte prüfen und erneut über den Support senden.'
+            },
+            it: {
+              title: 'Pagamento non approvato',
+              msg: 'Ricevuta rifiutata o non confermata. Verifica e inviala di nuovo tramite il Supporto.'
+            }
+          }[siteLanguage] || {
+            title: 'Payment Not Approved',
+            msg: 'Receipt declined or not confirmed on the statement. Please check and resend it via Support.'
+          };
+          setPixError(rejectCopy.msg);
+          showError(rejectCopy.title, rejectCopy.msg);
         }
       } catch {
         // ignore transient polling errors

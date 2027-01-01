@@ -4,6 +4,7 @@ import {
   GoogleAuthProvider,
   signInWithPopup,
   signInWithRedirect,
+  signInWithCredential,
   getRedirectResult,
   getAdditionalUserInfo,
   signOut,
@@ -35,6 +36,10 @@ export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({
   prompt: 'select_account'
 });
+
+export const googleOAuthClientId: string =
+  (typeof (firebaseConfig as any).oAuthClientId === 'string' && (firebaseConfig as any).oAuthClientId.trim()) ||
+  '';
 
 export enum OperationType {
   CREATE = 'create',
@@ -145,6 +150,7 @@ if (typeof window !== 'undefined') {
 export {
   signInWithPopup,
   signInWithRedirect,
+  signInWithCredential,
   getRedirectResult,
   getAdditionalUserInfo,
   signOut,

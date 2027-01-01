@@ -50,6 +50,7 @@ import {
   saveNotificationPreferences,
   subscribeToUserNotifications
 } from '../services/notificationService';
+import { localizeNotificationItem } from '../utils/notificationI18n';
 import { generateWordDocument, triggerDownload } from '../utils/docxExport';
 import { getStoredPlatformSettingsSync } from '../services/adminModulesService';
 import {
@@ -1465,50 +1466,53 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({
                 </div>
               ) : (
                 <div className="space-y-2.5 max-h-[340px] overflow-y-auto pr-1">
-                  {recentNotifications.slice(0, 20).map((item) => (
-                    <div
-                      key={item.id}
-                      onClick={() => {
-                        if (!item.read) {
-                          void markNotificationAsRead(user.id, item.id);
-                        }
-                      }}
-                      className={`p-3 rounded-xl border text-xs space-y-1.5 cursor-pointer transition-colors ${
-                        !item.read && item.channelSystem
-                          ? 'bg-amber-50/50 border-amber-200 border-l-2 border-l-amber-500 hover:bg-amber-50'
-                          : 'bg-slate-50 border-slate-200/80 hover:bg-slate-100/70'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-slate-900 flex items-center gap-1.5 truncate">
-                          {!item.read && item.channelSystem && (
-                            <span className="text-[9px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-200/80 text-amber-950 shrink-0">
-                              {ui.newBadge}
+                  {recentNotifications.slice(0, 20).map((item) => {
+                    const localized = localizeNotificationItem(item, siteLanguage);
+                    return (
+                      <div
+                        key={item.id}
+                        onClick={() => {
+                          if (!item.read) {
+                            void markNotificationAsRead(user.id, item.id);
+                          }
+                        }}
+                        className={`p-3 rounded-xl border text-xs space-y-1.5 cursor-pointer transition-colors ${
+                          !item.read && item.channelSystem
+                            ? 'bg-amber-50/50 border-amber-200 border-l-2 border-l-amber-500 hover:bg-amber-50'
+                            : 'bg-slate-50 border-slate-200/80 hover:bg-slate-100/70'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-slate-900 flex items-center gap-1.5 truncate">
+                            {!item.read && item.channelSystem && (
+                              <span className="text-[9px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-200/80 text-amber-950 shrink-0">
+                                {ui.newBadge}
+                              </span>
+                            )}
+                            <span className="truncate">{localized.title}</span>
+                          </span>
+                          <span className="text-[10px] font-mono tabular-nums text-slate-400 shrink-0">
+                            {new Date(item.createdAt).toLocaleString(intlLocale)}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-600 leading-snug">{localized.message}</p>
+                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                          {item.channelSystem && (
+                            <span className="text-[10px] px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700 font-semibold">
+                              {ui.systemBadge}
                             </span>
                           )}
-                          <span className="truncate">{item.title}</span>
-                        </span>
-                        <span className="text-[10px] font-mono tabular-nums text-slate-400 shrink-0">
-                          {new Date(item.createdAt).toLocaleString(intlLocale)}
-                        </span>
+                          {item.channelEmail && (
+                            <span className="text-[10px] px-2 py-0.5 rounded bg-blue-50 border border-blue-200 text-blue-700 font-semibold">
+                              {item.emailDeliveryStatus === 'sent'
+                                ? ui.emailSentBadge
+                                : ui.emailLoggedBadge}
+                            </span>
+                          )}
+                        </div>
                       </div>
-                      <p className="text-[11px] text-slate-600 leading-snug">{item.message}</p>
-                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                        {item.channelSystem && (
-                          <span className="text-[10px] px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700 font-semibold">
-                            {ui.systemBadge}
-                          </span>
-                        )}
-                        {item.channelEmail && (
-                          <span className="text-[10px] px-2 py-0.5 rounded bg-blue-50 border border-blue-200 text-blue-700 font-semibold">
-                            {item.emailDeliveryStatus === 'sent'
-                              ? ui.emailSentBadge
-                              : ui.emailLoggedBadge}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>

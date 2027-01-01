@@ -40,7 +40,8 @@ const ToastCard: React.FC<{ toast: ToastItem; onDismiss: (id: string) => void }>
   onDismiss
 }) => {
   const { siteLanguage } = useLanguage();
-  const isPt = siteLanguage === 'pt';
+  const pick = (map: Record<'pt' | 'en' | 'es' | 'fr' | 'de' | 'it', string>) =>
+    map[siteLanguage] || map.en;
   const duration = toast.duration ?? 4500;
   const [progress, setProgress] = useState<number>(100);
 
@@ -70,7 +71,14 @@ const ToastCard: React.FC<{ toast: ToastItem; onDismiss: (id: string) => void }>
       iconBg: 'bg-emerald-100 text-emerald-700 ring-2 ring-emerald-200/60',
       icon: <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-600" />,
       progressBar: 'bg-gradient-to-r from-emerald-500 to-teal-500',
-      badge: isPt ? 'Sucesso' : 'Success',
+      badge: pick({
+        pt: 'Sucesso',
+        en: 'Success',
+        es: 'Éxito',
+        fr: 'Succès',
+        de: 'Erfolg',
+        it: 'Successo'
+      }),
       badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-200'
     },
     error: {
@@ -78,7 +86,14 @@ const ToastCard: React.FC<{ toast: ToastItem; onDismiss: (id: string) => void }>
       iconBg: 'bg-rose-100 text-rose-700 ring-2 ring-rose-200/60',
       icon: <XCircle className="w-5 h-5 shrink-0 text-rose-600" />,
       progressBar: 'bg-gradient-to-r from-rose-500 to-red-500',
-      badge: isPt ? 'Erro' : 'Error',
+      badge: pick({
+        pt: 'Erro',
+        en: 'Error',
+        es: 'Error',
+        fr: 'Erreur',
+        de: 'Fehler',
+        it: 'Errore'
+      }),
       badgeClass: 'bg-rose-50 text-rose-800 border-rose-200'
     },
     warning: {
@@ -86,7 +101,14 @@ const ToastCard: React.FC<{ toast: ToastItem; onDismiss: (id: string) => void }>
       iconBg: 'bg-amber-100 text-amber-700 ring-2 ring-amber-200/60',
       icon: <AlertCircle className="w-5 h-5 shrink-0 text-amber-600" />,
       progressBar: 'bg-gradient-to-r from-amber-500 to-yellow-500',
-      badge: isPt ? 'Aviso' : 'Warning',
+      badge: pick({
+        pt: 'Aviso',
+        en: 'Warning',
+        es: 'Aviso',
+        fr: 'Alerte',
+        de: 'Hinweis',
+        it: 'Avviso'
+      }),
       badgeClass: 'bg-amber-50 text-amber-900 border-amber-200'
     },
     info: {
@@ -94,10 +116,26 @@ const ToastCard: React.FC<{ toast: ToastItem; onDismiss: (id: string) => void }>
       iconBg: 'bg-slate-100 text-slate-800 ring-1 ring-slate-200',
       icon: <Info className="w-5 h-5 shrink-0 text-slate-700" />,
       progressBar: 'bg-slate-800',
-      badge: isPt ? 'Informação' : 'Info',
+      badge: pick({
+        pt: 'Informação',
+        en: 'Info',
+        es: 'Info',
+        fr: 'Info',
+        de: 'Info',
+        it: 'Info'
+      }),
       badgeClass: 'bg-slate-100 text-slate-800 border-slate-200'
     }
   }[toast.type];
+
+  const closeAriaLabel = pick({
+    pt: 'Fechar notificação',
+    en: 'Close notification',
+    es: 'Cerrar notificación',
+    fr: 'Fermer la notification',
+    de: 'Benachrichtigung schließen',
+    it: 'Chiudi notifica'
+  });
 
   return (
     <div
@@ -146,7 +184,7 @@ const ToastCard: React.FC<{ toast: ToastItem; onDismiss: (id: string) => void }>
           type="button"
           onClick={() => onDismiss(toast.id)}
           className="text-slate-400 hover:text-slate-700 hover:bg-slate-100 p-1 rounded-lg transition-colors shrink-0"
-          aria-label="Fechar notificação"
+          aria-label={closeAriaLabel}
         >
           <X className="w-4 h-4" />
         </button>

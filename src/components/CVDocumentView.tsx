@@ -395,31 +395,67 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
   };
 
   const handleCopyPlainText = () => {
+    const pDoc = (map: Record<'pt' | 'en' | 'es' | 'fr' | 'de' | 'it', string>) =>
+      map[siteLanguage] || map.en;
     if (exportRequiresPaidPlan && !isAuthenticated) {
       showWarning(
-        isPt ? 'Registo Obrigatório' : 'Sign In Required',
-        isPt
-          ? 'Inicie sessão ou crie uma conta para copiar o texto formatado.'
-          : 'Please sign in or create an account to copy formatted text.'
+        pDoc({
+          pt: 'Registo Obrigatório',
+          en: 'Sign In Required',
+          es: 'Inicio de sesión requerido',
+          fr: 'Connexion requise',
+          de: 'Anmeldung erforderlich',
+          it: 'Accesso richiesto'
+        }),
+        pDoc({
+          pt: 'Inicie sessão ou crie uma conta para copiar o texto formatado.',
+          en: 'Please sign in or create an account to copy formatted text.',
+          es: 'Inicia sesión o crea una cuenta para copiar el texto formateado.',
+          fr: 'Connectez-vous ou créez un compte pour copier le texte formaté.',
+          de: 'Melden Sie sich an oder erstellen Sie ein Konto, um den formatierten Text zu kopieren.',
+          it: 'Accedi o crea un account per copiare il testo formattato.'
+        })
       );
       onOpenAuthModal?.(
-        isPt
-          ? 'O registo é obrigatório para copiar o texto do currículo.'
-          : 'An account is required to copy your resume text.'
+        pDoc({
+          pt: 'O registo é obrigatório para copiar o texto do currículo.',
+          en: 'An account is required to copy your resume text.',
+          es: 'Se requiere una cuenta para copiar el texto del currículum.',
+          fr: 'Un compte est requis pour copier le texte du CV.',
+          de: 'Ein Konto ist erforderlich, um den Lebenslauftext zu kopieren.',
+          it: 'È necessario un account per copiare il testo del CV.'
+        })
       );
       return;
     }
     if (!canExportClean) {
       showWarning(
-        isPt ? 'Plano Requerido' : 'Plan Required',
-        isPt
-          ? 'A cópia do texto formatado requer um plano Pro ou Executive ativo.'
-          : 'Copying formatted resume text requires an active Pro or Executive plan.'
+        pDoc({
+          pt: 'Plano Requerido',
+          en: 'Plan Required',
+          es: 'Plan requerido',
+          fr: 'Forfait requis',
+          de: 'Tarif erforderlich',
+          it: 'Piano richiesto'
+        }),
+        pDoc({
+          pt: 'A cópia do texto formatado requer um plano Pro ou Executive ativo.',
+          en: 'Copying formatted resume text requires an active Pro or Executive plan.',
+          es: 'Copiar el texto formateado requiere un plan Pro o Executive activo.',
+          fr: 'La copie du texte formaté nécessite un forfait Pro ou Executive actif.',
+          de: 'Das Kopieren des formatierten Textes erfordert einen aktiven Pro- oder Executive-Tarif.',
+          it: 'La copia del testo formattato richiede un piano Pro o Executive attivo.'
+        })
       );
       onOpenPricingModal?.(
-        isPt
-          ? 'A extração e cópia do texto completo do currículo para formulários e candidaturas requer um plano Pro ou Executivo VIP ativo.'
-          : 'Extracting and copying your full resume text for job applications requires an active Pro or Executive plan.'
+        pDoc({
+          pt: 'A extração e cópia do texto completo do currículo para formulários e candidaturas requer um plano Pro ou Executivo VIP ativo.',
+          en: 'Extracting and copying your full resume text for job applications requires an active Pro or Executive plan.',
+          es: 'Extraer y copiar el texto completo de tu currículum requiere un plan Pro o Executive activo.',
+          fr: 'L’extraction et la copie complète de votre CV nécessitent un forfait Pro ou Executive actif.',
+          de: 'Das Kopieren des vollständigen Lebenslaufs erfordert einen aktiven Pro- oder Executive-Tarif.',
+          it: 'Estrarre e copiare il testo completo del CV richiede un piano Pro o Executive attivo.'
+        })
       );
       return;
     }
@@ -456,10 +492,22 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
     navigator.clipboard.writeText(text);
     setCopied(true);
     showSuccess(
-      isPt ? 'Texto Copiado!' : 'Text Copied!',
-      isPt
-        ? 'O texto formatado do currículo foi copiado para a área de transferência.'
-        : 'Formatted resume text has been copied to your clipboard.'
+      pDoc({
+        pt: 'Texto Copiado!',
+        en: 'Text Copied!',
+        es: '¡Texto copiado!',
+        fr: 'Texte copié !',
+        de: 'Text kopiert!',
+        it: 'Testo copiato!'
+      }),
+      pDoc({
+        pt: 'O texto formatado do currículo foi copiado para a área de transferência.',
+        en: 'Formatted resume text has been copied to your clipboard.',
+        es: 'El texto formateado del currículum se copió al portapapeles.',
+        fr: 'Le texte formaté du CV a été copié dans le presse-papiers.',
+        de: 'Der formatierte Lebenslauftext wurde in die Zwischenablage kopiert.',
+        it: 'Il testo formattato del CV è stato copiato negli appunti.'
+      })
     );
     setTimeout(() => setCopied(false), 2500);
   };
@@ -529,52 +577,101 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
       details: `Structured JSON resume backup exported (${sanitizedName}).`,
       metadata: { format: 'json', templateStyle: cv.templateStyle }
     });
+    const pJson = (map: Record<'pt' | 'en' | 'es' | 'fr' | 'de' | 'it', string>) =>
+      map[siteLanguage] || map.en;
+    const jsonTitle = pJson({
+      pt: 'Backup JSON Exportado',
+      en: 'JSON Backup Exported',
+      es: 'Copia JSON Exportada',
+      fr: 'Sauvegarde JSON exportée',
+      de: 'JSON-Backup exportiert',
+      it: 'Backup JSON esportato'
+    });
+    const jsonMsg = pJson({
+      pt: `Ficheiro Resume_${sanitizedName}_backup.json descarregado com sucesso.`,
+      en: `Resume_${sanitizedName}_backup.json downloaded successfully.`,
+      es: `Archivo Resume_${sanitizedName}_backup.json descargado correctamente.`,
+      fr: `Fichier Resume_${sanitizedName}_backup.json téléchargé avec succès.`,
+      de: `Datei Resume_${sanitizedName}_backup.json erfolgreich heruntergeladen.`,
+      it: `File Resume_${sanitizedName}_backup.json scaricato con successo.`
+    });
     if (user) {
       void dispatchUserNotification({
         user,
         eventType: 'export',
-        title: isPt ? 'Backup JSON Exportado' : 'JSON Backup Exported',
-        message: isPt
-          ? `Ficheiro Resume_${sanitizedName}_backup.json descarregado com sucesso.`
-          : `Resume_${sanitizedName}_backup.json downloaded successfully.`,
+        title: jsonTitle,
+        message: jsonMsg,
         targetResource: 'resumes/json'
       });
     }
-    showSuccess(
-      isPt ? 'Backup JSON Exportado!' : 'JSON Backup Exported!',
-      isPt
-        ? `Ficheiro Resume_${sanitizedName}_backup.json descarregado com sucesso.`
-        : `Resume_${sanitizedName}_backup.json downloaded successfully.`
-    );
+    showSuccess(jsonTitle, jsonMsg);
   };
 
   const handleImportJSON = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    const pImp = (map: Record<'pt' | 'en' | 'es' | 'fr' | 'de' | 'it', string>) =>
+      map[siteLanguage] || map.en;
     if (!isAuthenticated) {
       showWarning(
-        isPt ? 'Registo Obrigatório' : 'Sign In Required',
-        isPt ? 'Inicie sessão para importar backups.' : 'Please sign in to import backups.'
+        pImp({
+          pt: 'Registo Obrigatório',
+          en: 'Sign In Required',
+          es: 'Inicio de sesión requerido',
+          fr: 'Connexion requise',
+          de: 'Anmeldung erforderlich',
+          it: 'Accesso richiesto'
+        }),
+        pImp({
+          pt: 'Inicie sessão para importar backups.',
+          en: 'Please sign in to import backups.',
+          es: 'Inicia sesión para importar copias de seguridad.',
+          fr: 'Connectez-vous pour importer des sauvegardes.',
+          de: 'Melden Sie sich an, um Backups zu importieren.',
+          it: 'Accedi per importare i backup.'
+        })
       );
       onOpenAuthModal?.(
-        isPt
-          ? 'O registo é obrigatório para restaurar backups do currículo.'
-          : 'An account is required to restore resume backups.'
+        pImp({
+          pt: 'O registo é obrigatório para restaurar backups do currículo.',
+          en: 'An account is required to restore resume backups.',
+          es: 'Se requiere una cuenta para restaurar copias de seguridad.',
+          fr: 'Un compte est requis pour restaurer des sauvegardes.',
+          de: 'Ein Konto ist erforderlich, um Backups wiederherzustellen.',
+          it: 'È necessario un account per ripristinare i backup.'
+        })
       );
       return;
     }
     if (!hasActivePlan) {
       showWarning(
-        isPt ? 'Plano Requerido' : 'Plan Required',
-        isPt
-          ? 'A importação de backups JSON requer um plano Pro ou Executive ativo.'
-          : 'Importing JSON backups requires an active Pro or Executive plan.'
+        pImp({
+          pt: 'Plano Requerido',
+          en: 'Plan Required',
+          es: 'Plan requerido',
+          fr: 'Forfait requis',
+          de: 'Tarif erforderlich',
+          it: 'Piano richiesto'
+        }),
+        pImp({
+          pt: 'A importação de backups JSON requer um plano Pro ou Executive ativo.',
+          en: 'Importing JSON backups requires an active Pro or Executive plan.',
+          es: 'Importar copias JSON requiere un plan Pro o Executive activo.',
+          fr: 'Importer des sauvegardes JSON nécessite un forfait Pro ou Executive actif.',
+          de: 'Das Importieren von JSON-Backups erfordert einen aktiven Pro- oder Executive-Tarif.',
+          it: 'Importare backup JSON richiede un piano Pro o Executive attivo.'
+        })
       );
       onOpenPricingModal?.(
-        isPt
-          ? 'A importação e restauração de backups é exclusiva para assinantes Pro e Executivo VIP.'
-          : 'Importing and restoring backups is exclusive to Pro and Executive subscribers.'
+        pImp({
+          pt: 'A importação e restauração de backups é exclusiva para assinantes Pro e Executivo VIP.',
+          en: 'Importing and restoring backups is exclusive to Pro and Executive subscribers.',
+          es: 'Importar y restaurar copias es exclusivo para suscriptores Pro y Executive.',
+          fr: 'L’import et la restauration sont réservés aux abonnés Pro et Executive.',
+          de: 'Import und Wiederherstellung sind exklusiv für Pro- und Executive-Abonnenten.',
+          it: 'Importazione e ripristino sono esclusivi per gli abbonati Pro ed Executive.'
+        })
       );
       return;
     }
@@ -586,31 +683,72 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
         if (parsed && parsed.personalDetails) {
           onChange(parsed);
           setJsonImportSuccess(
-            isPt
-              ? 'Currículo importado do backup JSON com sucesso!'
-              : 'Resume imported from JSON backup!'
+            pImp({
+              pt: 'Currículo importado do backup JSON com sucesso!',
+              en: 'Resume imported from JSON backup!',
+              es: '¡Currículum importado desde la copia JSON!',
+              fr: 'CV importé depuis la sauvegarde JSON !',
+              de: 'Lebenslauf aus JSON-Backup importiert!',
+              it: 'CV importato dal backup JSON!'
+            })
           );
           showSuccess(
-            isPt ? 'Currículo Importado!' : 'Resume Imported!',
-            isPt
-              ? 'Ficheiro JSON restaurado e sincronizado no documento.'
-              : 'JSON file restored and synced to your document.'
+            pImp({
+              pt: 'Currículo Importado!',
+              en: 'Resume Imported!',
+              es: '¡Currículum importado!',
+              fr: 'CV importé !',
+              de: 'Lebenslauf importiert!',
+              it: 'CV importato!'
+            }),
+            pImp({
+              pt: 'Ficheiro JSON restaurado e sincronizado no documento.',
+              en: 'JSON file restored and synced to your document.',
+              es: 'Archivo JSON restaurado y sincronizado en el documento.',
+              fr: 'Fichier JSON restauré et synchronisé dans votre document.',
+              de: 'JSON-Datei wiederhergestellt und mit dem Dokument synchronisiert.',
+              it: 'File JSON ripristinato e sincronizzato nel documento.'
+            })
           );
           setTimeout(() => setJsonImportSuccess(null), 3000);
         } else {
           showError(
-            isPt ? 'Ficheiro Inválido' : 'Invalid File',
-            isPt
-              ? 'O arquivo JSON selecionado não possui a estrutura correta.'
-              : 'The selected JSON file does not match the expected resume format.'
+            pImp({
+              pt: 'Ficheiro Inválido',
+              en: 'Invalid File',
+              es: 'Archivo inválido',
+              fr: 'Fichier invalide',
+              de: 'Ungültige Datei',
+              it: 'File non valido'
+            }),
+            pImp({
+              pt: 'O arquivo JSON selecionado não possui a estrutura correta.',
+              en: 'The selected JSON file does not match the expected resume format.',
+              es: 'El archivo JSON seleccionado no tiene la estructura esperada.',
+              fr: 'Le fichier JSON sélectionné ne correspond pas au format attendu.',
+              de: 'Die ausgewählte JSON-Datei entspricht nicht dem erwarteten Format.',
+              it: 'Il file JSON selezionato non ha il formato previsto.'
+            })
           );
         }
       } catch {
         showError(
-          isPt ? 'Erro de Importação' : 'Import Error',
-          isPt
-            ? 'Não foi possível ler o arquivo JSON selecionado.'
-            : 'Could not read the selected JSON file.'
+          pImp({
+            pt: 'Erro de Importação',
+            en: 'Import Error',
+            es: 'Error de importación',
+            fr: 'Erreur d’importation',
+            de: 'Importfehler',
+            it: 'Errore di importazione'
+          }),
+          pImp({
+            pt: 'Não foi possível ler o arquivo JSON selecionado.',
+            en: 'Could not read the selected JSON file.',
+            es: 'No se pudo leer el archivo JSON seleccionado.',
+            fr: 'Impossible de lire le fichier JSON sélectionné.',
+            de: 'Die ausgewählte JSON-Datei konnte nicht gelesen werden.',
+            it: 'Impossibile leggere il file JSON selezionato.'
+          })
         );
       }
     };
@@ -5183,8 +5321,8 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
                         <Terminal className="w-3.5 h-3.5 text-teal-600" />
                         <span>
                           {cv.templateStyle === 'data_science_ai'
-                            ? '// DATA SCIENCE, ANALYTICS & AI'
-                            : '// TECH & SOFTWARE ENGINEERING'}
+                            ? 'DATA SCIENCE, ANALYTICS & AI'
+                            : 'TECH & SOFTWARE ENGINEERING'}
                         </span>
                       </div>
                     )}

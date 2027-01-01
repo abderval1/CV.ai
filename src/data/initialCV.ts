@@ -146,7 +146,7 @@ export const GENERIC_DEFAULT_CV_PT: CVData = {
   personalDetails: {
     name: 'ALEXANDRE MENDES',
     title: 'Chief Operating Officer (COO) | Head de Operações & Transformação Digital',
-    location: 'São Paulo, Brasil (Disponibilidade para Mobilidade Global)',
+    location: 'São Paulo / Lisboa (Mobilidade Global)',
     phone: '+55 11 98765-4321',
     email: 'alexandre.mendes@executivoglobal.com',
     linkedin: 'linkedin.com/in/alexandre-mendes-coo',
@@ -155,31 +155,52 @@ export const GENERIC_DEFAULT_CV_PT: CVData = {
     showPhoto: false
   },
   summary:
-    'Executivo sênior de operações e estratégia corporativa com mais de 12 anos de experiência liderando reestruturações organizacionais, escalabilidade de produtos digitais e governança orientada a dados em corporações multinacionais e empresas de alto crescimento. Histórico comprovado de gestão de orçamentos superiores a US$ 35M, redução de despesas operacionais em até 32% e liderança de equipas multifuncionais de mais de 120 profissionais.',
+    'Executivo sênior de operações e estratégia corporativa com mais de 12 anos liderando reestruturações organizacionais, escala de produtos digitais e governança orientada a dados em multinacionais. Histórico comprovado gerindo orçamentos superiores a US$ 35M, reduzindo despesas operacionais (OPEX) em até 32% e liderando equipas multifuncionais de mais de 140 profissionais na América Latina, Europa e América do Norte.',
   competencies: [
     {
       id: 'comp-pt-1',
       category: 'Liderança Estratégica & Gestão P&L',
       description:
-        'Planeamento estratégico de longo prazo, gestão integral de demonstrações financeiras (P&L), alocação de capital e governança de risco.'
+        'Planeamento estratégico de longo prazo, gestão integral de P&L, alocação de capital, expansão de margem EBITDA e governança de risco.'
     },
     {
       id: 'comp-pt-2',
       category: 'Transformação Digital & Automação',
       description:
-        'Arquiteturas de dados empresariais, migração cloud ERP, fluxos com IA e metodologias ágeis em escala.'
+        'Arquitetura de dados empresariais, migração cloud ERP, automação de fluxos com IA e entrega ágil em escala global.'
+    },
+    {
+      id: 'comp-pt-3',
+      category: 'Business Intelligence & KPIs Executivos',
+      description:
+        'OKRs e KPIs para conselhos de administração, modelagem preditiva de receitas e painéis operacionais em tempo real.'
+    },
+    {
+      id: 'comp-pt-4',
+      category: 'Integração M&A & Parcerias Globais',
+      description:
+        'Due diligence operacional, integração pós-fusão de ERP e equipas, e negociação com fornecedores enterprise internacionais.'
+    },
+    {
+      id: 'comp-pt-5',
+      category: 'Cultura de Alta Performance',
+      description:
+        'Desenvolvimento de lideranças, alinhamento organizacional multi-país e arquitetura de incentivos orientada a retenção.'
     }
   ],
   experiences: [
     {
       id: 'exp-pt-1',
       company: 'OmniVanguard Holdings & Technologies',
-      role: 'Chief Operating Officer (COO) & Vice-Presidente de Operações',
+      role: 'Chief Operating Officer (COO) & VP de Operações Globais',
       period: '2021 – Presente',
       location: 'São Paulo & Operações Globais',
       highlights: [
-        'Liderou a operação global abrangendo 4 centros regionais e 140 colaboradores, alcançando crescimento de 48% na receita anual.',
-        'Redesenhou a cadeia de valor e processos internos, gerando poupança operacional auditada de US$ 8.4M em 18 meses.'
+        'Dirigiu operações globais abrangendo 4 centros regionais e 140+ colaboradores, alcançando 48% de crescimento anual composto de receita.',
+        'Redesenhou a cadeia de valor e processos internos, gerando poupança operacional auditada de US$ 8.4M em 18 meses.',
+        'Implementou governança orientada a BI, encurtando o ciclo de lançamento de serviços enterprise de 9 meses para 11 semanas.',
+        'Liderou a integração pós-fusão de duas empresas de tecnologia, unificando ERP com zero downtime para clientes corporativos.',
+        'Elevou o Net Promoter Score (NPS) corporativo de 54 para 81 através de automação de SLA e excelência no pós-venda.'
       ]
     },
     {
@@ -187,9 +208,23 @@ export const GENERIC_DEFAULT_CV_PT: CVData = {
       company: 'Apex Global Strategic Partners',
       role: 'Diretor de Eficiência Operacional & Projetos Especiais',
       period: '2017 – 2021',
-      location: 'São Paulo / Lisboa',
+      location: 'Lisboa / São Paulo',
       highlights: [
-        'Geriu portfólio de 16 projetos estratégicos de automação e eficiência financeira com ROI médio de 320%.'
+        'Geriu portfólio de 16 projetos de transformação e automação em serviços financeiros, logística e telecomunicações.',
+        'Estruturou modelos de otimização de custos entregando ROI médio de 320% em operações multi-unidade.',
+        'Criou o centro de excelência em governança e conformidade ISO com 100% de aprovação em auditorias externas.',
+        'Coordenou 35 especialistas em gestão de mudança, atingindo adoção superior a 95% de novo software em 90 dias.'
+      ]
+    },
+    {
+      id: 'exp-pt-3',
+      company: 'Continental Business Advisory',
+      role: 'Senior Management Consulting Manager',
+      period: '2013 – 2017',
+      location: 'São Paulo, Brasil',
+      highlights: [
+        'Conduziu diagnósticos operacionais e reengenharia de processos para grupos cotados em bolsa.',
+        'Elaborou recomendações estratégicas e revisões de performance para comités de auditoria e conselhos.'
       ]
     }
   ],
@@ -198,15 +233,41 @@ export const GENERIC_DEFAULT_CV_PT: CVData = {
       id: 'edu-pt-1',
       degree: 'Executive MBA (Liderança Global & Finanças Corporativas)',
       institution: 'INSEAD / Fundação Getulio Vargas (FGV)',
-      period: '2018 – 2020'
+      period: '2018 – 2020',
+      gpaOrHonors: 'Distinção Académica'
+    },
+    {
+      id: 'edu-pt-2',
+      degree: 'Licenciatura em Engenharia Industrial e Gestão de Operações',
+      institution: 'Universidade de São Paulo (USP) / Columbia Exchange',
+      period: '2008 – 2013'
     }
   ],
-  trainings: ['Lean Six Sigma Black Belt', 'Governança Corporativa – IBGC'],
+  trainings: [
+    'Executive Certificate in AI for Business Strategy – MIT Sloan',
+    'Governança Corporativa & Conselhos de Administração – IBGC',
+    'Lean Six Sigma Black Belt – Excelência Operacional Global',
+    'Gestão de Continuidade de Negócio & Risco (ISO 22301)'
+  ],
   languages: [
     { language: 'Português', level: 'Língua Materna' },
-    { language: 'Inglês', level: 'Fluência Plena (C-Level)' }
+    { language: 'Inglês', level: 'Fluência Plena (C2)' },
+    { language: 'Espanhol', level: 'Fluente para Negócios (C1)' }
   ],
-  references: [],
+  references: [
+    {
+      id: 'ref-pt-1',
+      name: 'Dr. Roberto Silveira',
+      institutionAndPosition: 'OmniVanguard Holdings\nPresidente do Conselho',
+      contact: 'robert.silveira@omnivanguard.com'
+    },
+    {
+      id: 'ref-pt-2',
+      name: 'Mariana Costa, MBA',
+      institutionAndPosition: 'Apex Global Partners\nManaging Partner & CEO',
+      contact: 'mariana.costa@apexglobal.com'
+    }
+  ],
   templateStyle: 'executive_harvard'
 };
 

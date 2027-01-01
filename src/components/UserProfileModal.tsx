@@ -174,7 +174,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     }
   };
 
-  const isPt = siteLanguage === 'pt';
+  const pModal = (map: Record<'pt' | 'en' | 'es' | 'fr' | 'de' | 'it', string>) =>
+    map[siteLanguage] || map.en;
 
   const handleReactivateSubscription = async () => {
     setIsReactivating(true);
@@ -182,16 +183,51 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
       const targetSubId = subDetails?.stripeSubscriptionId || user.stripeSubscriptionId;
       const res = await reactivateUserSubscription(user.id, targetSubId || undefined);
       if (res.success) {
-        showSuccess(isPt ? 'Renovação reativada' : 'Renewal reactivated', res.message);
+        showSuccess(
+          pModal({
+            pt: 'Renovação reativada',
+            en: 'Renewal reactivated',
+            es: 'Renovación reactivada',
+            fr: 'Renouvellement réactivé',
+            de: 'Verlängerung reaktiviert',
+            it: 'Rinnovo riattivato'
+          }),
+          res.message
+        );
         await refreshUser().catch(() => null);
         await loadOrders();
       } else {
-        showError(isPt ? 'Não foi possível reativar' : 'Could not reactivate', res.message);
+        showError(
+          pModal({
+            pt: 'Não foi possível reativar',
+            en: 'Could not reactivate',
+            es: 'No se pudo reactivar',
+            fr: 'Impossible de réactiver',
+            de: 'Reaktivierung fehlgeschlagen',
+            it: 'Impossibile riattivare'
+          }),
+          res.message
+        );
       }
     } catch (err: any) {
       showError(
-        isPt ? 'Erro ao reativar' : 'Reactivation error',
-        err?.message || (isPt ? 'Tente novamente mais tarde.' : 'Please try again later.')
+        pModal({
+          pt: 'Erro ao reativar',
+          en: 'Reactivation error',
+          es: 'Error al reactivar',
+          fr: 'Erreur de réactivation',
+          de: 'Fehler bei der Reaktivierung',
+          it: 'Errore di riattivazione'
+        }),
+        err?.message ||
+          pModal({
+            pt: 'Tente novamente mais tarde.',
+            en: 'Please try again later.',
+            es: 'Inténtalo de nuevo más tarde.',
+            fr: 'Veuillez réessayer plus tard.',
+            de: 'Bitte versuchen Sie es später erneut.',
+            it: 'Riprova più tardi.'
+          })
       );
     } finally {
       setIsReactivating(false);
@@ -203,10 +239,30 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     try {
       const res = await setDefaultCard(pmId);
       if (res.success) {
-        showSuccess(isPt ? 'Cartão principal' : 'Default card updated', res.message);
+        showSuccess(
+          pModal({
+            pt: 'Cartão principal',
+            en: 'Default card updated',
+            es: 'Tarjeta principal actualizada',
+            fr: 'Carte par défaut mise à jour',
+            de: 'Standardkarte aktualisiert',
+            it: 'Carta predefinita aggiornata'
+          }),
+          res.message
+        );
         await loadOrders();
       } else {
-        showError(isPt ? 'Erro no cartão' : 'Card error', res.message);
+        showError(
+          pModal({
+            pt: 'Erro no cartão',
+            en: 'Card error',
+            es: 'Error en la tarjeta',
+            fr: 'Erreur de carte',
+            de: 'Kartenfehler',
+            it: 'Errore carta'
+          }),
+          res.message
+        );
       }
     } finally {
       setCardBusyId(null);
@@ -223,10 +279,30 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
       }
       setCardRemoveWarning(null);
       if (res.success) {
-        showSuccess(isPt ? 'Cartão removido' : 'Card removed', res.message);
+        showSuccess(
+          pModal({
+            pt: 'Cartão removido',
+            en: 'Card removed',
+            es: 'Tarjeta eliminada',
+            fr: 'Carte supprimée',
+            de: 'Karte entfernt',
+            it: 'Carta rimossa'
+          }),
+          res.message
+        );
         await loadOrders();
       } else {
-        showError(isPt ? 'Erro ao remover cartão' : 'Error removing card', res.message);
+        showError(
+          pModal({
+            pt: 'Erro ao remover cartão',
+            en: 'Error removing card',
+            es: 'Error al eliminar la tarjeta',
+            fr: 'Erreur lors de la suppression',
+            de: 'Fehler beim Entfernen der Karte',
+            it: 'Errore nella rimozione della carta'
+          }),
+          res.message
+        );
       }
     } finally {
       setCardBusyId(null);

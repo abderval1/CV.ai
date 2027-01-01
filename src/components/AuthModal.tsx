@@ -94,6 +94,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         humanCheckRequired: string;
         humanCheckRefresh: string;
         humanCheckLoadErr: string;
+        changeEmailResend: string;
       }
     > = {
       pt: {
@@ -137,7 +138,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         humanCheckPlaceholder: 'Soma',
         humanCheckRequired: 'Por favor some os números da imagem antes de criar a conta.',
         humanCheckRefresh: 'Trocar desafio',
-        humanCheckLoadErr: 'Não foi possível carregar o desafio. Clique em Trocar.'
+        humanCheckLoadErr: 'Não foi possível carregar o desafio. Clique em Trocar.',
+        changeEmailResend: 'Alterar e-mail ou reenviar código'
       },
       en: {
         weak: 'Weak',
@@ -180,7 +182,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         humanCheckPlaceholder: 'Sum',
         humanCheckRequired: 'Please add the numbers in the image before registering.',
         humanCheckRefresh: 'New challenge',
-        humanCheckLoadErr: 'Could not load challenge. Click refresh.'
+        humanCheckLoadErr: 'Could not load challenge. Click refresh.',
+        changeEmailResend: 'Change email or resend code'
       },
       es: {
         weak: 'Débil',
@@ -223,7 +226,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         humanCheckPlaceholder: 'Suma',
         humanCheckRequired: 'Por favor suma los números de la imagen antes de crear tu cuenta.',
         humanCheckRefresh: 'Cambiar',
-        humanCheckLoadErr: 'No se pudo cargar el reto. Pulsa actualizar.'
+        humanCheckLoadErr: 'No se pudo cargar el reto. Pulsa actualizar.',
+        changeEmailResend: 'Cambiar correo o reenviar código'
       },
       fr: {
         weak: 'Faible',
@@ -266,7 +270,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         humanCheckPlaceholder: 'Total',
         humanCheckRequired: 'Veuillez additionner les nombres de l’image avant de créer un compte.',
         humanCheckRefresh: 'Actualiser',
-        humanCheckLoadErr: 'Échec du chargement. Cliquez sur actualiser.'
+        humanCheckLoadErr: 'Échec du chargement. Cliquez sur actualiser.',
+        changeEmailResend: 'Changer d’e-mail ou renvoyer le code'
       },
       de: {
         weak: 'Schwach',
@@ -309,7 +314,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         humanCheckPlaceholder: 'Summe',
         humanCheckRequired: 'Bitte addieren Sie die Zahlen im Bild vor der Registrierung.',
         humanCheckRefresh: 'Neu laden',
-        humanCheckLoadErr: 'Konnte nicht geladen werden. Bitte neu laden.'
+        humanCheckLoadErr: 'Konnte nicht geladen werden. Bitte neu laden.',
+        changeEmailResend: 'E-Mail ändern oder Code erneut senden'
       },
       it: {
         weak: 'Debole',
@@ -352,7 +358,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         humanCheckPlaceholder: 'Somma',
         humanCheckRequired: 'Somma i numeri nell’immagine prima di registrarti.',
         humanCheckRefresh: 'Aggiorna',
-        humanCheckLoadErr: 'Impossibile caricare la sfida. Riprova.'
+        humanCheckLoadErr: 'Impossibile caricare la sfida. Riprova.',
+        changeEmailResend: 'Cambia email o invia nuovo codice'
       }
     };
     return map[siteLanguage] || map.en;
@@ -584,8 +591,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       if (resetStep === 'request') {
         setLoading(true);
         try {
-          const result = await resetPassword(cleanEmail);
+          const result = await resetPassword(cleanEmail, siteLanguage);
           setSuccessInfo(result.message);
+          if (result.mode === 'backend_code' || result.canVerifyCode) {
+            setResetStep('verify');
+            setResetCode('');
+            setNewResetPassword('');
+          }
         } catch (err: any) {
           setError(getAuthErrorMessage(err));
         } finally {
@@ -601,7 +613,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
       setLoading(true);
       try {
-        await completePasswordReset(cleanEmail, resetCode, newResetPassword);
+        await completePasswordReset(cleanEmail, resetCode, newResetPassword, siteLanguage);
         showSuccess(authFeedback.resetDoneTitle, authFeedback.resetDoneDesc);
         onClose();
       } catch (err: any) {
@@ -951,6 +963,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   className="w-full min-h-[44px] text-base sm:text-sm pl-10 pr-3.5 py-2.5 border border-slate-300 rounded-lg focus:outline-none focus:border-slate-900 focus:ring-2 focus:ring-slate-900/15 disabled:bg-slate-50 transition-colors bg-white text-slate-900"
                 />
               </div>
+              {mode === 'forgot' && resetStep === 'verify' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResetStep('request');
+                    setError(null);
+                    setSuccessInfo(null);
+                    setResetCode('');
+                    setNewResetPassword('');
+                  }}
+                  className="mt-1.5 text-[11px] font-medium text-slate-600 hover:text-slate-950 underline touch-manipulation"
+                >
+                  {authFeedback.changeEmailResend}
+                </button>
+              )}
             </div>
 
             {mode === 'forgot' && resetStep === 'verify' && (

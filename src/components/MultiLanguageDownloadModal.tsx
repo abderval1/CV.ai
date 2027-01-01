@@ -127,9 +127,17 @@ export const MultiLanguageDownloadModal: React.FC<MultiLanguageDownloadModalProp
       }
     } catch (err: any) {
       console.error('Falha ao traduzir CV:', err);
+      const timeoutMsg = {
+        pt: 'A tradução excedeu o tempo limite. Tente novamente.',
+        en: 'Translation timed out. Please try again.',
+        es: 'La traducción superó el tiempo límite. Inténtalo de nuevo.',
+        fr: 'La traduction a expiré. Veuillez réessayer.',
+        de: 'Zeitüberschreitung bei der Übersetzung. Bitte erneut versuchen.',
+        it: 'Traduzione scaduta. Riprova.'
+      }[siteLanguage] || 'Translation timed out. Please try again.';
       const msg =
         err?.name === 'AbortError'
-          ? 'A tradução excedeu o tempo limite. Tente novamente.'
+          ? timeoutMsg
           : err.message || ui.translationErrorFallback;
       showError(ui.translationErrorTitle, msg);
     } finally {

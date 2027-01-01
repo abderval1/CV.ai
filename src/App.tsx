@@ -23,6 +23,7 @@ import { InterviewSimulator } from './components/InterviewSimulator';
 import { LinkedInOptimizerPanel } from './components/LinkedInOptimizerPanel';
 import { JobMatchesPanel } from './components/JobMatchesPanel';
 import { SystemNotificationBanner } from './components/SystemNotificationBanner';
+import { GoogleOneTapPrompt } from './components/GoogleOneTapPrompt';
 import { SupportChatModal } from './components/SupportChatModal';
 import { CVAssistantChat } from './components/CVAssistantChat';
 import { OnboardingGoalModal } from './components/OnboardingGoalModal';
@@ -65,7 +66,6 @@ import {
   sendTelemetryHeartbeat,
   trackPageView,
   initGlobalClickTracking,
-  reportDropOffReason,
   logGenerationError,
   emitAdminConfigUpdated
 } from './services/adminModulesService';
@@ -307,7 +307,7 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
 
   const [mobileViewMode, setMobileViewMode] = useState<'controls' | 'preview'>('controls');
   const [isExportingWord, setIsExportingWord] = useState<boolean>(false);
-  const [density, setDensity] = useState<'compact' | 'normal' | 'relaxed'>('normal');
+  const [density, setDensity] = useState<'compact' | 'normal' | 'relaxed'>('compact');
   const [wordSuccessNotification, setWordSuccessNotification] = useState<boolean>(false);
   const [wordNotificationMessage, setWordNotificationMessage] = useState<string>('');
 
@@ -345,8 +345,6 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
   const [isOnboardingGoalModalOpen, setIsOnboardingGoalModalOpen] = useState<boolean>(false);
   const hasPromptedGoalRef = useRef<boolean>(false);
   const [mobileExportOpen, setMobileExportOpen] = useState<boolean>(false);
-  const [exitReasonPrompt, setExitReasonPrompt] = useState<{ stage: string } | null>(null);
-  const hasPromptedExitReasonRef = useRef<boolean>(false);
 
   const activeTabRef = useRef<AppTab>('home');
 
@@ -393,12 +391,6 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
       sendTelemetryHeartbeat(activeTabRef.current);
     }
   }, [isAuthenticated, user?.email, user?.name, user?.plan, user?.role]);
-
-  useEffect(() => {
-    if (!exitReasonPrompt) return;
-    const timer = setTimeout(() => setExitReasonPrompt(null), 15000);
-    return () => clearTimeout(timer);
-  }, [exitReasonPrompt]);
 
   // Hydrate Admin Governance, Editable Plans, Prompts, Templates, Locales & Banners from Firestore on app boot
   useEffect(() => {
@@ -1323,6 +1315,9 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
         </div>
       )}
 
+      {/* Automatic Google One Tap Sign-In Prompt (Top-Right) */}
+      <GoogleOneTapPrompt />
+
       {/* Broadcast System Banner (Admin Configurable) */}
       <SystemNotificationBanner
         onOpenPricing={() => handleOpenPricingModal()}
@@ -2139,10 +2134,6 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
             setPendingModelTarget(null);
             setPendingCheckout(null);
             trackSessionStage('auth_abandoned');
-            if (!hasPromptedExitReasonRef.current) {
-              hasPromptedExitReasonRef.current = true;
-              setExitReasonPrompt({ stage: 'auth_abandoned' });
-            }
           }
         }}
         promptMessage={authModalPrompt}
@@ -2160,10 +2151,6 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
           if (!hasActivePlan) {
             setPendingModelTarget(null);
             trackSessionStage('pricing_abandoned');
-            if (!hasPromptedExitReasonRef.current) {
-              hasPromptedExitReasonRef.current = true;
-              setExitReasonPrompt({ stage: 'pricing_abandoned' });
-            }
           }
         }}
         promptMessage={pricingPromptMessage}
@@ -2241,7 +2228,6 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
           onOpenPricingModal={(msg) => handleOpenPricingModal(msg)}
           onOpenAuthModal={(msg) => handleOpenAuth(msg)}
           hideLauncher={
-            Boolean(exitReasonPrompt) ||
             isSupportChatOpen ||
             isAdminDashboardOpen ||
             isAuthModalOpen ||
@@ -2258,47 +2244,6 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
         onSelectGoal={handleSelectOnboardingGoal}
         onClose={() => setIsOnboardingGoalModalOpen(false)}
       />
-
-      {/* Subtle, non-intrusive 1-click exit-reason prompt when user dismisses Auth or Pricing */}
-      {exitReasonPrompt && (
-        <div className="fixed bottom-4 right-4 z-50 w-80 max-w-[calc(100vw-2rem)] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl p-3.5 text-xs space-y-2.5 animate-in fade-in slide-in-from-bottom-2 duration-200 print:hidden">
-          <div className="flex items-start justify-between gap-2">
-            <p className="font-bold text-slate-900 dark:text-white leading-snug">
-              O que o impediu de continuar?
-            </p>
-            <button
-              type="button"
-              onClick={() => setExitReasonPrompt(null)}
-              aria-label="Fechar"
-              className="p-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {[
-              { key: 'reason_price', label: 'Preço do plano' },
-              { key: 'reason_free_trial', label: 'Testar grátis antes' },
-              { key: 'reason_payment_method', label: 'Método de pagamento' },
-              { key: 'reason_complex_form', label: 'Difícil preencher' },
-              { key: 'reason_just_browsing', label: 'Só a explorar' }
-            ].map((item) => (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => {
-                  reportDropOffReason(item.key, exitReasonPrompt.stage);
-                  setExitReasonPrompt(null);
-                  showInfo('Obrigado pelo feedback!', 'A sua resposta ajuda-nos a melhorar o serviço.');
-                }}
-                className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-900/40 text-slate-700 dark:text-slate-200 hover:text-blue-700 font-medium border border-slate-200 dark:border-slate-700 transition-colors text-[11px]"
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

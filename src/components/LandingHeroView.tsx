@@ -12,7 +12,9 @@ import {
   ShieldCheck,
   Upload,
   AlertCircle,
-  FileText
+  FileText,
+  Eye,
+  X
 } from 'lucide-react';
 import { SUPPORT_EMAIL, SUPPORT_MAILTO } from '../config/contact';
 import { GENERIC_DEFAULT_CV, GENERIC_DEFAULT_CV_PT } from '../data/initialCV';
@@ -27,6 +29,13 @@ import {
 } from '../i18n/conversionCopy';
 import { BillingCycle, CVData, SubscriptionPlan, TemplateStyle } from '../types/cv';
 import { DocumentMiniPreview } from './DocumentMiniPreview';
+import {
+  LANDING_SHOWCASE_UI,
+  LandingCVShowcaseItem,
+  LandingCoverShowcaseItem,
+  getLandingCVShowcase,
+  getLandingCoverShowcase
+} from '../data/landingShowcaseData';
 import { ShowcaseMode } from './ShowcaseGalleryView';
 import { authorizedFetch } from '../utils/authHeaders';
 import {
@@ -129,6 +138,9 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
   const cycles = siteText.billingCycles;
   const hc = HOME_CONVERSION_COPY[siteLanguage] || HOME_CONVERSION_COPY.pt;
   const convCopy = CONVERSION_COPY[siteLanguage] || CONVERSION_COPY.en;
+  const showcaseUi = LANDING_SHOWCASE_UI[siteLanguage] || LANDING_SHOWCASE_UI.en;
+  const showcaseResumes = useMemo(() => getLandingCVShowcase(siteLanguage), [siteLanguage]);
+  const showcaseCovers = useMemo(() => getLandingCoverShowcase(siteLanguage), [siteLanguage]);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const pricingSectionRef = useRef<HTMLElement | null>(null);
@@ -138,10 +150,26 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
   const visitFiredRef = useRef(false);
 
   const [heroModelIdx, setHeroModelIdx] = useState<number>(0);
+  const [showcaseTab, setShowcaseTab] = useState<'resumes' | 'covers'>('resumes');
+  const [previewModalItem, setPreviewModalItem] = useState<
+    | { kind: 'cv'; item: LandingCVShowcaseItem }
+    | { kind: 'cover'; item: LandingCoverShowcaseItem }
+    | null
+  >(null);
   const [pricingCycle, setPricingCycle] = useState<BillingCycle>('monthly');
   const [adminPlans, setAdminPlans] = useState(() => getStoredPlansSync());
   const [totalJobsPool, setTotalJobsPool] = useState<number>(0);
   const [openFaqIdx, setOpenFaqIdx] = useState<number>(0);
+
+  // Close full preview modal on Escape key
+  useEffect(() => {
+    if (!previewModalItem) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPreviewModalItem(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [previewModalItem]);
 
   // Upload -> Process -> Analyze -> Login/Register strictly when revealing score
   const [isAnalyzingUpload, setIsAnalyzingUpload] = useState<boolean>(false);
@@ -775,20 +803,24 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
                 /* Clean Visual Resume Preview */
                 <div className="bg-slate-50/90 dark:bg-[#111724] border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3.5">
                   <div className="flex items-center justify-center gap-1 p-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-xs">
-                    {HERO_PREVIEW_MODELS.map((m, idx) => (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => setHeroModelIdx(idx)}
-                        className={`flex-1 min-h-[38px] px-2.5 py-1.5 rounded-md font-semibold transition-colors whitespace-nowrap truncate ${
-                          heroModelIdx === idx
-                            ? 'bg-slate-900 dark:bg-blue-600 text-white'
-                            : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
-                        }`}
-                      >
-                        {m.label}
-                      </button>
-                    ))}
+                    {HERO_PREVIEW_MODELS.map((m, idx) => {
+                      const modelLabel =
+                        showcaseUi.heroModels[m.id as keyof typeof showcaseUi.heroModels] || m.label;
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => setHeroModelIdx(idx)}
+                          className={`flex-1 min-h-[38px] px-2.5 py-1.5 rounded-md font-semibold transition-colors whitespace-nowrap truncate ${
+                            heroModelIdx === idx
+                              ? 'bg-slate-900 dark:bg-blue-600 text-white'
+                              : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
+                          }`}
+                        >
+                          {modelLabel}
+                        </button>
+                      );
+                    })}
                   </div>
 
                   <button
@@ -800,10 +832,14 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
                       });
                       onSelectTemplate(activeHeroModel.id);
                     }}
-                    className="w-full flex items-center justify-center py-1 cursor-pointer group"
-                    aria-label={activeHeroModel.label}
+                    className="w-full flex items-center justify-center py-2 cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-xl"
+                    aria-label={
+                      showcaseUi.heroModels[
+                        activeHeroModel.id as keyof typeof showcaseUi.heroModels
+                      ] || activeHeroModel.label
+                    }
                   >
-                    <div className="a4-paper-preserve w-full max-w-[260px] sm:max-w-[290px] aspect-[210/297] bg-white shadow-lg border border-slate-200/80 rounded-xs overflow-hidden transition-transform duration-200 group-hover:scale-[1.015]">
+                    <div className="a4-paper-preserve w-full max-w-[295px] sm:max-w-[330px] aspect-[210/297] bg-white shadow-lg border border-slate-200/90 rounded-xs overflow-hidden transition-all duration-200 group-hover:-translate-y-1 group-hover:shadow-xl">
                       <DocumentMiniPreview
                         kind="cv"
                         templateStyle={activeHeroModel.id}
@@ -814,6 +850,10 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
                       />
                     </div>
                   </button>
+
+                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 text-center">
+                    {showcaseUi.heroPreviewHint}
+                  </p>
                 </div>
               )}
             </div>
@@ -821,7 +861,231 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
         </div>
       </section>
 
-      {/* 2. ANTES / DEPOIS */}
+      {/* 2. VITRINE 1 PÁGINA — EXEMPLOS 100% ATS DE CURRÍCULOS & CARTAS DE APRESENTAÇÃO */}
+      <section
+        id="exemplos-ats"
+        className="py-14 sm:py-20 bg-slate-50/75 dark:bg-[#0D1320] border-b border-slate-200/80 dark:border-slate-800/80 relative overflow-hidden"
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(ellipse_at_top,rgba(37,99,235,0.09),transparent_70%)] dark:bg-[radial-gradient(ellipse_at_top,rgba(59,130,246,0.14),transparent_70%)]"
+        />
+
+        <div className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+          {/* Header + Interactive Segmented Tabs */}
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+            <div className="max-w-2xl space-y-2.5">
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-blue-700 dark:text-blue-400">
+                {showcaseUi.kicker}
+              </p>
+              <h2
+                className="text-2xl sm:text-3xl lg:text-[2.15rem] font-bold text-slate-950 dark:text-white tracking-tight leading-[1.15]"
+                style={{ textWrap: 'balance' }}
+              >
+                {showcaseUi.title}
+              </h2>
+              <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
+                {showcaseUi.subtitle}
+              </p>
+            </div>
+
+            <div className="flex flex-col items-start lg:items-end gap-2.5 shrink-0">
+              <div
+                role="tablist"
+                aria-label={showcaseUi.title}
+                className="inline-flex items-center gap-1 p-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs sm:text-sm shadow-xs"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={showcaseTab === 'resumes'}
+                  onClick={() => setShowcaseTab('resumes')}
+                  className={`min-h-[42px] px-4 py-2 rounded-lg font-semibold transition-colors whitespace-nowrap touch-manipulation ${
+                    showcaseTab === 'resumes'
+                      ? 'bg-slate-900 dark:bg-blue-600 text-white'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
+                  }`}
+                >
+                  {showcaseUi.tabResumes}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={showcaseTab === 'covers'}
+                  onClick={() => setShowcaseTab('covers')}
+                  className={`min-h-[42px] px-4 py-2 rounded-lg font-semibold transition-colors whitespace-nowrap touch-manipulation ${
+                    showcaseTab === 'covers'
+                      ? 'bg-slate-900 dark:bg-blue-600 text-white'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
+                  }`}
+                >
+                  {showcaseUi.tabCovers}
+                </button>
+              </div>
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                {showcaseUi.hoverHint}
+              </p>
+            </div>
+          </div>
+
+          {/* 3-Column Flat A4 Showcase Grid */}
+          {showcaseTab === 'resumes' ? (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-7 lg:gap-9 items-start">
+              {showcaseResumes.map((item) => (
+                <article key={item.id} className="flex flex-col gap-4 group">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewModalItem({ kind: 'cv', item })}
+                    className="w-full text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-md cursor-pointer"
+                    aria-label={`${showcaseUi.previewBtn}: ${item.title}`}
+                  >
+                    <div className="a4-paper-preserve w-full aspect-[210/297] bg-white border border-slate-200/90 rounded-xs shadow-md overflow-hidden transition-all duration-200 group-hover:-translate-y-1 group-hover:shadow-xl">
+                      <DocumentMiniPreview
+                        kind="cv"
+                        templateStyle={item.templateStyle}
+                        accentColor={item.accentColor}
+                        hasPhoto={item.hasPhoto}
+                        cvData={item.cvData}
+                        size="sm"
+                      />
+                    </div>
+                  </button>
+
+                  <div className="space-y-2.5 pt-1">
+                    <div className="space-y-1">
+                      <p className="text-[11px] font-semibold tracking-wide text-blue-700 dark:text-blue-400">
+                        {item.metaLine}
+                      </p>
+                      <h3 className="text-base sm:text-lg font-bold text-slate-950 dark:text-white tracking-tight">
+                        {item.title}
+                      </h3>
+                      <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                        {item.caption}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          trackFrontendTelemetry({
+                            type: 'template_selected',
+                            templateStyle: item.templateStyle
+                          });
+                          onSelectTemplate(item.templateStyle);
+                        }}
+                        className="min-h-[40px] px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap touch-manipulation"
+                      >
+                        <span>{showcaseUi.useBtn}</span>
+                        <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewModalItem({ kind: 'cv', item })}
+                        className="min-h-[40px] px-2.5 py-2 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 hover:text-blue-700 dark:hover:text-blue-400 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap touch-manipulation"
+                      >
+                        <Eye className="w-3.5 h-3.5 shrink-0" />
+                        <span>{showcaseUi.previewBtn}</span>
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-7 lg:gap-9 items-start">
+              {showcaseCovers.map((item) => (
+                <article key={item.id} className="flex flex-col gap-4 group">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewModalItem({ kind: 'cover', item })}
+                    className="w-full text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-md cursor-pointer"
+                    aria-label={`${showcaseUi.previewBtn}: ${item.title}`}
+                  >
+                    <div className="a4-paper-preserve w-full aspect-[210/297] bg-white border border-slate-200/90 rounded-xs shadow-md overflow-hidden transition-all duration-200 group-hover:-translate-y-1 group-hover:shadow-xl">
+                      <DocumentMiniPreview
+                        kind="cover"
+                        layoutStyle={item.layoutStyle}
+                        accentColor={item.accentColor}
+                        candidateName={item.candidateName}
+                        candidateTitle={item.candidateTitle}
+                        location={item.location}
+                        email={item.email}
+                        phone={item.phone}
+                        letterBody={item.letterBody}
+                        size="sm"
+                      />
+                    </div>
+                  </button>
+
+                  <div className="space-y-2.5 pt-1">
+                    <div className="space-y-1">
+                      <p className="text-[11px] font-semibold tracking-wide text-blue-700 dark:text-blue-400">
+                        {item.metaLine}
+                      </p>
+                      <h3 className="text-base sm:text-lg font-bold text-slate-950 dark:text-white tracking-tight">
+                        {item.title}
+                      </h3>
+                      <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                        {item.caption}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (onNavigateTab) {
+                            onNavigateTab('cover');
+                          } else {
+                            onOpenShowcase('examples-cover');
+                          }
+                        }}
+                        className="min-h-[40px] px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap touch-manipulation"
+                      >
+                        <span>{showcaseUi.useCoverBtn}</span>
+                        <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewModalItem({ kind: 'cover', item })}
+                        className="min-h-[40px] px-2.5 py-2 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 hover:text-blue-700 dark:hover:text-blue-400 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap touch-manipulation"
+                      >
+                        <Eye className="w-3.5 h-3.5 shrink-0" />
+                        <span>{showcaseUi.previewBtn}</span>
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+
+          {/* Bottom ATS Guarantee + Full Gallery Link */}
+          <div className="pt-6 border-t border-slate-200/80 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span>{showcaseUi.atsProofLine}</span>
+            </p>
+            <button
+              type="button"
+              onClick={() =>
+                onOpenShowcase(showcaseTab === 'resumes' ? 'examples-cv' : 'examples-cover')
+              }
+              className="min-h-[40px] inline-flex items-center gap-1.5 text-sm font-semibold text-blue-700 dark:text-blue-400 hover:underline self-start sm:self-auto whitespace-nowrap"
+            >
+              <span>
+                {showcaseTab === 'resumes'
+                  ? showcaseUi.viewAllResumes
+                  : showcaseUi.viewAllCovers}
+              </span>
+              <ArrowRight className="w-4 h-4 shrink-0" />
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* 3. ANTES / DEPOIS */}
       <section
         id="antes-depois"
         className="py-12 sm:py-16 bg-slate-50/60 dark:bg-[#0E131D] border-b border-slate-200/80 dark:border-slate-800/80"
@@ -1565,6 +1829,111 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
           </div>
         </div>
       </footer>
+
+      {/* In-Page Full A4 Preview Modal for Showcase Items */}
+      {previewModalItem && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={previewModalItem.item.title}
+          className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
+          onClick={() => setPreviewModalItem(null)}
+        >
+          <div
+            className="w-full max-w-4xl bg-white dark:bg-[#111724] border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4 shrink-0">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold text-blue-700 dark:text-blue-400 truncate">
+                  {previewModalItem.item.metaLine}
+                </p>
+                <h3 className="text-base sm:text-lg font-bold text-slate-950 dark:text-white truncate">
+                  {previewModalItem.item.title}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewModalItem(null)}
+                aria-label={showcaseUi.modalClose}
+                className="w-10 h-10 rounded-lg border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0 transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto bg-slate-100 dark:bg-[#0B0F17] p-4 sm:p-6 flex justify-center items-start">
+              <div className="a4-paper-preserve w-full max-w-[760px] aspect-[210/297] shrink-0 bg-white shadow-xl border border-slate-200/90 rounded-xs overflow-hidden">
+                {previewModalItem.kind === 'cv' ? (
+                  <DocumentMiniPreview
+                    kind="cv"
+                    templateStyle={previewModalItem.item.templateStyle}
+                    accentColor={previewModalItem.item.accentColor}
+                    hasPhoto={previewModalItem.item.hasPhoto}
+                    cvData={previewModalItem.item.cvData}
+                    size="lg"
+                  />
+                ) : (
+                  <DocumentMiniPreview
+                    kind="cover"
+                    layoutStyle={previewModalItem.item.layoutStyle}
+                    accentColor={previewModalItem.item.accentColor}
+                    candidateName={previewModalItem.item.candidateName}
+                    candidateTitle={previewModalItem.item.candidateTitle}
+                    location={previewModalItem.item.location}
+                    email={previewModalItem.item.email}
+                    phone={previewModalItem.item.phone}
+                    letterBody={previewModalItem.item.letterBody}
+                    size="lg"
+                  />
+                )}
+              </div>
+            </div>
+
+            <div className="px-4 sm:px-6 py-4 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111724] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
+              <p className="text-xs text-slate-600 dark:text-slate-300 flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span>{showcaseUi.modalAtsNote}</span>
+              </p>
+              <div className="flex items-center gap-2.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setPreviewModalItem(null)}
+                  className="min-h-[42px] px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                >
+                  {showcaseUi.modalClose}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const current = previewModalItem;
+                    setPreviewModalItem(null);
+                    if (current.kind === 'cv') {
+                      trackFrontendTelemetry({
+                        type: 'template_selected',
+                        templateStyle: current.item.templateStyle
+                      });
+                      onSelectTemplate(current.item.templateStyle);
+                    } else if (onNavigateTab) {
+                      onNavigateTab('cover');
+                    } else {
+                      onOpenShowcase('examples-cover');
+                    }
+                  }}
+                  className="min-h-[42px] px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                >
+                  <span>
+                    {previewModalItem.kind === 'cv'
+                      ? showcaseUi.useBtn
+                      : showcaseUi.useCoverBtn}
+                  </span>
+                  <ArrowRight className="w-4 h-4 shrink-0" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

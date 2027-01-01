@@ -8,6 +8,7 @@ import {
   googleProvider,
   signInWithPopup,
   signInWithRedirect,
+  signInWithCredential,
   getRedirectResult,
   getAdditionalUserInfo,
   signOut,
@@ -26,6 +27,7 @@ import {
   OperationType,
   FirebaseUser
 } from '../lib/firebase';
+import { GoogleAuthProvider } from 'firebase/auth';
 import {
   doc,
   setDoc,
@@ -42,6 +44,10 @@ import {
   dispatchUserNotification,
   loadNotificationPreferences
 } from '../services/notificationService';
+import {
+  getActiveSiteLanguage,
+  getNotificationFallbackCopy
+} from '../utils/notificationI18n';
 import { setClientAuthToken } from '../utils/authHeaders';
 
 const LOCAL_STORAGE_USER_KEY = 'curriculopro_user_session';
@@ -248,6 +254,8 @@ export function getAuthErrorMessage(err: any): string {
 export interface ResetPasswordResult {
   mode: 'firebase_email' | 'backend_code' | 'email_recovery';
   message: string;
+  canVerifyCode?: boolean;
+  emailConfigured?: boolean;
 }
 
 interface AuthContextType {
@@ -274,10 +282,16 @@ interface AuthContextType {
       challengeAnswer?: string;
     }
   ) => Promise<boolean>;
-  resetPassword: (email: string) => Promise<ResetPasswordResult>;
-  completePasswordReset: (email: string, code: string, newPassword: string) => Promise<boolean>;
+  resetPassword: (email: string, preferredLang?: string) => Promise<ResetPasswordResult>;
+  completePasswordReset: (
+    email: string,
+    code: string,
+    newPassword: string,
+    preferredLang?: string
+  ) => Promise<boolean>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
   loginWithProvider: (provider: 'google' | 'linkedin') => Promise<boolean>;
+  loginWithGoogleIdToken: (idToken: string) => Promise<boolean>;
   logout: () => Promise<void>;
   updateUserProfile: (partial: Partial<User>) => Promise<void>;
   upgradePlan: (
@@ -1240,78 +1254,88 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return profile;
   };
 
+  const finalizeGoogleSignIn = async (result: any): Promise<boolean> => {
+    if (!result?.user) return false;
+    consumeRedirectPendingMarker();
+    sessionEpochRef.current += 1;
+    const epoch = sessionEpochRef.current;
+    const cleanEmail = (result.user.email || '').trim().toLowerCase();
+    const isAdmin = isAdminAuthorized(cleanEmail, result.user.emailVerified);
+    let profile: User = {
+      id: result.user.uid,
+      name: result.user.displayName || cleanEmail.split('@')[0] || 'Utilizador',
+      email: cleanEmail,
+      role: isAdmin ? 'admin' : 'user',
+      status: 'active',
+      avatarUrl: result.user.photoURL || undefined,
+      plan: isAdmin ? 'executive' : 'free',
+      creditsRemaining: isAdmin ? 9999 : 5,
+      createdAt: new Date().toISOString()
+    };
+    let hasFirestoreDoc = false;
+    try {
+      const snap = await withTimeout(getDoc(doc(db, 'users', result.user.uid)), 4500, `users/${result.user.uid}`);
+      if (snap.exists()) {
+        hasFirestoreDoc = true;
+        const d = snap.data();
+        const fsAdmin = isAdminAuthorized(d.email || cleanEmail, result.user.emailVerified, d.role);
+        profile = {
+          ...profile,
+          name: d.name || profile.name,
+          role: fsAdmin ? 'admin' : 'user',
+          status: d.status || 'active',
+          plan: (d.plan as SubscriptionPlan) || profile.plan,
+          creditsRemaining: d.creditsRemaining ?? profile.creditsRemaining,
+          creditsUsed: d.creditsUsed ?? 0,
+          totalCvGenerated: d.totalCvGenerated ?? 0,
+          billingCycle: d.billingCycle || 'monthly',
+          subscriptionExpiresAt: d.subscriptionExpiresAt || undefined,
+          stripeStatus: d.stripeStatus || undefined,
+          updatedAt: d.updatedAt || d.createdAt || profile.createdAt,
+          notes: d.notes || undefined
+        };
+      }
+    } catch {
+      // fallback to backend sync
+    }
+    const isBrandNewGoogleSignup = Boolean(
+      getAdditionalUserInfo(result)?.isNewUser && !hasFirestoreDoc
+    );
+    const synced = await syncFirebaseUserToBackend(
+      result.user,
+      profile,
+      'google',
+      true,
+      hasFirestoreDoc,
+      isBrandNewGoogleSignup
+    );
+    if (activeResumesOwnerRef.current !== synced.id) {
+      resetResumesForUserSwitch(synced.id);
+    }
+    lastSyncedClaimsRef.current = hasFirestoreDoc
+      ? `${synced.id}|${synced.plan}|${synced.role}|${synced.status}|${synced.creditsRemaining}|${synced.subscriptionExpiresAt || ''}`
+      : '';
+    setUser(synced);
+    attachFirestoreResumesListener(result.user.uid, synced.id, epoch);
+    setAuthRedirectError(null);
+    return true;
+  };
+
+  const loginWithGoogleIdToken = async (idToken: string): Promise<boolean> => {
+    const cleanToken = String(idToken || '').trim();
+    if (!cleanToken) return false;
+    const credential = GoogleAuthProvider.credential(cleanToken);
+    const result = await signInWithCredential(auth, credential);
+    return finalizeGoogleSignIn(result);
+  };
+
   const loginWithProvider = async (provider: 'google' | 'linkedin'): Promise<boolean> => {
     if (provider === 'google') {
       try {
         // Call signInWithPopup SYNCHRONOUSLY inside user click/tap gesture without preceding awaits
         // so mobile Safari & Android Chrome preserve transient activation for the popup window.
         const result = await signInWithPopup(auth, googleProvider);
-        if (result?.user) {
-          consumeRedirectPendingMarker();
-          sessionEpochRef.current += 1;
-          const epoch = sessionEpochRef.current;
-          const cleanEmail = (result.user.email || '').trim().toLowerCase();
-          const isAdmin = isAdminAuthorized(cleanEmail, result.user.emailVerified);
-          let profile: User = {
-            id: result.user.uid,
-            name: result.user.displayName || cleanEmail.split('@')[0] || 'Utilizador',
-            email: cleanEmail,
-            role: isAdmin ? 'admin' : 'user',
-            status: 'active',
-            avatarUrl: result.user.photoURL || undefined,
-            plan: isAdmin ? 'executive' : 'free',
-            creditsRemaining: isAdmin ? 9999 : 5,
-            createdAt: new Date().toISOString()
-          };
-          let hasFirestoreDoc = false;
-          try {
-            const snap = await withTimeout(getDoc(doc(db, 'users', result.user.uid)), 4500, `users/${result.user.uid}`);
-            if (snap.exists()) {
-              hasFirestoreDoc = true;
-              const d = snap.data();
-              const fsAdmin = isAdminAuthorized(d.email || cleanEmail, result.user.emailVerified, d.role);
-              profile = {
-                ...profile,
-                name: d.name || profile.name,
-                role: fsAdmin ? 'admin' : 'user',
-                status: d.status || 'active',
-                plan: (d.plan as SubscriptionPlan) || profile.plan,
-                creditsRemaining: d.creditsRemaining ?? profile.creditsRemaining,
-                creditsUsed: d.creditsUsed ?? 0,
-                totalCvGenerated: d.totalCvGenerated ?? 0,
-                billingCycle: d.billingCycle || 'monthly',
-                subscriptionExpiresAt: d.subscriptionExpiresAt || undefined,
-                stripeStatus: d.stripeStatus || undefined,
-                updatedAt: d.updatedAt || d.createdAt || profile.createdAt,
-                notes: d.notes || undefined
-              };
-            }
-          } catch {
-            // fallback to backend sync
-          }
-          const isBrandNewGoogleSignup = Boolean(
-            getAdditionalUserInfo(result)?.isNewUser && !hasFirestoreDoc
-          );
-          const synced = await syncFirebaseUserToBackend(
-            result.user,
-            profile,
-            'google',
-            true,
-            hasFirestoreDoc,
-            isBrandNewGoogleSignup
-          );
-          if (activeResumesOwnerRef.current !== synced.id) {
-            resetResumesForUserSwitch(synced.id);
-          }
-          lastSyncedClaimsRef.current = hasFirestoreDoc
-            ? `${synced.id}|${synced.plan}|${synced.role}|${synced.status}|${synced.creditsRemaining}|${synced.subscriptionExpiresAt || ''}`
-            : '';
-          setUser(synced);
-          attachFirestoreResumesListener(result.user.uid, synced.id, epoch);
-          setAuthRedirectError(null);
-          return true;
-        }
-        return false;
+        return finalizeGoogleSignIn(result);
       } catch (err: any) {
         // Fallback to redirect ONLY if popup is strictly blocked in non-iframe standalone tab
         if (err?.code === 'auth/popup-blocked' && window.self === window.top) {
@@ -1499,18 +1523,100 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const resetPassword = async (email: string): Promise<ResetPasswordResult> => {
+  const resetPassword = async (email: string, preferredLang?: string): Promise<ResetPasswordResult> => {
+    const rawLang = String(
+      preferredLang ||
+        (typeof document !== 'undefined' ? document.documentElement.lang : '') ||
+        'en'
+    )
+      .slice(0, 2)
+      .toLowerCase();
+    const lang: 'pt' | 'en' | 'es' | 'fr' | 'de' | 'it' = (
+      ['pt', 'en', 'es', 'fr', 'de', 'it'].includes(rawLang) ? rawLang : 'en'
+    ) as 'pt' | 'en' | 'es' | 'fr' | 'de' | 'it';
+
+    const copy = {
+      invalidEmail: {
+        pt: 'Por favor insira um endereço de e-mail válido.',
+        en: 'Please enter a valid email address.',
+        es: 'Por favor ingresa un correo electrónico válido.',
+        fr: 'Veuillez saisir une adresse e-mail valide.',
+        de: 'Bitte geben Sie eine gültige E-Mail-Adresse ein.',
+        it: 'Inserisci un indirizzo email valido.'
+      }[lang],
+      rateLimit: {
+        pt: 'Demasiados pedidos de recuperação. Aguarde um minuto.',
+        en: 'Too many recovery requests. Please wait a minute.',
+        es: 'Demasiadas solicitudes de recuperación. Espera un minuto.',
+        fr: 'Trop de demandes de récupération. Veuillez patienter une minute.',
+        de: 'Zu viele Anfragen. Bitte warten Sie eine Minute.',
+        it: 'Troppe richieste di recupero. Attendi un minuto.'
+      }[lang],
+      firebaseSent: {
+        pt: 'Enviámos um link de redefinição para o seu e-mail (pode chegar do endereço automático do Firebase). Verifique a caixa de entrada e spam. Se criou conta com Google, use o botão Google.',
+        en: 'If an email/password account exists, we sent a password reset link (it may arrive from Firebase’s automated sender). Check your inbox and spam folder, or click Continue with Google if you signed up with Google.',
+        es: 'Si existe una cuenta con correo y contraseña, enviamos un enlace de restablecimiento (puede llegar desde el remitente automático de Firebase). Revisa tu bandeja de entrada y spam.',
+        fr: 'Si un compte e-mail/mot de passe existe, nous avons envoyé un lien de réinitialisation (expédié via Firebase). Vérifiez votre boîte de réception et vos spams.',
+        de: 'Falls ein E-Mail-Konto existiert, haben wir einen Reset-Link gesendet (über den automatischen Firebase-Absender). Prüfen Sie Posteingang und Spam.',
+        it: 'Se esiste un account email/password, abbiamo inviato un link di reimpostazione (dal mittente automatico di Firebase). Controlla posta in arrivo e spam.'
+      }[lang],
+      genericErr: {
+        pt: 'Não foi possível processar o pedido de recuperação neste momento.',
+        en: 'Could not process the password recovery request right now.',
+        es: 'No se pudo procesar la solicitud de recuperación en este momento.',
+        fr: 'Impossible de traiter la demande de réinitialisation pour le moment.',
+        de: 'Die Anfrage konnte derzeit nicht verarbeitet werden.',
+        it: 'Impossibile elaborare la richiesta di recupero al momento.'
+      }[lang]
+    };
+
     const cleanEmail = email.trim().toLowerCase();
     if (!cleanEmail || !cleanEmail.includes('@')) {
-      throw new Error('Por favor insira um endereço de e-mail válido.');
+      throw new Error(copy.invalidEmail);
     }
 
-    // Try Firebase official email reset when Email/Password provider is enabled
+    // 1. Primary: Backend recovery flow (sends 6-digit code from support@resumespec.com when SMTP/Resend is configured)
+    let backendData: any = null;
+    try {
+      const { response, data } = await apiAuthFetch('/api/auth/forgot-password', {
+        method: 'POST',
+        body: JSON.stringify({ email: cleanEmail, lang })
+      });
+      backendData = data;
+
+      if (response.status === 429) {
+        const rateErr: any = new Error(data?.error || copy.rateLimit);
+        rateErr.code = 'auth/too-many-requests';
+        throw rateErr;
+      }
+
+      if (response.status === 400) {
+        throw new Error(data?.error || copy.invalidEmail);
+      }
+
+      if (response.ok && data?.success && data?.emailConfigured) {
+        return {
+          mode: 'backend_code',
+          canVerifyCode: Boolean(data?.canVerifyCode),
+          emailConfigured: true,
+          message: data.message
+        };
+      }
+    } catch (backendErr: any) {
+      if (backendErr?.code === 'auth/too-many-requests' || backendErr?.message === copy.invalidEmail) {
+        throw backendErr;
+      }
+      // Fall through to Firebase reset link if backend email is unavailable
+    }
+
+    // 2. Fallback: Firebase Auth password reset link (used when SMTP/Resend is not configured in this environment)
     try {
       await sendPasswordResetEmail(auth, cleanEmail);
       return {
         mode: 'firebase_email',
-        message: 'Enviámos um link oficial de redefinição para o seu e-mail. Verifique a sua caixa de entrada e spam.'
+        canVerifyCode: false,
+        emailConfigured: false,
+        message: copy.firebaseSent
       };
     } catch (fbErr: any) {
       if (!FIREBASE_EMAIL_UNAVAILABLE_CODES.has(fbErr?.code) && fbErr?.code !== 'auth/user-not-found') {
@@ -1518,45 +1624,45 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     }
 
-    const { response, data } = await apiAuthFetch('/api/auth/forgot-password', {
-      method: 'POST',
-      body: JSON.stringify({ email: cleanEmail })
-    });
-
-    if (response.status === 429) {
-      const rateErr: any = new Error(data?.error || 'Demasiados pedidos de recuperação.');
-      rateErr.code = 'auth/too-many-requests';
-      throw rateErr;
-    }
-
-    if (response.ok && data?.success) {
+    if (backendData?.success && backendData?.message) {
       return {
         mode: 'email_recovery',
-        message:
-          data.message ||
-          'Se esta conta utilizar login Google, aceda diretamente pelo botão Google acima; caso contrário contacte o suporte administrativo.'
+        canVerifyCode: false,
+        emailConfigured: false,
+        message: backendData.message
       };
     }
 
-    throw new Error(data?.error || 'Não foi possível processar o pedido de recuperação neste momento.');
+    throw new Error(backendData?.error || copy.genericErr);
   };
 
   const completePasswordReset = async (
     email: string,
     code: string,
-    newPassword: string
+    newPassword: string,
+    preferredLang?: string
   ): Promise<boolean> => {
+    const rawLang = String(
+      preferredLang ||
+        (typeof document !== 'undefined' ? document.documentElement.lang : '') ||
+        'en'
+    )
+      .slice(0, 2)
+      .toLowerCase();
+    const lang = ['pt', 'en', 'es', 'fr', 'de', 'it'].includes(rawLang) ? rawLang : 'en';
+
     const { response, data } = await apiAuthFetch('/api/auth/reset-password', {
       method: 'POST',
       body: JSON.stringify({
         email: email.trim().toLowerCase(),
         code: code.trim(),
-        newPassword
+        newPassword,
+        lang
       })
     });
 
     if (!response.ok) {
-      throw new Error(data?.error || 'Não foi possível redefinir a palavra-passe.');
+      throw new Error(data?.error || (lang === 'pt' ? 'Não foi possível redefinir a palavra-passe.' : 'Could not reset password.'));
     }
 
     if (data?.token && data?.user) {
@@ -2128,11 +2234,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setActiveResumeId(id);
     setUser((prev) => (prev ? { ...prev, totalCvGenerated: Math.max(prev.totalCvGenerated || 0, nextCvTotal) } : prev));
     if (user && !originalAdminUser) {
+      const notifCopy = getNotificationFallbackCopy(getActiveSiteLanguage());
       void dispatchUserNotification({
         user,
         eventType: 'resume_update',
-        title: 'Currículo Atualizado na Biblioteca',
-        message: `A versão "${safeTitle}" foi guardada e sincronizada com sucesso na sua conta.`,
+        title: notifCopy.resumeUpdatedTitle,
+        message: notifCopy.resumeUpdatedMessage(safeTitle),
         targetResource: `users/${user.id}/resumes/${id}`
       });
     }
@@ -2392,6 +2499,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         completePasswordReset,
         changePassword,
         loginWithProvider,
+        loginWithGoogleIdToken,
         logout,
         updateUserProfile,
         upgradePlan,

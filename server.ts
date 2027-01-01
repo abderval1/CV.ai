@@ -4195,6 +4195,95 @@ Responda ESTRITAMENTE em JSON:
     throw finalErr;
   }
 
+  const bannerTranslationCache = new Map<string, { title: string; message: string; actionLabel?: string }>();
+  const BANNER_CACHE_MAX_SIZE = 200;
+
+  // Lightweight cached translation endpoint for custom admin system announcement banners
+  app.post('/api/translate-banner', aiRateLimitMiddleware, async (req, res) => {
+    try {
+      const title = String(req.body?.title || '').trim().slice(0, 240);
+      const message = String(req.body?.message || '').trim().slice(0, 600);
+      const actionLabel = req.body?.actionLabel ? String(req.body.actionLabel).trim().slice(0, 80) : '';
+      const targetLang = String(req.body?.targetLang || '').trim().toLowerCase();
+
+      const allowedLangs: Record<string, string> = {
+        pt: 'Portuguese',
+        en: 'English',
+        es: 'Spanish',
+        fr: 'French',
+        de: 'German',
+        it: 'Italian'
+      };
+      if (!allowedLangs[targetLang]) {
+        return res.status(400).json({ error: 'Idioma de destino inválido.' });
+      }
+      if (!title && !message) {
+        return res.status(400).json({ error: 'Conteúdo do banner não fornecido.' });
+      }
+
+      const cacheKey = `${targetLang}|${title}|${message}|${actionLabel}`;
+      const cached = bannerTranslationCache.get(cacheKey);
+      if (cached) {
+        return res.json(cached);
+      }
+
+      if (isAiGloballyPaused() || !ai) {
+        return res.json({
+          title,
+          message,
+          actionLabel: actionLabel || undefined,
+          fallback: true
+        });
+      }
+
+      const targetLangName = allowedLangs[targetLang];
+      const result = await runFastTranslationJson<{
+        title?: string;
+        message?: string;
+        actionLabel?: string;
+      }>({
+        systemInstruction: [
+          `You translate short SaaS announcement banner strings into natural, concise ${targetLangName}.`,
+          'Preserve brand names (ResumeSpec), coupon codes (e.g. CARREIRA20), acronyms (ATS, CV, PDF, DOCX, BRL, Pix), and numbers.',
+          'Respond strictly in JSON matching {"title":"...","message":"...","actionLabel":"..."}.'
+        ].join(' '),
+        prompt: JSON.stringify({ title, message, actionLabel }),
+        schema: {
+          type: 'object',
+          properties: {
+            title: { type: 'string' },
+            message: { type: 'string' },
+            actionLabel: { type: 'string' }
+          },
+          required: ['title', 'message']
+        },
+        temperature: 0.1,
+        validate: (p) => typeof p?.title === 'string' && typeof p?.message === 'string' && (p.title.trim().length > 0 || p.message.trim().length > 0)
+      });
+
+      const translated = {
+        title: (result.data?.title || title).trim(),
+        message: (result.data?.message || message).trim(),
+        actionLabel: actionLabel ? (result.data?.actionLabel || actionLabel).trim() : undefined
+      };
+
+      if (bannerTranslationCache.size >= BANNER_CACHE_MAX_SIZE) {
+        const oldestKey = bannerTranslationCache.keys().next().value;
+        if (oldestKey) bannerTranslationCache.delete(oldestKey);
+      }
+      bannerTranslationCache.set(cacheKey, translated);
+
+      return res.json(translated);
+    } catch {
+      return res.json({
+        title: String(req.body?.title || '').trim(),
+        message: String(req.body?.message || '').trim(),
+        actionLabel: req.body?.actionLabel ? String(req.body.actionLabel).trim() : undefined,
+        fallback: true
+      });
+    }
+  });
+
   // Dedicated AI Translation endpoint for Cover Letters & CV text
   app.post('/api/translate-letter', aiRateLimitMiddleware, async (req, res) => {
     try {
@@ -4576,13 +4665,56 @@ Responda ESTRITAMENTE em JSON:
     );
   }
 
-  async function callGeminiFlashLite(params: {
+  type GeminiChatCandidate = {
+    model: string;
+    mode: 'interactions' | 'generateContent';
+    thinkingLevel?: 'minimal' | 'low';
+    timeoutMs: number;
+  };
+
+  const GEMINI_FREE_CHAT_MODELS: GeminiChatCandidate[] = [
+    { model: 'gemini-helium', mode: 'interactions', thinkingLevel: 'low', timeoutMs: 16000 },
+    { model: 'gemini-3.5-flash-lite', mode: 'interactions', thinkingLevel: 'minimal', timeoutMs: 14000 },
+    { model: 'gemini-4-hydrogen', mode: 'interactions', thinkingLevel: 'low', timeoutMs: 18000 },
+    { model: 'gemini-3.1-flash-lite', mode: 'generateContent', timeoutMs: 15000 },
+    { model: 'gemini-2.5-flash-lite', mode: 'generateContent', timeoutMs: 15000 }
+  ];
+
+  function toLowerJsonSchema(schema: any): any {
+    if (!schema || typeof schema !== 'object') return schema;
+    if (Array.isArray(schema)) return schema.map(toLowerJsonSchema);
+    const out: Record<string, any> = {};
+    for (const [k, v] of Object.entries(schema)) {
+      if (k === 'type' && typeof v === 'string') {
+        out[k] = v.toLowerCase();
+      } else {
+        out[k] = toLowerJsonSchema(v);
+      }
+    }
+    return out;
+  }
+
+  function applyProviderCooldown(cooldownKey: string, err: any) {
+    const status = Number(err?.status ?? err?.code ?? err?.response?.status ?? 0);
+    const msg = String(err?.message || '').toUpperCase();
+    if (status === 404 || msg.includes('NOT_FOUND') || msg.includes('NOT FOUND')) {
+      modelCooldownUntil.set(cooldownKey, Date.now() + 5 * 60 * 1000);
+    } else if (status === 429 || msg.includes('RESOURCE_EXHAUSTED') || msg.includes('RATE LIMIT') || msg.includes('QUOTA')) {
+      modelCooldownUntil.set(cooldownKey, Date.now() + 60 * 1000);
+    } else if (status >= 500 || err?.isTimeout || msg.includes('TIMEOUT') || msg.includes('OVERLOADED')) {
+      modelCooldownUntil.set(cooldownKey, Date.now() + 20 * 1000);
+    }
+  }
+
+  async function callGeminiWithMultiModelFallback(params: {
     apiKey: string;
-    prompt: string;
+    systemPrompt: string;
+    fullPrompt: string;
     responseSchema?: any;
     wantJson: boolean;
-    timeoutMs?: number;
-  }): Promise<string> {
+    cooldownPrefix: string;
+    stopOnInvalidKey?: boolean;
+  }): Promise<{ text: string; model: string }> {
     const client = new GoogleGenAI({
       apiKey: params.apiKey,
       httpOptions: {
@@ -4591,32 +4723,118 @@ Responda ESTRITAMENTE em JSON:
         }
       }
     });
-    const config: Record<string, any> = {};
-    if (params.wantJson) {
-      config.responseMimeType = 'application/json';
-      if (params.responseSchema) {
-        config.responseSchema = params.responseSchema;
+
+    const now = Date.now();
+    const healthy = GEMINI_FREE_CHAT_MODELS.filter(
+      (c) => (modelCooldownUntil.get(`${params.cooldownPrefix}:${c.model}`) || 0) <= now
+    );
+    const cooled = GEMINI_FREE_CHAT_MODELS.filter(
+      (c) => (modelCooldownUntil.get(`${params.cooldownPrefix}:${c.model}`) || 0) > now
+    );
+    const candidates = healthy.length > 0 ? healthy : cooled.slice(0, 2);
+
+    const interactionsSchema =
+      params.wantJson && params.responseSchema ? toLowerJsonSchema(params.responseSchema) : undefined;
+
+    let lastErr: any = null;
+    for (const spec of candidates) {
+      const cooldownKey = `${params.cooldownPrefix}:${spec.model}`;
+      const startedAt = Date.now();
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      try {
+        const timeoutPromise = new Promise<never>((_, reject) => {
+          timer = setTimeout(() => {
+            const timeoutErr: any = new Error(`Timeout (${spec.timeoutMs}ms) calling ${spec.model}`);
+            timeoutErr.isTimeout = true;
+            reject(timeoutErr);
+          }, spec.timeoutMs);
+        });
+
+        let text = '';
+        if (spec.mode === 'interactions') {
+          const interactionPayload: Record<string, any> = {
+            model: spec.model,
+            input: params.fullPrompt,
+            system_instruction: params.systemPrompt,
+            store: false
+          };
+          if (spec.thinkingLevel) {
+            interactionPayload.generation_config = { thinking_level: spec.thinkingLevel };
+          }
+          if (params.wantJson) {
+            interactionPayload.response_format = interactionsSchema
+              ? { type: 'text', mime_type: 'application/json', schema: interactionsSchema }
+              : { type: 'text', mime_type: 'application/json' };
+          }
+
+          let interaction: any;
+          try {
+            interaction = await Promise.race([
+              client.interactions.create(interactionPayload as any),
+              timeoutPromise
+            ]);
+          } catch (schemaErr: any) {
+            const sc = Number(schemaErr?.status ?? schemaErr?.code ?? 0);
+            if (sc === 400 && interactionsSchema && !isInvalidApiKeyError(schemaErr)) {
+              interactionPayload.response_format = { type: 'text', mime_type: 'application/json' };
+              interaction = await Promise.race([
+                client.interactions.create(interactionPayload as any),
+                timeoutPromise
+              ]);
+            } else {
+              throw schemaErr;
+            }
+          }
+          text = typeof interaction?.output_text === 'string' ? interaction.output_text.trim() : '';
+        } else {
+          const config: Record<string, any> = {};
+          if (params.wantJson) {
+            config.responseMimeType = 'application/json';
+            if (params.responseSchema) {
+              config.responseSchema = params.responseSchema;
+            }
+          }
+          const result = await Promise.race([
+            client.models.generateContent({
+              model: spec.model,
+              contents: params.fullPrompt,
+              config: Object.keys(config).length > 0 ? config : undefined
+            }),
+            timeoutPromise
+          ]);
+          text = typeof result?.text === 'string' ? result.text.trim() : '';
+        }
+
+        if (!text) {
+          throw new Error(`Resposta vazia do modelo ${spec.model}.`);
+        }
+
+        const latency = Date.now() - startedAt;
+        modelCooldownUntil.delete(cooldownKey);
+        if (params.cooldownPrefix === 'gemini') {
+          recordModelStat(spec.model, latency, true);
+        }
+        return { text, model: spec.model };
+      } catch (err: any) {
+        const latency = Date.now() - startedAt;
+        lastErr = err;
+        if (params.stopOnInvalidKey && isInvalidApiKeyError(err)) {
+          throw err;
+        }
+        applyProviderCooldown(cooldownKey, err);
+        if (params.cooldownPrefix === 'gemini') {
+          recordModelStat(spec.model, latency, false, String(err?.message || 'Erro'));
+        }
+        console.warn(
+          `[chat] ${params.cooldownPrefix}:${spec.model} fallback (${err?.status || err?.code || 'err'}):`,
+          String(err?.message || '').slice(0, 140)
+        );
+      } finally {
+        if (timer) clearTimeout(timer);
       }
     }
-    const timeoutMs = params.timeoutMs ?? 15000;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    try {
-      const result = await Promise.race([
-        client.models.generateContent({
-          model: 'gemini-2.5-flash-lite',
-          contents: params.prompt,
-          config: Object.keys(config).length > 0 ? config : undefined
-        }),
-        new Promise<never>((_, reject) => {
-          timer = setTimeout(() => reject(new Error(`Timeout (${timeoutMs}ms) calling gemini-2.5-flash-lite`)), timeoutMs);
-        })
-      ]);
-      const text = typeof result?.text === 'string' ? result.text.trim() : '';
-      if (!text) throw new Error('Resposta vazia do gemini-2.5-flash-lite.');
-      return text;
-    } finally {
-      if (timer) clearTimeout(timer);
-    }
+
+    throw lastErr || new Error('Nenhum modelo Gemini respondeu no momento.');
   }
 
   async function callOpenAiCompatibleChat(params: {
@@ -4931,20 +5149,24 @@ ${safeJobDescription || '(Nenhuma vaga específica definida ainda)'}
       }
 
       let rawOutputText = '';
-      let usedProvider: 'gemini-user' | 'gemini' | 'groq' | 'openrouter' | '' = '';
+      let usedProvider = '';
       let usedModel = '';
 
       // 0. Priority: User-supplied Gemini API Key (BYOK from browser header, never logged/saved)
       if (userGeminiKey) {
         try {
-          rawOutputText = await callGeminiFlashLite({
+          const byokRes = await callGeminiWithMultiModelFallback({
             apiKey: userGeminiKey,
-            prompt: geminiFullPrompt,
+            systemPrompt,
+            fullPrompt: geminiFullPrompt,
             responseSchema,
-            wantJson: wantCvStructured
+            wantJson: wantCvStructured,
+            cooldownPrefix: 'gemini-user',
+            stopOnInvalidKey: true
           });
+          rawOutputText = byokRes.text;
           usedProvider = 'gemini-user';
-          usedModel = 'gemini-2.5-flash-lite';
+          usedModel = byokRes.model;
         } catch (err: any) {
           if (isInvalidApiKeyError(err)) {
             return res.status(400).json({
@@ -4953,86 +5175,182 @@ ${safeJobDescription || '(Nenhuma vaga específica definida ainda)'}
               invalidUserKey: true
             });
           }
-          // Transient/429 error on user key -> fall through to server free-tier stack
           console.warn('[chat] BYOK Gemini failed transiently; falling back to server providers.');
         }
       }
 
-      // 1. Server GEMINI_API_KEY -> gemini-2.5-flash-lite
+      // 1. Server GEMINI_API_KEY -> rotates across all free-tier Gemini models with live cooldown
       const serverGeminiKey = (process.env.GEMINI_API_KEY || '').trim();
       if (!rawOutputText && serverGeminiKey) {
         try {
-          rawOutputText = await callGeminiFlashLite({
+          const geminiRes = await callGeminiWithMultiModelFallback({
             apiKey: serverGeminiKey,
-            prompt: geminiFullPrompt,
+            systemPrompt,
+            fullPrompt: geminiFullPrompt,
             responseSchema,
-            wantJson: wantCvStructured
+            wantJson: wantCvStructured,
+            cooldownPrefix: 'gemini'
           });
+          rawOutputText = geminiRes.text;
           usedProvider = 'gemini';
-          usedModel = 'gemini-2.5-flash-lite';
+          usedModel = geminiRes.model;
         } catch (err: any) {
           console.warn(
-            `[chat] Gemini fallback triggered (${err?.status || 'err'}):`,
+            `[chat] All Gemini models temporarily unavailable (${err?.status || err?.code || 'err'}):`,
             String(err?.message || '').slice(0, 140)
           );
         }
       }
 
-      // 2. Groq -> llama-3.1-8b-instant
-      const groqApiKey = (process.env.GROQ_API_KEY || '').trim();
-      if (!rawOutputText && groqApiKey) {
-        try {
-          rawOutputText = await callOpenAiCompatibleChat({
-            url: 'https://api.groq.com/openai/v1/chat/completions',
-            apiKey: groqApiKey,
-            model: 'llama-3.1-8b-instant',
-            systemPrompt,
-            messages: sanitizedMessages,
-            wantJson: wantCvStructured,
+      // 2. OpenAI-compatible multi-provider rotation (ChatGPT, KiloCode, Groq, Cerebras, OpenRouter, Mistral, DeepSeek, NVIDIA, HuggingFace)
+      if (!rawOutputText) {
+        const providerQueue: Array<{
+          provider: string;
+          url: string;
+          apiKey: string;
+          models: string[];
+          allowResponseFormat: boolean;
+          extraHeaders?: Record<string, string>;
+        }> = [
+          {
+            provider: 'openai',
+            url: 'https://api.openai.com/v1/chat/completions',
+            apiKey: (process.env.OPENAI_API_KEY || '').trim(),
+            models: ['gpt-4o-mini', 'gpt-4.1-mini'],
             allowResponseFormat: true
-          });
-          usedProvider = 'groq';
-          usedModel = 'llama-3.1-8b-instant';
-        } catch (err: any) {
-          console.warn(
-            `[chat] Groq fallback triggered (${err?.status || 'err'}):`,
-            String(err?.message || '').slice(0, 140)
-          );
-        }
-      }
-
-      // 3. OpenRouter -> meta-llama/llama-3.2-3b-instruct:free
-      const openRouterApiKey = (process.env.OPENROUTER_API_KEY || '').trim();
-      if (!rawOutputText && openRouterApiKey) {
-        try {
-          rawOutputText = await callOpenAiCompatibleChat({
-            url: 'https://openrouter.ai/api/v1/chat/completions',
-            apiKey: openRouterApiKey,
-            model: 'meta-llama/llama-3.2-3b-instruct:free',
-            systemPrompt,
-            messages: sanitizedMessages,
-            wantJson: wantCvStructured,
+          },
+          {
+            provider: 'kilocode',
+            url: (process.env.KILOCODE_API_URL || 'https://api.kilo.ai/api/gateway/chat/completions').trim(),
+            apiKey: (process.env.KILOCODE_API_KEY || '').trim(),
+            models: [
+              'kilo/auto-free',
+              'deepseek/deepseek-chat-v3-0324:free',
+              'qwen/qwen3-coder:free',
+              'meta-llama/llama-3.3-70b-instruct:free'
+            ],
             allowResponseFormat: false,
             extraHeaders: {
               'HTTP-Referer': 'https://www.resumespec.com',
               'X-Title': 'ResumeSpec'
             }
-          });
-          usedProvider = 'openrouter';
-          usedModel = 'meta-llama/llama-3.2-3b-instruct:free';
-        } catch (err: any) {
-          console.warn(
-            `[chat] OpenRouter fallback failed (${err?.status || 'err'}):`,
-            String(err?.message || '').slice(0, 140)
+          },
+          {
+            provider: 'groq',
+            url: 'https://api.groq.com/openai/v1/chat/completions',
+            apiKey: (process.env.GROQ_API_KEY || '').trim(),
+            models: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'gemma2-9b-it'],
+            allowResponseFormat: true
+          },
+          {
+            provider: 'cerebras',
+            url: 'https://api.cerebras.ai/v1/chat/completions',
+            apiKey: (process.env.CEREBRAS_API_KEY || '').trim(),
+            models: ['llama-3.3-70b', 'llama3.1-8b'],
+            allowResponseFormat: true
+          },
+          {
+            provider: 'openrouter',
+            url: 'https://openrouter.ai/api/v1/chat/completions',
+            apiKey: (process.env.OPENROUTER_API_KEY || '').trim(),
+            models: [
+              'google/gemma-3-27b-it:free',
+              'meta-llama/llama-3.3-70b-instruct:free',
+              'deepseek/deepseek-r1-0528:free',
+              'qwen/qwen3-14b:free',
+              'mistralai/mistral-small-3.1-24b-instruct:free',
+              'meta-llama/llama-3.2-3b-instruct:free'
+            ],
+            allowResponseFormat: false,
+            extraHeaders: {
+              'HTTP-Referer': 'https://www.resumespec.com',
+              'X-Title': 'ResumeSpec'
+            }
+          },
+          {
+            provider: 'mistral',
+            url: 'https://api.mistral.ai/v1/chat/completions',
+            apiKey: (process.env.MISTRAL_API_KEY || '').trim(),
+            models: ['mistral-small-latest', 'open-mistral-nemo'],
+            allowResponseFormat: true
+          },
+          {
+            provider: 'deepseek',
+            url: 'https://api.deepseek.com/chat/completions',
+            apiKey: (process.env.DEEPSEEK_API_KEY || '').trim(),
+            models: ['deepseek-chat'],
+            allowResponseFormat: true
+          },
+          {
+            provider: 'nvidia',
+            url: 'https://integrate.api.nvidia.com/v1/chat/completions',
+            apiKey: (process.env.NVIDIA_API_KEY || '').trim(),
+            models: ['meta/llama-3.3-70b-instruct'],
+            allowResponseFormat: false
+          },
+          {
+            provider: 'huggingface',
+            url: 'https://router.huggingface.co/v1/chat/completions',
+            apiKey: (process.env.HF_TOKEN || process.env.HUGGINGFACE_API_KEY || '').trim(),
+            models: ['Qwen/Qwen2.5-72B-Instruct', 'meta-llama/Llama-3.3-70B-Instruct'],
+            allowResponseFormat: false
+          }
+        ];
+
+        const now = Date.now();
+        for (const p of providerQueue) {
+          if (rawOutputText || !p.apiKey) continue;
+          const healthyModels = p.models.filter(
+            (m) => (modelCooldownUntil.get(`${p.provider}:${m}`) || 0) <= now
           );
+          const cooledModels = p.models.filter(
+            (m) => (modelCooldownUntil.get(`${p.provider}:${m}`) || 0) > now
+          );
+          const candidateModels = healthyModels.length > 0 ? healthyModels : cooledModels.slice(0, 1);
+
+          for (const model of candidateModels) {
+            if (rawOutputText) break;
+            const cooldownKey = `${p.provider}:${model}`;
+            try {
+              rawOutputText = await callOpenAiCompatibleChat({
+                url: p.url,
+                apiKey: p.apiKey,
+                model,
+                systemPrompt,
+                messages: sanitizedMessages,
+                wantJson: wantCvStructured,
+                allowResponseFormat: p.allowResponseFormat,
+                extraHeaders: p.extraHeaders
+              });
+              modelCooldownUntil.delete(cooldownKey);
+              usedProvider = p.provider;
+              usedModel = model;
+            } catch (err: any) {
+              applyProviderCooldown(cooldownKey, err);
+              console.warn(
+                `[chat] ${cooldownKey} fallback (${err?.status || 'err'}):`,
+                String(err?.message || '').slice(0, 140)
+              );
+              // Skip remaining models on same provider if credentials are invalid
+              if (err?.status === 401 || err?.status === 403) break;
+            }
+          }
         }
       }
 
-      // 4. All providers failed -> return friendly HTTP 429 in Portuguese
+      // 3. All configured providers failed -> return localized friendly HTTP 429
       if (!rawOutputText) {
+        const rateLimitMessages: Record<string, string> = {
+          pt: 'O limite gratuito de IA foi atingido temporariamente em todos os servidores. Por favor, aguarde 1 minuto e tente novamente.',
+          en: 'The free AI rate limit was temporarily reached across all servers. Please wait 1 minute and try again.',
+          es: 'El límite gratuito de IA se alcanzó temporalmente en todos los servidores. Espera 1 minuto e inténtalo de nuevo.',
+          fr: 'La limite gratuite d’IA a été temporairement atteinte sur tous les serveurs. Patientez 1 minute et réessayez.',
+          de: 'Das kostenlose KI-Limit wurde vorübergehend auf allen Servern erreicht. Bitte warte 1 Minute und versuche es erneut.',
+          it: 'Il limite gratuito dell’IA è stato temporaneamente raggiunto su tutti i server. Attendi 1 minuto e riprova.'
+        };
+        const langKey = String(language || 'pt').toLowerCase().slice(0, 2);
         return res.status(429).json({
-          error:
-            'O limite gratuito de IA foi atingido temporariamente em todos os servidores. Por favor, aguarde 1 minuto e tente novamente.',
+          error: rateLimitMessages[langKey] || rateLimitMessages.pt,
           allProvidersFailed: true
         });
       }
@@ -7788,15 +8106,46 @@ Return ONLY valid JSON: { "improvedText": "..." }
     const targetUid = user?.id || (order.userId && !String(order.userId).startsWith('pending_') ? String(order.userId) : undefined);
     if (targetUid) {
       const expiresTxt = (order.subscriptionExpiresAt || user?.subscriptionExpiresAt || '').slice(0, 10);
+      const orderRef = order.orderNumber ? ` ${order.orderNumber}` : '';
+      const subTitle = opts?.isRenewal
+        ? ({
+            pt: `Plano ${planLabel} renovado`,
+            en: `${planLabel} Plan renewed`,
+            es: `Plan ${planLabel} renovado`,
+            fr: `Forfait ${planLabel} renouvelé`,
+            de: `${planLabel}-Tarif verlängert`,
+            it: `Piano ${planLabel} rinnovato`
+          }[lang] || `${planLabel} Plan renewed`)
+        : ({
+            pt: `Plano ${planLabel} ativado!`,
+            en: `${planLabel} Plan activated!`,
+            es: `¡Plan ${planLabel} activado!`,
+            fr: `Forfait ${planLabel} activé !`,
+            de: `${planLabel}-Tarif aktiviert!`,
+            it: `Piano ${planLabel} attivato!`
+          }[lang] || `${planLabel} Plan activated!`);
+      const subMsg = expiresTxt
+        ? ({
+            pt: `Subscrição${orderRef} ativa até ${expiresTxt}. Todas as ferramentas do plano ${planLabel} estão disponíveis.`,
+            en: `Subscription${orderRef} active until ${expiresTxt}. All ${planLabel} tools are unlocked.`,
+            es: `Suscripción${orderRef} activa hasta ${expiresTxt}. Todas las herramientas del plan ${planLabel} están disponibles.`,
+            fr: `Abonnement${orderRef} actif jusqu’au ${expiresTxt}. Tous les outils ${planLabel} sont disponibles.`,
+            de: `Abonnement${orderRef} aktiv bis ${expiresTxt}. Alle ${planLabel}-Tools sind freigeschaltet.`,
+            it: `Abbonamento${orderRef} attivo fino al ${expiresTxt}. Tutti gli strumenti ${planLabel} sono disponibili.`
+          }[lang] || `Subscription${orderRef} active until ${expiresTxt}.`)
+        : ({
+            pt: `Subscrição${orderRef} confirmada. Todas as ferramentas do plano ${planLabel} estão desbloqueadas.`,
+            en: `Subscription${orderRef} confirmed. All ${planLabel} tools are unlocked.`,
+            es: `Suscripción${orderRef} confirmada. Todas las herramientas del plan ${planLabel} están desbloqueadas.`,
+            fr: `Abonnement${orderRef} confirmé. Tous les outils ${planLabel} sont débloqués.`,
+            de: `Abonnement${orderRef} bestätigt. Alle ${planLabel}-Tools sind freigeschaltet.`,
+            it: `Abbonamento${orderRef} confermato. Tutti gli strumenti ${planLabel} sono sbloccati.`
+          }[lang] || `Subscription${orderRef} confirmed.`);
       pushInAppNotification(targetUid, {
         id: `ntf_sub_${String(order.id || Date.now()).slice(0, 40)}`,
         eventType: 'resume_update',
-        title: opts?.isRenewal
-          ? `Plano ${planLabel} renovado`
-          : `Plano ${planLabel} ativado!`,
-        message: expiresTxt
-          ? `Subscrição ${order.orderNumber || ''} ativa até ${expiresTxt}. Todas as ferramentas do plano ${planLabel} estão disponíveis.`
-          : `Subscrição ${order.orderNumber || ''} confirmada. Todas as ferramentas do plano ${planLabel} estão desbloqueadas.`,
+        title: subTitle,
+        message: subMsg,
         channelEmail: true,
         emailDeliveryStatus: result.ok ? 'sent' : 'queued',
         targetResource: 'subscription/activated'
@@ -7805,8 +8154,8 @@ Return ONLY valid JSON: { "improvedText": "..." }
         pushInAppNotification(user.firebaseUid, {
           id: `ntf_sub_${String(order.id || Date.now()).slice(0, 40)}`,
           eventType: 'resume_update',
-          title: opts?.isRenewal ? `Plano ${planLabel} renovado` : `Plano ${planLabel} ativado!`,
-          message: `Subscrição ${order.orderNumber || ''} confirmada para o plano ${planLabel}.`,
+          title: subTitle,
+          message: subMsg,
           channelEmail: true,
           emailDeliveryStatus: result.ok ? 'sent' : 'queued',
           targetResource: 'subscription/activated'
@@ -7836,6 +8185,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
     notifMessage?: string;
     targetResource?: string;
     skipInApp?: boolean;
+    preferredLang?: string;
     req?: express.Request;
   }): Promise<{ ok: boolean; status: 'sent' | 'not_configured' | 'failed' }> {
     const recipient = String(params.user?.email || params.email || '').trim().toLowerCase();
@@ -7843,7 +8193,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
       return { ok: false, status: 'failed' };
     }
     const lang = resolveSharedEmailLang(
-      params.user?.preferredLanguage,
+      params.preferredLang || params.user?.preferredLanguage,
       params.req ? String(params.req.headers['accept-language'] || '') : ''
     );
     const appUrl = resolvePublicAppBaseUrl(params.req);
@@ -8505,6 +8855,10 @@ Return ONLY valid JSON: { "improvedText": "..." }
       void sendAdminPixAlertEmail(pendingOrder, req).catch((e) =>
         console.error('[ManualPayment][AdminAlertEmail] exception:', e?.message || e)
       );
+      const pendingLang = resolveSharedEmailLang(
+        matchedAccount?.preferredLanguage,
+        String(req.headers['accept-language'] || '')
+      );
       void sendLifecycleEmail({
         user: matchedAccount || null,
         email: rawEmail,
@@ -8513,9 +8867,24 @@ Return ONLY valid JSON: { "improvedText": "..." }
         orderNumber: pendingOrder.orderNumber,
         amountLabel: pendingAmountLabel,
         planLabel: plan === 'executive' ? 'VIP Executive' : 'Pro',
-        notifTitle: `Pedido ${pendingOrder.orderNumber} recebido`,
-        notifMessage: `O seu pagamento (${methodLabel}) está em conferência. Avisaremos por e-mail assim que o plano for ativado.`,
+        notifTitle: {
+          pt: `Pedido ${pendingOrder.orderNumber} recebido`,
+          en: `Order ${pendingOrder.orderNumber} received`,
+          es: `Pedido ${pendingOrder.orderNumber} recibido`,
+          fr: `Commande ${pendingOrder.orderNumber} reçue`,
+          de: `Bestellung ${pendingOrder.orderNumber} eingegangen`,
+          it: `Ordine ${pendingOrder.orderNumber} ricevuto`
+        }[pendingLang],
+        notifMessage: {
+          pt: `O seu pagamento (${methodLabel}) está em conferência. Avisaremos por e-mail assim que o plano for ativado.`,
+          en: `Your payment (${methodLabel}) is being verified. We will email you as soon as your plan is activated.`,
+          es: `Tu pago (${methodLabel}) está en revisión. Te avisaremos por correo en cuanto se active tu plan.`,
+          fr: `Votre paiement (${methodLabel}) est en cours de vérification. Nous vous préviendrons par e-mail dès l’activation.`,
+          de: `Ihre Zahlung (${methodLabel}) wird geprüft. Wir informieren Sie per E-Mail, sobald Ihr Tarif aktiv ist.`,
+          it: `Il tuo pagamento (${methodLabel}) è in verifica. Ti avviseremo via email appena il piano sarà attivo.`
+        }[pendingLang],
         targetResource: 'subscription/pending',
+        preferredLang: pendingLang,
         req
       }).catch((e) => console.error('[ManualPayment][UserEmail] exception:', e?.message || e));
 
@@ -9787,19 +10156,47 @@ Return ONLY valid JSON: { "improvedText": "..." }
           : 'Renovação automática da subscrição cancelada pelo titular.'
       });
 
+      const cancelLang = resolveSharedEmailLang(
+        userRec?.preferredLanguage,
+        String(req.headers['accept-language'] || '')
+      );
+      const cancelLocale =
+        cancelLang === 'pt' ? 'pt-PT' : cancelLang === 'es' ? 'es-ES' : cancelLang === 'fr' ? 'fr-FR' : cancelLang === 'de' ? 'de-DE' : cancelLang === 'it' ? 'it-IT' : 'en-US';
       const endDateLabel = periodEndIso
-        ? new Date(periodEndIso).toLocaleDateString('pt-PT')
+        ? new Date(periodEndIso).toLocaleDateString(cancelLocale)
         : undefined;
       void sendLifecycleEmail({
         user: userRec,
         email: userRec?.email || payload.email,
         kind: 'subscription_canceled',
         endDateLabel,
-        notifTitle: 'Subscrição cancelada',
+        notifTitle: {
+          pt: 'Subscrição cancelada',
+          en: 'Subscription canceled',
+          es: 'Suscripción cancelada',
+          fr: 'Abonnement annulé',
+          de: 'Abonnement gekündigt',
+          it: 'Abbonamento annullato'
+        }[cancelLang],
         notifMessage: endDateLabel
-          ? `Renovação automática cancelada. O seu acesso pago continua ativo até ${endDateLabel}.`
-          : 'Renovação automática cancelada. Não haverá novas cobranças.',
+          ? {
+              pt: `Renovação automática cancelada. O seu acesso pago continua ativo até ${endDateLabel}.`,
+              en: `Auto-renewal canceled. Your paid access remains active until ${endDateLabel}.`,
+              es: `Renovación automática cancelada. Tu acceso pago sigue activo hasta ${endDateLabel}.`,
+              fr: `Renouvellement automatique annulé. Votre accès payant reste actif jusqu’au ${endDateLabel}.`,
+              de: `Automatische Verlängerung gekündigt. Ihr bezahlter Zugang bleibt bis ${endDateLabel} aktiv.`,
+              it: `Rinnovo automatico annullato. Il tuo accesso a pagamento resta attivo fino al ${endDateLabel}.`
+            }[cancelLang]
+          : {
+              pt: 'Renovação automática cancelada. Não haverá novas cobranças.',
+              en: 'Auto-renewal canceled. There will be no further charges.',
+              es: 'Renovación automática cancelada. No habrá más cobros.',
+              fr: 'Renouvellement automatique annulé. Il n’y aura plus de prélèvements.',
+              de: 'Automatische Verlängerung gekündigt. Es erfolgen keine weiteren Abbuchungen.',
+              it: 'Rinnovo automatico annullato. Non ci saranno ulteriori addebiti.'
+            }[cancelLang],
         targetResource: 'subscription/canceled',
+        preferredLang: cancelLang,
         req
       });
       return res.json({
@@ -10533,6 +10930,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
                 ? `R$ ${failAmount.toFixed(2)} BRL`
                 : `$${failAmount.toFixed(2)} ${failCurrency}`
               : undefined;
+          const failLang = resolveSharedEmailLang(userRec.preferredLanguage);
           void sendLifecycleEmail({
             user: userRec,
             email: userRec.email,
@@ -10540,9 +10938,24 @@ Return ONLY valid JSON: { "improvedText": "..." }
             orderNumber: obj?.number || failedRef,
             amountLabel: failAmountLabel,
             planLabel: userRec.plan === 'executive' ? 'VIP Executive' : 'Pro',
-            notifTitle: 'Falha na cobrança da subscrição',
-            notifMessage: 'O pagamento automático foi recusado pelo emissor. Atualize o cartão no seu perfil para manter o acesso.',
+            notifTitle: {
+              pt: 'Falha na cobrança da subscrição',
+              en: 'Subscription payment failed',
+              es: 'Fallo en el cobro de la suscripción',
+              fr: 'Échec du paiement de l’abonnement',
+              de: 'Zahlung für Abonnement fehlgeschlagen',
+              it: 'Pagamento dell’abbonamento non riuscito'
+            }[failLang],
+            notifMessage: {
+              pt: 'O pagamento automático foi recusado pelo emissor. Atualize o cartão no seu perfil para manter o acesso.',
+              en: 'Your automatic payment was declined by the issuer. Update your card in your profile to keep access.',
+              es: 'El pago automático fue rechazado por el emisor. Actualiza tu tarjeta en tu perfil para mantener el acceso.',
+              fr: 'Le paiement automatique a été refusé. Mettez à jour votre carte dans votre profil pour conserver l’accès.',
+              de: 'Die automatische Zahlung wurde abgelehnt. Aktualisieren Sie Ihre Karte im Profil, um den Zugang zu behalten.',
+              it: 'Il pagamento automatico è stato rifiutato. Aggiorna la carta nel profilo per mantenere l’accesso.'
+            }[failLang],
             targetResource: 'subscription/payment_failed',
+            preferredLang: failLang,
             req
           });
         }
@@ -10600,17 +11013,40 @@ Return ONLY valid JSON: { "improvedText": "..." }
                 ? `R$ ${refundAmount.toFixed(2)} BRL`
                 : `$${refundAmount.toFixed(2)} ${refundCurr}`
               : undefined;
+          const refundLang = resolveSharedEmailLang(userRec.preferredLanguage);
           void sendLifecycleEmail({
             user: userRec,
             email: userRec.email,
             kind: 'order_refunded',
             orderNumber: matchedOrder?.orderNumber,
             amountLabel: refundLabel,
-            notifTitle: 'Reembolso processado',
+            notifTitle: {
+              pt: 'Reembolso processado',
+              en: 'Refund processed',
+              es: 'Reembolso procesado',
+              fr: 'Remboursement effectué',
+              de: 'Erstattung verarbeitet',
+              it: 'Rimborso elaborato'
+            }[refundLang],
             notifMessage: matchedOrder?.orderNumber
-              ? `O reembolso do pedido ${matchedOrder.orderNumber} foi registado.`
-              : 'O reembolso da sua fatura foi registado.',
+              ? {
+                  pt: `O reembolso do pedido ${matchedOrder.orderNumber} foi registado.`,
+                  en: `The refund for order ${matchedOrder.orderNumber} has been recorded.`,
+                  es: `El reembolso del pedido ${matchedOrder.orderNumber} ha sido registrado.`,
+                  fr: `Le remboursement de la commande ${matchedOrder.orderNumber} a été enregistré.`,
+                  de: `Die Erstattung für Bestellung ${matchedOrder.orderNumber} wurde verbucht.`,
+                  it: `Il rimborso per l’ordine ${matchedOrder.orderNumber} è stato registrato.`
+                }[refundLang]
+              : {
+                  pt: 'O reembolso da sua fatura foi registado.',
+                  en: 'The refund for your invoice has been recorded.',
+                  es: 'El reembolso de tu factura ha sido registrado.',
+                  fr: 'Le remboursement de votre facture a été enregistré.',
+                  de: 'Die Erstattung für Ihre Rechnung wurde verbucht.',
+                  it: 'Il rimborso per la tua fattura è stato registrato.'
+                }[refundLang],
             targetResource: 'subscription/refunded',
+            preferredLang: refundLang,
             req
           });
         }
@@ -10635,13 +11071,29 @@ Return ONLY valid JSON: { "improvedText": "..." }
             userRec.subscriptionExpiresAt = undefined;
             userRec.monthsPaid = 0;
             if (!wasAlreadyCanceled && event.type === 'customer.subscription.deleted') {
+              const delLang = resolveSharedEmailLang(userRec.preferredLanguage);
               void sendLifecycleEmail({
                 user: userRec,
                 email: userRec.email,
                 kind: 'subscription_canceled',
-                notifTitle: 'Subscrição encerrada',
-                notifMessage: 'A sua subscrição foi encerrada. Os seus currículos continuam salvos e pode reativar quando desejar.',
+                notifTitle: {
+                  pt: 'Subscrição encerrada',
+                  en: 'Subscription ended',
+                  es: 'Suscripción finalizada',
+                  fr: 'Abonnement terminé',
+                  de: 'Abonnement beendet',
+                  it: 'Abbonamento terminato'
+                }[delLang],
+                notifMessage: {
+                  pt: 'A sua subscrição foi encerrada. Os seus currículos continuam salvos e pode reativar quando desejar.',
+                  en: 'Your subscription has ended. Your resumes remain saved and you can reactivate anytime.',
+                  es: 'Tu suscripción ha finalizado. Tus currículums siguen guardados y puedes reactivarla cuando quieras.',
+                  fr: 'Votre abonnement est terminé. Vos CV restent sauvegardés et vous pouvez réactiver à tout moment.',
+                  de: 'Ihr Abonnement wurde beendet. Ihre Lebensläufe bleiben gespeichert und Sie können jederzeit reaktivieren.',
+                  it: 'Il tuo abbonamento è terminato. I tuoi CV restano salvati e puoi riattivarlo quando vuoi.'
+                }[delLang],
                 targetResource: 'subscription/canceled',
+                preferredLang: delLang,
                 req
               });
             }
@@ -14243,7 +14695,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
         });
       }
 
-      const { name, targetRole, phone, company } = req.body || {};
+      const { name, targetRole, phone, company, preferredLanguage } = req.body || {};
       const changedFields: string[] = [];
       if (typeof name === 'string' && name.trim() && name.trim() !== userRecord.name) {
         userRecord.name = name.trim().slice(0, 120);
@@ -14260,6 +14712,13 @@ Return ONLY valid JSON: { "improvedText": "..." }
       if (typeof company === 'string' && company.trim() !== (userRecord.company || '')) {
         userRecord.company = company.trim().slice(0, 120);
         changedFields.push('company');
+      }
+      if (typeof preferredLanguage === 'string') {
+        const cleanLang = preferredLanguage.trim().toLowerCase().slice(0, 2);
+        if (['pt', 'en', 'es', 'fr', 'de', 'it'].includes(cleanLang) && cleanLang !== userRecord.preferredLanguage) {
+          userRecord.preferredLanguage = cleanLang;
+          changedFields.push('preferredLanguage');
+        }
       }
       userRecord.updatedAt = new Date().toISOString();
 
@@ -14463,9 +14922,28 @@ Return ONLY valid JSON: { "improvedText": "..." }
         return res.json({ success: true, skipped: true, emailDeliveryStatus: 'not_requested' });
       }
 
-      const safeTitle = sanitizeTelemetryText(body.title || 'Notificação', 140) || 'Notificação';
-      const safeMessage =
-        sanitizeTelemetryText(body.message || 'Atualização concluída.', 500) || 'Atualização concluída.';
+      const userLang = resolveSharedEmailLang(
+        body.lang || userRecord.preferredLanguage,
+        String(req.headers['accept-language'] || '')
+      );
+      const fallbackTitle = {
+        pt: 'Notificação',
+        en: 'Notification',
+        es: 'Notificación',
+        fr: 'Notification',
+        de: 'Benachrichtigung',
+        it: 'Notifica'
+      }[userLang];
+      const fallbackMsg = {
+        pt: 'Atualização concluída.',
+        en: 'Update completed.',
+        es: 'Actualización completada.',
+        fr: 'Mise à jour effectuée.',
+        de: 'Aktualisierung abgeschlossen.',
+        it: 'Aggiornamento completato.'
+      }[userLang];
+      const safeTitle = sanitizeTelemetryText(body.title || fallbackTitle, 140) || fallbackTitle;
+      const safeMessage = sanitizeTelemetryText(body.message || fallbackMsg, 500) || fallbackMsg;
       const safeId = String(body.id || `ntf_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`)
         .replace(/[^a-zA-Z0-9_\-]/g, '_')
         .slice(0, 128);
@@ -14474,10 +14952,6 @@ Return ONLY valid JSON: { "improvedText": "..." }
 
       if (allowEmail && userRecord.email && isEmailSendingConfigured()) {
         const appUrl = resolvePublicAppBaseUrl(req);
-        const userLang = resolveSharedEmailLang(
-          userRecord.preferredLanguage,
-          String(req.headers['accept-language'] || '')
-        );
         let renderedEmail: { subject: string; text: string; html: string };
         if (eventType === 'export') {
           renderedEmail = buildResumeDownloadedEmailTemplate({
@@ -14508,12 +14982,23 @@ Return ONLY valid JSON: { "improvedText": "..." }
               preheader: safeMessage,
               heading: safeTitle,
               bodyParagraphs: [safeMessage],
-              ctaLabel: userLang === 'pt' ? 'Abrir o ResumeSpec' : 'Open ResumeSpec',
+              ctaLabel: {
+                pt: 'Abrir o ResumeSpec',
+                en: 'Open ResumeSpec',
+                es: 'Abrir ResumeSpec',
+                fr: 'Ouvrir ResumeSpec',
+                de: 'ResumeSpec öffnen',
+                it: 'Apri ResumeSpec'
+              }[userLang],
               ctaUrl: appUrl,
-              footerNote:
-                userLang === 'pt'
-                  ? 'Notificação gerida nas suas preferências do ResumeSpec:'
-                  : 'Notification managed in your ResumeSpec preferences:'
+              footerNote: {
+                pt: 'Notificação gerida nas suas preferências do ResumeSpec:',
+                en: 'Notification managed in your ResumeSpec preferences:',
+                es: 'Notificación gestionada en tus preferencias de ResumeSpec:',
+                fr: 'Notification gérée dans vos préférences ResumeSpec :',
+                de: 'Benachrichtigung in Ihren ResumeSpec-Einstellungen verwaltet:',
+                it: 'Notifica gestita nelle tue preferenze ResumeSpec:'
+              }[userLang]
             })
           };
         }
@@ -14943,13 +15428,32 @@ Return ONLY valid JSON: { "improvedText": "..." }
         exp: nowMs + 30 * 24 * 60 * 60 * 1000
       });
       setSessionCookie(req, res, refreshedToken, true);
+      const pwdLang = resolveSharedEmailLang(
+        req.body?.lang || userRecord.preferredLanguage,
+        String(req.headers['accept-language'] || '')
+      );
       void sendLifecycleEmail({
         user: userRecord,
         email: userRecord.email,
         kind: 'password_reset_confirmed',
-        notifTitle: 'Palavra-passe atualizada',
-        notifMessage: 'A palavra-passe da sua conta ResumeSpec foi alterada com sucesso.',
+        notifTitle: {
+          pt: 'Palavra-passe atualizada',
+          en: 'Password updated',
+          es: 'Contraseña actualizada',
+          fr: 'Mot de passe mis à jour',
+          de: 'Passwort aktualisiert',
+          it: 'Password aggiornata'
+        }[pwdLang],
+        notifMessage: {
+          pt: 'A palavra-passe da sua conta ResumeSpec foi alterada com sucesso.',
+          en: 'Your ResumeSpec account password has been changed successfully.',
+          es: 'La contraseña de tu cuenta ResumeSpec se cambió correctamente.',
+          fr: 'Le mot de passe de votre compte ResumeSpec a été modifié avec succès.',
+          de: 'Das Passwort Ihres ResumeSpec-Kontos wurde erfolgreich geändert.',
+          it: 'La password del tuo account ResumeSpec è stata modificata con successo.'
+        }[pwdLang],
         targetResource: 'profile/security',
+        preferredLang: pwdLang,
         req
       });
 
@@ -14961,18 +15465,63 @@ Return ONLY valid JSON: { "improvedText": "..." }
   });
 
   app.post('/api/auth/forgot-password', async (req, res) => {
+    const lang = resolveSharedEmailLang(req.body?.lang, String(req.headers['accept-language'] || ''));
+    const msg = {
+      rateLimit: {
+        pt: 'Demasiados pedidos de recuperação. Aguarde um minuto.',
+        en: 'Too many recovery requests. Please wait a minute.',
+        es: 'Demasiadas solicitudes de recuperación. Espera un minuto.',
+        fr: 'Trop de demandes de récupération. Veuillez patienter une minute.',
+        de: 'Zu viele Anfragen. Bitte warten Sie eine Minute.',
+        it: 'Troppe richieste di recupero. Attendi un minuto.'
+      }[lang],
+      invalidEmail: {
+        pt: 'Insira um endereço de e-mail válido.',
+        en: 'Please enter a valid email address.',
+        es: 'Ingresa un correo electrónico válido.',
+        fr: 'Veuillez saisir une adresse e-mail valide.',
+        de: 'Bitte geben Sie eine gültige E-Mail-Adresse ein.',
+        it: 'Inserisci un indirizzo email valido.'
+      }[lang],
+      configured: {
+        pt: `Se existir uma conta compatível, enviámos um código de 6 dígitos a partir de ${SUPPORT_EMAIL}. Verifique a caixa de entrada e spam. Se usa login Google, utilize o botão Google.`,
+        en: `If a matching account exists, we sent a 6-digit code from ${SUPPORT_EMAIL}. Check your inbox and spam folder. If you use Google Sign-In, click the Google button instead.`,
+        es: `Si existe una cuenta compatible, enviamos un código de 6 dígitos desde ${SUPPORT_EMAIL}. Revisa tu bandeja de entrada y spam. Si usas Google, entra con el botón Google.`,
+        fr: `Si un compte compatible existe, nous avons envoyé un code à 6 chiffres depuis ${SUPPORT_EMAIL}. Vérifiez votre boîte de réception et vos spams. Si vous utilisez Google, cliquez sur le bouton Google.`,
+        de: `Falls ein passendes Konto existiert, haben wir einen 6-stelligen Code von ${SUPPORT_EMAIL} gesendet. Prüfen Sie Posteingang und Spam. Bei Google-Login nutzen Sie bitte den Google-Button.`,
+        it: `Se esiste un account compatibile, abbiamo inviato un codice a 6 cifre da ${SUPPORT_EMAIL}. Controlla posta in arrivo e spam. Se usi Google, accedi con il pulsante Google.`
+      }[lang],
+      notConfigured: {
+        pt: `O envio direto por ${SUPPORT_EMAIL} não está configurado neste ambiente. Se usa login Google, utilize o botão Google; caso contrário, contacte ${SUPPORT_EMAIL}.`,
+        en: `Direct email delivery from ${SUPPORT_EMAIL} is not configured in this environment. If you use Google Sign-In, click the Google button; otherwise contact ${SUPPORT_EMAIL}.`,
+        es: `El envío directo desde ${SUPPORT_EMAIL} no está configurado en este entorno. Si usas Google, entra con el botón Google; de lo contrario contacta a ${SUPPORT_EMAIL}.`,
+        fr: `L’envoi direct depuis ${SUPPORT_EMAIL} n’est pas configuré dans cet environnement. Si vous utilisez Google, cliquez sur le bouton Google ; sinon contactez ${SUPPORT_EMAIL}.`,
+        de: `Der direkte Versand über ${SUPPORT_EMAIL} ist in dieser Umgebung nicht konfiguriert. Nutzen Sie ggf. Google Sign-In oder kontaktieren Sie ${SUPPORT_EMAIL}.`,
+        it: `L’invio diretto da ${SUPPORT_EMAIL} non è configurato in questo ambiente. Se usi Google, accedi con Google; altrimenti contatta ${SUPPORT_EMAIL}.`
+      }[lang],
+      serverErr: {
+        pt: 'Erro ao iniciar recuperação de palavra-passe.',
+        en: 'Could not start password recovery.',
+        es: 'Error al iniciar la recuperación de contraseña.',
+        fr: 'Impossible de lancer la réinitialisation du mot de passe.',
+        de: 'Passwort-Wiederherstellung konnte nicht gestartet werden.',
+        it: 'Impossibile avviare il recupero della password.'
+      }[lang]
+    };
+
     try {
       if (!checkAuthRateLimit(req, 8, 60_000)) {
-        return res.status(429).json({ error: 'Demasiados pedidos de recuperação. Aguarde um minuto.' });
+        return res.status(429).json({ error: msg.rateLimit });
       }
 
       const cleanEmail = String(req.body?.email || '').trim().toLowerCase();
       if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-        return res.status(400).json({ error: 'Insira um endereço de e-mail válido.' });
+        return res.status(400).json({ error: msg.invalidEmail });
       }
 
+      const emailConfigured = isEmailSendingConfigured();
       const matchedUser = findBackendUserByEmail(cleanEmail);
-      if (matchedUser && matchedUser.status !== 'suspended' && isEmailSendingConfigured()) {
+      if (matchedUser && matchedUser.status !== 'suspended' && emailConfigured) {
         const otpCode = String(crypto.randomInt(100000, 1000000));
         const codeHash = crypto.createHmac('sha256', AUTH_TOKEN_SECRET).update(`${cleanEmail}:${otpCode}`).digest('hex');
         authStore.resetTokens[cleanEmail] = {
@@ -14982,53 +15531,134 @@ Return ONLY valid JSON: { "improvedText": "..." }
           attempts: 0
         };
         persistAuthStore();
-        await sendLifecycleEmail({
+        const delivery = await sendLifecycleEmail({
           user: matchedUser,
           email: cleanEmail,
           kind: 'password_reset_code',
           code: otpCode,
           skipInApp: true,
+          preferredLang: lang,
           req
         });
+        if (!delivery.ok) {
+          console.error(`[Auth][forgot-password] email delivery failed: status=${delivery.status}`);
+        }
       }
 
       // Security: Never expose reset OTP codes in HTTP responses or enumerate user existence
       return res.json({
         success: true,
-        mode: 'email_recovery',
-        message: isEmailSendingConfigured()
-          ? `Se existir uma conta compatível para este e-mail, enviámos as instruções de recuperação a partir de ${SUPPORT_EMAIL}. Se usar login Google, utilize o botão Google.`
-          : `Por segurança, os códigos de redefinição não são exibidos no navegador. Se esta conta usar login Google, utilize o botão Google acima; caso contrário, solicite apoio através de ${SUPPORT_EMAIL}.`
+        mode: emailConfigured ? 'backend_code' : 'email_recovery',
+        emailConfigured,
+        canVerifyCode: emailConfigured,
+        senderEmail: SUPPORT_EMAIL,
+        message: emailConfigured ? msg.configured : msg.notConfigured
       });
     } catch (err: any) {
       console.error('Erro em /api/auth/forgot-password:', err);
-      return res.status(500).json({ error: 'Erro ao iniciar recuperação de palavra-passe.' });
+      return res.status(500).json({ error: msg.serverErr });
     }
   });
 
   app.post('/api/auth/reset-password', (req, res) => {
+    const lang = resolveSharedEmailLang(req.body?.lang, String(req.headers['accept-language'] || ''));
+    const msg = {
+      rateLimit: {
+        pt: 'Demasiadas tentativas de redefinição. Aguarde um minuto.',
+        en: 'Too many reset attempts. Please wait a minute.',
+        es: 'Demasiados intentos. Espera un minuto.',
+        fr: 'Trop de tentatives. Veuillez patienter une minute.',
+        de: 'Zu viele Versuche. Bitte warten Sie eine Minute.',
+        it: 'Troppi tentativi. Attendi un minuto.'
+      }[lang],
+      missingFields: {
+        pt: 'Preencha o e-mail, o código de 6 dígitos e uma nova palavra-passe (mín. 6 caracteres).',
+        en: 'Enter your email, the 6-digit code, and a new password (min. 6 characters).',
+        es: 'Ingresa tu correo, el código de 6 dígitos y una nueva contraseña (mín. 6 caracteres).',
+        fr: 'Saisissez votre e-mail, le code à 6 chiffres et un nouveau mot de passe (min. 6 caractères).',
+        de: 'Geben Sie E-Mail, den 6-stelligen Code und ein neues Passwort (mind. 6 Zeichen) ein.',
+        it: 'Inserisci email, codice a 6 cifre e una nuova password (min. 6 caratteri).'
+      }[lang],
+      invalidCode: {
+        pt: 'Código de recuperação inválido ou expirado. Solicite um novo código.',
+        en: 'Invalid or expired recovery code. Please request a new code.',
+        es: 'Código de recuperación inválido o vencido. Solicita uno nuevo.',
+        fr: 'Code invalide ou expiré. Veuillez en demander un nouveau.',
+        de: 'Ungültiger oder abgelaufener Code. Bitte fordern Sie einen neuen an.',
+        it: 'Codice non valido o scaduto. Richiedine uno nuovo.'
+      }[lang],
+      tooManyAttempts: {
+        pt: 'Limite de tentativas excedido. Solicite um novo código.',
+        en: 'Maximum attempts exceeded. Please request a new code.',
+        es: 'Límite de intentos excedido. Solicita un nuevo código.',
+        fr: 'Nombre maximal de tentatives atteint. Demandez un nouveau code.',
+        de: 'Maximale Anzahl an Versuchen erreicht. Bitte neuen Code anfordern.',
+        it: 'Limite di tentativi superato. Richiedi un nuovo codice.'
+      }[lang],
+      wrongCode: {
+        pt: 'Código de verificação incorreto.',
+        en: 'Incorrect verification code.',
+        es: 'Código de verificación incorrecto.',
+        fr: 'Code de vérification incorrect.',
+        de: 'Falscher Bestätigungscode.',
+        it: 'Codice di verifica errato.'
+      }[lang],
+      suspended: {
+        pt: 'Esta conta encontra-se suspensa.',
+        en: 'This account is suspended.',
+        es: 'Esta cuenta está suspendida.',
+        fr: 'Ce compte est suspendu.',
+        de: 'Dieses Konto ist gesperrt.',
+        it: 'Questo account è sospeso.'
+      }[lang],
+      notFound: {
+        pt: 'Conta não encontrada.',
+        en: 'Account not found.',
+        es: 'Cuenta no encontrada.',
+        fr: 'Compte introuvable.',
+        de: 'Konto nicht gefunden.',
+        it: 'Account non trovato.'
+      }[lang],
+      success: {
+        pt: 'Palavra-passe redefinida e sessão iniciada com sucesso!',
+        en: 'Password reset and signed in successfully!',
+        es: '¡Contraseña restablecida e inicio de sesión exitoso!',
+        fr: 'Mot de passe réinitialisé et connexion réussie !',
+        de: 'Passwort zurückgesetzt und erfolgreich angemeldet!',
+        it: 'Password reimpostata e accesso effettuato!'
+      }[lang],
+      serverErr: {
+        pt: 'Falha ao redefinir palavra-passe.',
+        en: 'Failed to reset password.',
+        es: 'No se pudo restablecer la contraseña.',
+        fr: 'Échec de la réinitialisation du mot de passe.',
+        de: 'Passwort konnte nicht zurückgesetzt werden.',
+        it: 'Impossibile reimpostare la password.'
+      }[lang]
+    };
+
     try {
       if (!checkAuthRateLimit(req, 12, 60_000)) {
-        return res.status(429).json({ error: 'Demasiadas tentativas de redefinição. Aguarde um minuto.' });
+        return res.status(429).json({ error: msg.rateLimit });
       }
       const cleanEmail = String(req.body?.email || '').trim().toLowerCase();
       const code = String(req.body?.code || '').trim();
       const newPassword = String(req.body?.newPassword || '');
 
       if (!cleanEmail || !code || newPassword.length < 6) {
-        return res.status(400).json({ error: 'Preencha o e-mail, o código de 6 dígitos e uma nova palavra-passe (mín. 6 caracteres).' });
+        return res.status(400).json({ error: msg.missingFields });
       }
 
       const resetRec = authStore.resetTokens[cleanEmail];
       if (!resetRec || Date.now() > resetRec.expiresAt) {
-        return res.status(400).json({ error: 'Código de recuperação inválido ou expirado. Solicite um novo código.' });
+        return res.status(400).json({ error: msg.invalidCode });
       }
 
       resetRec.attempts += 1;
       if (resetRec.attempts > 5) {
         delete authStore.resetTokens[cleanEmail];
         persistAuthStore();
-        return res.status(429).json({ error: 'Limite de tentativas excedido. Solicite um novo código.' });
+        return res.status(429).json({ error: msg.tooManyAttempts });
       }
 
       const expectedHash = crypto.createHmac('sha256', AUTH_TOKEN_SECRET).update(`${cleanEmail}:${code}`).digest('hex');
@@ -15036,13 +15666,13 @@ Return ONLY valid JSON: { "improvedText": "..." }
       const b = Buffer.from(expectedHash, 'utf8');
       if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
         persistAuthStore();
-        return res.status(400).json({ error: 'Código de verificação incorreto.' });
+        return res.status(400).json({ error: msg.wrongCode });
       }
 
       const userRecord = findBackendUserByEmail(cleanEmail);
       if (!userRecord || userRecord.status === 'suspended') {
         return res.status(userRecord?.status === 'suspended' ? 403 : 404).json({
-          error: userRecord?.status === 'suspended' ? 'Esta conta encontra-se suspensa.' : 'Conta não encontrada.'
+          error: userRecord?.status === 'suspended' ? msg.suspended : msg.notFound
         });
       }
 
@@ -15072,9 +15702,10 @@ Return ONLY valid JSON: { "improvedText": "..." }
         user: userRecord,
         email: userRecord.email,
         kind: 'password_reset_confirmed',
-        notifTitle: 'Palavra-passe redefinida',
-        notifMessage: 'A sua palavra-passe foi redefinida com sucesso.',
+        notifTitle: lang === 'pt' ? 'Palavra-passe redefinida' : 'Password reset',
+        notifMessage: lang === 'pt' ? 'A sua palavra-passe foi redefinida com sucesso.' : 'Your password has been reset successfully.',
         targetResource: 'profile/security',
+        preferredLang: lang,
         req
       });
 
@@ -15082,11 +15713,11 @@ Return ONLY valid JSON: { "improvedText": "..." }
         success: true,
         user: sanitizeUser(userRecord),
         token,
-        message: 'Palavra-passe redefinida e sessão iniciada com sucesso!'
+        message: msg.success
       });
     } catch (err: any) {
       console.error('Erro em /api/auth/reset-password:', err);
-      return res.status(500).json({ error: 'Falha ao redefinir palavra-passe.' });
+      return res.status(500).json({ error: msg.serverErr });
     }
   });
 
@@ -17326,6 +17957,7 @@ Return ONLY valid JSON: { "improvedText": "..." }
             ? `R$ ${amtNum.toFixed(2)} BRL`
             : `$${amtNum.toFixed(2)} ${currStr}`
           : undefined;
+      const adminRefLang = resolveSharedEmailLang(targetUser?.preferredLanguage);
       void sendLifecycleEmail({
         user: targetUser || null,
         email: matchedOrder.userEmail,
@@ -17333,9 +17965,24 @@ Return ONLY valid JSON: { "improvedText": "..." }
         kind: 'order_refunded',
         orderNumber: matchedOrder.orderNumber,
         amountLabel,
-        notifTitle: `Reembolso do pedido ${matchedOrder.orderNumber}`,
-        notifMessage: 'O reembolso da sua subscrição foi confirmado pela administração.',
+        notifTitle: {
+          pt: `Reembolso do pedido ${matchedOrder.orderNumber}`,
+          en: `Refund for order ${matchedOrder.orderNumber}`,
+          es: `Reembolso del pedido ${matchedOrder.orderNumber}`,
+          fr: `Remboursement de la commande ${matchedOrder.orderNumber}`,
+          de: `Erstattung für Bestellung ${matchedOrder.orderNumber}`,
+          it: `Rimborso per l’ordine ${matchedOrder.orderNumber}`
+        }[adminRefLang],
+        notifMessage: {
+          pt: 'O reembolso da sua subscrição foi confirmado pela administração.',
+          en: 'Your subscription refund has been confirmed by our team.',
+          es: 'El reembolso de tu suscripción ha sido confirmado por nuestro equipo.',
+          fr: 'Le remboursement de votre abonnement a été confirmé par notre équipe.',
+          de: 'Die Erstattung Ihres Abonnements wurde von unserem Team bestätigt.',
+          it: 'Il rimborso del tuo abbonamento è stato confermato dal nostro team.'
+        }[adminRefLang],
         targetResource: 'subscription/refunded',
+        preferredLang: adminRefLang,
         req
       });
     }
@@ -22254,8 +22901,16 @@ Return ONLY valid JSON: { "improvedText": "..." }
             .slice(0, 2)
             .map((j) => j.title)
             .join(' · ');
+          const jobsCtaSuffix = {
+            pt: 'Clique para abrir o painel de Vagas e adaptar o seu CV.',
+            en: 'Click to open the Jobs panel and tailor your resume.',
+            es: 'Haz clic para abrir el panel de Vacantes y adaptar tu CV.',
+            fr: 'Cliquez pour ouvrir les Offres et adapter votre CV.',
+            de: 'Klicken Sie, um die Jobs zu öffnen und Ihren Lebenslauf anzupassen.',
+            it: 'Clicca per aprire il pannello Offerte e adattare il tuo CV.'
+          }[lang];
           const inAppMsg = previewTitles
-            ? `${previewTitles}. Clique para abrir o painel de Vagas e adaptar o seu CV.`
+            ? `${previewTitles}. ${jobsCtaSuffix}`
             : emailTpl.preheader;
           const notifId = `job_digest_${dateKey}`;
           pushInAppNotification(user.id, {

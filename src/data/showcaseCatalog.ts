@@ -83,20 +83,25 @@ export const COVER_LETTER_TEMPLATES: CoverLetterTemplateInfo[] = [
     sampleLocation: 'São Paulo, Brasil',
     sampleEmail: 'alexandre.mendes@executivoglobal.com',
     samplePhone: '+55 11 98765-4321',
-    sampleLetterBody: `Para: Comité de Seleção Executiva
-Assunto: Candidatura para Direção de Operações (COO)
+    sampleLetterBody: `Data: 15 de Janeiro de 2027
+Para: Comité de Seleção Executiva & Conselho de Administração
+Assunto: Candidatura — Chief Operating Officer (COO)
 
 Exmos. Senhores Membros do Comité de Seleção,
 
-Apresento a minha candidatura à posição de Chief Operating Officer com mais de 12 anos de liderança na transformação operacional e gestão integral de P&L em grupos multinacionais.
+Apresento a minha candidatura à posição de Chief Operating Officer com mais de 12 anos de liderança na transformação operacional e gestão integral de P&L em grupos multinacionais. Ao longo da carreira, geri orçamentos superiores a US$ 35M e equipas de mais de 140 profissionais na América Latina, Europa e América do Norte.
 
-Nas minhas funções mais recentes à frente de 4 subsidiárias e 140 colaboradores, conduzi a reestruturação da cadeia operacional gerando poupança auditada de US$ 8.4M em 18 meses e expansão de 48% na receita anual composta.
+Destaques verificáveis alinhados com os objetivos da organização:
+• Crescimento e Margem: Conduzi 4 centros regionais alcançando 48% de crescimento anual composto de receita e expansão de 6,4 pp na margem EBITDA.
+• Eficiência Operacional: Redesenhei a cadeia de valor gerando poupança auditada de US$ 8,4M em OPEX no prazo de 18 meses.
+• Integração M&A: Unifiquei ERP e equipas de duas empresas adquiridas com zero downtime para clientes enterprise, elevando o NPS de 54 para 81.
 
-Acredito que a combinação de rigor analítico, governança corporativa e execução ágil permitirá acelerar as metas estratégicas da vossa organização desde o primeiro trimestre.
+Acredito que a combinação de rigor analítico, governança corporativa e execução ágil permitirá acelerar as metas estratégicas desde os primeiros 90 dias.
 
 Atenciosamente,
 
-Alexandre Mendes`
+Alexandre Mendes
+Chief Operating Officer (COO) | linkedin.com/in/alexandre-mendes-coo`
   },
   {
     id: 'cl-modern-header',
@@ -118,20 +123,25 @@ Alexandre Mendes`
     sampleLocation: 'Lisboa, Portugal',
     sampleEmail: 'beatriz.fonseca@finance-holding.com',
     samplePhone: '+351 912 345 678',
-    sampleLetterBody: `Para: Direção de Talento & Liderança
+    sampleLetterBody: `Data: 15 de Janeiro de 2027
+Para: Direção de Talento & CFO
 Assunto: Candidatura — Head de Estratégia & Expansão Europeia
 
-Caros Recrutadores,
+Exmos. Senhores,
 
-É com grande entusiasmo que submeto a minha candidatura para liderar a frente de Expansão e Estratégia Corporativa. Ao longo de 10 anos, estruturei transações de M&A superiores a €120M e consolidei operações em três mercados europeus.
+Submeto com entusiasmo a minha candidatura para liderar a frente de Expansão e Estratégia Corporativa. Ao longo de mais de 10 anos, estruturei transações de M&A superiores a €140M e consolidei operações em três mercados europeus.
 
-O meu foco em modelagem financeira rigorosa aliado à coordenação de equipas multidisciplinares garante decisões rápidas com retorno mensurável sobre o capital investido.
+Resultados financeiros mensuráveis entregues recentemente:
+• M&A & Alocação de Capital: Gerenciei um fundo estratégico de €85M atingindo taxa interna de rentabilidade (TIR) de 24,6% ao ano.
+• Tesouraria & Liquidez: Reduzi despesas de juros em 22% com hedging ativo e libertei €9,2M em capital de giro em 24 meses.
+• Automação FP&A: Encurtei o fecho mensal de 5 subsidiárias (€210M de receita) de 14 para 3 dias úteis com conformidade IFRS/SOX.
 
-Fico inteiramente disponível para uma conversa inicial onde possa detalhar projetos recentes.
+Fico inteiramente disponível para uma conversa inicial onde possa detalhar o impacto esperado logo no primeiro semestre.
 
 Com os melhores cumprimentos,
 
-Beatriz Fonseca`
+Beatriz Fonseca
+VP Corporate Strategy & Finance | linkedin.com/in/beatriz-fonseca-exec`
   },
   {
     id: 'cl-harvard-formal',
@@ -153,17 +163,25 @@ Beatriz Fonseca`
     sampleLocation: 'Londres, Reino Unido',
     sampleEmail: 'h.vasconcelos@globaladvisory.co.uk',
     samplePhone: '+44 7700 900123',
-    sampleLetterBody: `Dear Hiring Committee,
+    sampleLetterBody: `Date: January 15, 2027
+To: Hiring Committee — European Transformation Practice
+Subject: Application — Principal Consultant (Strategy & M&A)
 
-I am writing to express my strong interest in the Principal Consultant role within your European Transformation Practice. Over the past nine years, I have advised Fortune 500 boards on post-merger integration and commercial due diligence across $1.4B in enterprise transactions.
+Dear Hiring Committee,
 
-In my current role, I led a cross-border restructuring program across six operating units that delivered £19M in recurring EBITDA improvements within fourteen months.
+I am writing to express my strong interest in the Principal Consultant role within your European Transformation Practice. Over the past nine years, I have advised Fortune 500 boards on post-merger integration, pricing strategy, and commercial due diligence across $1.4B in enterprise transactions.
+
+Selected client outcomes directly relevant to your practice:
+• EBITDA Turnaround: Led a cross-border restructuring across six operating units delivering £19M in recurring EBITDA uplift within 14 months.
+• Post-Merger Integration: Orchestrated Day-1 operational readiness and synergy capture ($42M realized) for a pan-European industrial merger.
+• Board Governance: Built executive KPI scorecards and zero-based budgeting frameworks adopted across three public-company audit committees.
 
 I welcome the opportunity to discuss how my analytical rigor and stakeholder leadership align with your upcoming client mandates.
 
 Sincerely,
 
-Henrique Vasconcelos`
+Henrique Vasconcelos
+Senior Management Consultant | linkedin.com/in/h-vasconcelos`
   },
   {
     id: 'cl-tech-clean',
@@ -185,20 +203,25 @@ Henrique Vasconcelos`
     sampleLocation: 'Porto, Portugal (Remoto Global)',
     sampleEmail: 'rafael.oliveira@cloudstack.dev',
     samplePhone: '+351 934 112 890',
-    sampleLetterBody: `Para: Equipa de Engenharia & CTO
+    sampleLetterBody: `Data: 15 de Janeiro de 2027
+Para: CTO & Liderança de Engenharia
 Assunto: Candidatura — Staff Software Engineer (Plataforma Core)
 
-Olá Equipa,
+Caros Líderes de Engenharia,
 
-Acompanho de perto a evolução da vossa arquitetura distribuída e gostaria de contribuir diretamente como Staff Software Engineer. Nos últimos 8 anos projetei APIs de alta disponibilidade que processam mais de 45.000 pedidos/segundo com latência p99 abaixo de 60ms.
+Acompanho de perto a evolução da vossa arquitetura distribuída e gostaria de contribuir diretamente como Staff Software Engineer. Nos últimos 9 anos projetei plataformas críticas em Go, TypeScript e Kubernetes com foco em fiabilidade, latência e eficiência cloud.
 
-Mais recentemente, liderei a migração para microserviços em Go e Kubernetes, reduzindo os custos mensais de infraestrutura AWS em 38% mantendo 99.99% de SLA.
+Impacto mensurável entregue recentemente:
+• Escala & Latência: Redesenhei o motor de liquidação em Go + Kafka para 45.000 pedidos/segundo, reduzindo p99 de 340ms para 54ms com 99,99% de uptime.
+• FinOps AWS: Liderei otimizações em EKS com Karpenter e tuning PostgreSQL, reduzindo a fatura AWS em 38% (€420k/ano).
+• Observabilidade & IA: Implementei OpenTelemetry (MTTR 67% menor) e pipelines RAG validados que aceleraram operações em 44%.
 
-Será um prazer conversar sobre os desafios atuais de escala da vossa plataforma.
+Será um prazer conversar sobre os desafios atuais de escala e fiabilidade da vossa plataforma.
 
 Cumprimentos,
 
-Rafael Oliveira`
+Rafael Oliveira
+Staff Software Engineer | github.com/rafaeloliveira-dev`
   },
   {
     id: 'cl-split-accent',
@@ -220,20 +243,25 @@ Rafael Oliveira`
     sampleLocation: 'São Paulo / Remoto',
     sampleEmail: 'camila@studioribeiro.design',
     samplePhone: '+55 11 99123-7744',
-    sampleLetterBody: `Para: Liderança de Produto & Design
-Assunto: Candidatura — Lead Product Designer
+    sampleLetterBody: `Data: 15 de Janeiro de 2027
+Para: Liderança de Produto & Design
+Assunto: Candidatura — Lead Product Designer (Design Systems & B2B SaaS)
 
-Olá,
+Olá Equipa,
 
-Escrevo para manifestar o meu interesse na vaga de Lead Product Designer. Nos últimos sete anos, desenhei produtos B2B utilizados por mais de 2 milhões de utilizadores ativos e escalei Design Systems adotados por cinco equipas de engenharia.
+Escrevo para manifestar o meu interesse na posição de Lead Product Designer. Nos últimos sete anos, desenhei produtos B2B utilizados por mais de 2 milhões de utilizadores ativos e escalei Design Systems adotados por cinco equipas de engenharia.
 
-No meu último projeto, redesenhei todo o fluxo de onboarding e ativação, elevando a conversão de contas pagas em 34% em apenas dois trimestres.
+Principais resultados entregues com foco em negócio:
+• Conversão & Onboarding: Redesenhei todo o fluxo de ativação self-serve, elevando a conversão de contas pagas em 34% em dois trimestres.
+• Design System em Escala: Unifiquei biblioteca de componentes em Figma + React, reduzindo o tempo de entrega de novas interfaces em 42%.
+• Pesquisa & Retenção: Conduzi mais de 120 entrevistas com utilizadores enterprise reduzindo o churn trimestral de 6,8% para 3,9%.
 
-Adoraria partilhar o meu portfólio de estudos de caso numa conversa breve.
+Adoraria partilhar estudos de caso do meu portfólio numa conversa breve sobre os objetivos de produto para este ano.
 
 Um abraço,
 
-Camila Ribeiro`
+Camila Ribeiro
+Lead Product Designer | studioribeiro.design`
   },
   {
     id: 'cl-europass-blue',
@@ -255,17 +283,25 @@ Camila Ribeiro`
     sampleLocation: 'Coimbra, Portugal',
     sampleEmail: 'ines.carvalho@eu-projects.pt',
     samplePhone: '+351 968 221 094',
-    sampleLetterBody: `Exmo.(a) Senhor(a) Diretor(a) de Recursos Humanos,
+    sampleLetterBody: `Data: 15 de Janeiro de 2027
+Para: Direção de Recursos Humanos & Consórcio Europeu
+Assunto: Candidatura — Gestora de Projetos Europeus & Sustentabilidade
+
+Exmo.(a) Senhor(a) Diretor(a) de Recursos Humanos,
 
 Venho por este meio apresentar a minha candidatura à função de Gestora de Projetos Internacionais na vossa instituição. Possuo mestrado em Gestão Ambiental e seis anos de experiência na coordenação de consórcios financiados pelo programa Horizon Europe.
 
-Ao longo do meu percurso, geri orçamentos superiores a €4.5M envolvendo parceiros em sete países da União Europeia, assegurando 100% de conformidade nas auditorias da Comissão Europeia.
+Principais realizações em gestão de programas internacionais:
+• Execução Orçamental: Geri orçamentos superiores a €4,5M envolvendo parceiros institucionais em sete países da União Europeia.
+• Auditoria & Compliance: Assegurei 100% de conformidade financeira e documental em quatro auditorias consecutivas da Comissão Europeia.
+• Captação de Fundos: Redigi propostas técnicas vencedoras com taxa de aprovação de 62%, captando €2,8M em financiamento europeu não reembolsável.
 
-Agradeço desde já a atenção dispensada e manifesto total disponibilidade para entrevista.
+Agradeço a atenção dispensada e manifesto total disponibilidade para entrevista presencial ou remota.
 
 Com os melhores cumprimentos,
 
-Inês Carvalho`
+Inês Carvalho
+Gestora de Projetos Europeus | linkedin.com/in/ines-carvalho-eu`
   }
 ];
 
@@ -275,15 +311,15 @@ export const CV_EXAMPLES: CVExampleShowcaseItem[] = [
     roleTitle: 'Staff Software Engineer / Tech Lead',
     industry: 'Tecnologia & Cloud',
     category: 'tech',
-    experienceLevel: 'Sénior (8+ anos)',
+    experienceLevel: 'Sénior (9+ anos)',
     regionTag: 'EUA / Remoto Global · Sem Foto',
-    tagline: 'Currículo técnico calibrado para Big Techs com foco em escala, latência e arquitetura.',
-    highlightsSummary: '98% ATS Match · Métricas SLA & Latência · 100% Textual',
+    tagline: 'Currículo técnico calibrado para Big Techs com foco em escala, latência, FinOps e arquitetura distribuída.',
+    highlightsSummary: '100% ATS · 8 Secções Completas · Fórmula XYZ',
     cvData: {
       personalDetails: {
         name: 'RAFAEL OLIVEIRA',
-        title: 'Staff Software Engineer | Arquitetura Distribuída, Cloud & IA',
-        location: 'Porto, Portugal (Disponível Remoto Global)',
+        title: 'Staff Software Engineer | Arquitetura Distribuída, Cloud AWS & IA',
+        location: 'Porto, Portugal (Remoto Global)',
         phone: '+351 934 112 890',
         email: 'rafael.oliveira@cloudstack.dev',
         linkedin: 'linkedin.com/in/rafael-oliveira-staff',
@@ -291,64 +327,100 @@ export const CV_EXAMPLES: CVExampleShowcaseItem[] = [
         showPhoto: false
       },
       summary:
-        'Engenheiro de Software Staff com mais de 8 anos de experiência na construção de sistemas distribuídos de alta disponibilidade, microserviços em Go/TypeScript e pipelines de IA em produção. Reduziu custos de nuvem AWS em 38% e escalou arquiteturas para mais de 45.000 pedidos por segundo com 99.99% de uptime.',
+        'Staff Software Engineer com 9+ anos a arquitetar sistemas distribuídos de alta disponibilidade, microserviços em Go/TypeScript e pipelines de IA em produção. Escalou plataformas de pagamento para 45.000+ req/seg com 99.99% de uptime, cortou custos AWS em 38% (€420k/ano) e liderou arquitetura técnica para 18 engenheiros em equipas remotas globais.',
       competencies: [
         {
           id: 'tc-1',
           category: 'Linguagens & Backend',
-          description: 'TypeScript, Go (Golang), Python, Node.js, gRPC, GraphQL e APIs REST de baixa latência.'
+          description: 'Go (Golang), TypeScript, Python, Node.js, gRPC, GraphQL e APIs REST de ultra-baixa latência.'
         },
         {
           id: 'tc-2',
-          category: 'Cloud, Containers & Observabilidade',
-          description: 'AWS (EKS, RDS, Lambda), Kubernetes, Docker, Terraform, Prometheus, Grafana e OpenTelemetry.'
+          category: 'Cloud, DevOps & SRE',
+          description: 'AWS (EKS, RDS, Lambda, S3), Kubernetes, Docker, Terraform, Prometheus, Grafana e OpenTelemetry.'
         },
         {
           id: 'tc-3',
-          category: 'Bases de Dados & Mensageria',
-          description: 'PostgreSQL, Redis, Apache Kafka, DynamoDB, Elasticsearch e modelagem orientada a eventos.'
+          category: 'Bases de Dados & Streaming',
+          description: 'PostgreSQL, Redis, Apache Kafka, ClickHouse, DynamoDB e arquitetura orientada a eventos.'
+        },
+        {
+          id: 'tc-4',
+          category: 'IA Aplicada & Segurança',
+          description: 'RAG pipelines, embeddings vetoriais (pgvector), OAuth2/OIDC, Zero-Trust e auditoria SOC2 Type II.'
+        },
+        {
+          id: 'tc-5',
+          category: 'Liderança Técnica',
+          description: 'RFCs de arquitetura, FinOps cloud, mentoring de engenheiros seniores e resposta a incidentes P0.'
         }
       ],
       experiences: [
         {
           id: 'te-1',
           company: 'NovaScale Cloud Technologies',
-          role: 'Staff Software Engineer & Tech Lead',
+          role: 'Staff Software Engineer & Tech Lead (Core Platform)',
           period: '2022 – Presente',
-          location: 'Remoto (Europa / EUA)',
+          location: 'Remoto · Europa & EUA',
           highlights: [
-            'Arquitetou motor de processamento em Go e Kafka que elevou a capacidade para 45.000 req/s reduzindo a latência p99 de 380ms para 54ms.',
-            'Liderou a migração multi-região em AWS EKS, cortando despesas mensais de computação em 38% (poupança de $210K/ano).',
-            'Mentoreou 14 engenheiros seniores e instituiu padrões automatizados de testes de carga e CI/CD.'
+            'Arquitetou motor de liquidação em Go + Kafka para 45.000 req/s, reduzindo a latência p99 de 380ms para 54ms.',
+            'Liderou migração multi-região em AWS EKS com Karpenter e Spot pools, cortando custos cloud em 38% (€420k/ano).',
+            'Implementou observabilidade ponta a ponta com OpenTelemetry, encurtando o MTTR de incidentes críticos em 67%.',
+            'Mentoreou 18 engenheiros em 4 países e padronizou testes de carga, RFCs e pipelines CI/CD automatizados.'
           ]
         },
         {
           id: 'te-2',
-          company: 'FinPay Global',
+          company: 'FinPay Global Systems',
           role: 'Senior Backend Engineer',
           period: '2019 – 2022',
           location: 'Lisboa, Portugal',
           highlights: [
-            'Desenvolveu gateway de liquidação de pagamentos em tempo real com 99.995% de SLA processando €18M/mês.',
-            'Eliminou gargalos de consulta em PostgreSQL através de particionamento e cache Redis, reduzindo erros de timeout em 94%.'
+            'Desenvolveu gateway de pagamentos em tempo real com 99.995% de SLA processando €18M/mês sem perda de eventos.',
+            'Eliminou gargalos em PostgreSQL com particionamento e cache Redis, reduzindo timeouts de API em 94%.',
+            'Lançou pipeline RAG interno para deteção de anomalias reduzindo falsos positivos de fraude em 41%.'
+          ]
+        },
+        {
+          id: 'te-3',
+          company: 'Atlântico Digital Labs',
+          role: 'Software Engineer',
+          period: '2016 – 2019',
+          location: 'Porto, Portugal',
+          highlights: [
+            'Construiu APIs REST de faturação SaaS para 240+ clientes B2B com zero indisponibilidade em picos fiscais.',
+            'Elevou cobertura de testes automatizados de 28% para 86%, cortando regressões em produção em 72%.'
           ]
         }
       ],
       educations: [
         {
           id: 'ted-1',
-          degree: 'Mestrado em Engenharia Informática e Computação',
-          institution: 'Universidade do Porto (FEUP)',
-          period: '2014 – 2019',
-          gpaOrHonors: 'Média 17/20'
+          degree: 'Mestrado Integrado em Engenharia Informática e Computação',
+          institution: 'FEUP — Universidade do Porto',
+          period: '2011 – 2016',
+          gpaOrHonors: 'Média 17/20 · Sistemas Distribuídos'
         }
       ],
-      trainings: ['AWS Certified Solutions Architect – Professional', 'Certified Kubernetes Administrator (CKA)'],
-      languages: [
-        { language: 'Português', level: 'Nativo' },
-        { language: 'Inglês', level: 'Fluente (C2 · Trabalho diário EUA/UK)' }
+      trainings: [
+        'AWS Certified Solutions Architect – Professional',
+        'Certified Kubernetes Administrator (CKA) – CNCF',
+        'Distributed Systems Engineering – MIT Professional',
+        'SOC2 Type II & Cloud Security Architecture'
       ],
-      references: [],
+      languages: [
+        { language: 'Português', level: 'Língua Materna' },
+        { language: 'Inglês', level: 'Fluente (C2 · Diário EUA/UK)' },
+        { language: 'Espanhol', level: 'Intermédio (B2)' }
+      ],
+      references: [
+        {
+          id: 'tref-1',
+          name: 'David Morales',
+          institutionAndPosition: 'NovaScale Cloud Technologies\nVP of Engineering',
+          contact: 'david.morales@novascale.io'
+        }
+      ],
       templateStyle: 'tech_modern',
       accentColor: '#0284c7'
     }
@@ -360,72 +432,114 @@ export const CV_EXAMPLES: CVExampleShowcaseItem[] = [
     category: 'executive',
     experienceLevel: 'Executivo / C-Level',
     regionTag: 'Padrão Harvard · Sem Foto',
-    tagline: 'Formato Ivy League orientado a resultados de EBITDA, P&L e reestruturação operacional.',
-    highlightsSummary: 'Fórmula Google XYZ · Foco P&L & M&A · Harvard Classic',
+    tagline: 'Formato Ivy League orientado a EBITDA, P&L, M&A e reestruturação operacional com leitura ATS 100%.',
+    highlightsSummary: 'Fórmula Google XYZ · P&L & M&A · Harvard Classic',
     cvData: {
       personalDetails: {
         name: 'ALEXANDRE MENDES',
-        title: 'Chief Operating Officer (COO) | Head de Operações & Estratégia',
-        location: 'São Paulo, Brasil',
+        title: 'Chief Operating Officer (COO) | Head de Operações & Estratégia Global',
+        location: 'São Paulo / Lisboa (Mobilidade Global)',
         phone: '+55 11 98765-4321',
         email: 'alexandre.mendes@executivoglobal.com',
         linkedin: 'linkedin.com/in/alexandre-mendes-coo',
+        website: 'alexandermendes.com',
         showPhoto: false
       },
       summary:
-        'Executivo de operações com 12+ anos liderando transformações corporativas, escalabilidade de negócios e governança de P&L acima de US$ 35M. Histórico comprovado em integrações M&A, expansão de margem EBITDA e redução de custos operacionais em 32%.',
+        'Executivo sênior de operações com 12+ anos liderando transformações corporativas, escalabilidade internacional e governança integral de P&L acima de US$ 35M. Histórico comprovado em integrações M&A, expansão de margem EBITDA em 6,4 pp e redução auditada de despesas operacionais (OPEX) em 32%.',
       competencies: [
         {
           id: 'ec-1',
           category: 'Gestão Executiva & P&L',
-          description: 'Planeamento estratégico, reestruturação de custos fixos, governança corporativa e alocação de capital.'
+          description: 'Planeamento estratégico, reestruturação de custos fixos, alocação de capital e governança de risco.'
         },
         {
           id: 'ec-2',
-          category: 'M&A e Excelência Operacional',
-          description: 'Due diligence operacional, integração pós-fusão de ERPs e implementação de OKRs corporativos.'
+          category: 'M&A e Integração Pós-Fusão',
+          description: 'Due diligence operacional, unificação de ERPs multi-país e captura de sinergias pós-aquisição.'
+        },
+        {
+          id: 'ec-3',
+          category: 'Transformação Digital & IA',
+          description: 'Automação de processos, arquitetura de BI executivo, OKRs globais e entrega ágil em escala.'
+        },
+        {
+          id: 'ec-4',
+          category: 'Cultura & Liderança Global',
+          description: 'Gestão de 140+ profissionais, desenvolvimento de C-levels e programas de retenção de talento.'
         }
       ],
       experiences: [
         {
           id: 'ee-1',
-          company: 'OmniVanguard Holdings',
-          role: 'Chief Operating Officer (COO)',
+          company: 'OmniVanguard Holdings & Technologies',
+          role: 'Chief Operating Officer (COO) & VP de Operações',
           period: '2021 – Presente',
-          location: 'São Paulo, Brasil',
+          location: 'São Paulo & Operações Globais',
           highlights: [
-            'Liderou operação abrangendo 4 centros regionais e 140 colaboradores, gerando crescimento de 48% na receita anual composta.',
-            'Redesenhou cadeia logística e fluxos internos, entregando poupança operacional auditada de US$ 8.4M em 18 meses.',
-            'Elevou o NPS corporativo de 54 para 81 pontos através de automação de atendimento e SLA rigoroso.'
+            'Liderou 4 centros regionais e 140+ colaboradores, atingindo 48% de crescimento anual composto de receita (CAGR).',
+            'Redesenhou cadeia logística e contratos globais gerando poupança auditada de US$ 8.4M em OPEX em 18 meses.',
+            'Integrou duas empresas tecnológicas adquiridas unificando ERP com zero downtime e elevando o NPS de 54 para 81.',
+            'Encurtou o lançamento de novos serviços enterprise de 9 meses para 11 semanas via governança em BI.'
           ]
         },
         {
           id: 'ee-2',
-          company: 'Apex Global Partners',
+          company: 'Apex Global Strategic Partners',
           role: 'Diretor de Eficiência Operacional',
           period: '2017 – 2021',
           location: 'São Paulo / Lisboa',
           highlights: [
-            'Conduziu 16 programas de transformação digital em bancos e operadoras com ROI médio de 320%.'
+            'Conduziu 16 programas de transformação digital em bancos, logística e telecom com ROI médio de 320%.',
+            'Criou centro de excelência em governança ISO com 100% de aprovação em auditorias externas anuais.',
+            'Coordenou 35 consultores de mudança alcançando adoção superior a 95% em novos sistemas em 90 dias.'
+          ]
+        },
+        {
+          id: 'ee-3',
+          company: 'Continental Business Advisory',
+          role: 'Senior Management Consulting Manager',
+          period: '2013 – 2017',
+          location: 'São Paulo, Brasil',
+          highlights: [
+            'Entregou diagnósticos operacionais e reengenharia de processos para grupos cotados em bolsa.',
+            'Elaborou revisões estratégicas e planos de eficiência apresentados a comités de auditoria.'
           ]
         }
       ],
       educations: [
         {
           id: 'eed-1',
-          degree: 'Executive MBA — Liderança Global & Finanças',
-          institution: 'INSEAD / FGV',
+          degree: 'Executive MBA — Liderança Global & Finanças Corporativas',
+          institution: 'INSEAD / Fundação Getulio Vargas (FGV)',
           period: '2018 – 2020',
           gpaOrHonors: 'Distinção Académica'
+        },
+        {
+          id: 'eed-2',
+          degree: 'Licenciatura em Engenharia Industrial e Operações',
+          institution: 'USP / Columbia University Exchange',
+          period: '2008 – 2013'
         }
       ],
-      trainings: ['Lean Six Sigma Black Belt', 'Governança Corporativa — IBGC'],
-      languages: [
-        { language: 'Português', level: 'Nativo' },
-        { language: 'Inglês', level: 'Fluente (C2)' },
-        { language: 'Espanhol', level: 'Avançado' }
+      trainings: [
+        'Executive Certificate in AI Strategy — MIT Sloan',
+        'Governança Corporativa & Conselhos — IBGC',
+        'Lean Six Sigma Black Belt'
       ],
-      references: [],
+      languages: [
+        { language: 'Português', level: 'Língua Materna' },
+        { language: 'Inglês', level: 'Fluente (C2)' },
+        { language: 'Espanhol', level: 'Profissional (C1)' }
+      ],
+      references: [
+        {
+          id: 'eref-1',
+          name: 'Dr. Roberto Silveira',
+          institutionAndPosition: 'OmniVanguard Holdings\nPresidente do Conselho',
+          contact: 'robert.silveira@omnivanguard.com'
+        }
+      ],
       templateStyle: 'executive_harvard',
       accentColor: '#0f172a'
     }
@@ -437,60 +551,113 @@ export const CV_EXAMPLES: CVExampleShowcaseItem[] = [
     category: 'finance',
     experienceLevel: 'Sénior / Direção',
     regionTag: 'EUA / Europa · ATS 100%',
-    tagline: 'Estrutura compacta para Banca de Investimento, Private Equity e Controladoria.',
-    highlightsSummary: '100% ATS · Valuation DCF & IFRS · Zero Gráficos',
+    tagline: 'Estrutura compacta para Banca de Investimento, Private Equity e Controladoria com rigor IFRS.',
+    highlightsSummary: '100% ATS · €140M M&A · Valuation DCF & IFRS',
     cvData: {
       personalDetails: {
         name: 'BEATRIZ FONSECA',
-        title: 'Vice-Presidente de Finanças Corporativas & M&A',
-        location: 'Lisboa, Portugal',
+        title: 'VP de Finanças Corporativas & M&A | Estratégia de Capital & IFRS',
+        location: 'Lisboa, Portugal · Mobilidade UE/UK',
         phone: '+351 912 345 678',
         email: 'beatriz.fonseca@finance-holding.com',
         linkedin: 'linkedin.com/in/beatriz-fonseca-exec',
+        website: 'beatrizfonseca.io',
         showPhoto: false
       },
       summary:
-        'Líder financeira com 10 anos de trajetória em estruturação de capital, fusões e aquisições superiores a €120M e reporte segundo IFRS e US GAAP. Especialista em otimização de tesouraria, modelagem financeira avançada e relação com investidores institucionais.',
+        'Executiva financeira com 10+ anos em estruturação de capital, fusões e aquisições (M&A) e reporte segundo IFRS/US GAAP. Fechou €140M em transações internacionais com TIR de 24.6%, libertou €9.2M em capital de giro e reduziu o fecho mensal de 14 para 3 dias úteis através de automação analítica.',
       competencies: [
         {
           id: 'fc-1',
-          category: 'Finanças Corporativas & Valuation',
-          description: 'Modelagem DCF, LBO, M&A buy-side/sell-side, gestão de dívida e análise de retorno (IRR/NPV).'
+          category: 'M&A & Valuation',
+          description: 'Modelagem DCF, LBO, múltiplos comparáveis, buy-side/sell-side due diligence e análise IRR/NPV.'
         },
         {
           id: 'fc-2',
-          category: 'Contabilidade & Regulação',
-          description: 'Normas IFRS, US GAAP, auditoria externa, SOX compliance e gestão de risco cambial.'
+          category: 'FP&A & Tesouraria',
+          description: 'Orçamento multianual, gestão de liquidez, hedging cambial, refinanciamento de dívida e IR.'
+        },
+        {
+          id: 'fc-3',
+          category: 'IFRS, US GAAP & SOX',
+          description: 'Consolidação multi-país, auditoria externa, controlos internos Sarbanes-Oxley e risco fiscal.'
+        },
+        {
+          id: 'fc-4',
+          category: 'BI & ERP Financeiro',
+          description: 'Power BI, SQL, Python preditivo e implementação SAP S/4HANA em subsidiárias internacionais.'
         }
       ],
       experiences: [
         {
           id: 'fe-1',
-          company: 'EuroCapital Holding SGPS',
+          company: 'Aura Capital Global Partners',
           role: 'VP de Estratégia Financeira & M&A',
-          period: '2020 – Presente',
+          period: '2021 – Presente',
+          location: 'Lisboa & Londres',
+          highlights: [
+            'Geriu fundo estratégico de €85M atingindo taxa interna de rentabilidade (TIR) de 24.6% ao ano.',
+            'Liderou o fecho financeiro de 3 aquisições europeias totalizando €140M em valor de empresa.',
+            'Reduziu encargos anuais de juros em 22% com renegociação de passivos e hedging cambial ativo.'
+          ]
+        },
+        {
+          id: 'fe-2',
+          company: 'Meridian Corporation International',
+          role: 'Diretora Sénior de FP&A',
+          period: '2017 – 2021',
           location: 'Lisboa / Madrid',
           highlights: [
-            'Liderou captação de €60M em dívida estruturada reduzindo o custo médio ponderado de capital (WACC) em 140 bps.',
-            'Coordenou a aquisição de 3 ativos logísticos na Península Ibérica totalizando €125M com integração fiscal plena.'
+            'Supervisionou orçamento consolidado de 5 subsidiárias (€210M em receitas combinadas).',
+            'Automatizou o encerramento mensal com BI, encurtando o ciclo de 14 para 3 dias úteis.',
+            'Libertou €9.2M em capital de giro em 24 meses via renegociação de prazos e gestão de caixa.'
+          ]
+        },
+        {
+          id: 'fe-3',
+          company: 'Deloitte Corporate Finance Advisory',
+          role: 'Manager de Auditoria & Transações',
+          period: '2014 – 2017',
+          location: 'Lisboa, Portugal',
+          highlights: [
+            'Auditou demonstrações financeiras consolidadas de grupos cotados no PSI-20 e liderou 11 due diligences.',
+            'Redesenhou controlos internos SOX reduzindo divergências de reconciliação em 68% entre 6 subsidiárias.'
           ]
         }
       ],
       educations: [
         {
           id: 'fed-1',
-          degree: 'Mestrado em Finanças (Master in Finance)',
-          institution: 'Nova School of Business and Economics',
-          period: '2014 – 2016',
-          gpaOrHonors: 'Top 5% da Turma'
+          degree: 'Mestrado em Finanças e Mercados de Capitais',
+          institution: 'Nova School of Business and Economics (Nova SBE)',
+          period: '2012 – 2014',
+          gpaOrHonors: 'Média 18/20 · Top 5%'
+        },
+        {
+          id: 'fed-2',
+          degree: 'Licenciatura em Economia e Gestão',
+          institution: 'Católica Lisbon School of Business',
+          period: '2009 – 2012'
         }
       ],
-      trainings: ['CFA Level III Charterholder', 'Certificação IFRS Avançada'],
-      languages: [
-        { language: 'Português', level: 'Nativo' },
-        { language: 'Inglês', level: 'Fluente (C2)' }
+      trainings: [
+        'CFA Level III Candidate',
+        'Corporate Governance & Audit — INSEAD',
+        'Financial Modeling & Valuation Analyst (FMVA)'
       ],
-      references: [],
+      languages: [
+        { language: 'Português', level: 'Língua Materna' },
+        { language: 'Inglês', level: 'Fluente (C2)' },
+        { language: 'Espanhol', level: 'Profissional (C1)' }
+      ],
+      references: [
+        {
+          id: 'fref-1',
+          name: 'Carlos Albuquerque',
+          institutionAndPosition: 'Aura Capital Global Partners\nManaging Partner',
+          contact: 'c.albuquerque@auracapital.eu'
+        }
+      ],
       templateStyle: 'ats_compact',
       accentColor: '#0f172a'
     }
@@ -500,34 +667,44 @@ export const CV_EXAMPLES: CVExampleShowcaseItem[] = [
     roleTitle: 'Lead Product Designer (UI/UX)',
     industry: 'Design, Produto & Criativo',
     category: 'creative',
-    experienceLevel: 'Sénior (7 anos)',
+    experienceLevel: 'Sénior (7+ anos)',
     regionTag: 'Criativo Split · Com Foto',
-    tagline: 'Layout assimétrico em 2 colunas com fotografia executiva e barra lateral visual.',
-    highlightsSummary: 'Com Foto · Design Systems & Conversão · Sidebar Roxa',
+    tagline: 'Layout assimétrico em 2 colunas com fotografia executiva, Design System e métricas de conversão.',
+    highlightsSummary: 'Com Foto · Design Systems · +34% Conversão',
     cvData: {
       personalDetails: {
         name: 'CAMILA RIBEIRO',
-        title: 'Lead Product Designer | UX Strategy & Design Systems',
-        location: 'São Paulo, Brasil',
+        title: 'Lead Product Designer | UX Strategy & Design Systems B2B SaaS',
+        location: 'São Paulo / Remoto Global',
         phone: '+55 11 99123-7744',
         email: 'camila@studioribeiro.design',
         linkedin: 'linkedin.com/in/camila-ribeiro-ux',
-        website: 'behance.net/camilaribeiro',
+        website: 'studioribeiro.design',
         photoUrl: portraitWomanImg,
         showPhoto: true
       },
       summary:
-        'Product Designer com 7 anos criando produtos SaaS B2B e aplicativos móveis utilizados por mais de 2 milhões de utilizadores. Especialista em pesquisa com utilizadores, prototipagem rápida no Figma e Design Systems escaláveis que aceleraram entregas em 40%.',
+        'Lead Product Designer com 7+ anos desenhando produtos SaaS B2B utilizados por mais de 2 milhões de utilizadores ativos. Especialista em UX Research, Design Systems escaláveis (Figma + React) e otimização de funis de ativação que elevaram a conversão paga em 34% e reduziram o churn trimestral em 42%.',
       competencies: [
         {
           id: 'cc-1',
-          category: 'Design de Produto & Ferramentas',
-          description: 'Figma, Design Tokens, Design Systems, Prototipagem Interativa e Arquitetura de Informação.'
+          category: 'Design Systems & UI',
+          description: 'Figma, Design Tokens, componentes acessíveis WCAG AA, Storybook e handoff React/Tailwind.'
         },
         {
           id: 'cc-2',
-          category: 'UX Research & Product Growth',
-          description: 'Testes de usabilidade, funis de onboarding, análise de retenção e colaboração com Product Managers.'
+          category: 'UX Research & Discovery',
+          description: 'Entrevistas qualitativas, testes de usabilidade, arquitetura de informação e mapeamento de jornada.'
+        },
+        {
+          id: 'cc-3',
+          category: 'Product Growth & CRO',
+          description: 'Onboarding self-serve, testes A/B, métricas de ativação (PLG), retenção e analytics no Amplitude.'
+        },
+        {
+          id: 'cc-4',
+          category: 'Liderança de Design',
+          description: 'Design critiques, mentoring de designers plenos, priorização com PM/CTO e documentação clara.'
         }
       ],
       experiences: [
@@ -536,10 +713,33 @@ export const CV_EXAMPLES: CVExampleShowcaseItem[] = [
           company: 'PulseFlow SaaS',
           role: 'Lead Product Designer',
           period: '2021 – Presente',
-          location: 'São Paulo (Híbrido)',
+          location: 'São Paulo (Remoto)',
           highlights: [
-            'Redesenhou o fluxo completo de onboarding, elevando a conversão de contas pagas em 34% em 2 trimestres.',
-            'Construiu Design System multi-marca em Figma adotado por 5 squads de engenharia.'
+            'Redesenhou o fluxo de onboarding e checkout, elevando a conversão de contas pagas em 34% em 2 trimestres.',
+            'Criou Design System multi-marca em Figma + React adotado por 5 squads, acelerando entregas em 42%.',
+            'Conduziu 120+ entrevistas com clientes enterprise reduzindo o churn trimestral de 6,8% para 3,9%.'
+          ]
+        },
+        {
+          id: 'ce-2',
+          company: 'VeloBank Fintech',
+          role: 'Senior Product Designer',
+          period: '2018 – 2021',
+          location: 'São Paulo, Brasil',
+          highlights: [
+            'Liderou o redesign do app de investimentos para 850k clientes ativos, elevando nota na App Store de 3.9 para 4.8.',
+            'Simplificou abertura de conta digital de 9 para 4 etapas, subindo a taxa de conclusão em 28%.'
+          ]
+        },
+        {
+          id: 'ce-3',
+          company: 'Estúdio Nexo Digital',
+          role: 'UI/UX Designer',
+          period: '2016 – 2018',
+          location: 'Curitiba, Brasil',
+          highlights: [
+            'Desenhou interfaces responsivas e protótipos interativos para 14 clientes de e-commerce e SaaS.',
+            'Implementou rotinas de testes de usabilidade reduzindo tickets de suporte de UX em 39%.'
           ]
         }
       ],
@@ -548,15 +748,35 @@ export const CV_EXAMPLES: CVExampleShowcaseItem[] = [
           id: 'ced-1',
           degree: 'Bacharelado em Design Digital',
           institution: 'ESPM São Paulo',
-          period: '2014 – 2018'
+          period: '2013 – 2017',
+          gpaOrHonors: 'Prémio Melhor Portfólio'
+        },
+        {
+          id: 'ced-2',
+          degree: 'Pós-Graduação em Psicologia Cognitiva & HCI',
+          institution: 'PUC-SP',
+          period: '2019 – 2020'
         }
       ],
-      trainings: ['NN/g UX Management Certification'],
-      languages: [
-        { language: 'Português', level: 'Nativo' },
-        { language: 'Inglês', level: 'Avançado (C1)' }
+      trainings: [
+        'NN/g UX Management Certification',
+        'Design Leadership & Systems — Memorisely',
+        'Web Accessibility Specialist (WCAG 2.2 AA)',
+        'Product Analytics & Experimentation — Amplitude'
       ],
-      references: [],
+      languages: [
+        { language: 'Português', level: 'Língua Materna' },
+        { language: 'Inglês', level: 'Avançado (C1)' },
+        { language: 'Espanhol', level: 'Intermédio (B1)' }
+      ],
+      references: [
+        {
+          id: 'cref-1',
+          name: 'Sofia Nogueira',
+          institutionAndPosition: 'PulseFlow SaaS\nVP of Product',
+          contact: 'sofia.nogueira@pulseflow.io'
+        }
+      ],
       templateStyle: 'creative_split',
       accentColor: '#7c3aed'
     }
@@ -566,44 +786,78 @@ export const CV_EXAMPLES: CVExampleShowcaseItem[] = [
     roleTitle: 'Gestora de Projetos Europeus / Saúde & UE',
     industry: 'Europa & Multinacionais',
     category: 'health',
-    experienceLevel: 'Pleno / Sénior',
+    experienceLevel: 'Pleno / Sénior (6+ anos)',
     regionTag: 'Europass UE · Com Foto',
-    tagline: 'Modelo em formato europeu com foto formal, bloco de idiomas CEFR e grelha limpa.',
-    highlightsSummary: 'Formato Europeu · Com Foto · Idiomas CEFR',
+    tagline: 'Modelo europeu completo com foto formal, bloco de idiomas CEFR e execução Horizon Europe.',
+    highlightsSummary: 'Formato Europeu · €4.5M Geridos · Idiomas CEFR',
     cvData: {
       personalDetails: {
         name: 'INÊS CARVALHO',
-        title: 'Gestora de Projetos Europeus & Inovação Clínica',
-        location: 'Coimbra, Portugal (Mobilidade União Europeia)',
+        title: 'Gestora de Projetos Europeus & Inovação Clínica | Horizon Europe',
+        location: 'Coimbra, Portugal (Mobilidade UE)',
         phone: '+351 968 221 094',
         email: 'ines.carvalho@eu-projects.pt',
         linkedin: 'linkedin.com/in/ines-carvalho-eu',
+        website: 'inescarvalho.eu',
         photoUrl: portraitWomanImg,
         showPhoto: true
       },
       summary:
-        'Gestora de projetos europeus com 6+ anos de experiência em coordenação de consórcios internacionais financiados pelo Horizon Europe e programas de saúde pública. Sólido histórico na gestão financeira de subvenções acima de €4.5M e cumprimento integral de auditorias da Comissão Europeia.',
+        'Gestora de projetos europeus com 6+ anos coordenando consórcios internacionais financiados pelo Horizon Europe e programas de saúde pública. Geriu subvenções superiores a €4.5M em 7 países com 100% de conformidade em quatro auditorias consecutivas da Comissão Europeia.',
       competencies: [
         {
           id: 'euc-1',
-          category: 'Gestão de Financiamento Europeu',
-          description: 'Horizon Europe, Erasmus+, elaboração de relatórios técnicos/financeiros e auditoria de despesas.'
+          category: 'Financiamento Europeu',
+          description: 'Horizon Europe, Erasmus+, EU4Health, redação técnica de propostas e orçamento de subvenções.'
         },
         {
           id: 'euc-2',
           category: 'Coordenação Multipaís',
-          description: 'Alinhamento de parceiros académicos e clínicos em 7 países, gestão de prazos e entregas.'
+          description: 'Alinhamento de 12+ parceiros académicos e hospitalares, cronogramas, KPIs e gestão de riscos.'
+        },
+        {
+          id: 'euc-3',
+          category: 'Auditoria & Compliance UE',
+          description: 'Relatórios técnicos/financeiros, elegibilidade de despesas, RGPD/GDPR e ética clínica.'
+        },
+        {
+          id: 'euc-4',
+          category: 'Ferramentas de Gestão',
+          description: 'MS Project, Jira, Funding & Tenders Portal, Power BI e comunicação institucional bilingue.'
         }
       ],
       experiences: [
         {
           id: 'eue-1',
           company: 'Centro Europeu de Inovação em Saúde',
-          role: 'Coordenadora de Projetos Europeus',
+          role: 'Coordenadora Sénior de Projetos Europeus',
           period: '2020 – Presente',
           location: 'Coimbra / Bruxelas',
           highlights: [
-            'Coordenou consórcio de 12 instituições europeias em projeto de €4.5M com 100% de execução orçamental aprovada.'
+            'Coordenou consórcio de 12 instituições europeias num programa de €4.5M com 100% de execução aprovada.',
+            'Redigiu propostas vencedoras com taxa de aprovação de 62%, captando €2.8M em fundos não reembolsáveis.',
+            'Assegurando zero inconformidades em 4 auditorias financeiras consecutivas da Comissão Europeia.'
+          ]
+        },
+        {
+          id: 'eue-2',
+          company: 'Fundação Ciência & Saúde Ibérica',
+          role: 'Gestora de Projetos de I&D',
+          period: '2018 – 2020',
+          location: 'Porto, Portugal',
+          highlights: [
+            'Acompanhou portfólio de 9 projetos clínicos e bolsas FCT totalizando €1.9M em financiamento.',
+            'Automatizou o reporte trimestral de marcos reduzindo atrasos administrativos em 51%.'
+          ]
+        },
+        {
+          id: 'eue-3',
+          company: 'Observatório Europeu de Políticas Públicas',
+          role: 'Analista Júnior de Programas UE',
+          period: '2016 – 2018',
+          location: 'Lisboa, Portugal',
+          highlights: [
+            'Apoiou auditorias documentais e preparação de 14 dossiers Erasmus+ e fundos estruturais.'
           ]
         }
       ],
@@ -612,16 +866,35 @@ export const CV_EXAMPLES: CVExampleShowcaseItem[] = [
           id: 'eued-1',
           degree: 'Mestrado em Gestão de Serviços de Saúde',
           institution: 'Universidade de Coimbra',
-          period: '2016 – 2018'
+          period: '2016 – 2018',
+          gpaOrHonors: 'Média 17/20'
+        },
+        {
+          id: 'eued-2',
+          degree: 'Licenciatura em Administração Pública',
+          institution: 'Universidade de Lisboa',
+          period: '2013 – 2016'
         }
       ],
-      trainings: ['Certificação PMP – Project Management Professional'],
+      trainings: [
+        'PMP — Project Management Professional (PMI)',
+        'Horizon Europe Financial & Grant Management',
+        'GDPR & Clinical Data Governance',
+        'Avaliação de Impacto em Saúde Pública — ENSP'
+      ],
       languages: [
         { language: 'Português', level: 'C2 (Nativo)' },
-        { language: 'Inglês', level: 'C1 (Utilizador Proficiente)' },
+        { language: 'Inglês', level: 'C1 (Proficiente)' },
         { language: 'Francês', level: 'B2 (Independente)' }
       ],
-      references: [],
+      references: [
+        {
+          id: 'euref-1',
+          name: 'Prof.ª Helena Moura',
+          institutionAndPosition: 'Centro Europeu de Inovação em Saúde\nDiretora Científica',
+          contact: 'h.moura@ceis-eu.org'
+        }
+      ],
       templateStyle: 'european_europass',
       accentColor: '#1d4ed8'
     }
@@ -633,8 +906,8 @@ export const CV_EXAMPLES: CVExampleShowcaseItem[] = [
     category: 'academic',
     experienceLevel: 'Doutoramento / Pós-Doc',
     regionTag: 'CiênciaVitae / Lattes · Sem Foto',
-    tagline: 'Estrutura formal dedicada a docência, publicações indexadas, bolsas e investigação.',
-    highlightsSummary: 'Artigos DOI & Scopus · Bolsas & Docência · Rigor Académico',
+    tagline: 'Estrutura formal dedicada a docência, publicações indexadas Q1, bolsas e investigação científica.',
+    highlightsSummary: '14 Artigos Q1 · €1.2M em Bolsas · Rigor Académico',
     cvData: {
       personalDetails: {
         name: 'DR. TIAGO ALMEIDA',
@@ -643,32 +916,65 @@ export const CV_EXAMPLES: CVExampleShowcaseItem[] = [
         phone: '+351 914 556 320',
         email: 'tiago.almeida@research-institute.pt',
         linkedin: 'orcid.org/0000-0002-1825-0097',
+        website: 'scholar.google.com/citations?user=tiago',
         showPhoto: false
       },
       summary:
-        'Doutor em Engenharia Energética e Investigador com 14 publicações em revistas indexadas (Q1 Scopus / Web of Science) e €1.2M captados em bolsas competitivas FCT e Horizon Europe. Experiência em docência universitária e orientação de teses de mestrado.',
+        'Doutor em Sistemas Sustentáveis de Energia e Investigador com 14 publicações em revistas indexadas (Q1 Scopus / Web of Science, h-index 11) e €1.2M captados em bolsas competitivas FCT e Horizon Europe. Experiência em docência universitária e orientação de 9 dissertações de mestrado.',
       competencies: [
         {
           id: 'ac-1',
-          category: 'Investigação & Publicação Científica',
-          description: 'Modelação numérica, Python científico, escrita de propostas FCT/ERC e revisão por pares.'
+          category: 'Investigação & Publicação',
+          description: 'Modelação numérica, machine learning científico, escrita de propostas FCT/ERC e revisão por pares.'
         },
         {
           id: 'ac-2',
-          category: 'Docência & Orientação Académica',
-          description: 'Unidades curriculares de Termodinâmica e Ciência de Dados; orientação de 9 dissertações.'
+          category: 'Docência & Orientação',
+          description: 'Unidades curriculares de Termodinâmica, Energia e Ciência de Dados; orientação de teses.'
+        },
+        {
+          id: 'ac-3',
+          category: 'Análise Computacional',
+          description: 'Python, MATLAB, Julia, TensorFlow, simulações CFD e pipelines de dados experimentais.'
+        },
+        {
+          id: 'ac-4',
+          category: 'Captação de Financiamento',
+          description: 'Consórcios europeus, bolsas competitivas nacionais, gestão laboratorial e patentes.'
         }
       ],
       experiences: [
         {
           id: 'ae-1',
-          company: 'Instituto de Investigação em Energia',
+          company: 'Instituto de Investigação em Energia (CICECO)',
           role: 'Investigador Auxiliar & Professor Convidado',
           period: '2020 – Presente',
           location: 'Aveiro, Portugal',
           highlights: [
             'Publicou 9 artigos como primeiro autor em periódicos Q1 (Fator de Impacto médio 6.4).',
-            'Liderou candidatura vencedora de financiamento nacional FCT no valor de €480.000.'
+            'Liderou candidatura vencedora de financiamento competitivo FCT no valor de €480.000.',
+            'Orientou 9 dissertações de mestrado e 2 teses de doutoramento com aprovação máxima.'
+          ]
+        },
+        {
+          id: 'ae-2',
+          company: 'TU Delft — Faculty of Applied Sciences',
+          role: 'Visiting Postdoctoral Researcher',
+          period: '2018 – 2020',
+          location: 'Delft, Países Baixos',
+          highlights: [
+            'Desenvolveu modelos preditivos para armazenamento energético reduzindo erro de previsão em 29%.',
+            'Co-autor de 5 publicações internacionais apresentadas em conferências IEEE e Elsevier.'
+          ]
+        },
+        {
+          id: 'ae-3',
+          company: 'Laboratório de Energia & Simulação — FEUP',
+          role: 'Assistente de Investigação',
+          period: '2013 – 2015',
+          location: 'Porto, Portugal',
+          highlights: [
+            'Executou campanhas experimentais e validação CFD de sistemas fotovoltaicos híbridos.'
           ]
         }
       ],
@@ -677,16 +983,36 @@ export const CV_EXAMPLES: CVExampleShowcaseItem[] = [
           id: 'aed-1',
           degree: 'Doutoramento (PhD) em Sistemas Sustentáveis de Energia',
           institution: 'Universidade de Aveiro',
-          period: '2016 – 2020',
-          gpaOrHonors: 'Aprovado com Distinção e Louvor'
+          period: '2015 – 2019',
+          gpaOrHonors: 'Distinção e Louvor'
+        },
+        {
+          id: 'aed-2',
+          degree: 'Mestrado em Engenharia Física',
+          institution: 'Universidade do Porto (FCUP)',
+          period: '2010 – 2015',
+          gpaOrHonors: 'Média 18/20'
         }
       ],
-      trainings: ['Prémio Jovem Investigador 2023', 'Revisor Científico IEEE & Elsevier'],
-      languages: [
-        { language: 'Português', level: 'Nativo' },
-        { language: 'Inglês', level: 'C2 (Escrita Científica Académica)' }
+      trainings: [
+        'Prémio Jovem Investigador 2023',
+        'Revisor Científico IEEE & Elsevier',
+        'Certificate in University Teaching & Pedagogy',
+        'Open Science & FAIR Data Management — Horizon Europe'
       ],
-      references: [],
+      languages: [
+        { language: 'Português', level: 'Língua Materna' },
+        { language: 'Inglês', level: 'C2 (Escrita Científica)' },
+        { language: 'Neerlandês', level: 'A2 (Básico)' }
+      ],
+      references: [
+        {
+          id: 'aref-1',
+          name: 'Prof. Doutor António Neves',
+          institutionAndPosition: 'Universidade de Aveiro\nProfessor Catedrático',
+          contact: 'a.neves@ua.pt'
+        }
+      ],
       templateStyle: 'academic_lattes',
       accentColor: '#334155'
     }

@@ -24,6 +24,10 @@ import {
   User,
   UserNotificationItem
 } from '../types/cv';
+import {
+  getActiveSiteLanguage,
+  getNotificationFallbackCopy
+} from '../utils/notificationI18n';
 
 const PREFS_STORAGE_PREFIX = 'ce_notif_prefs_v1_';
 const ITEMS_STORAGE_PREFIX = 'ce_notif_items_v1_';
@@ -544,12 +548,16 @@ export async function dispatchUserNotification(
     return { dispatched: false, channelSystem: false, channelEmail: false };
   }
 
+  const activeLang = getActiveSiteLanguage();
+  const fallbackCopy = getNotificationFallbackCopy(activeLang);
   const notifId = sanitizeSafeId(`ntf_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`);
   const createdAt = new Date().toISOString();
-  const safeTitle = String(input.title || 'Notificação').trim().slice(0, 140) || 'Notificação';
+  const safeTitle =
+    String(input.title || fallbackCopy.defaultTitle).trim().slice(0, 140) ||
+    fallbackCopy.defaultTitle;
   const safeMessage =
-    String(input.message || 'Atualização concluída na sua conta.').trim().slice(0, 500) ||
-    'Atualização concluída na sua conta.';
+    String(input.message || fallbackCopy.defaultMessage).trim().slice(0, 500) ||
+    fallbackCopy.defaultMessage;
   const safeTarget = input.targetResource
     ? String(input.targetResource).trim().slice(0, 180)
     : undefined;
@@ -571,7 +579,8 @@ export async function dispatchUserNotification(
           channelSystem,
           channelEmail,
           targetResource: safeTarget,
-          createdAt
+          createdAt,
+          lang: activeLang
         })
       });
       if (res.ok) {
@@ -709,7 +718,7 @@ export async function sendAdminBroadcastNotification(
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data?.error || 'Falha ao enviar comunicado para utilizadores.');
+    throw new Error(data?.error || getNotificationFallbackCopy(getActiveSiteLanguage()).broadcastError);
   }
 
   // Sync in-app notifications directly to Firestore when admin has an active Firebase session
