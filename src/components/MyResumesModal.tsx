@@ -38,7 +38,7 @@ export const MyResumesModal: React.FC<MyResumesModalProps> = ({
   const m = studioText.myResumes;
 
   const openLabels: Record<
-    'pt' | 'en' | 'es' | 'fr' | 'de' | 'it',
+    'pt' | 'en' | 'es' | 'fr' | 'de' | 'it' | 'zh',
     {
       emptyTitle: string;
       emptyDesc: string;
@@ -130,6 +130,19 @@ export const MyResumesModal: React.FC<MyResumesModalProps> = ({
       cancel: 'Annulla',
       renamedTitle: 'Nome aggiornato!',
       renamedErr: 'Impossibile rinominare il curriculum.'
+    },
+    zh: {
+      emptyTitle: '暂无已保存的简历',
+      emptyDesc: '在上方输入标题并点击“保存版本”即可存至云端。',
+      open: '打开',
+      del: '删除版本',
+      updated: '更新于',
+      rename: '重命名',
+      renamePlaceholder: '输入新简历名称...',
+      saveName: '保存名称',
+      cancel: '取消',
+      renamedTitle: '名称已更新！',
+      renamedErr: '暂时无法重命名该简历。'
     }
   };
   const extra = openLabels[siteLanguage] || openLabels.en;

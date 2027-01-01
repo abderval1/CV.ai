@@ -1,7 +1,7 @@
 import { SiteLanguageCode } from '../i18n/siteTranslations';
 import { UserNotificationItem } from '../types/cv';
 
-const SUPPORTED_LANGS: readonly SiteLanguageCode[] = ['pt', 'en', 'es', 'fr', 'de', 'it'];
+const SUPPORTED_LANGS: readonly SiteLanguageCode[] = ['pt', 'en', 'es', 'fr', 'de', 'it', 'zh'];
 
 export function normalizeSiteLang(raw?: string | null): SiteLanguageCode {
   const code = String(raw || '')
@@ -41,6 +41,8 @@ export function getNotificationLocale(lang: SiteLanguageCode): string {
       return 'de-DE';
     case 'it':
       return 'it-IT';
+    case 'zh':
+      return 'zh-CN';
     default:
       return 'en-US';
   }
@@ -61,7 +63,8 @@ export function getNotificationFallbackCopy(lang: SiteLanguageCode) {
       es: 'Notificación',
       fr: 'Notification',
       de: 'Benachrichtigung',
-      it: 'Notifica'
+      it: 'Notifica',
+      zh: '系统通知'
     }),
     defaultMessage: pickByLang(lang, {
       pt: 'Atualização concluída na sua conta.',
@@ -69,7 +72,8 @@ export function getNotificationFallbackCopy(lang: SiteLanguageCode) {
       es: 'Actualización completada en tu cuenta.',
       fr: 'Mise à jour effectuée sur votre compte.',
       de: 'Aktualisierung in Ihrem Konto abgeschlossen.',
-      it: 'Aggiornamento completato sul tuo account.'
+      it: 'Aggiornamento completato sul tuo account.',
+      zh: '您的账户更新已完成。'
     }),
     broadcastError: pickByLang(lang, {
       pt: 'Falha ao enviar comunicado para utilizadores.',
@@ -77,7 +81,8 @@ export function getNotificationFallbackCopy(lang: SiteLanguageCode) {
       es: 'No se pudo enviar el anuncio a los usuarios.',
       fr: 'Échec de l’envoi de l’annonce aux utilisateurs.',
       de: 'Ankündigung konnte nicht an Benutzer gesendet werden.',
-      it: 'Impossibile inviare l’annuncio agli utenti.'
+      it: 'Impossibile inviare l’annuncio agli utenti.',
+      zh: '向用户发送系统公告失败。'
     }),
     resumeUpdatedTitle: pickByLang(lang, {
       pt: 'Currículo Atualizado na Biblioteca',
@@ -85,7 +90,8 @@ export function getNotificationFallbackCopy(lang: SiteLanguageCode) {
       es: 'Currículum Actualizado en la Biblioteca',
       fr: 'CV mis à jour dans la bibliothèque',
       de: 'Lebenslauf in der Bibliothek aktualisiert',
-      it: 'CV aggiornato nella libreria'
+      it: 'CV aggiornato nella libreria',
+      zh: '云端简历库已更新'
     }),
     resumeUpdatedMessage: (title: string) =>
       pickByLang(lang, {
@@ -94,7 +100,8 @@ export function getNotificationFallbackCopy(lang: SiteLanguageCode) {
         es: `La versión "${title}" se guardó y sincronizó correctamente en tu cuenta.`,
         fr: `La version « ${title} » a été enregistrée et synchronisée avec votre compte.`,
         de: `Die Version „${title}“ wurde gespeichert und mit Ihrem Konto synchronisiert.`,
-        it: `La versione "${title}" è stata salvata e sincronizzata nel tuo account.`
+        it: `La versione "${title}" è stata salvata e sincronizzata nel tuo account.`,
+        zh: `版本《${title}》已成功保存并同步至您的云端账户。`
       })
   };
 }
@@ -148,7 +155,8 @@ export function localizeNotificationItem(
         es: 'Contraseña actualizada',
         fr: 'Mot de passe mis à jour',
         de: 'Passwort aktualisiert',
-        it: 'Password aggiornata'
+        it: 'Password aggiornata',
+        zh: '密码已更新'
       }),
       message: p({
         pt: 'A palavra-passe da sua conta ResumeSpec foi alterada com sucesso.',
@@ -156,7 +164,8 @@ export function localizeNotificationItem(
         es: 'La contraseña de tu cuenta ResumeSpec se cambió correctamente.',
         fr: 'Le mot de passe de votre compte ResumeSpec a été modifié avec succès.',
         de: 'Das Passwort Ihres ResumeSpec-Kontos wurde erfolgreich geändert.',
-        it: 'La password del tuo account ResumeSpec è stata modificata con successo.'
+        it: 'La password del tuo account ResumeSpec è stata modificata con successo.',
+        zh: '您的 ResumeSpec 账户密码已成功修改。'
       })
     };
   }
@@ -174,7 +183,8 @@ export function localizeNotificationItem(
         es: 'Contraseña restablecida',
         fr: 'Mot de passe réinitialisé',
         de: 'Passwort zurückgesetzt',
-        it: 'Password reimpostata'
+        it: 'Password reimpostata',
+        zh: '密码已重置'
       }),
       message: p({
         pt: 'A sua palavra-passe foi redefinida com sucesso.',
@@ -182,7 +192,8 @@ export function localizeNotificationItem(
         es: 'Tu contraseña se ha restablecido correctamente.',
         fr: 'Votre mot de passe a été réinitialisé avec succès.',
         de: 'Ihr Passwort wurde erfolgreich zurückgesetzt.',
-        it: 'La tua password è stata reimpostata con successo.'
+        it: 'La tua password è stata reimpostata con successo.',
+        zh: '您的登录密码已成功重置。'
       })
     };
   }
@@ -204,7 +215,8 @@ export function localizeNotificationItem(
           es: `Plan ${planLabel} renovado`,
           fr: `Forfait ${planLabel} renouvelé`,
           de: `${planLabel}-Tarif verlängert`,
-          it: `Piano ${planLabel} rinnovato`
+          it: `Piano ${planLabel} rinnovato`,
+          zh: `${planLabel} 方案已续订`
         })
       : p({
           pt: `Plano ${planLabel} ativado!`,
@@ -212,7 +224,8 @@ export function localizeNotificationItem(
           es: `¡Plan ${planLabel} activado!`,
           fr: `Forfait ${planLabel} activé !`,
           de: `${planLabel}-Tarif aktiviert!`,
-          it: `Piano ${planLabel} attivato!`
+          it: `Piano ${planLabel} attivato!`,
+          zh: `${planLabel} 方案已激活！`
         });
     message = expMatch
       ? p({
@@ -221,7 +234,8 @@ export function localizeNotificationItem(
           es: `Suscripción${orderRef} activa hasta ${expMatch[1]}. Todas las herramientas del plan ${planLabel} están disponibles.`,
           fr: `Abonnement${orderRef} actif jusqu’au ${expMatch[1]}. Tous les outils ${planLabel} sont disponibles.`,
           de: `Abonnement${orderRef} aktiv bis ${expMatch[1]}. Alle ${planLabel}-Tools sind freigeschaltet.`,
-          it: `Abbonamento${orderRef} attivo fino al ${expMatch[1]}. Tutti gli strumenti ${planLabel} sono disponibili.`
+          it: `Abbonamento${orderRef} attivo fino al ${expMatch[1]}. Tutti gli strumenti ${planLabel} sono disponibili.`,
+          zh: `您的订阅${orderRef}有效期至 ${expMatch[1]}，${planLabel} 全部工具现已解锁。`
         })
       : p({
           pt: `Subscrição${orderRef} confirmada. Todas as ferramentas do plano ${planLabel} estão desbloqueadas.`,
@@ -229,7 +243,8 @@ export function localizeNotificationItem(
           es: `Suscripción${orderRef} confirmada. Todas las herramientas del plan ${planLabel} están desbloqueadas.`,
           fr: `Abonnement${orderRef} confirmé. Tous les outils ${planLabel} sont débloqués.`,
           de: `Abonnement${orderRef} bestätigt. Alle ${planLabel}-Tools sind freigeschaltet.`,
-          it: `Abbonamento${orderRef} confermato. Tutti gli strumenti ${planLabel} sono sbloccati.`
+          it: `Abbonamento${orderRef} confermato. Tutti gli strumenti ${planLabel} sono sbloccati.`,
+          zh: `您的订阅${orderRef}已确认生效，${planLabel} 全部工具现已解锁。`
         });
     return { title, message };
   }
@@ -249,7 +264,8 @@ export function localizeNotificationItem(
         es: `Pedido ${orderNumber} recibido`,
         fr: `Commande ${orderNumber} reçue`,
         de: `Bestellung ${orderNumber} eingegangen`,
-        it: `Ordine ${orderNumber} ricevuto`
+        it: `Ordine ${orderNumber} ricevuto`,
+        zh: `已收到订单 ${orderNumber}`
       }),
       message: p({
         pt: `O seu pagamento (${methodLabel}) está em conferência. Avisaremos por e-mail assim que o plano for ativado.`,
@@ -257,7 +273,8 @@ export function localizeNotificationItem(
         es: `Tu pago (${methodLabel}) está en revisión. Te avisaremos por correo en cuanto se active tu plan.`,
         fr: `Votre paiement (${methodLabel}) est en cours de vérification. Nous vous préviendrons par e-mail dès l’activation.`,
         de: `Ihre Zahlung (${methodLabel}) wird geprüft. Wir informieren Sie per E-Mail, sobald Ihr Tarif aktiv ist.`,
-        it: `Il tuo pagamento (${methodLabel}) è in verifica. Ti avviseremo via email appena il piano sarà attivo.`
+        it: `Il tuo pagamento (${methodLabel}) è in verifica. Ti avviseremo via email appena il piano sarà attivo.`,
+        zh: `您的付款（${methodLabel}）正在核验中，方案开通后我们将第一时间发邮件通知您。`
       })
     };
   }
@@ -274,7 +291,8 @@ export function localizeNotificationItem(
         es: `Nuevo comprobante pendiente: ${adminPendingMatch[1]}`,
         fr: `Nouveau justificatif en attente : ${adminPendingMatch[1]}`,
         de: `Neuer ausstehender Beleg: ${adminPendingMatch[1]}`,
-        it: `Nuova ricevuta in sospeso: ${adminPendingMatch[1]}`
+        it: `Nuova ricevuta in sospeso: ${adminPendingMatch[1]}`,
+        zh: `新待审付款凭证：${adminPendingMatch[1]}`
       }),
       message: rawMessage
         .replace(/Aguarda revisão e ativação no Painel Admin\.?/i, p({
@@ -283,7 +301,8 @@ export function localizeNotificationItem(
           es: 'Pendiente de revisión y activación en el Panel Admin.',
           fr: 'En attente de vérification et d’activation dans le panneau admin.',
           de: 'Wartet auf Prüfung und Aktivierung im Admin-Panel.',
-          it: 'In attesa di verifica e attivazione nel Pannello Admin.'
+          it: 'In attesa di verifica e attivazione nel Pannello Admin.',
+          zh: '等待在管理后台审核并开通。'
         }))
         .replace(/\bsubmeteu\b/i, p({
           pt: 'submeteu',
@@ -291,7 +310,8 @@ export function localizeNotificationItem(
           es: 'envió',
           fr: 'a envoyé',
           de: 'hat eingereicht',
-          it: 'ha inviato'
+          it: 'ha inviato',
+          zh: '提交了'
         }))
     };
   }
@@ -306,7 +326,8 @@ export function localizeNotificationItem(
         es: 'Suscripción cancelada',
         fr: 'Abonnement annulé',
         de: 'Abonnement gekündigt',
-        it: 'Abbonamento annullato'
+        it: 'Abbonamento annullato',
+        zh: '订阅已取消'
       }),
       message: dateMatch
         ? p({
@@ -315,7 +336,8 @@ export function localizeNotificationItem(
             es: `Renovación automática cancelada. Tu acceso pago sigue activo hasta ${dateMatch[1]}.`,
             fr: `Renouvellement automatique annulé. Votre accès payant reste actif jusqu’au ${dateMatch[1]}.`,
             de: `Automatische Verlängerung gekündigt. Ihr bezahlter Zugang bleibt bis ${dateMatch[1]} aktiv.`,
-            it: `Rinnovo automatico annullato. Il tuo accesso a pagamento resta attivo fino al ${dateMatch[1]}.`
+            it: `Rinnovo automatico annullato. Il tuo accesso a pagamento resta attivo fino al ${dateMatch[1]}.`,
+            zh: `自动续费已取消，您的会员权益将继续有效至 ${dateMatch[1]}。`
           })
         : p({
             pt: 'Renovação automática cancelada. Não haverá novas cobranças.',
@@ -323,7 +345,8 @@ export function localizeNotificationItem(
             es: 'Renovación automática cancelada. No habrá más cobros.',
             fr: 'Renouvellement automatique annulé. Il n’y aura plus de prélèvements.',
             de: 'Automatische Verlängerung gekündigt. Es erfolgen keine weiteren Abbuchungen.',
-            it: 'Rinnovo automatico annullato. Non ci saranno ulteriori addebiti.'
+            it: 'Rinnovo automatico annullato. Non ci saranno ulteriori addebiti.',
+            zh: '自动续费已取消，后续不会再产生扣款。'
           })
     };
   }
@@ -336,7 +359,8 @@ export function localizeNotificationItem(
         es: 'Suscripción finalizada',
         fr: 'Abonnement terminé',
         de: 'Abonnement beendet',
-        it: 'Abbonamento terminato'
+        it: 'Abbonamento terminato',
+        zh: '订阅已到期'
       }),
       message: p({
         pt: 'A sua subscrição foi encerrada. Os seus currículos continuam salvos e pode reativar quando desejar.',
@@ -344,7 +368,8 @@ export function localizeNotificationItem(
         es: 'Tu suscripción ha finalizado. Tus currículums siguen guardados y puedes reactivarla cuando quieras.',
         fr: 'Votre abonnement est terminé. Vos CV restent sauvegardés et vous pouvez réactiver à tout moment.',
         de: 'Ihr Abonnement wurde beendet. Ihre Lebensläufe bleiben gespeichert und Sie können jederzeit reaktivieren.',
-        it: 'Il tuo abbonamento è terminato. I tuoi CV restano salvati e puoi riattivarlo quando vuoi.'
+        it: 'Il tuo abbonamento è terminato. I tuoi CV restano salvati e puoi riattivarlo quando vuoi.',
+        zh: '您的订阅已结束，所有已保存简历均安全保留，随时可重新开通恢复使用。'
       })
     };
   }
@@ -358,7 +383,8 @@ export function localizeNotificationItem(
         es: 'Fallo en el cobro de la suscripción',
         fr: 'Échec du paiement de l’abonnement',
         de: 'Zahlung für Abonnement fehlgeschlagen',
-        it: 'Pagamento dell’abbonamento non riuscito'
+        it: 'Pagamento dell’abbonamento non riuscito',
+        zh: '订阅续费扣款失败'
       }),
       message: p({
         pt: 'O pagamento automático foi recusado pelo emissor. Atualize o cartão no seu perfil para manter o acesso.',
@@ -366,7 +392,8 @@ export function localizeNotificationItem(
         es: 'El pago automático fue rechazado por el emisor. Actualiza tu tarjeta en tu perfil para mantener el acceso.',
         fr: 'Le paiement automatique a été refusé. Mettez à jour votre carte dans votre profil pour conserver l’accès.',
         de: 'Die automatische Zahlung wurde abgelehnt. Aktualisieren Sie Ihre Karte im Profil, um den Zugang zu behalten.',
-        it: 'Il pagamento automatico è stato rifiutato. Aggiorna la carta nel profilo per mantenere l’accesso.'
+        it: 'Il pagamento automatico è stato rifiutato. Aggiorna la carta nel profilo per mantenere l’accesso.',
+        zh: '您的自动续费付款被发卡行拒绝，请在个人资料中更新付款卡以保留会员权益。'
       })
     };
   }
@@ -383,7 +410,8 @@ export function localizeNotificationItem(
         es: `Reembolso del pedido ${refundOrderMatch[1]}`,
         fr: `Remboursement de la commande ${refundOrderMatch[1]}`,
         de: `Erstattung für Bestellung ${refundOrderMatch[1]}`,
-        it: `Rimborso per l’ordine ${refundOrderMatch[1]}`
+        it: `Rimborso per l’ordine ${refundOrderMatch[1]}`,
+        zh: `订单 ${refundOrderMatch[1]} 已退款`
       }),
       message: p({
         pt: 'O reembolso da sua subscrição foi confirmado pela administração.',
@@ -391,7 +419,8 @@ export function localizeNotificationItem(
         es: 'El reembolso de tu suscripción ha sido confirmado por nuestro equipo.',
         fr: 'Le remboursement de votre abonnement a été confirmé par notre équipe.',
         de: 'Die Erstattung Ihres Abonnements wurde von unserem Team bestätigt.',
-        it: 'Il rimborso del tuo abbonamento è stato confermato dal nostro team.'
+        it: 'Il rimborso del tuo abbonamento è stato confermato dal nostro team.',
+        zh: '我们的管理团队已确认处理您的订阅退款。'
       })
     };
   }
@@ -404,7 +433,8 @@ export function localizeNotificationItem(
         es: 'Reembolso procesado',
         fr: 'Remboursement effectué',
         de: 'Erstattung verarbeitet',
-        it: 'Rimborso elaborato'
+        it: 'Rimborso elaborato',
+        zh: '退款已处理'
       }),
       message: orderMatch
         ? p({
@@ -413,7 +443,8 @@ export function localizeNotificationItem(
             es: `El reembolso del pedido ${orderMatch[1]} ha sido registrado.`,
             fr: `Le remboursement de la commande ${orderMatch[1]} a été enregistré.`,
             de: `Die Erstattung für Bestellung ${orderMatch[1]} wurde verbucht.`,
-            it: `Il rimborso per l’ordine ${orderMatch[1]} è stato registrato.`
+            it: `Il rimborso per l’ordine ${orderMatch[1]} è stato registrato.`,
+            zh: `订单 ${orderMatch[1]} 的退款记录已完成登记。`
           })
         : p({
             pt: 'O reembolso da sua fatura foi registado.',
@@ -421,7 +452,8 @@ export function localizeNotificationItem(
             es: 'El reembolso de tu factura ha sido registrado.',
             fr: 'Le remboursement de votre facture a été enregistré.',
             de: 'Die Erstattung für Ihre Rechnung wurde verbucht.',
-            it: 'Il rimborso per la tua fattura è stato registrato.'
+            it: 'Il rimborso per la tua fattura è stato registrato.',
+            zh: '您的账单退款已登记完成。'
           })
     };
   }
@@ -437,7 +469,8 @@ export function localizeNotificationItem(
         es: 'Copia JSON Exportada',
         fr: 'Sauvegarde JSON exportée',
         de: 'JSON-Backup exportiert',
-        it: 'Backup JSON esportato'
+        it: 'Backup JSON esportato',
+        zh: 'JSON 备份已导出'
       }),
       message: p({
         pt: `Ficheiro ${filename} descarregado com sucesso.`,
@@ -445,7 +478,8 @@ export function localizeNotificationItem(
         es: `Archivo ${filename} descargado correctamente.`,
         fr: `Fichier ${filename} téléchargé avec succès.`,
         de: `Datei ${filename} erfolgreich heruntergeladen.`,
-        it: `File ${filename} scaricato con successo.`
+        it: `File ${filename} scaricato con successo.`,
+        zh: `文件 ${filename} 已成功下载。`
       })
     };
   }
@@ -462,7 +496,8 @@ export function localizeNotificationItem(
       es: `${n} nueva${n === 1 ? '' : 's'} vacante${n === 1 ? '' : 's'} para tu CV`,
       fr: `${n} nouvelle${n === 1 ? '' : 's'} offre${n === 1 ? '' : 's'} pour votre CV`,
       de: `${n} neue${n === 1 ? 'r' : ''} Job${n === 1 ? '' : 's'} für Ihren Lebenslauf`,
-      it: `${n} nuova${n === 1 ? '' : 'e'} offerta${n === 1 ? '' : 'e'} per il tuo CV`
+      it: `${n} nuova${n === 1 ? '' : 'e'} offerta${n === 1 ? '' : 'e'} per il tuo CV`,
+      zh: `发现 ${n} 个与您简历匹配的新职位`
     });
     const ctaSuffix = p({
       pt: 'Clique para abrir o painel de Vagas e adaptar o seu CV.',
@@ -470,7 +505,8 @@ export function localizeNotificationItem(
       es: 'Haz clic para abrir el panel de Vacantes y adaptar tu CV.',
       fr: 'Cliquez pour ouvrir les Offres et adapter votre CV.',
       de: 'Klicken Sie, um die Jobs zu öffnen und Ihren Lebenslauf anzupassen.',
-      it: 'Clicca per aprire il pannello Offerte e adattare il tuo CV.'
+      it: 'Clicca per aprire il pannello Offerte e adattare il tuo CV.',
+      zh: '点击打开职位面板并一键定制您的简历。'
     });
     message = rawMessage.replace(
       /(Clique para abrir o painel de Vagas e adaptar o seu CV\.|Click to open the Jobs panel and tailor your resume\.|Haz clic para abrir el panel de Vacantes y adaptar tu CV\.|Cliquez pour ouvrir les Offres et adapter votre CV\.|Klicken Sie, um die Jobs zu öffnen und Ihren Lebenslauf anzupassen\.|Clicca per aprire il pannello Offerte e adattare il tuo CV\.)$/i,
@@ -498,7 +534,8 @@ export function localizeBannerActionLabel(
       es: 'Abrir Estudio',
       fr: 'Ouvrir le Studio',
       de: 'Studio öffnen',
-      it: 'Apri Studio'
+      it: 'Apri Studio',
+      zh: '打开工作台'
     });
   }
   if (/^(Ver Planos|Ver Planes|View Plans|Voir les offres|Tarife ansehen|Vedi Piani)$/i.test(label)) {
@@ -508,7 +545,8 @@ export function localizeBannerActionLabel(
       es: 'Ver Planes',
       fr: 'Voir les offres',
       de: 'Tarife ansehen',
-      it: 'Vedi Piani'
+      it: 'Vedi Piani',
+      zh: '查看会员方案'
     });
   }
   if (/^(Ativar Acesso|Activar Acceso|Activate Access|Activer l’accès|Zugang aktivieren|Attiva Accesso)$/i.test(label)) {
@@ -518,7 +556,8 @@ export function localizeBannerActionLabel(
       es: 'Activar Acceso',
       fr: 'Activer l’accès',
       de: 'Zugang aktivieren',
-      it: 'Attiva Accesso'
+      it: 'Attiva Accesso',
+      zh: '激活权限'
     });
   }
   if (/^(Testar Grátis|Probar Gratis|Try Free|Essayer gratuitement|Kostenlos testen|Prova Gratis)$/i.test(label)) {
@@ -528,7 +567,8 @@ export function localizeBannerActionLabel(
       es: 'Probar Gratis',
       fr: 'Essayer gratuitement',
       de: 'Kostenlos testen',
-      it: 'Prova Gratis'
+      it: 'Prova Gratis',
+      zh: '免费试用'
     });
   }
   if (/^(Começar Agora|Empezar Ahora|Get Started|Commencer|Jetzt starten|Inizia Ora)$/i.test(label)) {
@@ -538,7 +578,8 @@ export function localizeBannerActionLabel(
       es: 'Empezar Ahora',
       fr: 'Commencer',
       de: 'Jetzt starten',
-      it: 'Inizia Ora'
+      it: 'Inizia Ora',
+      zh: '立即开始'
     });
   }
   if (/^(Saber Mais|Saiba Mais|Más Información|Learn More|En savoir plus|Mehr erfahren|Scopri di più)$/i.test(label)) {
@@ -548,7 +589,8 @@ export function localizeBannerActionLabel(
       es: 'Más Información',
       fr: 'En savoir plus',
       de: 'Mehr erfahren',
-      it: 'Scopri di più'
+      it: 'Scopri di più',
+      zh: '了解更多'
     });
   }
   if (/^(Atualizar Plano|Actualizar Plan|Upgrade Plan|Passer au Pro|Tarif upgraden|Aggiorna Piano)$/i.test(label)) {
@@ -558,7 +600,8 @@ export function localizeBannerActionLabel(
       es: 'Actualizar Plan',
       fr: 'Passer au Pro',
       de: 'Tarif upgraden',
-      it: 'Aggiorna Piano'
+      it: 'Aggiorna Piano',
+      zh: '升级方案'
     });
   }
   return label;
@@ -586,7 +629,8 @@ export function localizeBannerCopy(
         es: '¿Tu currículum pasa los filtros de reclutamiento (ATS)?',
         fr: 'Votre CV passe-t-il les robots de recrutement (ATS) ?',
         de: 'Besteht Ihr Lebenslauf die Recruiting-Bots (ATS)?',
-        it: 'Il tuo CV supera i robot di selezione (ATS)?'
+        it: 'Il tuo CV supera i robot di selezione (ATS)?',
+        zh: '您的简历能通过企业的 ATS 自动筛选机器人吗？'
       }),
       message: p({
         pt: '75% dos currículos são descartados antes de um humano ler. Desbloqueie o Radar ATS no Plano Pro e ajuste o seu CV exato para a vaga desejada em segundos.',
@@ -594,7 +638,8 @@ export function localizeBannerCopy(
         es: 'El 75% de los currículums son descartados antes de que los lea un humano. Desbloquea el Radar ATS en el Plan Pro y ajusta tu CV exacto al puesto en segundos.',
         fr: '75 % des CV sont écartés avant même d’être lus par un humain. Débloquez le Radar ATS avec le forfait Pro et adaptez votre CV au poste visé en quelques secondes.',
         de: '75 % der Lebensläufe werden aussortiert, bevor ein Mensch sie liest. Schalten Sie das ATS-Radar im Pro-Tarif frei und passen Sie Ihren Lebenslauf in Sekunden an die Stelle an.',
-        it: 'Il 75% dei CV viene scartato prima che un umano lo legga. Sblocca il Radar ATS nel Piano Pro e adatta il tuo CV alla posizione desiderata in pochi secondi.'
+        it: 'Il 75% dei CV viene scartato prima che un umano lo legga. Sblocca il Radar ATS nel Piano Pro e adatta il tuo CV alla posizione desiderata in pochi secondi.',
+        zh: '75% 的简历在进入人工阅读前就会被筛选系统过滤。开通专业版 Pro 解锁 ATS 雷达，几秒钟内按目标职位精准改写您的简历。'
       }),
       actionLabel: translatedAction,
       matched: true
@@ -610,7 +655,8 @@ export function localizeBannerCopy(
         es: 'Oferta Limitada · 20% de descuento en el Plan Anual',
         fr: 'Offre limitée · -20 % sur le forfait annuel',
         de: 'Zeitlich begrenztes Angebot · 20 % Rabatt im Jahrestarif',
-        it: 'Offerta limitata · -20% sul Piano Annuale'
+        it: 'Offerta limitata · -20% sul Piano Annuale',
+        zh: '限时优惠 · 年付套餐立减 20%'
       }),
       message: p({
         pt: 'Use o código CARREIRA20 no checkout para liberar exportação Word (.docx), Radar ATS e tradução em 5 idiomas.',
@@ -618,7 +664,8 @@ export function localizeBannerCopy(
         es: 'Usa el código CARREIRA20 al pagar para desbloquear exportación Word (.docx), Radar ATS y traducción en 5 idiomas.',
         fr: 'Utilisez le code CARREIRA20 au paiement pour débloquer l’export Word (.docx), le Radar ATS et la traduction en 5 langues.',
         de: 'Verwenden Sie den Code CARREIRA20 beim Checkout für Word (.docx)-Export, ATS-Radar und Übersetzung in 5 Sprachen.',
-        it: 'Usa il codice CARREIRA20 al checkout per sbloccare l’esportazione Word (.docx), il Radar ATS e la traduzione in 5 lingue.'
+        it: 'Usa il codice CARREIRA20 al checkout per sbloccare l’esportazione Word (.docx), il Radar ATS e la traduzione in 5 lingue.',
+        zh: '结账时输入优惠码 CARREIRA20，即可解锁 Word (.docx) 导出、ATS 雷达及多语言互译。'
       }),
       actionLabel: translatedAction,
       matched: true
@@ -634,7 +681,8 @@ export function localizeBannerCopy(
         es: 'Candidaturas Internacionales en 5 Idiomas',
         fr: 'Candidatures internationales en 5 langues',
         de: 'Internationale Bewerbungen in 5 Sprachen',
-        it: 'Candidature Internazionali in 5 Lingue'
+        it: 'Candidature Internazionali in 5 Lingue',
+        zh: '多语言国际求职一键翻译导出'
       }),
       message: p({
         pt: 'Converta o seu currículo e carta de apresentação entre Português, Inglês, Espanhol, Francês e Alemão preservando a formatação A4.',
@@ -642,7 +690,8 @@ export function localizeBannerCopy(
         es: 'Traduce tu currículum y carta de presentación entre portugués, inglés, español, francés y alemán manteniendo el formato A4.',
         fr: 'Traduisez votre CV et votre lettre de motivation entre portugais, anglais, espagnol, français et allemand en préservant le format A4.',
         de: 'Übersetzen Sie Lebenslauf und Anschreiben zwischen Portugiesisch, Englisch, Spanisch, Französisch und Deutsch im exakten A4-Format.',
-        it: 'Traduci il tuo CV e lettera di presentazione tra portoghese, inglese, spagnolo, francese e tedesco mantenendo il formato A4.'
+        it: 'Traduci il tuo CV e lettera di presentazione tra portoghese, inglese, spagnolo, francese e tedesco mantenendo il formato A4.',
+        zh: '支持将您的简历与求职信在中、英、葡、西、法、德六种语言间精准互译，并完整保留 A4 版式。'
       }),
       actionLabel: translatedAction,
       matched: true
@@ -658,7 +707,8 @@ export function localizeBannerCopy(
         es: 'Pago por Pix Disponible en Reales (BRL)',
         fr: 'Paiement Pix disponible en BRL',
         de: 'Pix-Zahlung in BRL verfügbar',
-        it: 'Pagamento Pix disponibile in BRL'
+        it: 'Pagamento Pix disponibile in BRL',
+        zh: '支持巴西雷亚尔 Pix 与全球银行卡支付'
       }),
       message: p({
         pt: 'Subscreva diretamente via QR Code Pix com confirmação administrativa rápida ou Cartão Internacional imediato.',
@@ -666,7 +716,8 @@ export function localizeBannerCopy(
         es: 'Suscríbete directamente mediante código QR Pix con confirmación rápida o tarjeta internacional al instante.',
         fr: 'Abonnez-vous directement par QR Code Pix avec validation rapide ou carte bancaire internationale.',
         de: 'Abonnieren Sie direkt per Pix-QR-Code mit schneller Bestätigung oder sofortiger internationaler Kartenzahlung.',
-        it: 'Abbonati direttamente tramite codice QR Pix con conferma rapida o carta internazionale immediata.'
+        it: 'Abbonati direttamente tramite codice QR Pix con conferma rapida o carta internazionale immediata.',
+        zh: '支持通过国际信用卡（Visa / Mastercard）实时支付开通，亦支持巴西本地 Pix 二维码付款。'
       }),
       actionLabel: translatedAction,
       matched: true

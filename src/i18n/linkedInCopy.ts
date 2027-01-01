@@ -636,5 +636,96 @@ export const LINKEDIN_COPY: Record<SiteLanguageCode, LinkedInCopyDictionary> = {
       sectionsPreviewTitle: 'Sezioni incluse',
       sectionChips: ['Titolo (3 opzioni)', 'Informazioni', 'Esperienza', 'Formazione', 'Top 5 Competenze', 'Certificazioni', 'Lingue', 'In primo piano', 'URL personalizzato', 'Referenze']
     }
+  },
+  zh: {
+    menuLabel: 'LinkedIn VIP',
+    menuShortLabel: 'LinkedIn',
+    menuTooltip: '直接基于您的简历生成 LinkedIn 全套英文或中文主页模块，并用 AI 逐块优化（高管 VIP 专享）。',
+    menuGuideText: '高管 VIP 专享：将您的简历一键转化为高转化率 LinkedIn 职业档案。',
+    vipBadge: '高管 VIP',
+    pageTitle: 'LinkedIn 全能主页优化器',
+    pageSubtitle: '直接基于您在 ResumeSpec 创建的简历，生成全套 LinkedIn 档案板块，并可用 AI 单独精修每一部分，显著提升猎头搜索曝光度。',
+    importTitle: '直接根据您的 ResumeSpec 简历生成',
+    importDesc: '无需粘贴 LinkedIn 主页链接 — 系统将自动读取您当前编辑中的完整履历数据。',
+    urlPlaceholder: 'https://linkedin.com/in/your-profile',
+    importBtn: '导入 LinkedIn',
+    importingBtn: '导入中...',
+    currentTextLabel: '现有 LinkedIn 档案文本（可选）',
+    currentTextPlaceholder: '在此粘贴您现有的个人简介（About）、经历或导出的 LinkedIn PDF 文字以便对照优化...',
+    targetRoleLabel: '目标职位 / 行业方向',
+    targetRolePlaceholder: '例如：产品总监、资深架构师、财务负责人',
+    outputLangLabel: 'LinkedIn 档案语言',
+    generateBtn: '一键根据简历生成全部 LinkedIn 板块',
+    generatingBtn: '正在生成完整档案...',
+    copyAllBtn: '全部复制',
+    copiedLabel: '已复制',
+    copyBtn: '复制',
+    improveSectionBtn: 'AI 精修此板块',
+    improvingBtn: '优化中...',
+    improvePlaceholder: '例如：语气更偏向高管、突出跨国团队管理与量化营收指标...',
+    applyBtn: '应用',
+    cancelBtn: '取消',
+    syncUrlBtn: '保存链接至简历',
+    syncedToast: '已将 LinkedIn 主页链接同步保存至简历。',
+    emptyStateTitle: '所有 LinkedIn 核心板块，一键生成与优化',
+    emptyStateDesc: '点击上方按钮，即可根据您的简历自动生成职业头衔（Headline）、个人简介（About）、工作经历、教育背景、技能、证书、语言、精选、自定义链接及推荐信邀约话术。',
+    pinnedSkillsLabel: '置顶 Top 5 核心技能',
+    extraSkillsLabel: '猎头高频检索关键词与技能建议',
+    useOptionLabel: '选用此方案',
+    selectedOptionLabel: '已选用',
+    charLimitLabel: '字符',
+    errorGeneric: '生成 LinkedIn 档案失败，请稍后重试。',
+    importError: '无法读取该 LinkedIn 链接，请直接粘贴档案文字内容。',
+    importSuccess: 'LinkedIn 信息已导入！现在可以生成并逐块优化了。',
+    sectionImprovedMsg: '该板块已通过 AI 完成优化。',
+    sourceResumeTag: '已同步至您当前的简历',
+    sections: {
+      headline: '职业头衔 (Headline)',
+      about: '个人简介 (About)',
+      experiences: '工作经历',
+      education: '教育背景',
+      skills: '职业技能 (Skills)',
+      certifications: '执照与资格认证',
+      languages: '语言能力',
+      featured: '精选展示 (Featured)',
+      customUrl: '自定义主页链接',
+      recommendation: '推荐信邀约话术',
+      checklist: '主页曝光度自查清单'
+    },
+    gateVisitor: {
+      title: 'LinkedIn 全能主页优化器',
+      subtitle: '将您的 ResumeSpec 简历转化为全套高影响力 LinkedIn 档案，在跨国猎头与企业搜索中脱颖而出。',
+      benefits: [
+        '直接读取 ResumeSpec 当前简历，无需填写外链',
+        '一次性生成头衔、简介、经历、学历、技能、证书、语言、精选与自定义 URL',
+        '每个板块均支持输入个性化指令进行 AI 精修',
+        '附带推荐信邀约模板与档案曝光度清单'
+      ]
+    },
+    gateExec: {
+      title: 'LinkedIn 全能主页优化器',
+      subtitle: '全板块生成与 AI 逐项精修功能仅向高管 VIP 会员开放。',
+      benefits: [
+        '3 组战略级 Headline 方案与高达 2,600 字符的完整 About',
+        '经历、学历、证书与语言自动适配 LinkedIn 展示风格',
+        '每个模块均配有“AI 精修此板块”专属按钮',
+        '精选 Top 5 置顶技能与猎头高检索率关键词'
+      ]
+    },
+    landing: {
+      badge: 'LinkedIn 优化器 · 高管 VIP 专属',
+      title: '将您的 ResumeSpec 简历升级为极具吸引力的 LinkedIn 主页',
+      subtitle: '无需绑定账号或粘贴链接：系统直接根据您的简历生成全部 LinkedIn 板块，并支持 AI 逐段润色。',
+      ctaPrimary: '优化我的 LinkedIn',
+      ctaSecondary: '编辑我的简历',
+      execNote: '包含在高管 VIP 套餐中 · 也可从“进阶工具 → LinkedIn VIP”随时进入。',
+      bullets: [
+        { title: '直接基于简历生成', desc: '无需授权登录或填写 URL，系统直接读取当前简历完整信息。' },
+        { title: '覆盖 LinkedIn 全模块', desc: '包含头衔、简介、经历、学历、技能、证书、语言、精选与自定义 URL。' },
+        { title: '按需 AI 逐块精修', desc: '随时微调职业语气、管理视野与行业搜索关键词。' }
+      ],
+      sectionsPreviewTitle: '包含的 LinkedIn 核心板块',
+      sectionChips: ['职业头衔（3 选）', '个人简介', '工作经历', '教育背景', 'Top 5 技能', '资格认证', '语言能力', '精选展示', '自定义链接', '推荐信话术']
+    }
   }
 };

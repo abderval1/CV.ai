@@ -259,7 +259,7 @@ export const DEFAULT_RBAC_PERMISSIONS: AdminRolePermission[] = [
 // 7. Planos Editáveis ao Vivo, Telemetria Frontend & Governança Global
 // -------------------------------------------------------------
 export interface EditablePlanConfig {
-  id: 'pro' | 'executive';
+  id: 'pro' | 'executive' | 'careerpilot';
   name: string;
   tagline: string;
   priceMonthlyValue: number;

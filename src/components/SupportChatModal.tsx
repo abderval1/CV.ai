@@ -22,10 +22,13 @@ import { useLanguage, SiteLanguageCode } from '../context/LanguageContext';
 import { SupportChatMessage, SupportChatThread } from '../types/cv';
 import {
   fetchMySupportThread,
+  getStoredVisitorChatToken,
+  getStoredVisitorProfile,
   markMySupportThreadRead,
   mergeSupportMessagesList,
   prepareSupportAttachmentFile,
   sendUserSupportMessage,
+  setStoredVisitorProfile,
   subscribeMyFirestoreSupportMessages,
   subscribeMyFirestoreSupportThread,
   subscribeSupportChatWebSocket,
@@ -47,17 +50,24 @@ const CHAT_COPY: Record<
   {
     title: string;
     subtitle: string;
+    visitorSubtitle: string;
     liveLabel: string;
+    readyLabel: string;
     reconnectingLabel: string;
     statusOpen: string;
     statusResolved: string;
     emptyTitle: string;
     emptyDesc: string;
+    visitorEmptyDesc: string;
     placeholder: string;
+    visitorNamePlaceholder: string;
+    visitorEmailPlaceholder: string;
     sendBtn: string;
     adminBadge: string;
     youBadge: string;
+    visitorBadge: string;
     hint: string;
+    attachmentHint: string;
     retryBtn: string;
     refreshLabel: string;
     scheduleNotice: string;
@@ -66,18 +76,26 @@ const CHAT_COPY: Record<
   pt: {
     title: 'Suporte Direto & Moderação',
     subtitle: 'Fale com um Administrador ou Moderador do sistema',
+    visitorSubtitle: 'Tire dúvidas agora · Enviado aos Admins & support@resumespec.com',
     liveLabel: 'Em direto',
+    readyLabel: 'Online',
     reconnectingLabel: 'A ligar...',
     statusOpen: 'Atendimento Aberto',
     statusResolved: 'Resolvido',
     emptyTitle: 'Como podemos ajudar hoje?',
     emptyDesc:
       'Envie a sua dúvida sobre planos, pagamentos, templates ou conta. A nossa equipa responde diretamente neste chat.',
+    visitorEmptyDesc:
+      'Envie a sua dúvida mesmo sem conta. A mensagem chega diretamente aos Administradores e ao e-mail support@resumespec.com.',
     placeholder: 'Escreva a sua mensagem para o Admin ou Moderador...',
+    visitorNamePlaceholder: 'Seu nome (opcional)',
+    visitorEmailPlaceholder: 'Seu e-mail para resposta (opcional)',
     sendBtn: 'Enviar',
     adminBadge: 'Admin / Moderador',
     youBadge: 'Você',
+    visitorBadge: 'Visitante',
     hint: 'Enter envia · Shift+Enter quebra linha',
+    attachmentHint: 'Comprovativos: apenas PDF ou foto com menos de 2 MB',
     retryBtn: 'Tentar novamente',
     refreshLabel: 'Atualizar mensagens',
     scheduleNotice: 'Atendimento de segunda a sexta. Mensagens enviadas no fim de semana serão respondidas na segunda-feira.'
@@ -85,18 +103,26 @@ const CHAT_COPY: Record<
   en: {
     title: 'Direct Support & Moderation',
     subtitle: 'Chat with a System Administrator or Moderator',
+    visitorSubtitle: 'Ask a question · Alerts Admins & support@resumespec.com',
     liveLabel: 'Live',
+    readyLabel: 'Online',
     reconnectingLabel: 'Connecting...',
     statusOpen: 'Open',
     statusResolved: 'Resolved',
     emptyTitle: 'How can we help today?',
     emptyDesc:
       'Send your question about plans, billing, templates or your account. Our team replies right here.',
+    visitorEmptyDesc:
+      'Send your question without signing in. Your message goes directly to Admins and support@resumespec.com.',
     placeholder: 'Write your message to Admin or Moderator...',
+    visitorNamePlaceholder: 'Your name (optional)',
+    visitorEmailPlaceholder: 'Your email for replies (optional)',
     sendBtn: 'Send',
     adminBadge: 'Admin / Moderator',
     youBadge: 'You',
+    visitorBadge: 'Visitor',
     hint: 'Enter to send · Shift+Enter for new line',
+    attachmentHint: 'Receipts: PDF or image under 2 MB only',
     retryBtn: 'Retry',
     refreshLabel: 'Refresh messages',
     scheduleNotice: 'Support is available Monday to Friday only. Weekend messages are answered on Monday.'
@@ -104,18 +130,26 @@ const CHAT_COPY: Record<
   es: {
     title: 'Soporte Directo y Moderación',
     subtitle: 'Habla con un Administrador o Moderador del sistema',
+    visitorSubtitle: 'Resuelve dudas ahora · Llega a Admins y support@resumespec.com',
     liveLabel: 'En vivo',
+    readyLabel: 'En línea',
     reconnectingLabel: 'Conectando...',
     statusOpen: 'Abierto',
     statusResolved: 'Resuelto',
     emptyTitle: '¿Cómo podemos ayudarte hoy?',
     emptyDesc:
       'Envía tu consulta sobre planes, pagos, plantillas o cuenta. Nuestro equipo responde directamente aquí.',
+    visitorEmptyDesc:
+      'Envía tu duda sin iniciar sesión. Llega directamente a los Administradores y a support@resumespec.com.',
     placeholder: 'Escribe tu mensaje para el Admin o Moderador...',
+    visitorNamePlaceholder: 'Tu nombre (opcional)',
+    visitorEmailPlaceholder: 'Tu correo para responderte (opcional)',
     sendBtn: 'Enviar',
     adminBadge: 'Admin / Moderador',
     youBadge: 'Tú',
+    visitorBadge: 'Visitante',
     hint: 'Enter envía · Shift+Enter nueva línea',
+    attachmentHint: 'Comprobantes: solo PDF o foto menor de 2 MB',
     retryBtn: 'Reintentar',
     refreshLabel: 'Actualizar mensajes',
     scheduleNotice: 'Atención solo de lunes a viernes. Los mensajes del fin de semana se responden el lunes.'
@@ -123,18 +157,26 @@ const CHAT_COPY: Record<
   fr: {
     title: 'Support Direct & Modération',
     subtitle: 'Discutez avec un Administrateur ou Modérateur',
+    visitorSubtitle: 'Posez vos questions · Envoyé aux Admins & support@resumespec.com',
     liveLabel: 'En direct',
+    readyLabel: 'En ligne',
     reconnectingLabel: 'Connexion...',
     statusOpen: 'Ouvert',
     statusResolved: 'Résolu',
     emptyTitle: 'Comment pouvons-nous vous aider ?',
     emptyDesc:
       'Posez votre question sur les forfaits, paiements, modèles ou votre compte. Notre équipe répond ici.',
+    visitorEmptyDesc:
+      'Posez votre question sans compte. Votre message est transmis aux Administrateurs et à support@resumespec.com.',
     placeholder: 'Écrivez votre message à l’Admin ou Modérateur...',
+    visitorNamePlaceholder: 'Votre nom (optionnel)',
+    visitorEmailPlaceholder: 'Votre e-mail pour la réponse (optionnel)',
     sendBtn: 'Envoyer',
     adminBadge: 'Admin / Modérateur',
     youBadge: 'Vous',
+    visitorBadge: 'Visiteur',
     hint: 'Entrée envoie · Maj+Entrée nouvelle ligne',
+    attachmentHint: 'Justificatifs : PDF ou image de moins de 2 Mo',
     retryBtn: 'Réessayer',
     refreshLabel: 'Actualiser les messages',
     scheduleNotice: 'Support disponible uniquement du lundi au vendredi. Les messages du week-end sont traités le lundi.'
@@ -142,18 +184,26 @@ const CHAT_COPY: Record<
   de: {
     title: 'Direktsupport & Moderation',
     subtitle: 'Chatten Sie mit einem Systemadministrator oder Moderator',
+    visitorSubtitle: 'Frage stellen · Geht direkt an Admins & support@resumespec.com',
     liveLabel: 'Live',
+    readyLabel: 'Online',
     reconnectingLabel: 'Verbinde...',
     statusOpen: 'Offen',
     statusResolved: 'Gelöst',
     emptyTitle: 'Wie können wir helfen?',
     emptyDesc:
       'Senden Sie Ihre Frage zu Tarifen, Zahlungen, Vorlagen oder Ihrem Konto direkt an unser Team.',
+    visitorEmptyDesc:
+      'Stellen Sie Ihre Frage auch ohne Konto. Sie erreicht direkt unsere Admins und support@resumespec.com.',
     placeholder: 'Nachricht an Admin oder Moderator schreiben...',
+    visitorNamePlaceholder: 'Ihr Name (optional)',
+    visitorEmailPlaceholder: 'Ihre E-Mail für Rückantwort (optional)',
     sendBtn: 'Senden',
     adminBadge: 'Admin / Moderator',
     youBadge: 'Sie',
+    visitorBadge: 'Besucher',
     hint: 'Enter sendet · Shift+Enter neue Zeile',
+    attachmentHint: 'Belege: nur PDF oder Bild unter 2 MB',
     retryBtn: 'Erneut versuchen',
     refreshLabel: 'Nachrichten aktualisieren',
     scheduleNotice: 'Support nur von Montag bis Freitag. Nachrichten vom Wochenende werden am Montag beantwortet.'
@@ -161,21 +211,54 @@ const CHAT_COPY: Record<
   it: {
     title: 'Supporto Diretto & Moderazione',
     subtitle: 'Chatta con un Amministratore o Moderatore del sistema',
+    visitorSubtitle: 'Chiedi ora · Inviato agli Admin e support@resumespec.com',
     liveLabel: 'In diretta',
+    readyLabel: 'Online',
     reconnectingLabel: 'Connessione...',
     statusOpen: 'Aperto',
     statusResolved: 'Risolto',
     emptyTitle: 'Come possiamo aiutarti oggi?',
     emptyDesc:
       'Invia la tua domanda su piani, pagamenti, modelli o account. Il nostro team risponde qui.',
+    visitorEmptyDesc:
+      'Invia la tua domanda anche senza account. Arriva direttamente agli Admin e a support@resumespec.com.',
     placeholder: 'Scrivi il tuo messaggio per Admin o Moderatore...',
+    visitorNamePlaceholder: 'Il tuo nome (opzionale)',
+    visitorEmailPlaceholder: 'La tua email per la risposta (opzionale)',
     sendBtn: 'Invia',
     adminBadge: 'Admin / Moderatore',
     youBadge: 'Tu',
+    visitorBadge: 'Visitatore',
     hint: 'Invio per spedire · Shift+Invio a capo',
+    attachmentHint: 'Ricevute: solo PDF o immagine sotto 2 MB',
     retryBtn: 'Riprova',
     refreshLabel: 'Aggiorna messaggi',
     scheduleNotice: 'Supporto attivo solo dal lunedì al venerdì. I messaggi del weekend ricevono risposta lunedì.'
+  },
+  zh: {
+    title: '在线客服与人工支持',
+    subtitle: '与系统管理员或客服团队直接沟通',
+    visitorSubtitle: '访客可直接咨询 · 实时通知管理员与 support@resumespec.com',
+    liveLabel: '实时在线',
+    readyLabel: '在线',
+    reconnectingLabel: '连接中...',
+    statusOpen: '处理中',
+    statusResolved: '已解决',
+    emptyTitle: '今天有什么可以帮您？',
+    emptyDesc: '如有套餐、付款、模板或账户问题，请在此直接留言，我们的团队将第一时间回复。',
+    visitorEmptyDesc: '无需登录即可提问。您的消息将直接发送给管理员团队及 support@resumespec.com。',
+    placeholder: '请输入您想咨询管理员或客服的问题...',
+    visitorNamePlaceholder: '您的称呼（选填）',
+    visitorEmailPlaceholder: '用于接收回复的邮箱（选填）',
+    sendBtn: '发送',
+    adminBadge: '管理员 / 客服',
+    youBadge: '您',
+    visitorBadge: '访客',
+    hint: 'Enter 发送 · Shift+Enter 换行',
+    attachmentHint: '凭证附件：仅支持 2 MB 以内的 PDF 或图片',
+    retryBtn: '重试',
+    refreshLabel: '刷新消息',
+    scheduleNotice: '人工客服时间为周一至周五。周末留言将在周一统一优先处理。'
   }
 };
 
@@ -206,6 +289,11 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
   const [isSending, setIsSending] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [wsStatus, setWsStatus] = useState<SupportWsStatus>('connecting');
+  const [visitorToken, setVisitorToken] = useState<string | null>(() => getStoredVisitorChatToken());
+  const [visitorName, setVisitorName] = useState<string>(() => getStoredVisitorProfile().name);
+  const [visitorEmail, setVisitorEmail] = useState<string>(() => getStoredVisitorProfile().email);
+
+  const canSyncThread = !authLoading && ((isAuthenticated && Boolean(user?.id)) || Boolean(visitorToken));
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -220,7 +308,7 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
   }, [isOpen, prefillDraft, onConsumedPrefill]);
 
   const refreshThread = async (showSpinner = true) => {
-    if (authLoading || !isAuthenticated || !user?.id) return;
+    if (!canSyncThread) return;
     if (showSpinner) setIsRefreshing(true);
     let diagnosticErr: string | null = null;
     try {
@@ -230,7 +318,10 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
           diagnosticErr = msg;
         }
       });
-      if (!th || typeof th !== 'object') return;
+      if (!th || typeof th !== 'object') {
+        if (isOpenRef.current) setErrorMsg(null);
+        return;
+      }
       const safeMsgs = Array.isArray(th.messages) ? th.messages : [];
       setMessages((prev) => mergeMessages(prev, safeMsgs));
       if (isOpenRef.current) {
@@ -256,10 +347,10 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
     }
   };
 
-  // Load initial thread + unread count whenever authenticated user changes or modal opens
+  // Load initial thread + unread count whenever authenticated user or visitor session changes
   useEffect(() => {
     if (authLoading) return;
-    if (!isAuthenticated || !user?.id) {
+    if (!canSyncThread) {
       setThread(null);
       setMessages([]);
       setErrorMsg(null);
@@ -313,11 +404,11 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [authLoading, isAuthenticated, user?.id, firebaseUser?.uid, isOpen, onUnreadCountChange]);
+  }, [authLoading, canSyncThread, isAuthenticated, user?.id, firebaseUser?.uid, visitorToken, isOpen, onUnreadCountChange]);
 
-  // Real-time WebSocket + Firestore subscriptions for authenticated user (stays active for unread badge even when modal is closed)
+  // Real-time WebSocket + optional Firestore subscriptions for user or visitor
   useEffect(() => {
-    if (authLoading || !isAuthenticated || !user?.id) return;
+    if (!canSyncThread) return;
 
     const unsubWs = subscribeSupportChatWebSocket(
       (evt) => {
@@ -348,53 +439,59 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
       }
     );
 
-    const unsubFsMsgs = subscribeMyFirestoreSupportMessages(
-      (fsMsgs) => {
-        if (Array.isArray(fsMsgs)) {
-          setErrorMsg(null);
-          setMessages((prev) => mergeMessages(prev, fsMsgs));
-        }
-      },
-      (fsErr) => {
-        console.error('[SupportChatModal] Firestore messages listener error:', fsErr);
-        if (isOpenRef.current) setErrorMsg(fsErr);
-      }
-    );
+    const unsubFsMsgs =
+      isAuthenticated && firebaseUser
+        ? subscribeMyFirestoreSupportMessages(
+            (fsMsgs) => {
+              if (Array.isArray(fsMsgs)) {
+                setErrorMsg(null);
+                setMessages((prev) => mergeMessages(prev, fsMsgs));
+              }
+            },
+            (fsErr) => {
+              console.error('[SupportChatModal] Firestore messages listener error:', fsErr);
+              if (isOpenRef.current) setErrorMsg(fsErr);
+            }
+          )
+        : () => {};
 
-    const unsubFsThread = subscribeMyFirestoreSupportThread(
-      (fsThread) => {
-        if (!fsThread || typeof fsThread !== 'object') return;
-        setErrorMsg(null);
-        setThread((prev) => ({
-          ...(prev || {}),
-          ...fsThread,
-          messages: prev?.messages
-        }));
-        if (isOpenRef.current) {
-          onUnreadCountChange?.(0);
-          if ((fsThread.unreadByUser || 0) > 0) {
-            void markMySupportThreadRead();
-          }
-        } else {
-          onUnreadCountChange?.(Number(fsThread.unreadByUser) || 0);
-        }
-      },
-      (fsErr) => {
-        console.error('[SupportChatModal] Firestore thread listener error:', fsErr);
-        if (isOpenRef.current) setErrorMsg(fsErr);
-      }
-    );
+    const unsubFsThread =
+      isAuthenticated && firebaseUser
+        ? subscribeMyFirestoreSupportThread(
+            (fsThread) => {
+              if (!fsThread || typeof fsThread !== 'object') return;
+              setErrorMsg(null);
+              setThread((prev) => ({
+                ...(prev || {}),
+                ...fsThread,
+                messages: prev?.messages
+              }));
+              if (isOpenRef.current) {
+                onUnreadCountChange?.(0);
+                if ((fsThread.unreadByUser || 0) > 0) {
+                  void markMySupportThreadRead();
+                }
+              } else {
+                onUnreadCountChange?.(Number(fsThread.unreadByUser) || 0);
+              }
+            },
+            (fsErr) => {
+              console.error('[SupportChatModal] Firestore thread listener error:', fsErr);
+              if (isOpenRef.current) setErrorMsg(fsErr);
+            }
+          )
+        : () => {};
 
     return () => {
       unsubWs();
       unsubFsMsgs();
       unsubFsThread();
     };
-  }, [authLoading, isAuthenticated, user?.id, firebaseUser?.uid, onUnreadCountChange]);
+  }, [canSyncThread, isAuthenticated, user?.id, firebaseUser, visitorToken, onUnreadCountChange]);
 
   // Fallback HTTP + Firestore polling whenever WebSocket is NOT connected (connecting, reconnecting, or disconnected)
   useEffect(() => {
-    if (authLoading || !isAuthenticated || !user?.id || wsStatus === 'connected') return;
+    if (!canSyncThread || wsStatus === 'connected') return;
     const pollMs = isOpen ? 5000 : 15000;
     const timer = setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
@@ -430,7 +527,7 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
         });
     }, pollMs);
     return () => clearInterval(timer);
-  }, [authLoading, isOpen, isAuthenticated, user?.id, firebaseUser?.uid, wsStatus, onUnreadCountChange]);
+  }, [canSyncThread, isOpen, visitorToken, wsStatus, onUnreadCountChange]);
 
   // Auto-scroll to bottom when messages change while open
   useEffect(() => {
@@ -438,7 +535,7 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [isOpen, messages.length]);
 
-  if (!isOpen || !isAuthenticated || !user) return null;
+  if (!isOpen) return null;
 
   const handleSelectAttachment = async (file: File) => {
     setErrorMsg(null);
@@ -458,6 +555,7 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
   };
 
   const handlePaste = (e: React.ClipboardEvent) => {
+    if (!isAuthenticated) return;
     const items = e.clipboardData?.items;
     if (!items) return;
     for (let i = 0; i < items.length; i++) {
@@ -477,21 +575,35 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
   const handleSend = async (e?: React.FormEvent) => {
     e?.preventDefault();
     const text = draft.trim();
-    if ((!text && !pendingAttachment) || isSending) return;
+    const activeAttachment = isAuthenticated ? pendingAttachment : null;
+    if ((!text && !activeAttachment) || isSending) return;
     setErrorMsg(null);
     setIsSending(true);
     try {
+      if (!isAuthenticated) {
+        setStoredVisitorProfile({ name: visitorName, email: visitorEmail });
+      }
+      const pageUrl =
+        typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}`.slice(0, 260) : '';
       const res = await sendUserSupportMessage(
         text,
-        {
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          plan: user.plan,
-          avatarUrl: user.avatarUrl
-        },
-        pendingAttachment
+        isAuthenticated && user
+          ? {
+              id: user.id,
+              name: user.name,
+              email: user.email,
+              plan: user.plan,
+              avatarUrl: user.avatarUrl,
+              pageUrl
+            }
+          : {
+              name: visitorName.trim() || copy.visitorBadge,
+              email: visitorEmail.trim(),
+              pageUrl
+            },
+        activeAttachment
       );
+      setVisitorToken(getStoredVisitorChatToken());
       setDraft('');
       setPendingAttachment(null);
       if (res?.thread) {
@@ -533,38 +645,44 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
                 <h2 className="text-sm font-bold truncate">{copy.title}</h2>
                 <span
                   className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider shrink-0 ${
-                    wsStatus === 'connected' || wsStatus === 'disconnected' || Boolean(firebaseUser)
+                    !canSyncThread || wsStatus === 'connected' || wsStatus === 'disconnected' || Boolean(firebaseUser)
                       ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'
                       : 'bg-amber-500/20 text-amber-300 border border-amber-400/30'
                   }`}
                 >
-                  {wsStatus === 'connected' || wsStatus === 'disconnected' || Boolean(firebaseUser) ? (
+                  {!canSyncThread || wsStatus === 'connected' || wsStatus === 'disconnected' || Boolean(firebaseUser) ? (
                     <Wifi className="w-2.5 h-2.5" />
                   ) : (
                     <WifiOff className="w-2.5 h-2.5" />
                   )}
-                  {wsStatus === 'connected' || Boolean(firebaseUser)
+                  {!canSyncThread
+                    ? copy.readyLabel
+                    : wsStatus === 'connected' || Boolean(firebaseUser)
                     ? copy.liveLabel
                     : wsStatus === 'disconnected'
                     ? 'HTTPS'
                     : copy.reconnectingLabel}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-300 truncate">{copy.subtitle}</p>
+              <p className="text-[11px] text-slate-300 truncate">
+                {isAuthenticated ? copy.subtitle : copy.visitorSubtitle}
+              </p>
             </div>
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              onClick={() => void refreshThread(true)}
-              disabled={isRefreshing}
-              aria-label={copy.refreshLabel}
-              title={copy.refreshLabel}
-              className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition-colors disabled:opacity-50"
-            >
-              <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
-            </button>
+            {canSyncThread && (
+              <button
+                type="button"
+                onClick={() => void refreshThread(true)}
+                disabled={isRefreshing}
+                aria-label={copy.refreshLabel}
+                title={copy.refreshLabel}
+                className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition-colors disabled:opacity-50"
+              >
+                <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+              </button>
+            )}
             <button
               type="button"
               onClick={onClose}
@@ -595,7 +713,7 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
         {thread && (
           <div className="px-4 py-2 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between text-[11px] shrink-0">
             <span className="text-slate-600 dark:text-slate-300 font-medium truncate">
-              {user.email}
+              {user?.email || thread.userEmail || visitorEmail || copy.visitorBadge}
             </span>
             <span
               className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-bold text-[10px] ${
@@ -627,7 +745,7 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
               </div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">{copy.emptyTitle}</h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed max-w-xs">
-                {copy.emptyDesc}
+                {isAuthenticated ? copy.emptyDesc : copy.visitorEmptyDesc}
               </p>
             </div>
           ) : (
@@ -712,7 +830,36 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
           onPaste={handlePaste}
           className="p-3 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 shrink-0 space-y-2"
         >
-          {pendingAttachment && (
+          {!isAuthenticated && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              <input
+                type="text"
+                maxLength={120}
+                value={visitorName}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setVisitorName(val);
+                  setStoredVisitorProfile({ name: val });
+                }}
+                placeholder={copy.visitorNamePlaceholder}
+                className="w-full px-2.5 py-1.5 text-[11px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-900 dark:focus:ring-amber-400"
+              />
+              <input
+                type="email"
+                maxLength={180}
+                value={visitorEmail}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setVisitorEmail(val);
+                  setStoredVisitorProfile({ email: val });
+                }}
+                placeholder={copy.visitorEmailPlaceholder}
+                className="w-full px-2.5 py-1.5 text-[11px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-900 dark:focus:ring-amber-400"
+              />
+            </div>
+          )}
+
+          {isAuthenticated && pendingAttachment && (
             <div className="px-2.5 py-1.5 rounded-xl bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800 flex items-center justify-between gap-2 text-[11px]">
               <div className="flex items-center gap-2 min-w-0">
                 {pendingAttachment.mimeType === 'application/pdf' ? (
@@ -738,25 +885,29 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
             </div>
           )}
 
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".pdf,application/pdf,image/png,image/jpeg,image/webp"
-            onChange={handleFileChange}
-            className="hidden"
-          />
+          {isAuthenticated && (
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".pdf,application/pdf,image/png,image/jpeg,image/webp"
+              onChange={handleFileChange}
+              className="hidden"
+            />
+          )}
 
           <div className="flex items-end gap-2">
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={isSending}
-              title="Anexar comprovativo (PDF ou foto com menos de 2 MB)"
-              aria-label="Anexar comprovativo (PDF ou foto com menos de 2 MB)"
-              className="min-w-[42px] h-[44px] px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0 transition-colors disabled:opacity-50"
-            >
-              <Paperclip className="w-4 h-4" />
-            </button>
+            {isAuthenticated && (
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isSending}
+                title="Anexar comprovativo (PDF ou foto com menos de 2 MB)"
+                aria-label="Anexar comprovativo (PDF ou foto com menos de 2 MB)"
+                className="min-w-[42px] h-[44px] px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0 transition-colors disabled:opacity-50"
+              >
+                <Paperclip className="w-4 h-4" />
+              </button>
+            )}
             <textarea
               rows={2}
               maxLength={2000}
@@ -773,7 +924,7 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
             />
             <button
               type="submit"
-              disabled={(!draft.trim() && !pendingAttachment) || isSending}
+              disabled={(!draft.trim() && !(isAuthenticated && pendingAttachment)) || isSending}
               className="min-w-[44px] h-[44px] px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50 transition-colors shrink-0"
               title={copy.sendBtn}
               aria-label={copy.sendBtn}
@@ -782,7 +933,7 @@ export const SupportChatModal: React.FC<SupportChatModalProps> = ({
             </button>
           </div>
           <p className="text-[10px] text-slate-400 px-0.5">
-            {copy.hint} · Comprovativos: apenas PDF ou foto com menos de 2 MB
+            {isAuthenticated ? `${copy.hint} · ${copy.attachmentHint}` : copy.hint}
           </p>
         </form>
       </div>

@@ -202,6 +202,21 @@ const COMPLETION_EVAL_COPY: Record<
     nextStepTitle: 'Prossimo passo consigliato',
     jobsHint: 'Ora che il curriculum è pronto, cerca offerte di lavoro in linea con il tuo profilo.',
     jobsBtn: 'Cerca Offerte Compatibili'
+  },
+  zh: {
+    sectionTitle: '简历完整度与质量评估',
+    scoreLabel: '综合评分',
+    strongTitle: '简历质量优秀 — 已具备投递水准',
+    strongDesc: '您的联系方式、工作经历与版式结构均已符合招聘官和 ATS 系统标准。',
+    mediumTitle: '基础良好 — 仍有快速提分空间',
+    mediumDesc: '补全下方提示项，可在正式投递前进一步提高匹配得分。',
+    weakTitle: '信息尚不完整 — 缺少核心必填项',
+    weakDesc: '请补充下方缺少的关键内容，避免被筛选系统自动过滤。',
+    allClearText: '所有核心简历要素均已完整填写。',
+    improveHint: '当前可优化项：',
+    nextStepTitle: '推荐下一步操作',
+    jobsHint: '简历已就绪，现在即可搜索与您履历高度匹配的全球热招职位。',
+    jobsBtn: '浏览匹配职位'
   }
 };
 
@@ -461,6 +476,43 @@ const EDITOR_V2_COPY: Record<
     changeGoalBtn: 'Cambia obiettivo',
     finishApplyBtn: 'Candidati alle offerte',
     exportCvLabel: 'Esporta Curriculum'
+  },
+  zh: {
+    steps: {
+      profile: '个人资料',
+      career: '工作经历',
+      credentials: '教育背景',
+      structure: '排版导出'
+    },
+    saveBtn: '保存',
+    savingBtn: '保存中…',
+    savedStatus: '已保存',
+    unsavedStatus: '有未保存更改',
+    lastSavedPrefix: '已保存于 ',
+    savedSuccessTitle: '简历保存成功！',
+    savedSuccessMsg: '版本“{title}”已保存至您的云端账户。',
+    saveErrorTitle: '保存失败',
+    saveErrorMsg: '暂时无法保存简历，请稍后重试。',
+    improveAiBtn: 'AI 一键润色',
+    improvingAiBtn: '优化中…',
+    aiUpdatedTitle: 'AI 润色完成',
+    aiUpdatedMsg: '已改写为更具结果导向与 ATS 关键词优势的表达。',
+    aiErrorTitle: '暂时无法使用 AI 优化',
+    atsWidgetTitle: 'ATS 评分',
+    expDetailed: '工作经历详实',
+    expMissing: '建议补充量化业绩与项目成果',
+    skillsRelevant: '核心技能清晰',
+    skillsMissing: '请添加关键专业技能',
+    keywordsGood: '关键词与个人简介匹配佳',
+    keywordsMissing: '建议补充更多岗位关键词',
+    applyJobsBtn: '去投递职位',
+    recommendedForYou: '为您智能推荐',
+    reasonLabel: '推荐原因：',
+    useRecommendedBtn: '应用此模板',
+    activeOnCv: '当前正在使用',
+    changeGoalBtn: '切换求职目标',
+    finishApplyBtn: '前往匹配投递',
+    exportCvLabel: '导出简历'
   }
 };
 

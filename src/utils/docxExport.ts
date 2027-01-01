@@ -47,6 +47,27 @@ import {
 
 const A4_WIDTH_TWIP = convertMillimetersToTwip(210);
 const A4_HEIGHT_TWIP = convertMillimetersToTwip(297);
+const CJK_CHAR_RE = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/;
+
+function needsCjkDocxFont(cv: CVData, lang: LanguageCode, extraText = ''): boolean {
+  if (lang === 'zh') return true;
+  const sample = [
+    cv.personalDetails?.name,
+    cv.personalDetails?.title,
+    cv.personalDetails?.location,
+    cv.summary,
+    cv.aboutMe,
+    extraText,
+    ...(cv.competencies || []).map((c) => `${c.category} ${c.description}`),
+    ...(cv.experiences || []).map((e) => `${e.role} ${e.company} ${(e.highlights || []).join(' ')}`),
+    ...(cv.educations || []).map((ed) => `${ed.degree} ${ed.institution}`),
+    ...(cv.trainings || []),
+    ...(cv.languages || []).map((l) => `${l.language} ${l.level}`)
+  ]
+    .filter(Boolean)
+    .join(' ');
+  return CJK_CHAR_RE.test(sample);
+}
 
 function isSecVisible(cv: CVData, key: CVSectionKey): boolean {
   return cv.sectionVisibility?.[key] !== false;
@@ -439,15 +460,17 @@ function buildSingleColumnCVDoc(
   const titles = getResolvedSectionTitles(lang, style);
   const m = getSpacingMetrics(density);
 
-  // Fonts matching CSS: font-serif-cv / font-mono-code / font-jakarta
-  const primaryFont =
-    isHarvard || isAcademic || isClassic || isFinance || isBoard
-      ? 'Times New Roman'
-      : isStrictMonoAts
-      ? 'Consolas'
-      : 'Calibri';
-  const serifFont = 'Times New Roman';
-  const monoFont = 'Consolas';
+  // Fonts matching CSS: font-serif-cv / font-mono-code / font-jakarta (with CJK fallback)
+  const useCjkFont = needsCjkDocxFont(cv, lang);
+  const primaryFont = useCjkFont
+    ? 'Microsoft YaHei'
+    : isHarvard || isAcademic || isClassic || isFinance || isBoard
+    ? 'Times New Roman'
+    : isStrictMonoAts
+    ? 'Consolas'
+    : 'Calibri';
+  const serifFont = useCjkFont ? 'Microsoft YaHei' : 'Times New Roman';
+  const monoFont = useCjkFont ? 'Microsoft YaHei' : 'Consolas';
 
   const customHeaderHex = cv.headerColor ? normalizeHex(cv.headerColor) : undefined;
   const customBarHex = cv.barColor ? normalizeHex(cv.barColor) : undefined;
@@ -1483,8 +1506,9 @@ function buildCreativeSplitDoc(
   density: 'compact' | 'normal' | 'relaxed',
   lang: LanguageCode
 ): Document {
-  const FONT = 'Calibri';
-  const MONO = 'Consolas';
+  const useCjkFont = needsCjkDocxFont(cv, lang);
+  const FONT = useCjkFont ? 'Microsoft YaHei' : 'Calibri';
+  const MONO = useCjkFont ? 'Microsoft YaHei' : 'Consolas';
   const SIDEBAR_BG = cv.barColor ? normalizeHex(cv.barColor) : COLOR_PRIMARY || '0F172A';
   const sideContrast = getSurfaceContrastPalette(SIDEBAR_BG);
   const CARD_BG = sideContrast.cardHex;
@@ -2121,8 +2145,9 @@ function buildEuropassSidebarDoc(
   density: 'compact' | 'normal' | 'relaxed',
   lang: LanguageCode
 ): Document {
-  const FONT = 'Calibri';
-  const MONO = 'Consolas';
+  const useCjkFont = needsCjkDocxFont(cv, lang);
+  const FONT = useCjkFont ? 'Microsoft YaHei' : 'Calibri';
+  const MONO = useCjkFont ? 'Microsoft YaHei' : 'Consolas';
   const europassAccent = resolveEuropassAccent(cv, COLOR_PRIMARY);
   const asideBg = cv.barColor ? normalizeHex(cv.barColor) : 'ECEEF1';
   const asideContrast = getSurfaceContrastPalette(asideBg);
@@ -2600,8 +2625,9 @@ function buildEuropassBannerDoc(
   density: 'compact' | 'normal' | 'relaxed',
   lang: LanguageCode
 ): Document {
-  const FONT = 'Calibri';
-  const MONO = 'Consolas';
+  const useCjkFont = needsCjkDocxFont(cv, lang);
+  const FONT = useCjkFont ? 'Microsoft YaHei' : 'Calibri';
+  const MONO = useCjkFont ? 'Microsoft YaHei' : 'Consolas';
   const europassAccent = resolveEuropassAccent(cv, COLOR_PRIMARY);
   const bannerBg = cv.headerColor ? normalizeHex(cv.headerColor) : 'F1F3F5';
   const bannerContrast = getSurfaceContrastPalette(bannerBg);
@@ -2995,8 +3021,9 @@ function buildEuropassFramedDoc(
   density: 'compact' | 'normal' | 'relaxed',
   lang: LanguageCode
 ): Document {
-  const FONT = 'Calibri';
-  const MONO = 'Consolas';
+  const useCjkFont = needsCjkDocxFont(cv, lang);
+  const FONT = useCjkFont ? 'Microsoft YaHei' : 'Calibri';
+  const MONO = useCjkFont ? 'Microsoft YaHei' : 'Consolas';
   const europassAccent = resolveEuropassAccent(cv, COLOR_PRIMARY);
   const frameCol = cv.barColor ? normalizeHex(cv.barColor) : europassAccent;
   const titles = getResolvedSectionTitles(lang, cv.templateStyle);
@@ -3349,8 +3376,9 @@ function buildEuropassClassicDoc(
   density: 'compact' | 'normal' | 'relaxed',
   lang: LanguageCode
 ): Document {
-  const FONT = 'Calibri';
-  const MONO = 'Consolas';
+  const useCjkFont = needsCjkDocxFont(cv, lang);
+  const FONT = useCjkFont ? 'Microsoft YaHei' : 'Calibri';
+  const MONO = useCjkFont ? 'Microsoft YaHei' : 'Consolas';
   const europassAccent = resolveEuropassAccent(cv, COLOR_PRIMARY);
   const classicBorderColor = cv.barColor ? normalizeHex(cv.barColor) : 'E2E8F0';
   const titles = getResolvedSectionTitles(lang, cv.templateStyle);
@@ -3799,8 +3827,9 @@ async function buildEditorialShowcaseDoc(
   const timelineLineHex = isGold ? 'D4B882' : 'CBD5E1';
   const photoRingHex = isGold ? 'D6C39C' : 'CBD5E1';
 
-  const FONT = 'Calibri';
-  const SERIF = 'Georgia';
+  const useCjkFont = needsCjkDocxFont(cv, lang);
+  const FONT = useCjkFont ? 'Microsoft YaHei' : 'Calibri';
+  const SERIF = useCjkFont ? 'Microsoft YaHei' : 'Georgia';
   const titles = getResolvedSectionTitles(lang, cv.templateStyle);
   const m = getSpacingMetrics(density);
   const extras = deriveEditorialCVExtras(cv);
@@ -4855,9 +4884,10 @@ export async function generateCoverLetterDocx(
   const COLOR_SLATE = '1E293B';
   const COLOR_MUTED = '475569';
   const COLOR_LIGHT = '64748B';
-  const SERIF_FONT = 'Times New Roman';
-  const SANS_FONT = 'Calibri';
-  const MONO_FONT = 'Consolas';
+  const useCjkFont = needsCjkDocxFont(cv, lang, letterBody);
+  const SERIF_FONT = useCjkFont ? 'Microsoft YaHei' : 'Times New Roman';
+  const SANS_FONT = useCjkFont ? 'Microsoft YaHei' : 'Calibri';
+  const MONO_FONT = useCjkFont ? 'Microsoft YaHei' : 'Consolas';
 
   const chrome = COVER_CHROME_LABELS[lang] || COVER_CHROME_LABELS.en;
   const candidateName = cv.personalDetails.name || 'Your Full Name';
@@ -4954,9 +4984,9 @@ export async function generateCoverLetterDocx(
 
   // Preserve exact paragraph breaks and line structure matching whitespace-pre-line + sm:text-justify
   const isSubjectLine = (txt: string) =>
-    /^(assunto|subject|asunto|objet|betreff)\s*:/i.test(txt);
+    /^(assunto|subject|asunto|objet|betreff|主题)\s*[:：]/i.test(txt);
   const isRecipientLine = (txt: string) =>
-    /^(a\/c|para|to|an|à l'attention|a la atención)\s*:/i.test(txt);
+    /^(a\/c|para|to|an|à l'attention|a la atención|致|收件人)\s*[:：]/i.test(txt);
 
   const rawBlocks = (letterBody || '').replace(/\r\n/g, '\n').split(/\n{2,}/);
 

@@ -1,6 +1,6 @@
 import { CVData } from '../types/cv';
 
-export type DetectedLang = 'pt' | 'en' | 'es' | 'fr' | 'de';
+export type DetectedLang = 'pt' | 'en' | 'es' | 'fr' | 'de' | 'zh';
 
 const LANGUAGE_MARKERS: Record<DetectedLang, RegExp[]> = {
   pt: [
@@ -26,19 +26,26 @@ const LANGUAGE_MARKERS: Record<DetectedLang, RegExp[]> = {
     /\b(der|die|das|den|dem|des|ein|eine|einer|und|mit|für|von|zu|bei|nach|auf|über|unter|durch)\b/gi,
     /\b(erfahrung|berufserfahrung|ausbildung|kompetenzen|zusammenfassung|fähigkeiten|heute|aktuell|leitung|führung|entwicklung|projekte|unternehmen|deutsch|englisch|fließend|muttersprache)\b/gi,
     /[äöüß]/gi
+  ],
+  zh: [
+    /(的|与|和|在|及|对|为|由|通过|并|负责|管理|完成|参与|团队|公司|年|月)/g,
+    /(工作经历|教育背景|个人简介|核心能力|专业技能|语言能力|项目经验|自我评价|联系方式|简历|证书|现任|至今|主导|提升|硕士|本科|中文|英语|母语|流利)/g,
+    /[\u4e00-\u9fff]/g
   ]
 };
 
 export function detectTextLanguage(text: string): DetectedLang | null {
   const clean = (text || '').trim();
-  if (clean.length < 15) return null;
+  const hasHan = /[\u4e00-\u9fff]/.test(clean);
+  if (clean.length < (hasHan ? 6 : 15)) return null;
 
   const scores: Record<DetectedLang, number> = {
     pt: 0,
     en: 0,
     es: 0,
     fr: 0,
-    de: 0
+    de: 0,
+    zh: 0
   };
 
   (Object.keys(LANGUAGE_MARKERS) as DetectedLang[]).forEach((lang) => {
@@ -57,6 +64,7 @@ export function detectTextLanguage(text: string): DetectedLang | null {
   if (/[ãõç]/i.test(clean)) scores.pt += 4;
   if (/[ñ¿¡]/i.test(clean)) scores.es += 5;
   if (/[äöüß]/i.test(clean)) scores.de += 5;
+  if (hasHan) scores.zh += 6;
 
   const sorted = (Object.entries(scores) as [DetectedLang, number][]).sort((a, b) => b[1] - a[1]);
   const [topLang, topScore] = sorted[0];

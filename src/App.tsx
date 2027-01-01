@@ -21,7 +21,9 @@ import { UserProfileView } from './components/UserProfileView';
 import { PlanGateGuard } from './components/PlanGateGuard';
 import { InterviewSimulator } from './components/InterviewSimulator';
 import { LinkedInOptimizerPanel } from './components/LinkedInOptimizerPanel';
+import { CareerPilotAgentPanel } from './components/CareerPilotAgentPanel';
 import { JobMatchesPanel } from './components/JobMatchesPanel';
+import { enqueueJobsForCareerPilot } from './services/careerpilotDocsStore';
 import { SystemNotificationBanner } from './components/SystemNotificationBanner';
 import { GoogleOneTapPrompt } from './components/GoogleOneTapPrompt';
 import { SupportChatModal } from './components/SupportChatModal';
@@ -83,11 +85,13 @@ import {
   Lock,
   Mail,
   ShieldAlert,
+  ShieldCheck,
   LogOut,
   Wrench,
   Briefcase,
   Upload,
   MessageSquare,
+  MessageCircle,
   ChevronDown,
   LayoutGrid,
   Printer,
@@ -96,7 +100,7 @@ import {
 } from 'lucide-react';
 
 export default function App() {
-  const { user, isAuthenticated, isPro, isExecutive, hasActivePlan, isImpersonating, stopImpersonating, authRedirectError, incrementCvGenerated } = useAuth();
+  const { user, isAuthenticated, isPro, isExecutive, isCareerPilot, hasActivePlan, isImpersonating, stopImpersonating, authRedirectError, incrementCvGenerated, savedResumes } = useAuth();
   const { showSuccess, showError, showInfo } = useToast();
   const { siteText, studioText, siteLanguage } = useLanguage();
   const appUi = (TOOLS_UI_TRANSLATIONS[siteLanguage] || TOOLS_UI_TRANSLATIONS.en).app;
@@ -232,6 +236,7 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
     }
     return '';
   });
+  const [careerPilotInitialView, setCareerPilotInitialView] = useState<'dashboard' | 'queue'>('dashboard');
 
   const activeDraftOwnerRef = useRef<string | null>(user?.id || null);
 
@@ -1227,6 +1232,7 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
   const canUseCoverLetter = isAdminViewer || (activePlanQuota ? activePlanQuota.allowCoverLetter : isPro);
   const canUseInterviewSim = isAdminViewer || (activePlanQuota ? activePlanQuota.allowInterviewSim : isExecutive);
   const canUseLinkedInOptimizer = isAdminViewer || isExecutive;
+  const canUseCareerPilot = isAdminViewer || isCareerPilot;
 
   if (platformSettings.maintenanceMode && !isAdminViewer) {
     return (
@@ -1509,7 +1515,7 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
                 {/* Subtle Secondary Dropdown for Extra Tools (never competing with Editar CV / Aplicar a vagas) */}
                 <div ref={studioToolsMenuRef} className="relative shrink-0">
                   {(() => {
-                    const isExtraToolActive = ['raw', 'cover', 'ai', 'ats', 'interview', 'linkedin'].includes(activeTab);
+                    const isExtraToolActive = ['raw', 'cover', 'ai', 'ats', 'interview', 'linkedin', 'careerpilot'].includes(activeTab);
                     const activeToolLabel =
                       activeTab === 'raw'
                         ? studioNav.tabs.raw.shortLabel.replace(/^\d+\.\s*/, '')
@@ -1523,6 +1529,8 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
                         ? studioNav.tabs.interview.label
                         : activeTab === 'linkedin'
                         ? linkedInCopy.menuLabel
+                        : activeTab === 'careerpilot'
+                        ? 'CareerPilot AI'
                         : studioNav.toolsGroupLabel;
                     const menuItems = [
                       {
@@ -1560,6 +1568,15 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
                         label: linkedInCopy.menuLabel,
                         desc: linkedInCopy.menuTooltip,
                         icon: <Linkedin className="w-4 h-4 text-[#0A66C2] shrink-0" />
+                      },
+                      {
+                        id: 'careerpilot' as const,
+                        label: 'CareerPilot AI ($30)',
+                        desc:
+                          siteLanguage === 'pt'
+                            ? 'Agente de candidaturas internacionais, mapeamento e revisão humana.'
+                            : 'International job agent, form mapping & human approval gate.',
+                        icon: <ShieldCheck className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
                       }
                     ];
 
@@ -1798,6 +1815,22 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
                     guideMode={studioMode}
                     isAuthenticated={isAuthenticated}
                     hasActivePlan={hasActivePlan}
+                    canUseCareerPilot={canUseCareerPilot}
+                    onSendJobsToCareerPilot={(selectedJobs) => {
+                      if (!user?.id) {
+                        handleOpenAuth(undefined, 'login');
+                        return;
+                      }
+                      const res = enqueueJobsForCareerPilot(user.id, selectedJobs);
+                      setCareerPilotInitialView('queue');
+                      setActiveTab('careerpilot');
+                      showSuccess(
+                        siteLanguage === 'pt' ? 'Vagas enviadas para a Fila' : 'Jobs added to Queue',
+                        siteLanguage === 'pt'
+                          ? `${res.added} nova(s) vaga(s) adicionada(s). Total na fila: ${res.total}.`
+                          : `${res.added} new job(s) added. Total in queue: ${res.total}.`
+                      );
+                    }}
                   />
                 )}
 
@@ -1882,6 +1915,71 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
                       cv={cv}
                       onUpdateCV={(updater) => updateCvWithCache(updater(cv))}
                       onOpenPricing={() => handleOpenPricingModal(undefined, 'executive')}
+                    />
+                  )
+                )}
+
+                {activeTab === 'careerpilot' && (
+                  !isAuthenticated ? (
+                    <PlanGateGuard
+                      requiredTier="authenticated"
+                      featureTitle="CareerPilot AI"
+                      featureSubtitle={
+                        siteLanguage === 'pt'
+                          ? 'Inicie sessão e ative o plano CareerPilot AI ($30/mês) para analisar vagas internacionais, gerar respostas ancoradas no teu CV e mapear formulários com revisão humana obrigatória.'
+                          : 'Sign in and activate the CareerPilot AI plan ($30/month) to analyze international roles, draft verified answers, and map portal forms with mandatory human approval.'
+                      }
+                      featureBenefits={
+                        siteLanguage === 'pt'
+                          ? [
+                              'Análise de vagas com pontuação transparente 0–100 (6 critérios)',
+                              'Redator de respostas STAR e cartas ancoradas no teu CV verificado',
+                              'Mapeamento de formulários (Workday, Oracle, SuccessFactors, Greenhouse, Lever)',
+                              'Revisão e aprovação humana obrigatória antes de submeter'
+                            ]
+                          : [
+                              'Job analysis with transparent 0–100 breakdown (6 criteria)',
+                              'STAR screening answers & cover letters anchored in your verified CV',
+                              'Form mapping (Workday, Oracle, SuccessFactors, Greenhouse, Lever)',
+                              'Mandatory human review & approval gate before submission'
+                            ]
+                      }
+                      onOpenAuthModal={() => handleOpenAuth(undefined, 'login')}
+                      onOpenPricingModal={() => handleOpenPricingModal(undefined, 'careerpilot')}
+                    />
+                  ) : !canUseCareerPilot ? (
+                    <PlanGateGuard
+                      requiredTier="careerpilot"
+                      featureTitle="CareerPilot AI"
+                      featureSubtitle={
+                        siteLanguage === 'pt'
+                          ? 'O agente CareerPilot AI está disponível exclusivamente no plano CareerPilot AI ($30/mês). Inclui tudo do Executivo VIP + 150 usos de IA/dia.'
+                          : 'The CareerPilot AI agent is exclusive to the CareerPilot AI plan ($30/month). Includes everything in Executive VIP plus 150 AI uses/day.'
+                      }
+                      featureBenefits={
+                        siteLanguage === 'pt'
+                          ? [
+                              'Análise inteligente de vagas por URL ou descrição (0–100)',
+                              'Respostas STAR e cartas fiéis ao teu CV (sem inventar factos)',
+                              'Mapeador de formulários para os principais portais globais',
+                              'Painel com 13 estados, aprovação humana e zero palavras-passe guardadas'
+                            ]
+                          : [
+                              'Intelligent job analysis via URL or description (0–100)',
+                              'Truthful STAR answers & cover letters anchored to your CV',
+                              'Form field mapper for major international ATS portals',
+                              '13-status tracker, human approval gate & zero stored passwords'
+                            ]
+                      }
+                      onOpenAuthModal={() => handleOpenAuth(undefined, 'login')}
+                      onOpenPricingModal={() => handleOpenPricingModal(undefined, 'careerpilot')}
+                    />
+                  ) : (
+                    <CareerPilotAgentPanel
+                      currentCV={cv}
+                      savedResumes={savedResumes || []}
+                      initialJobDescription={jobDescription}
+                      initialView={careerPilotInitialView}
                     />
                   )
                 )}
@@ -2033,6 +2131,8 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
                   ? 'Stellen'
                   : siteLanguage === 'it'
                   ? 'Offerte'
+                  : siteLanguage === 'zh'
+                  ? '职位'
                   : 'Jobs'}
               </span>
             </button>
@@ -2082,6 +2182,8 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
                     ? 'Lebenslauf Export'
                     : siteLanguage === 'it'
                     ? 'Esporta Curriculum'
+                    : siteLanguage === 'zh'
+                    ? '导出简历'
                     : 'Export Resume'}
                 </span>
               </button>
@@ -2208,7 +2310,7 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
         onOpenPricingModal={(msg) => handleOpenPricingModal(msg)}
       />
 
-      {/* Registered User Direct Support Chat Modal */}
+      {/* Direct Support Chat Modal (Visitors & Registered Users -> Admins & support@resumespec.com) */}
       <SupportChatModal
         isOpen={isSupportChatOpen}
         onClose={() => setIsSupportChatOpen(false)}
@@ -2216,6 +2318,67 @@ ${GENERIC_DEFAULT_CV.personalDetails.phone} | ${GENERIC_DEFAULT_CV.personalDetai
         prefillDraft={supportChatPrefillDraft}
         onConsumedPrefill={() => setSupportChatPrefillDraft(null)}
       />
+
+      {/* Always-Visible Floating Visitor & User Support Chat Launcher (bottom-left, avoids CVAssistantChat on right) */}
+      {!isSupportChatOpen &&
+        !isAdminDashboardOpen &&
+        !isAuthModalOpen &&
+        !isPricingModalOpen &&
+        !mobileExportOpen && (
+          <button
+            type="button"
+            onClick={() => setIsSupportChatOpen(true)}
+            aria-label={
+              siteLanguage === 'pt'
+                ? 'Abrir chat de suporte com a equipa'
+                : siteLanguage === 'es'
+                ? 'Abrir chat de soporte con el equipo'
+                : siteLanguage === 'fr'
+                ? 'Ouvrir le chat support'
+                : siteLanguage === 'de'
+                ? 'Support-Chat öffnen'
+                : siteLanguage === 'it'
+                ? 'Apri chat di supporto'
+                : siteLanguage === 'zh'
+                ? '打开在线客服咨询'
+                : 'Open live support chat'
+            }
+            title={
+              siteLanguage === 'pt'
+                ? 'Dúvidas? Fale connosco (Admins & support@resumespec.com)'
+                : siteLanguage === 'zh'
+                ? '有疑问？联系在线客服 (support@resumespec.com)'
+                : 'Questions? Chat with our team (support@resumespec.com)'
+            }
+            className={`no-print fixed left-3 sm:left-5 ${
+              isStudioMode ? 'bottom-[84px] lg:bottom-5' : 'bottom-4 lg:bottom-5'
+            } z-40 inline-flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white shadow-lg border border-slate-700/80 dark:border-emerald-400/40 text-xs font-bold transition-all active:scale-95 touch-manipulation`}
+          >
+            <span className="relative flex items-center justify-center">
+              <MessageCircle className="w-4 h-4 text-emerald-400 dark:text-white shrink-0" />
+              {supportChatUnreadCount > 0 && (
+                <span className="absolute -top-2 -right-2 min-w-[16px] h-[16px] px-1 rounded-full bg-amber-400 text-slate-950 text-[9px] font-extrabold tabular-nums flex items-center justify-center ring-2 ring-slate-900">
+                  {supportChatUnreadCount > 9 ? '9+' : supportChatUnreadCount}
+                </span>
+              )}
+            </span>
+            <span className="hidden sm:inline">
+              {siteLanguage === 'pt'
+                ? 'Suporte'
+                : siteLanguage === 'es'
+                ? 'Soporte'
+                : siteLanguage === 'fr'
+                ? 'Support'
+                : siteLanguage === 'de'
+                ? 'Support'
+                : siteLanguage === 'it'
+                ? 'Supporto'
+                : siteLanguage === 'zh'
+                ? '在线客服'
+                : 'Support'}
+            </span>
+          </button>
+        )}
 
       {/* Optional Floating Side Gemini CV Assistant inside the CV Studio */}
       {isStudioMode && (

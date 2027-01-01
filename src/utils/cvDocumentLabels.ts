@@ -304,6 +304,56 @@ export const SECTION_TITLES_BY_LANG: Record<LanguageCode, CVLocaleStrings> = {
     projectsLabel: 'Projekte & Erfolge',
     technicalSkillsLabel: 'Fachliche Kompetenzen',
     personalSkillsLabel: 'Persönliche Stärken'
+  },
+  zh: {
+    summary: '个人简介与职业概要',
+    summaryAcademic: '学术简介与研究方向',
+    summaryClassic: '高管简介与国际组织履历',
+    competencies: '核心竞争力与专业技能',
+    competenciesAcademic: '研究领域与科研方法论',
+    competenciesClassic: '核心胜任力与多边机构专长',
+    experiences: '工作经历',
+    experiencesAcademic: '工作、科研与教学经历',
+    experiencesClassic: '职业履历与外派项目',
+    educations: '教育背景',
+    educationsAcademic: '学历学位与学术背景',
+    trainings: '专业资质与培训认证',
+    trainingsAcademic: '学术成果、资格认证与研修',
+    languages: '语言能力',
+    languagesAcademic: '学术语言与外语水平',
+    references: '专业推荐人',
+    referencesAcademic: '学术推荐人与评审委员会',
+    tableRefName: '姓名',
+    tableRefInstitution: '机构与职位',
+    tableRefContact: '联系方式',
+    tableRefNameAcademic: '评审专家 / 研究员',
+    tableRefInstitutionAcademic: '院校及院系',
+    tableRefContactAcademic: '机构联系方式',
+    techStack: '技术栈与开发工具',
+    cefrLevel: '欧洲语言共同参考框架 CEFR',
+    creativeTag: '创意与创新',
+    contactsLabel: '联系方式与主页',
+    locationLabel: '所在地',
+    phoneLabel: '电话 / WhatsApp',
+    emailLabel: '电子邮箱',
+    websiteLabel: '个人网站 / 作品集',
+    skillsShort: '核心技能与工具',
+    languagesShort: '语言能力',
+    creativeFooter: '创意双栏版式 · 2026',
+    europassOfficial: '欧洲标准格式（Europass 风格）',
+    formalPhoto: '职业正装照',
+    pageBreakEstimate: '第 1 页 (A4) · 预估分页线',
+    translatingLabel: '正在翻译...',
+    europassLangCol: '语言',
+    europassCefrCol: 'CEFR 等级 / 熟练度',
+    donorLabel: '资助项目 / 主办机构',
+    contactPrefix: '联系',
+    aboutMeLabel: '关于我',
+    toolsLabel: '常用工具与软件',
+    interestsLabel: '兴趣爱好',
+    projectsLabel: '重点项目与业绩',
+    technicalSkillsLabel: '技术能力',
+    personalSkillsLabel: '综合素质'
   }
 };
 
@@ -546,6 +596,13 @@ export const COVER_CHROME_LABELS: Record<LanguageCode, {
     footerLabel: 'Strategisches Anschreiben',
     standardLabel: 'Unternehmens- & ATS-Standard',
     translating: 'Übersetze...'
+  },
+  zh: {
+    toolbarTitle: '高管专业求职信',
+    toolbarSub: 'A4 标准版式',
+    footerLabel: '战略求职信',
+    standardLabel: '名企与 ATS 通用规范',
+    translating: '正在翻译...'
   }
 };
 
@@ -642,10 +699,10 @@ export function extractCefrGrade(level: string): string {
   const explicit = level.match(/\b(C2|C1|B2|B1|A2|A1)\b/i);
   if (explicit) return explicit[1].toUpperCase();
   const lower = level.toLowerCase();
-  if (/nativ|matern|mother|fluen|biling|proficien|muttersprach/.test(lower)) return 'C2';
-  if (/avan[cç]|advanc|superior|verhandlungssicher|courant/.test(lower)) return 'C1';
-  if (/interm|indep|m[eé]di|flie[ßs]end/.test(lower)) return 'B2';
-  if (/b[aá]sic|elem|inici|grund/.test(lower)) return 'A2';
+  if (/nativ|matern|mother|fluen|biling|proficien|muttersprach|母语|精通|双语/.test(lower)) return 'C2';
+  if (/avan[cç]|advanc|superior|verhandlungssicher|courant|熟练|流利|高级|工作语言/.test(lower)) return 'C1';
+  if (/interm|indep|m[eé]di|flie[ßs]end|良好|中级|日常交流/.test(lower)) return 'B2';
+  if (/b[aá]sic|elem|inici|grund|基础|入门|初级/.test(lower)) return 'A2';
   return 'B2';
 }
 
@@ -735,6 +792,20 @@ export const EUROPASS_UI_LABELS: Record<
     writing: 'Schreiben',
     cefrNote: 'Stufen: A1 und A2: Elementare Sprachverwendung · B1 und B2: Selbstständige Sprachverwendung · C1 und C2: Kompetente Sprachverwendung',
     address: 'Anschrift'
+  },
+  zh: {
+    position: '求职岗位',
+    aboutMyself: '关于我',
+    contact: '联系方式',
+    understanding: '理解能力',
+    listening: '听力理解',
+    reading: '阅读理解',
+    speaking: '口语表达',
+    spokenProd: '口头陈述',
+    spokenInter: '口语交流',
+    writing: '书面写作',
+    cefrNote: '等级说明：A1 与 A2：初级使用者 · B1 与 B2：独立使用者 · C1 与 C2：精通使用者',
+    address: '通信地址'
   }
 };
 

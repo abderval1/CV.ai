@@ -8,7 +8,7 @@ export interface DetectedLocale {
   currency: SupportedCurrencyCode;
 }
 
-const VALID_SITE_LANGS: readonly SiteLanguageCode[] = ['pt', 'en', 'es', 'fr', 'de', 'it'];
+const VALID_SITE_LANGS: readonly SiteLanguageCode[] = ['pt', 'en', 'es', 'fr', 'de', 'it', 'zh'];
 const VALID_CURRENCIES: readonly SupportedCurrencyCode[] = ['USD', 'BRL', 'EUR', 'GBP', 'AOA', 'MZN'];
 
 const COUNTRY_TO_LOCALE: Record<string, { language: SiteLanguageCode; currency: SupportedCurrencyCode }> = {
@@ -91,7 +91,13 @@ const COUNTRY_TO_LOCALE: Record<string, { language: SiteLanguageCode; currency: 
   NG: { language: 'en', currency: 'USD' },
   KE: { language: 'en', currency: 'USD' },
   IN: { language: 'en', currency: 'USD' },
-  SG: { language: 'en', currency: 'USD' }
+  SG: { language: 'en', currency: 'USD' },
+
+  // Chinese-speaking
+  CN: { language: 'zh', currency: 'USD' },
+  TW: { language: 'zh', currency: 'USD' },
+  HK: { language: 'zh', currency: 'USD' },
+  MO: { language: 'zh', currency: 'USD' }
 };
 
 const TIMEZONE_TO_COUNTRY: Record<string, string> = {
@@ -144,7 +150,14 @@ const TIMEZONE_TO_COUNTRY: Record<string, string> = {
   'America/Toronto': 'CA',
   'America/Vancouver': 'CA',
   'Australia/Sydney': 'AU',
-  'Australia/Melbourne': 'AU'
+  'Australia/Melbourne': 'AU',
+  'Asia/Shanghai': 'CN',
+  'Asia/Chongqing': 'CN',
+  'Asia/Harbin': 'CN',
+  'Asia/Urumqi': 'CN',
+  'Asia/Hong_Kong': 'HK',
+  'Asia/Taipei': 'TW',
+  'Asia/Macau': 'MO'
 };
 
 export function isValidSiteLanguage(val?: string | null): val is SiteLanguageCode {

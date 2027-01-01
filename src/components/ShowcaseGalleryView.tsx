@@ -17,13 +17,122 @@ import {
   COVER_LETTER_TEMPLATES,
   CV_EXAMPLES,
   COVER_LETTER_EXAMPLES,
-  CoverLetterLayoutStyle
+  CoverLetterLayoutStyle,
+  CVExampleShowcaseItem
 } from '../data/showcaseCatalog';
-import { DocumentMiniPreview } from './DocumentMiniPreview';
+import { TAILOR_MARKETING_COPY } from '../data/tailorMarketingCopy';
+import { DocumentMiniPreview, DocumentMiniPreviewProps } from './DocumentMiniPreview';
 import { useAuth } from '../context/AuthContext';
 import { useCurrency } from '../context/CurrencyContext';
 import { useLanguage } from '../context/LanguageContext';
 import { getStoredTemplatesSync, getStoredPlansSync } from '../services/adminModulesService';
+
+const LazyA4Preview: React.FC<DocumentMiniPreviewProps> = (props) => {
+  const ref = React.useRef<HTMLDivElement | null>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    if (visible) return;
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '600px 0px' }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [visible]);
+
+  return (
+    <div ref={ref} className="w-full h-full">
+      {visible ? (
+        <DocumentMiniPreview {...props} />
+      ) : (
+        <div className="w-full h-full bg-white p-4 flex flex-col gap-2.5 animate-pulse">
+          <div className="h-3.5 w-3/4 bg-slate-200 rounded-xs" />
+          <div className="h-2 w-1/2 bg-slate-100 rounded-xs" />
+          <div className="mt-2 h-px w-full bg-slate-100" />
+          <div className="h-2 w-full bg-slate-100 rounded-xs" />
+          <div className="h-2 w-11/12 bg-slate-100 rounded-xs" />
+          <div className="h-2 w-4/5 bg-slate-100 rounded-xs" />
+          <div className="mt-2 h-2.5 w-2/5 bg-slate-200 rounded-xs" />
+          <div className="h-2 w-full bg-slate-100 rounded-xs" />
+          <div className="h-2 w-5/6 bg-slate-100 rounded-xs" />
+          <div className="h-2 w-3/4 bg-slate-100 rounded-xs" />
+        </div>
+      )}
+    </div>
+  );
+};
+
+function inferTemplateSector(id: TemplateStyle): CVExampleShowcaseItem['category'] {
+  if (
+    [
+      'tech_professional',
+      'data_science_ai',
+      'engineering_resume',
+      'engineering_blueprint',
+      'tech_modern',
+      'tech_pro',
+      'product_manager',
+      'product_strategy',
+      'ats_professional'
+    ].includes(id)
+  ) {
+    return 'tech';
+  }
+  if (['finance_banking', 'finance_wallstreet', 'ats_compact'].includes(id)) {
+    return 'finance';
+  }
+  if (
+    [
+      'creative_resume',
+      'creative_split',
+      'marketing_professional',
+      'minimalist_professional',
+      'hybrid_minimalist',
+      'modern_editorial',
+      'editorial_monochrome',
+      'editorial_gold',
+      'freelancer_consultant'
+    ].includes(id)
+  ) {
+    return 'creative';
+  }
+  if (
+    [
+      'healthcare_professional',
+      'european_europass',
+      'europass_banner',
+      'europass_sidebar',
+      'europass_framed'
+    ].includes(id)
+  ) {
+    return 'health';
+  }
+  if (
+    [
+      'academic_cv',
+      'research_cv',
+      'academic_lattes',
+      'graduate_resume',
+      'student_cv',
+      'career_change_cv',
+      'skills_functional'
+    ].includes(id)
+  ) {
+    return 'academic';
+  }
+  return 'executive';
+}
 
 export type ShowcaseMode = 'models-cv' | 'examples-cv' | 'models-cover' | 'examples-cover';
 
@@ -72,7 +181,7 @@ interface ModalPreviewState {
 }
 
 const SHOWCASE_EXTRA_COPY: Record<
-  'pt' | 'en' | 'es' | 'fr' | 'de' | 'it',
+  'pt' | 'en' | 'es' | 'fr' | 'de' | 'it' | 'zh',
   {
     subActive: string;
     plansFrom: string;
@@ -234,6 +343,29 @@ const SHOWCASE_EXTRA_COPY: Record<
     closePreview: 'Chiudi anteprima',
     coverExampleDesc: 'Strutturata in 3 blocchi efficaci: apertura mirata, risultati misurabili e invito al colloquio.',
     coverExampleHighlight: 'Pronta da adattare e tradurre in 5 lingue'
+  },
+  zh: {
+    subActive: '订阅已生效 — 已解锁编辑与导出功能',
+    plansFrom: '套餐起价',
+    comparePlans: '对比套餐与支付方式',
+    coverCats: { executive: '高管', modern: '现代与设计', ats: 'ATS 与科技', international: '欧盟标准' },
+    cvExCats: { tech: '科技技术', executive: '高管与 COO', finance: '金融财务', creative: '设计与 UX', health: '欧洲与医疗', academic: '学术科研' },
+    coverExCats: { tech: '科技技术', executive: '高管管理', product: '产品', finance: '金融财务', entry: '应届求职', transition: '行业转型' },
+    zoomCv: '放大 A4 预览',
+    zoomCover: '放大求职信',
+    zoomExample: '查看完整示例',
+    readFullCover: '阅读完整求职信',
+    readBtn: '阅读',
+    aboutFormat: '关于此版式',
+    keyHighlights: '核心亮点',
+    freeModalDetail: '开通 Pro 或 Executive VIP 套餐，即可自定义此模板、支持 6 种语言翻译并导出无水印 Word 或 PDF 简历。',
+    useNowEditor: '在编辑器中使用',
+    createAndUse: '注册并使用模板',
+    activateAndUse: '开通套餐并使用',
+    exploreOthers: '浏览其他模板',
+    closePreview: '关闭预览',
+    coverExampleDesc: '采用三段式高说服力结构：精准开篇、量化成果指标与清晰的面试邀约结尾。',
+    coverExampleHighlight: '支持一键适配岗位与 6 种语言翻译'
   }
 };
 
@@ -249,6 +381,7 @@ export const ShowcaseGalleryView: React.FC<ShowcaseGalleryViewProps> = ({
   const s = siteText.showcase;
   const l = siteText.landing;
   const extra = SHOWCASE_EXTRA_COPY[siteLanguage] || SHOWCASE_EXTRA_COPY.en;
+  const tailorCopy = TAILOR_MARKETING_COPY[siteLanguage] || TAILOR_MARKETING_COPY.en;
 
   const [cvFilter, setCvFilter] = useState<'all' | 'recommended' | 'without_photo' | 'with_photo'>('all');
   const [sectorFilter, setSectorFilter] = useState<string>('all');
@@ -340,14 +473,53 @@ export const ShowcaseGalleryView: React.FC<ShowcaseGalleryViewProps> = ({
     return true;
   });
 
-  const filteredCvExamples = CV_EXAMPLES.filter((ex) => {
+  const allCvExamples = useMemo<CVExampleShowcaseItem[]>(() => {
+    const representedTemplates = new Set(CV_EXAMPLES.map((ex) => ex.cvData.templateStyle));
+    const personaByCategory = new Map<CVExampleShowcaseItem['category'], CVExampleShowcaseItem>();
+    for (const ex of CV_EXAMPLES) {
+      if (!personaByCategory.has(ex.category)) {
+        personaByCategory.set(ex.category, ex);
+      }
+    }
+    const fallbackPersona = CV_EXAMPLES[0];
+    const generatedExamples: CVExampleShowcaseItem[] = activeCvTemplates
+      .filter((tmpl) => !representedTemplates.has(tmpl.id))
+      .map((tmpl) => {
+        const category = inferTemplateSector(tmpl.id);
+        const persona = personaByCategory.get(category) || fallbackPersona;
+        const clonedCv: CVData = {
+          ...persona.cvData,
+          personalDetails: {
+            ...persona.cvData.personalDetails,
+            showPhoto: tmpl.hasPhoto
+          },
+          templateStyle: tmpl.id,
+          accentColor: tmpl.accentColor
+        };
+        return {
+          id: `ex-tmpl-${tmpl.id}`,
+          roleTitle: tmpl.name,
+          industry: extra.cvExCats[category] || persona.industry,
+          category,
+          experienceLevel: `${tmpl.atsScore}% ATS`,
+          regionTag: tmpl.regions[0] || persona.regionTag,
+          tagline: tmpl.tagline,
+          highlightsSummary: tmpl.whenToUse,
+          cvData: clonedCv
+        };
+      });
+    return [...CV_EXAMPLES, ...generatedExamples];
+  }, [activeCvTemplates, extra.cvExCats]);
+
+  const filteredCvExamples = allCvExamples.filter((ex) => {
     if (sectorFilter !== 'all' && ex.category !== sectorFilter) return false;
     if (searchTerm.trim()) {
       const q = searchTerm.toLowerCase();
       return (
         ex.roleTitle.toLowerCase().includes(q) ||
         ex.industry.toLowerCase().includes(q) ||
-        ex.tagline.toLowerCase().includes(q)
+        ex.tagline.toLowerCase().includes(q) ||
+        ex.regionTag.toLowerCase().includes(q)
       );
     }
     return true;
@@ -459,6 +631,19 @@ export const ShowcaseGalleryView: React.FC<ShowcaseGalleryViewProps> = ({
               );
             })}
           </div>
+
+          {/* Per-job tailoring promise bar */}
+          <div className="border-t border-slate-800 pt-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1 max-w-3xl">
+              <p className="text-sm font-bold text-white">{tailorCopy.galleryBannerTitle}</p>
+              <p className="text-xs text-slate-300 leading-relaxed">{tailorCopy.galleryBannerDesc}</p>
+            </div>
+            {(mode === 'models-cv' || mode === 'examples-cv') && (
+              <p className="text-xs font-semibold text-amber-300 tabular-nums whitespace-nowrap shrink-0">
+                {tailorCopy.galleryAllCountLabel(allCvExamples.length)}
+              </p>
+            )}
+          </div>
         </div>
       </section>
 
@@ -533,7 +718,7 @@ export const ShowcaseGalleryView: React.FC<ShowcaseGalleryViewProps> = ({
             {mode === 'examples-cv' && (
               <>
                 {[
-                  { id: 'all', label: `${s.allSectors} (${CV_EXAMPLES.length})` },
+                  { id: 'all', label: `${s.allSectors} (${allCvExamples.length})` },
                   { id: 'tech', label: extra.cvExCats.tech },
                   { id: 'executive', label: extra.cvExCats.executive },
                   { id: 'finance', label: extra.cvExCats.finance },
@@ -654,7 +839,7 @@ export const ShowcaseGalleryView: React.FC<ShowcaseGalleryViewProps> = ({
                     className="bg-slate-100 p-5 sm:p-6 flex items-center justify-center relative cursor-pointer border-b border-slate-200"
                   >
                     <div className="w-full max-w-[230px] aspect-[210/297] bg-white shadow-[0_12px_30px_-8px_rgba(15,23,42,0.2)] border border-slate-200 rounded-xs overflow-hidden transition-transform duration-200 group-hover:scale-[1.02]">
-                      <DocumentMiniPreview
+                      <LazyA4Preview
                         kind="cv"
                         templateStyle={tmpl.id}
                         accentColor={tmpl.accentColor}
@@ -878,7 +1063,7 @@ export const ShowcaseGalleryView: React.FC<ShowcaseGalleryViewProps> = ({
                     className="bg-slate-100 p-5 sm:p-6 flex items-center justify-center relative cursor-pointer border-b border-slate-200"
                   >
                     <div className="w-full max-w-[230px] aspect-[210/297] bg-white shadow-[0_12px_30px_-8px_rgba(15,23,42,0.2)] border border-slate-200 rounded-xs overflow-hidden transition-transform duration-200 group-hover:scale-[1.02]">
-                      <DocumentMiniPreview
+                      <LazyA4Preview
                         kind="cv"
                         templateStyle={ex.cvData.templateStyle}
                         accentColor={ex.cvData.accentColor}

@@ -1261,40 +1261,71 @@ export const DEFAULT_EDITABLE_PLANS: EditablePlanConfig[] = [
       'Suporte Executivo Prioritário por chat e email'
     ],
     updatedAt: new Date().toISOString()
+  },
+  {
+    id: 'careerpilot',
+    name: 'CareerPilot AI',
+    tagline: 'Agente inteligente de preparação e gestão de candidaturas internacionais com aprovação humana obrigatória.',
+    priceMonthlyValue: 30,
+    priceQuarterlyValue: 81,
+    priceSemiannualValue: 147.6,
+    priceYearlyValue: 270,
+    badgeText: 'Agente IA • $30/mês',
+    isPopular: false,
+    active: true,
+    features: [
+      'Tudo incluído no Plano Executivo VIP',
+      'Agente CareerPilot AI para análise de vagas (URL ou descrição) com nota transparente 0–100',
+      'Redator de respostas, motivação, cartas e perguntas STAR ancoradas no teu CV verificado',
+      'Mapeador inteligente de formulários (Workday, Greenhouse, Lever, Oracle, SuccessFactors, iCIMS)',
+      'Porta obrigatória de revisão e aprovação humana antes de cada submissão (nunca envia sozinho)',
+      'Painel de acompanhamento com 13 estados, deteção de duplicados e exportação de pacotes',
+      'Privacidade reforçada: zero armazenamento de palavras-passe do Gmail ou portais'
+    ],
+    updatedAt: new Date().toISOString()
   }
 ];
 
+function ensureCareerPilotPlanPresent(plans: EditablePlanConfig[]): { list: EditablePlanConfig[]; changed: boolean } {
+  if (!Array.isArray(plans) || plans.length === 0) return { list: DEFAULT_EDITABLE_PLANS, changed: true };
+  if (plans.some((p) => p?.id === 'careerpilot')) return { list: plans, changed: false };
+  const cpDefault = DEFAULT_EDITABLE_PLANS.find((p) => p.id === 'careerpilot');
+  if (!cpDefault) return { list: plans, changed: false };
+  return { list: [...plans, cpDefault], changed: true };
+}
+
 function migrateLegacyPlanPricing(plans: EditablePlanConfig[]): { list: EditablePlanConfig[]; changed: boolean } {
   if (!Array.isArray(plans) || plans.length === 0) return { list: DEFAULT_EDITABLE_PLANS, changed: true };
+  let working = plans;
+  let changed = false;
+  let alreadyMigrated = false;
   try {
-    if (localStorage.getItem('curriculopro_plans_v8_12_migrated') === '1') {
-      return { list: plans, changed: false };
-    }
+    alreadyMigrated = localStorage.getItem('curriculopro_plans_v8_12_migrated') === '1';
   } catch {
     // ignore storage read
   }
-  const hasLegacyDefaults = plans.some(
-    (p) => (p.id === 'pro' && p.priceMonthlyValue === 2) || (p.id === 'executive' && p.priceMonthlyValue === 4)
-  );
-  if (!hasLegacyDefaults) {
+  if (!alreadyMigrated) {
+    const hasLegacyDefaults = plans.some(
+      (p) => (p.id === 'pro' && p.priceMonthlyValue === 2) || (p.id === 'executive' && p.priceMonthlyValue === 4)
+    );
+    if (hasLegacyDefaults) {
+      working = plans.map((p) => {
+        if (p.id === 'pro' && p.priceMonthlyValue === 2) {
+          return { ...p, priceMonthlyValue: 8, priceYearlyValue: 72, updatedAt: new Date().toISOString() };
+        }
+        if (p.id === 'executive' && p.priceMonthlyValue === 4) {
+          return { ...p, priceMonthlyValue: 12, priceYearlyValue: 108, updatedAt: new Date().toISOString() };
+        }
+        return p;
+      });
+      changed = true;
+    }
     try {
       localStorage.setItem('curriculopro_plans_v8_12_migrated', '1');
     } catch {}
-    return { list: plans, changed: false };
   }
-  const upgraded = plans.map((p) => {
-    if (p.id === 'pro' && p.priceMonthlyValue === 2) {
-      return { ...p, priceMonthlyValue: 8, priceYearlyValue: 72, updatedAt: new Date().toISOString() };
-    }
-    if (p.id === 'executive' && p.priceMonthlyValue === 4) {
-      return { ...p, priceMonthlyValue: 12, priceYearlyValue: 108, updatedAt: new Date().toISOString() };
-    }
-    return p;
-  });
-  try {
-    localStorage.setItem('curriculopro_plans_v8_12_migrated', '1');
-  } catch {}
-  return { list: upgraded, changed: true };
+  const cpCheck = ensureCareerPilotPlanPresent(working);
+  return { list: cpCheck.list, changed: changed || cpCheck.changed };
 }
 
 export function getStoredPlansSync(): EditablePlanConfig[] {
@@ -3409,7 +3440,7 @@ export function trackSessionRegistered(info?: {
   sessionTrackerState.userEmail = cleanEmail;
   if (info?.name) sessionTrackerState.userName = String(info.name).trim().slice(0, 120);
   if (info?.role === 'admin') sessionTrackerState.userType = 'admin';
-  else if (info?.plan === 'pro' || info?.plan === 'executive') sessionTrackerState.userType = 'paid';
+  else if (info?.plan === 'pro' || info?.plan === 'executive' || info?.plan === 'careerpilot') sessionTrackerState.userType = 'paid';
   else if (sessionTrackerState.userType === 'guest') sessionTrackerState.userType = 'free';
 
   const identityUpdated =

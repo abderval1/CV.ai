@@ -61,6 +61,9 @@ import {
 } from '../utils/billingCycles';
 import { BILLING_UI_TRANSLATIONS } from '../i18n/billingUiTranslations';
 import { getIntlLocale } from '../i18n/toolsUiTranslations';
+import { CareerPilotDocumentsView } from './CareerPilotDocumentsView';
+import { loadDocumentsMeta } from '../services/careerpilotDocsStore';
+import type { CareerPilotDocumentItem } from '../types/careerpilot';
 
 interface UserProfileViewProps {
   onNavigateTab: (tab: 'home' | 'raw' | 'editor' | 'ats' | 'ai' | 'cover' | 'interview') => void;
@@ -68,7 +71,7 @@ interface UserProfileViewProps {
   onLoadResume: (cv: CVData) => void;
   currentCV: CVData;
   onOpenAuth?: () => void;
-  initialSubTab?: 'overview' | 'resumes' | 'settings';
+  initialSubTab?: 'overview' | 'resumes' | 'documents' | 'settings';
 }
 
 export const UserProfileView: React.FC<UserProfileViewProps> = ({
@@ -103,13 +106,24 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({
   const shortPlanNames = billingDict.plans.shortNames;
   const intlLocale = getIntlLocale(siteLanguage);
 
-  const [activeSubTab, setActiveSubTab] = useState<'overview' | 'resumes' | 'settings'>(initialSubTab);
+  const [activeSubTab, setActiveSubTab] = useState<'overview' | 'resumes' | 'documents' | 'settings'>(initialSubTab);
+  const [vaultDocs, setVaultDocs] = useState<CareerPilotDocumentItem[]>(() =>
+    user?.id ? loadDocumentsMeta(user.id) : []
+  );
 
   React.useEffect(() => {
     if (initialSubTab) {
       setActiveSubTab(initialSubTab);
     }
   }, [initialSubTab]);
+
+  React.useEffect(() => {
+    if (user?.id) {
+      setVaultDocs(loadDocumentsMeta(user.id));
+    } else {
+      setVaultDocs([]);
+    }
+  }, [user?.id, activeSubTab]);
   const [isEditingProfile, setIsEditingProfile] = useState<boolean>(false);
   const [profileName, setProfileName] = useState<string>(user?.name || '');
   const [profileTargetRole, setProfileTargetRole] = useState<string>(user?.targetRole || '');
@@ -262,13 +276,14 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({
     }
   };
 
-  const renameLabels: Record<'pt' | 'en' | 'es' | 'fr' | 'de' | 'it', { rename: string; placeholder: string; save: string; cancel: string; success: string; error: string }> = {
+  const renameLabels: Record<'pt' | 'en' | 'es' | 'fr' | 'de' | 'it' | 'zh', { rename: string; placeholder: string; save: string; cancel: string; success: string; error: string }> = {
     pt: { rename: 'Alterar nome', placeholder: 'Novo nome do currículo...', save: 'Guardar nome', cancel: 'Cancelar', success: 'Nome do currículo atualizado!', error: 'Não foi possível alterar o nome.' },
     en: { rename: 'Rename', placeholder: 'New resume name...', save: 'Save name', cancel: 'Cancel', success: 'Resume renamed!', error: 'Could not rename resume.' },
     es: { rename: 'Cambiar nombre', placeholder: 'Nuevo nombre...', save: 'Guardar', cancel: 'Cancelar', success: '¡Nombre actualizado!', error: 'No se pudo cambiar el nombre.' },
     fr: { rename: 'Renommer', placeholder: 'Nouveau nom...', save: 'Enregistrer', cancel: 'Annuler', success: 'Nom mis à jour !', error: 'Impossible de renommer.' },
     de: { rename: 'Umbenennen', placeholder: 'Neuer Name...', save: 'Speichern', cancel: 'Abbrechen', success: 'Name aktualisiert!', error: 'Umbenennen fehlgeschlagen.' },
-    it: { rename: 'Rinomina', placeholder: 'Nuovo nome...', save: 'Salva', cancel: 'Annulla', success: 'Nome aggiornato!', error: 'Impossibile rinominare.' }
+    it: { rename: 'Rinomina', placeholder: 'Nuovo nome...', save: 'Salva', cancel: 'Annulla', success: 'Nome aggiornato!', error: 'Impossibile rinominare.' },
+    zh: { rename: '重命名', placeholder: '输入新的简历名称...', save: '保存名称', cancel: '取消', success: '简历名称已更新！', error: '暂时无法修改名称。' }
   };
   const rLabels = renameLabels[siteLanguage] || renameLabels.en;
 
@@ -589,6 +604,21 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({
 
           <button
             type="button"
+            onClick={() => setActiveSubTab('documents')}
+            className={`py-3.5 px-4 text-xs font-bold flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap ${
+              activeSubTab === 'documents'
+                ? 'border-slate-900 text-slate-950'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <Lock className="w-4 h-4 text-blue-600" />
+            <span>
+              {siteLanguage === 'pt' ? 'Documentos de Candidatura' : 'Application Documents'} ({vaultDocs.length})
+            </span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setActiveSubTab('settings')}
             className={`py-3.5 px-4 text-xs font-bold flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap ${
               activeSubTab === 'settings'
@@ -820,6 +850,22 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({
                     <span className="text-xs font-semibold text-slate-800">{ui.shortcutInterview}</span>
                   </div>
                   <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveSubTab('documents')}
+                  className="w-full p-3 bg-blue-50/70 hover:bg-blue-100/70 rounded-xl text-left border border-blue-200 transition-colors flex items-center justify-between"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <FolderOpen className="w-4 h-4 text-blue-600" />
+                    <span className="text-xs font-semibold text-blue-950">
+                      {siteLanguage === 'pt'
+                        ? `Documentos para Agente (${vaultDocs.length})`
+                        : `Agent Application Docs (${vaultDocs.length})`}
+                    </span>
+                  </div>
+                  <ArrowRight className="w-3.5 h-3.5 text-blue-500" />
                 </button>
               </div>
             </div>
@@ -1063,7 +1109,17 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({
         </div>
       )}
 
-      {/* Tab 3: Notification Preferences + System Notification Center + Security & Audit */}
+      {/* Tab 3: Saved Application Documents Vault (shared with CareerPilot Agent) */}
+      {activeSubTab === 'documents' && (
+        <CareerPilotDocumentsView
+          userId={user.id}
+          isPt={siteLanguage === 'pt'}
+          vaultDocs={vaultDocs}
+          onDocsChange={setVaultDocs}
+        />
+      )}
+
+      {/* Tab 4: Notification Preferences + System Notification Center + Security & Audit */}
       {activeSubTab === 'settings' && (
         <div className="space-y-6">
           {/* Top Row: Notification Preferences & Recent System Notifications */}

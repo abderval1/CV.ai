@@ -533,5 +533,86 @@ export const STUDIO_NAV_TRANSLATIONS: Record<SiteLanguageCode, StudioNavDictiona
       step4Instruction: 'Tutte le modifiche visive si aggiornano in tempo reale nell’anteprima A4.',
       sectionOrderInstruction: 'Usa le frecce per riordinare o l’icona occhio per mostrare/nascondere una sezione.'
     }
+  },
+  zh: {
+    primaryGroupLabel: '主要流程',
+    toolsGroupLabel: '进阶工具',
+    tabs: {
+      raw: {
+        label: '导入简历',
+        shortLabel: '导入简历',
+        tooltip: '已有简历？上传 PDF/Word、关联 LinkedIn 或粘贴文本，几秒钟自动填满编辑器。',
+        guideText: '已有现成简历？上传 PDF/Word 文件或粘贴文字即可秒速识别导入。'
+      },
+      editor: {
+        label: '创建 / 编辑简历',
+        shortLabel: '编辑简历',
+        tooltip: '按资料、工作经历、学历技能与版式 4 步填写，右侧实时生成 A4 预览。',
+        guideText: '按步骤简单填写信息，右侧实时查看标准 A4 排版效果。'
+      },
+      cover: {
+        label: '3. 求职信',
+        shortLabel: '3. 求职信',
+        tooltip: '结合当前简历与目标职位，一键生成定制化求职信。',
+        guideText: '第 3 步：生成专属求职信，随时导出 PDF 或 Word。'
+      },
+      ai: {
+        label: 'AI 职位匹配',
+        shortLabel: 'AI 适配',
+        tooltip: '自动调整简历措辞与关键词，精准契合目标招聘要求。',
+        guideText: '粘贴职位描述（JD），AI 将为您智能润色简介、战绩与技能关键词。'
+      },
+      ats: {
+        label: 'ATS 检测',
+        shortLabel: 'ATS 检测',
+        tooltip: '检测简历在企业自动化筛选系统（ATS）中的可读性与匹配度。',
+        guideText: '检查简历与 HR 筛选系统的兼容度，快速发现遗漏的关键要求。'
+      },
+      jobs: {
+        label: '职位推荐',
+        shortLabel: '职位',
+        tooltip: '浏览与您履历匹配的海内外岗位，并一键按岗位要求优化简历。',
+        guideText: '探索高匹配度职位，一键将岗位要求同步至简历优化中。'
+      },
+      interview: {
+        label: '模拟面试',
+        shortLabel: '面试',
+        tooltip: '基于您的简历与目标职位提前演练高频面试题与参考话术。',
+        guideText: '围绕您的简历与目标岗位进行 AI 真实面试问答训练。'
+      }
+    },
+    editorGuides: {
+      step1: '先填写姓名、联系方式，以及 3–4 行精炼的个人职业简介。',
+      step2: '添加近期工作经历，重点突出量化成果与实际贡献。',
+      step3: '补充教育背景、专业证书、核心技能和掌握的语言。',
+      step4: '自由挑选模板版式、主题配色、字体及模块排列顺序。',
+      stepTabsTitle: {
+        profile: '第 1 步：个人资料、联系方式、照片与职业简介',
+        career: '第 2 步：工作经历、担任职位与量化业绩',
+        credentials: '第 3 步：学历学位、证书、技能与语言能力',
+        structure: '第 4 步：视觉模板、配色、字体、间距与板块顺序'
+      },
+      readinessTooltip: '基于 ATS 筛选标准的简历完整度预估评分',
+      checklistTooltip: '查看待完善项清单，确保简历无遗漏',
+      photoToggleTooltip: '控制导出简历是否显示个人照片（投递北美或标准 ATS 建议隐藏）',
+      photoManageTooltip: '上传或管理简历头像照片',
+      examplesTooltip: '插入对应行业的高质量简介范例并按需修改',
+      aiOptimizeTooltip: '打开 AI 优化器，按目标岗位重写个人简介',
+      addRoleTooltip: '新增一段工作经历',
+      achievementTemplatesTooltip: '按行业插入带量化指标的成果句式模板',
+      actionVerbsTooltip: '挑选更有冲击力的动词作为条目开头（如：主导、搭建、提升）',
+      addBulletTooltip: '为该职位新增一条工作成果或核心职责',
+      clustersTooltip: '快速批量添加您所在行业的核心技能组合',
+      densityTooltips: {
+        compact: '紧凑排版：缩小行距与页边距，便于压缩至 1 页 A4',
+        normal: '标准排版：阅读舒适度与信息密度的均衡布局',
+        relaxed: '宽松排版：板块间留白更充裕，视觉更舒展'
+      },
+      addOptionalRefBtn: '添加推荐人信息（可选）',
+      optionalRefTooltip: '可选项：通常仅在招聘方明确要求提供推荐人时填写',
+      step4Instruction: '所有版式调整均会在右侧 A4 预览中实时生效。',
+      sectionOrderInstruction: '使用上下箭头调整模块顺序，或点击眼睛图标显示/隐藏板块。'
+    }
   }
 };
+

@@ -1624,6 +1624,12 @@ export function getCountrySpecificPortals(params: {
       name: 'Glassdoor',
       url: `https://www.glassdoor.com/Job/jobs.htm?sc.keyword=${encRole}`,
       liveCount: null
+    },
+    {
+      id: 'lensa',
+      name: 'Lensa',
+      url: `https://lensa.com/jobs?title=${encRole}${fullLoc ? `&location=${encLoc}` : ''}`,
+      liveCount: sourceCounts.lensa ?? null
     }
   ];
 

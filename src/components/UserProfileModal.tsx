@@ -174,7 +174,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     }
   };
 
-  const pModal = (map: Record<'pt' | 'en' | 'es' | 'fr' | 'de' | 'it', string>) =>
+  const pModal = (map: Record<'pt' | 'en' | 'es' | 'fr' | 'de' | 'it' | 'zh', string>) =>
     map[siteLanguage] || map.en;
 
   const handleReactivateSubscription = async () => {
@@ -190,7 +190,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             es: 'Renovación reactivada',
             fr: 'Renouvellement réactivé',
             de: 'Verlängerung reaktiviert',
-            it: 'Rinnovo riattivato'
+            it: 'Rinnovo riattivato',
+            zh: '自动续费已重新开启'
           }),
           res.message
         );
@@ -204,7 +205,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             es: 'No se pudo reactivar',
             fr: 'Impossible de réactiver',
             de: 'Reaktivierung fehlgeschlagen',
-            it: 'Impossibile riattivare'
+            it: 'Impossibile riattivare',
+            zh: '无法重新开启自动续费'
           }),
           res.message
         );
@@ -217,7 +219,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
           es: 'Error al reactivar',
           fr: 'Erreur de réactivation',
           de: 'Fehler bei der Reaktivierung',
-          it: 'Errore di riattivazione'
+          it: 'Errore di riattivazione',
+          zh: '开启自动续费出错'
         }),
         err?.message ||
           pModal({
@@ -226,7 +229,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             es: 'Inténtalo de nuevo más tarde.',
             fr: 'Veuillez réessayer plus tard.',
             de: 'Bitte versuchen Sie es später erneut.',
-            it: 'Riprova più tardi.'
+            it: 'Riprova più tardi.',
+            zh: '请稍后再试。'
           })
       );
     } finally {
@@ -246,7 +250,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             es: 'Tarjeta principal actualizada',
             fr: 'Carte par défaut mise à jour',
             de: 'Standardkarte aktualisiert',
-            it: 'Carta predefinita aggiornata'
+            it: 'Carta predefinita aggiornata',
+            zh: '默认银行卡已更新'
           }),
           res.message
         );
@@ -259,7 +264,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             es: 'Error en la tarjeta',
             fr: 'Erreur de carte',
             de: 'Kartenfehler',
-            it: 'Errore carta'
+            it: 'Errore carta',
+            zh: '银行卡操作失败'
           }),
           res.message
         );
@@ -286,7 +292,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             es: 'Tarjeta eliminada',
             fr: 'Carte supprimée',
             de: 'Karte entfernt',
-            it: 'Carta rimossa'
+            it: 'Carta rimossa',
+            zh: '银行卡已移除'
           }),
           res.message
         );
@@ -299,7 +306,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             es: 'Error al eliminar la tarjeta',
             fr: 'Erreur lors de la suppression',
             de: 'Fehler beim Entfernen der Karte',
-            it: 'Errore nella rimozione della carta'
+            it: 'Errore nella rimozione della carta',
+            zh: '移除银行卡失败'
           }),
           res.message
         );

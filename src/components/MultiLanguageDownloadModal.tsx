@@ -133,7 +133,8 @@ export const MultiLanguageDownloadModal: React.FC<MultiLanguageDownloadModalProp
         es: 'La traducción superó el tiempo límite. Inténtalo de nuevo.',
         fr: 'La traduction a expiré. Veuillez réessayer.',
         de: 'Zeitüberschreitung bei der Übersetzung. Bitte erneut versuchen.',
-        it: 'Traduzione scaduta. Riprova.'
+        it: 'Traduzione scaduta. Riprova.',
+        zh: '翻译超时，请稍后重试。'
       }[siteLanguage] || 'Translation timed out. Please try again.';
       const msg =
         err?.name === 'AbortError'

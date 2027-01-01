@@ -213,7 +213,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
     normalizeBillingCycle(initialCycle)
   );
   const [selectedPlan, setSelectedPlan] = useState<SubscriptionPlan>(
-    initialPlan === 'executive' ? 'executive' : 'pro'
+    initialPlan === 'careerpilot' ? 'careerpilot' : initialPlan === 'executive' ? 'executive' : 'pro'
   );
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('stripe');
 
@@ -424,9 +424,18 @@ export const PricingModal: React.FC<PricingModalProps> = ({
     const safeAdminPlans = Array.isArray(adminPlans) ? adminPlans : [];
     const adminMap = new Map(safeAdminPlans.filter((p) => p && p.id).map((p) => [p.id, p]));
     return SAAS_PLANS.map((basePlan) => {
-      const cfg = adminMap.get(basePlan.id as 'pro' | 'executive');
+      const cfg = adminMap.get(basePlan.id as 'pro' | 'executive' | 'careerpilot');
       const localizedPlan =
-        basePlan.id === 'executive'
+        basePlan.id === 'careerpilot'
+          ? {
+              name: isPt ? 'CareerPilot AI' : 'CareerPilot AI',
+              tagline: isPt
+                ? 'Agente inteligente de candidaturas internacionais com mapeamento verificado e aprovação humana obrigatória.'
+                : 'Intelligent international application agent with verified form mapping & mandatory human approval.',
+              ctaText: isPt ? 'Ativar CareerPilot AI' : 'Activate CareerPilot AI',
+              features: basePlan.features
+            }
+          : basePlan.id === 'executive'
           ? billingDict.plans.executive
           : basePlan.id === 'pro'
           ? billingDict.plans.pro
@@ -469,7 +478,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
     const queryParams = new URLSearchParams(window.location.search);
     if (queryParams.get('stripe_status') === 'success') return;
 
-    if (initialPlan === 'pro' || initialPlan === 'executive') {
+    if (initialPlan === 'pro' || initialPlan === 'executive' || initialPlan === 'careerpilot') {
       setSelectedPlan(initialPlan);
     }
     if (initialCycle) {
@@ -643,7 +652,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
       });
       showSuccess(
         ui.toastSubActiveTitle,
-        `${ui.toastSubActiveSubPrefix}${verifiedPlan === 'executive' ? shortPlanNames.executive : shortPlanNames.pro}${ui.toastSubActiveSubSuffix}`
+        `${ui.toastSubActiveSubPrefix}${verifiedPlan === 'careerpilot' ? 'CareerPilot AI' : verifiedPlan === 'executive' ? shortPlanNames.executive : shortPlanNames.pro}${ui.toastSubActiveSubSuffix}`
       );
       return true;
     } catch (e: any) {
@@ -846,7 +855,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
       '';
     const digits = String(raw).replace(/\D/g, '');
     if (digits.length < 10) return null;
-    const planLabel = selectedPlan === 'executive' ? 'Executivo VIP' : 'Profissional Pro';
+    const planLabel = selectedPlan === 'careerpilot' ? 'CareerPilot AI' : selectedPlan === 'executive' ? 'Executivo VIP' : 'Profissional Pro';
     const text = encodeURIComponent(
       `Olá! Fiz um pagamento Pix de R$ ${priceBRL.toFixed(2)} para o plano ${planLabel} (${formatCycleLabel(billingCycle, siteLanguage)}). E-mail cadastrado: ${pixAccountEmail || user?.email || ''}. Código: ${pixRefCode}. Segue o comprovante:`
     );
@@ -997,6 +1006,10 @@ export const PricingModal: React.FC<PricingModalProps> = ({
             it: {
               title: 'Pagamento non approvato',
               msg: 'Ricevuta rifiutata o non confermata. Verifica e inviala di nuovo tramite il Supporto.'
+            },
+            zh: {
+              title: '付款未获批准',
+              msg: '付款凭证未通过核对或尚未到账。请检查后通过客服聊天重新提交。'
             }
           }[siteLanguage] || {
             title: 'Payment Not Approved',
@@ -1093,7 +1106,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
       );
       return;
     }
-    const planLabel = selectedPlan === 'executive' ? 'Executivo VIP' : 'Profissional Pro';
+    const planLabel = selectedPlan === 'careerpilot' ? 'CareerPilot AI' : selectedPlan === 'executive' ? 'Executivo VIP' : 'Profissional Pro';
     const cycleLabel = formatCycleLabel(billingCycle, siteLanguage);
     const monthsTxt = formatPaidMonthsText(getCycleMonths(billingCycle), siteLanguage, billingCycle);
     const isPix = mode === 'pix';
@@ -1416,7 +1429,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
 
     if (!user?.id || !user?.email) {
       if (onRequireAuth) {
-        const planLabel = selectedPlan === 'executive' ? shortPlanNames.executive : shortPlanNames.pro;
+        const planLabel = selectedPlan === 'careerpilot' ? 'CareerPilot AI' : selectedPlan === 'executive' ? shortPlanNames.executive : shortPlanNames.pro;
         onRequireAuth(
           `${ui.reqAuthPlanPrefix}${planLabel} (${formatCycleLabel(billingCycle, siteLanguage)}).`,
           'register',
@@ -1704,7 +1717,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
               <div className="flex items-center justify-between pb-2 border-b border-slate-200">
                 <span className="text-xs font-semibold text-slate-600">{ui.successPlanLabel}</span>
                 <span className="text-xs font-bold text-slate-900">
-                  {selectedPlan === 'executive' ? shortPlanNames.executiveFull : shortPlanNames.pro}
+                  {selectedPlan === 'careerpilot' ? 'CareerPilot AI' : selectedPlan === 'executive' ? shortPlanNames.executiveFull : shortPlanNames.pro}
                 </span>
               </div>
 
@@ -1826,7 +1839,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
               <div className="flex items-center justify-between pb-2 border-b border-slate-200">
                 <span className="font-semibold text-slate-600">{ui.pixPendingPlanLabel}</span>
                 <span className="font-bold text-slate-900">
-                  {pixPendingDetails.plan === 'executive' ? shortPlanNames.executive : shortPlanNames.pro} ·{' '}
+                  {pixPendingDetails.plan === 'careerpilot' ? 'CareerPilot AI' : pixPendingDetails.plan === 'executive' ? shortPlanNames.executive : shortPlanNames.pro} ·{' '}
                   {formatCycleLabel(pixPendingDetails.billingCycle, siteLanguage)} (
                   {formatPaidMonthsText(
                     pixPendingDetails.monthsPaid,
@@ -2056,7 +2069,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
             </div>
 
             {/* Plans Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
               {mergedPlans.map((plan) => {
                 const isCurrent = user?.plan === plan.id;
                 const isSelected = selectedPlan === plan.id;
@@ -2243,7 +2256,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                         type="button"
                         onClick={() =>
                           onRequireAuth(
-                            `${ui.reqAuthGuestCreatePrefix}${selectedPlan === 'executive' ? shortPlanNames.executive : shortPlanNames.pro}.`,
+                            `${ui.reqAuthGuestCreatePrefix}${selectedPlan === 'careerpilot' ? 'CareerPilot AI' : selectedPlan === 'executive' ? shortPlanNames.executive : shortPlanNames.pro}.`,
                             'register',
                             { plan: selectedPlan, cycle: billingCycle }
                           )
@@ -2697,7 +2710,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                               Plano escolhido (fixo)
                             </label>
                             <div className="px-3 py-1.5 bg-slate-100 border border-slate-200 rounded-lg text-xs font-bold text-slate-900 flex items-center justify-between">
-                              <span>{selectedPlan === 'executive' ? shortPlanNames.executive : shortPlanNames.pro}</span>
+                              <span>{selectedPlan === 'careerpilot' ? 'CareerPilot AI' : selectedPlan === 'executive' ? shortPlanNames.executive : shortPlanNames.pro}</span>
                               <span className="font-semibold text-slate-600">({formatCycleLabel(billingCycle, siteLanguage)})</span>
                             </div>
                           </div>
@@ -3074,7 +3087,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                                 Plano escolhido (fixo)
                               </label>
                               <div className="px-3 py-1.5 bg-slate-100 border border-slate-200 rounded-lg text-xs font-bold text-slate-900 flex items-center justify-between">
-                                <span>{selectedPlan === 'executive' ? shortPlanNames.executive : shortPlanNames.pro}</span>
+                                <span>{selectedPlan === 'careerpilot' ? 'CareerPilot AI' : selectedPlan === 'executive' ? shortPlanNames.executive : shortPlanNames.pro}</span>
                                 <span className="font-semibold text-slate-600">({formatCycleLabel(billingCycle, siteLanguage)})</span>
                               </div>
                             </div>

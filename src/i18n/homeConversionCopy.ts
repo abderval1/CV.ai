@@ -97,10 +97,10 @@ export interface HomeConversionCopy {
 
 export const HOME_CONVERSION_COPY: Record<SiteLanguageCode, HomeConversionCopy> = {
   pt: {
-    heroPromisePrefix: 'Tenha',
-    heroPromiseHighlight: 'o currículo certo para a vaga certa',
+    heroPromisePrefix: 'Não envie o mesmo currículo para tudo —',
+    heroPromiseHighlight: 'adapte o seu CV para cada vaga em segundos',
     heroSubtitle:
-      'Faça upload do seu CV antigo ou simplesmente passe as suas informações para a IA — ela estrutura tudo do zero, mostra a sua nota grátis e adapta o currículo à vaga pretendida.',
+      'Suba o seu CV uma única vez (ou cole os seus dados). Depois, basta colar cada anúncio de emprego: a plataforma reescreve resumo, resultados, palavras-chave e carta para aquela empresa específica e mostra a sua nota grátis.',
     heroPrimaryCta: 'Ver minha nota grátis ao fazer upload do CV existente',
     heroPrimaryUploading: 'A analisar o seu currículo...',
     heroFreePaidNotice:
@@ -266,10 +266,10 @@ export const HOME_CONVERSION_COPY: Record<SiteLanguageCode, HomeConversionCopy> 
     linkedInCardCta: 'Abrir otimizador de LinkedIn'
   },
   en: {
-    heroPromisePrefix: 'Get',
-    heroPromiseHighlight: 'the right resume for the right job',
+    heroPromisePrefix: 'Stop sending the same resume everywhere —',
+    heroPromiseHighlight: 'tailor your CV for every job in seconds',
     heroSubtitle:
-      'Upload your old resume or simply share your background details with our AI — we structure everything from scratch, show your free score, and tailor it to your target job.',
+      'Upload your base resume once (or paste your background). Then paste any job posting you apply for: we rewrite your summary, metrics, keywords, and cover letter specifically for that employer and show your free score.',
     heroPrimaryCta: 'See my free score by uploading my existing resume',
     heroPrimaryUploading: 'Analyzing your resume...',
     heroFreePaidNotice:
@@ -435,10 +435,10 @@ export const HOME_CONVERSION_COPY: Record<SiteLanguageCode, HomeConversionCopy> 
     linkedInCardCta: 'Open LinkedIn optimizer'
   },
   es: {
-    heroPromisePrefix: 'Consigue',
-    heroPromiseHighlight: 'el currículum adecuado para la vacante adecuada',
+    heroPromisePrefix: 'Deja de enviar el mismo currículum a todo —',
+    heroPromiseHighlight: 'adapta tu CV a cada vacante en segundos',
     heroSubtitle:
-      'Sube tu CV antiguo o simplemente pasa tus datos a la IA — estructuramos todo desde cero, mostramos tu nota gratis y lo adaptamos a la vacante que buscas.',
+      'Sube tu CV base una sola vez (o pega tus datos). Luego pega cada anuncio al que postulas: reescribimos resumen, métricas, palabras clave y carta para esa empresa concreta y mostramos tu nota gratis.',
     heroPrimaryCta: 'Ver mi nota gratis al subir mi CV existente',
     heroPrimaryUploading: 'Analizando tu currículum...',
     heroFreePaidNotice:
@@ -603,10 +603,10 @@ export const HOME_CONVERSION_COPY: Record<SiteLanguageCode, HomeConversionCopy> 
     linkedInCardCta: 'Abrir optimizador LinkedIn'
   },
   fr: {
-    heroPromisePrefix: 'Obtenez',
-    heroPromiseHighlight: 'le bon CV pour le bon poste',
+    heroPromisePrefix: 'N’envoyez plus le même CV partout —',
+    heroPromiseHighlight: 'adaptez votre CV à chaque offre en secondes',
     heroSubtitle:
-      'Importez votre ancien CV ou transmettez simplement vos informations à l’IA — nous structurons tout de zéro, affichons votre note gratuite et adaptons le CV au poste visé.',
+      'Importez votre CV de base une seule fois (ou collez vos infos). Ensuite, collez chaque offre d’emploi : nous réécrivons résumé, résultats, mots-clés et lettre pour cette entreprise et affichons votre note gratuite.',
     heroPrimaryCta: 'Voir ma note gratuite en important mon CV existant',
     heroPrimaryUploading: 'Analyse de votre CV...',
     heroFreePaidNotice:
@@ -770,10 +770,10 @@ export const HOME_CONVERSION_COPY: Record<SiteLanguageCode, HomeConversionCopy> 
     linkedInCardCta: 'Ouvrir l’optimiseur LinkedIn'
   },
   de: {
-    heroPromisePrefix: 'Erhalten Sie',
-    heroPromiseHighlight: 'den richtigen Lebenslauf für die richtige Stelle',
+    heroPromisePrefix: 'Senden Sie nicht überall denselben Lebenslauf —',
+    heroPromiseHighlight: 'passen Sie ihn für jede Stelle in Sekunden an',
     heroSubtitle:
-      'Laden Sie Ihren alten Lebenslauf hoch oder geben Sie einfach Ihre Daten an die KI weiter — wir strukturieren alles sauber, zeigen Ihren kostenlosen Score und passen es auf Ihre Wunschstelle an.',
+      'Laden Sie Ihren Basis-Lebenslauf einmal hoch (oder fügen Sie Ihre Daten ein). Für jede neue Anzeige richten wir Profil, Erfolge, Keywords und Anschreiben exakt auf diesen Arbeitgeber aus — samt kostenlosem Score.',
     heroPrimaryCta: 'Kostenlosen Score durch Hochladen meines Lebenslaufs sehen',
     heroPrimaryUploading: 'Lebenslauf wird analysiert...',
     heroFreePaidNotice:
@@ -938,10 +938,10 @@ export const HOME_CONVERSION_COPY: Record<SiteLanguageCode, HomeConversionCopy> 
     linkedInCardCta: 'LinkedIn-Optimierer öffnen'
   },
   it: {
-    heroPromisePrefix: 'Ottieni',
-    heroPromiseHighlight: 'il curriculum giusto per il lavoro giusto',
+    heroPromisePrefix: 'Smetti di inviare lo stesso CV ovunque —',
+    heroPromiseHighlight: 'adatta il tuo CV a ogni annuncio in pochi secondi',
     heroSubtitle:
-      'Carica il tuo vecchio CV o passa semplicemente i tuoi dati all’IA — strutturiamo tutto da zero, mostriamo il punteggio gratis e lo adattiamo alla posizione che cerchi.',
+      'Carica il tuo CV base una sola volta (o incolla i tuoi dati). Poi incolla ogni annuncio di lavoro: riscriviamo sintesi, risultati, parole chiave e lettera per quella specifica azienda con punteggio gratis.',
     heroPrimaryCta: 'Vedi il mio punteggio gratis caricando il CV esistente',
     heroPrimaryUploading: 'Analisi del curriculum in corso...',
     heroFreePaidNotice:
@@ -1104,5 +1104,173 @@ export const HOME_CONVERSION_COPY: Record<SiteLanguageCode, HomeConversionCopy> 
     linkedInCardDesc:
       'Genera e migliora tutte le sezioni LinkedIn partendo dal tuo curriculum.',
     linkedInCardCta: 'Apri ottimizzatore LinkedIn'
+  },
+  zh: {
+    heroPromisePrefix: '别再把同一份简历海投所有公司 —',
+    heroPromiseHighlight: '几秒钟内按每一份招聘要求精准定制您的简历',
+    heroSubtitle:
+      '只需上传一次基础简历（或粘贴个人履历资料），随后贴入目标职位描述，即可免费获取 0–100 诊断分，并一键生成贴合该公司的简介、量化战绩、关键词与求职信。',
+    heroPrimaryCta: '上传现有简历，免费查看诊断评分',
+    heroPrimaryUploading: '正在解析与评估您的简历...',
+    heroFreePaidNotice:
+      '上传旧简历（或输入履历信息）并查看评分完全免费。AI 排版重构、按岗位定制以及导出无水印 PDF / Word 属于付费套餐权益。',
+    heroAcceptedFormats: '支持 PDF、Word (.docx / .doc)、图片 (JPG, PNG, WEBP, HEIC)、RTF 或 TXT · 最大 10 MB',
+    heroAltInputLink: '还没有现成简历？直接在下方或编辑器内输入履历要点，AI 将自动结构化并适配岗位。',
+    inlineInputTitle: '直接向 AI 发送您的履历信息',
+    inlineInputSubtitle:
+      '用纯文本写出工作经历、学历与技能（如有目标职位描述也可一并粘贴），立即免费查看评分并由 AI 重构排版。',
+    inlineInputPlaceholder:
+      '示例：李明，资深市场与销售运营专家（6 年经验）。主导 B2B CRM 增长与大客户转化，本科工商管理，英语 C1。',
+    inlineJobPlaceholder: '可选：在此粘贴您准备投递的目标职位描述（JD）',
+    inlineInputSubmit: '立即分析并免费查看评分',
+    inlineInputCancel: '返回上传文件',
+    inlineInputTooShort: '请至少填写几行关于您的经历、学历或技能的文字后再开始分析。',
+    uploadErrorInvalid: '请上传有效的 PDF、DOCX、DOC、RTF、TXT 或图片文件（最大 10 MB）。',
+    uploadErrorEmpty:
+      '未能从文件中提取到足够文字。如上传的是照片，请确保画面清晰明亮，或改用 Word (.docx) / PDF。',
+    uploadErrorGeneric: '暂时无法读取该文件，请稍后重试。',
+    processingTitle: '正在读取与智能评估您的简历...',
+    processingSubtitle: '无需提前注册 — 正在安全提取并分析您的文档结构。',
+    stageUpload: '文件已安全上传',
+    stageExtract: '正在提取文本与简历模块',
+    stageAnalyze: '正在评估 6 项核心招聘指标',
+    gateBadge: '评估完成 · 报告已就绪',
+    gateTitle: '评估完成！登录或免费注册即可查看您的专属评分',
+    gateDesc:
+      '文档解析与全面评估已完成。只需注册免费账号（或登录），即可立即揭晓 0–100 专业诊断分数。',
+    gateFileLabel: '已分析文件',
+    gateWordsLabel: '识别词数',
+    gateCta: '免费查看我的评分（登录 / 注册）',
+    gateChangeFile: '更换其他文件',
+    analysisReadyBadge: '诊断完成 · 已核查 6 大维度',
+    analysisCompleteTitle: '您的简历已评估完成，诊断评分已就绪！',
+    analysisCompleteDesc:
+      '系统已完成联系方式、个人简介、经历、量化指标、技能与学历 6 大维度核查。免费登录或注册即可解锁 0–100 详细评分。',
+    analysisSummaryWords: '已读词数',
+    analysisSummaryMetrics: '识别指标数',
+    analysisSummaryCriteria: '评估维度',
+    analysisHiddenLabel: '评分结果待解锁',
+    analysisRevealCta: '免费查看我的评分（登录 / 注册）',
+    scoreCardKicker: '免费简历诊断报告',
+    scoreCardOutOf: '/ 100',
+    scoreLabelHigh: '底子扎实 — 按目标岗位微调关键词后即可投递',
+    scoreLabelMid: '潜力良好 — 补充几项关键改动可大幅提升面试邀约',
+    scoreLabelLow: '初筛淘汰风险较高 — 建议优化结构与量化成果后再投递',
+    scorePaidNote:
+      '查看诊断分完全免费。若需由 AI 重写优化、按职位定制并导出无水印 PDF 或 Word (.docx)，请选择适合的套餐。',
+    scoreUpgradeCta: '立即优化并导出 PDF / Word',
+    scoreUploadAnother: '重新检测另一份简历',
+    scoreMissingTitle: '优先优化建议',
+    scoreDimLabels: {
+      contact: '联系方式与 LinkedIn',
+      summary: '个人职业简介',
+      experience: '工作经历与时间线',
+      metrics: '数字量化成果',
+      skills: '核心技能与关键词',
+      education: '教育背景与语言'
+    },
+    beforeAfterTitle: '按职位定制前后的显著对比',
+    beforeAfterSubtitle:
+      '看看同一位求职者如何在精准匹配招聘要求后，顺利通过自动化系统（ATS）初筛。',
+    beforeLabel: '优化前 · 通用版简历',
+    afterLabel: '优化后 · 已按目标岗位定制',
+    beforeSampleHeadline: '销售专员',
+    beforeBullets: [
+      '负责协助销售团队完成日常工作并整理客户档案。',
+      '参与部门例会并按领导要求撰写工作汇报。',
+      '缺乏具体行业关键词与可衡量的业绩数字。'
+    ],
+    beforeScoreLabel: '参考评分：41 / 100',
+    afterSampleHeadline: '高级商业分析与大客户运营 · B2B CRM',
+    afterBullets: [
+      '独立管理 140 个 B2B 核心客户管道，6 个月内线索转化率提升 28%。',
+      '搭建周度漏斗复盘体系，将平均成交周期从 45 天缩短至 31 天。',
+      '精准嵌入岗位高频关键词，结构清晰并通过主流 ATS 解析。'
+    ],
+    afterScoreLabel: '参考评分：94 / 100',
+    beforeAfterNote:
+      '以上为对比示例。请在上方上传您自己的简历，获取真实专属评分。',
+    howTitle: '使用流程',
+    howSubtitle: '上传旧简历或直接输入个人资料 — AI 将为您整理排版并精准匹配目标职位。',
+    howSteps: [
+      {
+        num: '01',
+        title: '上传旧简历或输入个人资料（免费）',
+        desc: '可上传现有 PDF / Word 文件，或直接用自由文本输入您的经历与特长。'
+      },
+      {
+        num: '02',
+        title: '登录或注册查看诊断分（免费）',
+        desc: '几秒钟完成免费账号创建，即可立刻查看 0–100 简历评估详情。'
+      },
+      {
+        num: '03',
+        title: 'AI 重构排版、适配岗位并导出（付费）',
+        desc: '开通套餐后，AI 自动整理内容、紧扣职位重写，并可无限导出无水印 PDF 与 Word (.docx)。'
+      }
+    ],
+    pricingTitle: '透明清晰的方案价格',
+    pricingSubtitle:
+      '简历初诊完全免费；仅在需要 AI 深度重写、职位定制及导出无水印 PDF / Word 时按需订阅。',
+    freeFeaturesReal: [
+      '上传现有简历或直接输入个人履历文本',
+      '登录或注册后免费获取 0–100 简历诊断分',
+      '在线预览全部专业简历与求职信模板',
+      '浏览海内外精选高匹配职位'
+    ],
+    freeCtaReal: '免费上传简历测评分',
+    proHighlightNote: '适合需要 AI 整理排版、按岗位精准定制及下载专业文件导出。',
+    proFeaturesReal: [
+      'AI 从零整理零散经历，或按招聘 JD 精准改写旧简历',
+      '内置 ATS 雷达评估与岗位匹配度打分',
+      '无水印导出标准 A4 PDF 与可编辑 Word (.docx)',
+      '支持 6 国语言一键专业互译（含简体中文与英文）',
+      'AI 结合岗位要求定制高转化求职信',
+      '解锁官方直投链接与云端多版本存储'
+    ],
+    execHighlightNote: '包含 Pro 全部权益，另享完整 LinkedIn 主页优化与模拟面试室。',
+    execFeaturesReal: [
+      '包含专业版 Pro 全部功能与无限下载',
+      'LinkedIn 全板块一键生成与 AI 精修优化',
+      'STAR 模拟面试训练室（支持文字与语音）',
+      '解锁哈佛、联合国、华尔街与高管董事会模板',
+      '站内实时聊天与邮件优先专属服务'
+    ],
+    faqTitle: '常见问题',
+    faqSubtitle: '关于免费测评、会员权益与随时退订的清晰解答。',
+    faqItems: [
+      {
+        q: '查看简历评分真的完全免费吗？',
+        a: '是的。上传简历（或输入文字信息）后登录即可免费查看 0–100 诊断分与薄弱项提示；只有使用 AI 一键改写、岗位定制和导出无水印 PDF / Word 时才需订阅套餐。'
+      },
+      {
+        q: '为什么上传后需要登录才能看分数？',
+        a: '登录用于将您的评分结果安全保存至个人空间，方便您下次直接继续编辑而无需重复上传。'
+      },
+      {
+        q: '专业版 Pro 和高管 VIP 版有什么区别？',
+        a: 'Pro 包含 AI 简历重构、职位匹配改写、ATS 雷达、定制求职信、多语言翻译、官方职位直投及 PDF / Word 导出。高管 VIP 在此基础上额外提供 LinkedIn 全套优化器、STAR 语音面试室和顶级高管模板。'
+      },
+      {
+        q: '我还没有做好的简历，只有文字资料可以用吗？',
+        a: '完全可以！您可以直接把学历、工作经历和技能写成一段话交给 AI，系统会自动将其排版成规范简历并贴合目标岗位。'
+      },
+      {
+        q: '支持哪些付款方式？能否随时取消？',
+        a: '支持全球 Visa / Mastercard（Stripe 加密支付）及巴西 Pix，付款后立即生效，且可随时在账户中心一键取消。'
+      }
+    ],
+    morePagesTitle: '更多专属求职页面',
+    morePagesSubtitle:
+      '完成简历评估后，可直接前往职位专区或 LinkedIn 优化工作室继续提升求职效率。',
+    jobsCardTitle: '探索精选招聘职位',
+    jobsCardDesc: '筛选适合您背景的海内外远程或本地全职岗位，一键适配简历。',
+    jobsCardCta: '打开职位专区',
+    jobsLockHintShort: '职位浏览免费开放 · 订阅套餐后解锁官方申请链接。',
+    linkedInCardTitle: 'LinkedIn 全能主页优化器',
+    linkedInCardTag: '高管 VIP 专属',
+    linkedInCardDesc:
+      '直接基于您的简历一键生成头衔、简介与全套 LinkedIn 专业板块。',
+    linkedInCardCta: '打开 LinkedIn 优化器'
   }
 };

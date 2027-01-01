@@ -58,10 +58,11 @@ export const OG_LOCALE_MAP: Record<SiteLanguageCode, string> = {
   es: 'es_ES',
   fr: 'fr_FR',
   de: 'de_DE',
-  it: 'it_IT'
+  it: 'it_IT',
+  zh: 'zh_CN'
 };
 
-export const ALL_SITE_LANGS: SiteLanguageCode[] = ['pt', 'en', 'es', 'fr', 'de', 'it'];
+export const ALL_SITE_LANGS: SiteLanguageCode[] = ['pt', 'en', 'es', 'fr', 'de', 'it', 'zh'];
 
 export const SEO_LOCALIZED_DATA: Record<
   SiteLanguageCode,
@@ -188,6 +189,14 @@ export const SEO_LOCALIZED_DATA: Record<
           'otimizador linkedin ia, melhorar linkedin com curriculo, perfil linkedin executivo',
         breadcrumb: 'LinkedIn VIP'
       },
+      careerpilot: {
+        title: 'CareerPilot AI — Agente de Candidaturas Internacionais — ResumeSpec',
+        description:
+          'Analise vagas internacionais, gere respostas verificadas ancoradas no seu CV e mapeie formulários com aprovação humana obrigatória.',
+        keywords:
+          'careerpilot ai, agente candidaturas emprego, mapeador formularios ats, candidaturas internacionais',
+        breadcrumb: 'CareerPilot AI'
+      },
       profile: {
         title: 'Minha Conta & Preferências — ResumeSpec',
         description:
@@ -312,6 +321,14 @@ export const SEO_LOCALIZED_DATA: Record<
         keywords:
           'ai linkedin optimizer, resume to linkedin, executive linkedin profile',
         breadcrumb: 'LinkedIn VIP'
+      },
+      careerpilot: {
+        title: 'CareerPilot AI — Job Application Agent — ResumeSpec',
+        description:
+          'Analyze international roles, draft verified answers anchored to your CV, and map portal forms with mandatory human approval.',
+        keywords:
+          'careerpilot ai, job application agent, ats form mapper, international job applications',
+        breadcrumb: 'CareerPilot AI'
       },
       profile: {
         title: 'My Account & Settings — ResumeSpec',
@@ -438,6 +455,14 @@ export const SEO_LOCALIZED_DATA: Record<
           'optimizador linkedin ia, curriculum a linkedin, perfil linkedin ejecutivo',
         breadcrumb: 'LinkedIn VIP'
       },
+      careerpilot: {
+        title: 'CareerPilot AI — Agente de Postulaciones — ResumeSpec',
+        description:
+          'Analiza vacantes internacionales, redacta respuestas verificadas desde tu CV y mapea formularios con aprobación humana obligatoria.',
+        keywords:
+          'careerpilot ai, agente postulaciones, mapeo formularios ats, empleo internacional',
+        breadcrumb: 'CareerPilot AI'
+      },
       profile: {
         title: 'Mi Cuenta y Preferencias — ResumeSpec',
         description:
@@ -562,6 +587,14 @@ export const SEO_LOCALIZED_DATA: Record<
         keywords:
           'optimiseur linkedin ia, cv vers linkedin, profil linkedin cadre',
         breadcrumb: 'LinkedIn VIP'
+      },
+      careerpilot: {
+        title: 'CareerPilot AI — Agent de Candidatures — ResumeSpec',
+        description:
+          'Analysez des offres internationales, rédigez des réponses vérifiées depuis votre CV et mappez les formulaires avec approbation humaine.',
+        keywords:
+          'careerpilot ai, agent candidature, mapping formulaires ats, emploi international',
+        breadcrumb: 'CareerPilot AI'
       },
       profile: {
         title: 'Mon Compte & Préférences — ResumeSpec',
@@ -688,6 +721,14 @@ export const SEO_LOCALIZED_DATA: Record<
           'ki linkedin optimierer, lebenslauf zu linkedin, executive linkedin profil',
         breadcrumb: 'LinkedIn VIP'
       },
+      careerpilot: {
+        title: 'CareerPilot AI — Bewerbungs-Agent — ResumeSpec',
+        description:
+          'Internationale Stellen analysieren, verifizierte Antworten aus dem Lebenslauf erstellen und Formulare mit menschlicher Freigabe mappen.',
+        keywords:
+          'careerpilot ai, bewerbungsagent, ats formular mapper, internationale bewerbungen',
+        breadcrumb: 'CareerPilot AI'
+      },
       profile: {
         title: 'Mein Konto & Einstellungen — ResumeSpec',
         description:
@@ -813,12 +854,153 @@ export const SEO_LOCALIZED_DATA: Record<
           'ottimizzatore linkedin ia, curriculum linkedin, profilo linkedin executive',
         breadcrumb: 'LinkedIn VIP'
       },
+      careerpilot: {
+        title: 'CareerPilot AI — Agente di Candidature — ResumeSpec',
+        description:
+          'Analizza offerte internazionali, genera risposte verificate dal tuo CV e mappa i moduli con approvazione umana obbligatoria.',
+        keywords:
+          'careerpilot ai, agente candidature, mappatura moduli ats, lavoro internazionale',
+        breadcrumb: 'CareerPilot AI'
+      },
       profile: {
         title: 'Il Mio Account & Preferenze — ResumeSpec',
         description:
           'Gestisci i tuoi curriculum salvati, l’abbonamento e le preferenze di notifica nel tuo account ResumeSpec.',
         keywords: 'mio account, curriculum salvati',
         breadcrumb: 'Il Mio Account'
+      }
+    }
+  },
+  zh: {
+    brand: 'ResumeSpec',
+    appCategory: 'BusinessApplication',
+    featureList: [
+      '兼容 Workday、Greenhouse 和 Taleo 的 A4 高管、哈佛与 Europass 简历模板',
+      '实时 ATS 雷达匹配评分与缺失关键词精准排查',
+      '全球及远程职位匹配与看板/列表求职投递追踪器（支持 CSV 导出）',
+      'Google XYZ 成果改写与多语言一键 AI 简历翻译（含简体中文）',
+      '原生可编辑 Word (.docx) 与高清晰度矢量 PDF 导出',
+      'AI 定制求职信生成器与 STAR 行为面试模拟器'
+    ],
+    routes: {
+      home: {
+        title: 'ResumeSpec — 在线制作 AI 简历、ATS 检测与全球职位匹配',
+        description:
+          '几分钟内打造通过 ATS 筛选的专业 A4 简历，智能匹配全球远程与高薪职位，支持一键翻译成多国语言及原生 Word (.docx) 和 PDF 导出。',
+        keywords:
+          '在线简历制作, ai简历优化, ats简历检测, 哈佛简历模板, 英文简历翻译, word简历模板, 远程工作机会, 求职投递管理',
+        breadcrumb: '首页'
+      },
+      'models-cv': {
+        title: 'ATS 简历模板与哈佛单栏简历库 — ResumeSpec',
+        description:
+          '精选 40+ 经过 Workday、Greenhouse 和 Taleo 验证的 A4 高管与专业简历模板，支持哈佛经典、现代极简和 Europass，导出可编辑 Word 与 PDF。',
+        keywords:
+          '简历模板, ats简历模板, 哈佛简历格式, europass英文简历模板, word简历导出',
+        breadcrumb: '简历模板'
+      },
+      'examples-cv': {
+        title: '各行业高管与技术岗位简历范例 — ResumeSpec',
+        description:
+          '浏览科技、管理层、金融、医疗与学术领域的高分简历范例，学习可量化的 Google XYZ 成果写法。',
+        keywords:
+          '简历范例, 软件工程师英文简历, 高管简历示例, google xyz简历写法',
+        breadcrumb: '简历范例'
+      },
+      'models-cover': {
+        title: 'A4 专业英文与中文求职信模板 — ResumeSpec',
+        description:
+          '简洁高效的 A4 高管与 ATS 求职信模板，一键按目标职位定制、多语言互译，并支持 Word (.docx) 与 PDF 下载。',
+        keywords:
+          '求职信模板, cover letter模板, 英文求职信word下载',
+        breadcrumb: '求职信模板'
+      },
+      'examples-cover': {
+        title: '精选高回复率求职信范例 — ResumeSpec',
+        description:
+          '查看针对科技、金融、管理岗位、跨行转型及应届毕业生的真实高分求职信范例。',
+        keywords:
+          '求职信范例, 英文求职信示例, 转行求职信写法',
+        breadcrumb: '求职信范例'
+      },
+      editor: {
+        title: '在线 A4 简历实时编辑器 — ResumeSpec',
+        description:
+          '实时编辑您的 A4 简历，自由调节排版密度与字体，支持多语言 AI 一键翻译及 Word (.docx) / PDF 直接下载。',
+        keywords:
+          '在线编辑简历, a4简历排版工具, 导出word格式简历',
+        breadcrumb: '简历编辑器'
+      },
+      raw: {
+        title: '导入 LinkedIn 或旧版 PDF 生成专业简历 — ResumeSpec',
+        description:
+          '将 LinkedIn 档案、旧版 PDF 或纯文本经历秒速解析并重构为排版严谨、兼容 ATS 的高管级简历。',
+        keywords:
+          'pdf转可编辑简历, linkedin导入简历, ai简历解析器',
+        breadcrumb: '导入简历数据'
+      },
+      ats: {
+        title: 'ATS 雷达与职位匹配度检测 — ResumeSpec',
+        description:
+          '将您的简历与目标职位描述实时对比，排查缺失核心关键词并提升通过 Workday 和 Taleo 的初筛概率。',
+        keywords:
+          'ats简历评分, 简历职位匹配度分析, 简历关键词检查',
+        breadcrumb: 'ATS 雷达'
+      },
+      jobs: {
+        title: '全球远程职位、海内外招聘与投递追踪器 — ResumeSpec',
+        description:
+          '搜索与您简历高度匹配的全球远程、混合办公及全职岗位，一键用 AI 定制简历并通过看板追踪每次投递与跟进提醒。',
+        keywords:
+          '全球远程工作, 海外求职机会, 职位匹配度推荐, 求职投递进度追踪',
+        breadcrumb: '职位与追踪'
+      },
+      ai: {
+        title: 'Google XYZ 准则 AI 简历优化器 — ResumeSpec',
+        description:
+          '利用高管级动词和 Google XYZ 量化公式，将平淡的职责描述重塑为极具说服力的业务成果。',
+        keywords:
+          'ai简历改写, google xyz公式优化, 提升简历含金量',
+        breadcrumb: 'AI 优化器'
+      },
+      cover: {
+        title: 'AI 定制求职信生成器 — ResumeSpec',
+        description:
+          '根据任意招聘启事在数秒内生成高度匹配的求职信，支持多语言翻译及 Word (.docx) / PDF 导出。',
+        keywords:
+          'ai生成求职信, 定制英文cover letter, 求职信导出word',
+        breadcrumb: '求职信'
+      },
+      interview: {
+        title: 'AI STAR 法则模拟面试官 — ResumeSpec',
+        description:
+          '基于您的真实简历进行行为面与高管面试实战演练，获取依据 STAR 结构的深度点评与示范答案。',
+        keywords:
+          'ai模拟面试, star法则面试准备, 外企英文面试辅导',
+        breadcrumb: '面试模拟器'
+      },
+      linkedin: {
+        title: 'LinkedIn 领英全模块 AI 优化器 — ResumeSpec',
+        description:
+          '连接领英账号，将您的简历自动转化为高质量的个人简介与工作亮点，并逐项进行 AI 精修。',
+        keywords:
+          'linkedin优化工具, 领英个人资料润色, 英文领英写作',
+        breadcrumb: 'LinkedIn 优化'
+      },
+      careerpilot: {
+        title: 'CareerPilot AI — 智能求职填表助手 — ResumeSpec',
+        description:
+          '深度解析跨国岗位需求，基于您的真实简历生成可信回答并映射网申表单，提交前始终保留人工审核把关。',
+        keywords:
+          'careerpilot ai, 自动填写网申助手, 跨国求职辅助工具',
+        breadcrumb: 'CareerPilot AI'
+      },
+      profile: {
+        title: '我的账户与偏好设置 — ResumeSpec',
+        description:
+          '管理已保存的简历版本、会员订阅方案、账单记录及通知偏好。',
+        keywords: '我的账户, 已保存简历管理',
+        breadcrumb: '我的账户'
       }
     }
   }
@@ -848,6 +1030,7 @@ export function getPreferredPathForTab(tab: AppTab, language: SiteLanguageCode):
       cover: '/carta-apresentacao',
       interview: '/simulador-entrevista',
       linkedin: '/otimizador-linkedin',
+      careerpilot: '/careerpilot',
       profile: '/conta'
     },
     pt: {
@@ -1170,7 +1353,7 @@ export function applyPageSeo({ tab, language, faqs, brandName, jobs }: ApplyPage
         '@type': 'ContactPoint',
         contactType: 'customer support',
         email: 'support@resumespec.com',
-        availableLanguage: ['Portuguese', 'English', 'Spanish', 'French', 'German', 'Italian']
+        availableLanguage: ['Portuguese', 'English', 'Spanish', 'French', 'German', 'Italian', 'Chinese']
       },
       sameAs: ['https://www.trustpilot.com/review/resumespec.com'],
       logo: {
@@ -1444,7 +1627,7 @@ export function renderRouteSeoHtml({
     .join('');
 
   const previewGalleryHtml = `<section aria-label="Resume Template Previews">
-          <h2>${lang === 'pt' ? 'Pré-visualizações de Modelos de Currículo' : 'Resume Template Previews'}</h2>
+          <h2>${lang === 'pt' ? 'Pré-visualizações de Modelos de Currículo' : lang === 'zh' ? '简历模板预览' : 'Resume Template Previews'}</h2>
           <figure style="margin:12px 0"><img src="${escapeHtmlAttrValue(`${resolvedOrigin}/previews/resumespec-resume-templates.jpg`)}" alt="ATS Professional, Modern Professional &amp; Reverse Chronological Resume Templates" width="1280" height="720" style="max-width:100%;height:auto;border-radius:10px" /><figcaption>ATS Professional (100% ATS), Modern Professional &amp; Reverse Chronological Resume Templates</figcaption></figure>
           <figure style="margin:12px 0"><img src="${escapeHtmlAttrValue(`${resolvedOrigin}/previews/resumespec-executive-resume-studio.jpg`)}" alt="Harvard Executive Resume Builder Preview — ATS Score 100/100" width="1280" height="720" style="max-width:100%;height:auto;border-radius:10px" /><figcaption>Harvard Executive A4 Resume Builder — Live ATS Score 100/100</figcaption></figure>
           <figure style="margin:12px 0"><img src="${escapeHtmlAttrValue(`${resolvedOrigin}/previews/resumespec-europass-cv-english.jpg`)}" alt="Modern English Europass CV Template Example" width="1200" height="1697" style="max-width:420px;height:auto;border-radius:10px" /><figcaption>English Europass CV Template Example</figcaption></figure>

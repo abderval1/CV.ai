@@ -69,6 +69,12 @@ export const ONBOARDING_GOALS: OnboardingGoalPreset[] = [
         subtitle: 'Superare i filtri ATS e convincere i recruiter',
         reason: 'Compatibile con ONU, WFP, Workday e aziende internazionali — lettura ATS 100%.',
         structureNote: 'Profilo · Competenze · Esperienze · Istruzione'
+      },
+      zh: {
+        title: '快速求职拿面试',
+        subtitle: '高分通过自动化筛选（ATS）并打动 HR',
+        reason: '全面兼容 Workday、Greenhouse、外企及跨国机构，ATS 可读性高达 100%。',
+        structureNote: '个人简介 · 核心技能 · 工作经历 · 教育背景'
       }
     }
   },
@@ -116,6 +122,12 @@ export const ONBOARDING_GOALS: OnboardingGoalPreset[] = [
         subtitle: 'Nazioni Unite, WFP, UNDP e organizzazioni umanitarie',
         reason: 'Compatibile con ONU, WFP e agenzie internazionali.',
         structureNote: 'Profilo · Esperienze (Donatore/Progetto) · Lingue · Istruzione'
+      },
+      zh: {
+        title: '联合国与国际组织',
+        subtitle: 'UN、WFP、UNDP 及国际非政府机构',
+        reason: '专为联合国及国际多边机构设计，突出项目资助方、跨国履历与语言等级。',
+        structureNote: '简介 · 工作经历（含项目/资助方） · 语言 · 学历'
       }
     }
   },
@@ -163,6 +175,12 @@ export const ONBOARDING_GOALS: OnboardingGoalPreset[] = [
         subtitle: 'Software Engineering, Dati, AI, Prodotto & IT',
         reason: 'Evidenzia stack tecnico, risultati misurabili e lettura ATS pulita.',
         structureNote: 'Profilo · Stack Tecnico · Esperienze · Istruzione'
+      },
+      zh: {
+        title: '科技与互联网',
+        subtitle: '软件工程、数据科学、AI、产品与 IT 研发',
+        reason: '凸显技术栈深度、系统架构与可量化业务指标，专为科技大厂 ATS 优化。',
+        structureNote: '简介 · 技术栈与核心技能 · 工程经历 · 教育背景'
       }
     }
   },
@@ -210,6 +228,12 @@ export const ONBOARDING_GOALS: OnboardingGoalPreset[] = [
         subtitle: 'Enti pubblici, concorsi e istituzioni',
         reason: 'Struttura formale e trasparente adatta a concorsi e amministrazioni.',
         structureNote: 'Profilo · Esperienze · Istruzione · Certificazioni'
+      },
+      zh: {
+        title: '政府与公共部门',
+        subtitle: '事业单位、公共机构、研究基金与政策岗',
+        reason: '严谨清晰的正式时间线结构，符合公共机构与研究型单位评审标准。',
+        structureNote: '简介 · 履历记录 · 教育背景 · 资质证书'
       }
     }
   },
@@ -257,6 +281,12 @@ export const ONBOARDING_GOALS: OnboardingGoalPreset[] = [
         subtitle: 'Italia, Portogallo, Spagna, Germania e Unione Europea',
         reason: 'Standard europeo pulito con livelli linguistici QCER e foto opzionale.',
         structureNote: 'Profilo · Esperienze · Istruzione · Lingue · Competenze'
+      },
+      zh: {
+        title: '欧洲求职',
+        subtitle: '德国、法国、英国、葡萄牙、西班牙及欧盟',
+        reason: '符合欧洲规范，清晰展现 CEFR 语言等级（A1–C2）并支持可选证件照。',
+        structureNote: '简介 · 经历 · 教育背景 · 语言等级 · 核心技能'
       }
     }
   },
@@ -304,6 +334,12 @@ export const ONBOARDING_GOALS: OnboardingGoalPreset[] = [
         subtitle: 'Formato canadese senza foto orientato ai risultati',
         reason: 'Standard canadese senza foto con cronologia inversa chiara.',
         structureNote: 'Profilo · Esperienze (Senza Foto) · Competenze · Istruzione'
+      },
+      zh: {
+        title: '加拿大求职',
+        subtitle: '北美无照片标准格式，注重量化成果',
+        reason: '严格遵守加拿大反偏见无照片准则，采用清晰的时间倒序结构。',
+        structureNote: '简介 · 工作经历（无照片） · 核心技能 · 教育'
       }
     }
   },
@@ -351,6 +387,12 @@ export const ONBOARDING_GOALS: OnboardingGoalPreset[] = [
         subtitle: 'Aziende americane e lavoro remoto in USD',
         reason: 'Standard USA rigoroso senza foto, 100% compatibile con Workday e Greenhouse.',
         structureNote: 'Profilo · Esperienze con Metriche · Istruzione · Competenze'
+      },
+      zh: {
+        title: '美国及美元远程',
+        subtitle: '美国本土名企与高薪全球远程岗位',
+        reason: '严格执行北美无照片单栏 ATS 标准，100% 适配 Workday 与 Greenhouse。',
+        structureNote: '简介 · 量化工作经历 · 学历 · 技能（无照片）'
       }
     }
   }

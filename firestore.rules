@@ -62,7 +62,7 @@ service cloud.firestore {
              data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
              data.name is string && data.name.size() <= 120 &&
              data.email is string && data.email.size() <= 180 &&
-             data.plan in ['free', 'pro', 'executive'] &&
+             data.plan in ['free', 'pro', 'executive', 'careerpilot'] &&
              (!('role' in data) || data.role in ['admin', 'user']) &&
              (!('status' in data) || data.status in ['active', 'suspended']) &&
              (!('billingCycle' in data) || data.billingCycle in ['monthly', 'quarterly', 'semiannual', 'yearly']) &&
@@ -127,6 +127,65 @@ service cloud.firestore {
              data.updatedAt is string && data.updatedAt.size() >= 10 && data.updatedAt.size() <= 50;
     }
 
+    function isValidCareerPilotApplication(data) {
+      return data.keys().hasAll(['id', 'userId', 'organization', 'positionTitle', 'status', 'compatibilityScore', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'id', 'userId', 'organization', 'positionTitle', 'jobUrl', 'location',
+               'country', 'contractType', 'grade', 'salary', 'deadline', 'platform',
+               'language', 'status', 'compatibilityScore', 'compatibilityBreakdown',
+               'jobDescription', 'resumeTitle', 'responsibilities', 'essentialQualifications',
+               'desirableQualifications', 'technicalSkills', 'missingRequirements',
+               'disqualifyingRisks', 'verifiedMatches', 'needsUserConfirmation',
+               'applicationQuestions', 'tailoredSummary', 'motivationStatement',
+               'coverLetter', 'screeningAnswers', 'mappedFields', 'approvedAt',
+               'submittedAt', 'confirmationRef', 'notes', 'auditLog',
+               'createdAt', 'updatedAt'
+             ]) &&
+             isValidId(data.id) &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.organization is string && data.organization.size() <= 160 &&
+             data.positionTitle is string && data.positionTitle.size() >= 1 && data.positionTitle.size() <= 180 &&
+             data.status in [
+               'new', 'analyzing', 'qualified', 'not_qualified', 'preparing',
+               'awaiting_review', 'approved', 'submitted', 'confirmation_pending',
+               'under_review', 'interview', 'rejected', 'withdrawn'
+             ] &&
+             data.compatibilityScore is number && data.compatibilityScore >= 0 && data.compatibilityScore <= 100 &&
+             isValidOptionalString(data, 'jobUrl', 1000) &&
+             isValidOptionalString(data, 'location', 140) &&
+             isValidOptionalString(data, 'country', 100) &&
+             isValidOptionalString(data, 'contractType', 100) &&
+             isValidOptionalString(data, 'grade', 80) &&
+             isValidOptionalString(data, 'salary', 120) &&
+             isValidOptionalString(data, 'deadline', 80) &&
+             isValidOptionalString(data, 'platform', 80) &&
+             isValidOptionalString(data, 'language', 20) &&
+             isValidOptionalString(data, 'jobDescription', 16000) &&
+             isValidOptionalString(data, 'resumeTitle', 160) &&
+             isValidOptionalString(data, 'tailoredSummary', 3500) &&
+             isValidOptionalString(data, 'motivationStatement', 4500) &&
+             isValidOptionalString(data, 'coverLetter', 12000) &&
+             isValidOptionalString(data, 'approvedAt', 50) &&
+             isValidOptionalString(data, 'submittedAt', 50) &&
+             isValidOptionalString(data, 'confirmationRef', 160) &&
+             isValidOptionalString(data, 'notes', 4000) &&
+             (!('compatibilityBreakdown' in data) || data.compatibilityBreakdown is map) &&
+             (!('responsibilities' in data) || (data.responsibilities is list && data.responsibilities.size() <= 20)) &&
+             (!('essentialQualifications' in data) || (data.essentialQualifications is list && data.essentialQualifications.size() <= 20)) &&
+             (!('desirableQualifications' in data) || (data.desirableQualifications is list && data.desirableQualifications.size() <= 20)) &&
+             (!('technicalSkills' in data) || (data.technicalSkills is list && data.technicalSkills.size() <= 30)) &&
+             (!('missingRequirements' in data) || (data.missingRequirements is list && data.missingRequirements.size() <= 20)) &&
+             (!('disqualifyingRisks' in data) || (data.disqualifyingRisks is list && data.disqualifyingRisks.size() <= 15)) &&
+             (!('verifiedMatches' in data) || (data.verifiedMatches is list && data.verifiedMatches.size() <= 20)) &&
+             (!('needsUserConfirmation' in data) || (data.needsUserConfirmation is list && data.needsUserConfirmation.size() <= 20)) &&
+             (!('applicationQuestions' in data) || (data.applicationQuestions is list && data.applicationQuestions.size() <= 20)) &&
+             (!('screeningAnswers' in data) || (data.screeningAnswers is list && data.screeningAnswers.size() <= 20)) &&
+             (!('mappedFields' in data) || (data.mappedFields is list && data.mappedFields.size() <= 50)) &&
+             (!('auditLog' in data) || (data.auditLog is list && data.auditLog.size() <= 60)) &&
+             data.createdAt is string && data.createdAt.size() >= 10 && data.createdAt.size() <= 50 &&
+             data.updatedAt is string && data.updatedAt.size() >= 10 && data.updatedAt.size() <= 50;
+    }
+
     function isValidOrder(data) {
       return data.keys().hasAll(['id', 'orderNumber', 'userId', 'plan', 'amount', 'status']) &&
              data.keys().hasOnly([
@@ -140,7 +199,7 @@ service cloud.firestore {
              data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
              isValidOptionalString(data, 'userName', 120) &&
              isValidOptionalString(data, 'userEmail', 180) &&
-             data.plan in ['free', 'pro', 'executive'] &&
+             data.plan in ['free', 'pro', 'executive', 'careerpilot'] &&
              (!('billingCycle' in data) || data.billingCycle in ['monthly', 'quarterly', 'semiannual', 'yearly']) &&
              data.amount is number && data.amount >= 0 &&
              isValidOptionalString(data, 'currency', 10) &&
@@ -300,7 +359,7 @@ service cloud.firestore {
              data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 120 &&
              data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 180 &&
              isValidOptionalString(data, 'userAvatarUrl', 500) &&
-             (!('userPlan' in data) || data.userPlan == null || data.userPlan in ['free', 'pro', 'executive']) &&
+             (!('userPlan' in data) || data.userPlan == null || data.userPlan in ['free', 'pro', 'executive', 'careerpilot']) &&
              data.status in ['open', 'resolved'] &&
              isValidOptionalString(data, 'lastMessageText', 500) &&
              (!('lastMessageSenderRole' in data) || data.lastMessageSenderRole == null || data.lastMessageSenderRole in ['user', 'admin']) &&
@@ -460,6 +519,31 @@ service cloud.firestore {
         allow delete: if isSignedIn() &&
                          (request.auth.uid == userId || isAdmin()) &&
                          isValidId(applicationId);
+      }
+
+      // CareerPilot AI applications subcollection (strictly owner or admin)
+      match /careerpilotApplications/{appId} {
+        allow get: if isSignedIn() && (request.auth.uid == userId || isAdmin()) && isValidId(appId);
+        allow list: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+
+        allow create: if isSignedIn() &&
+                         (request.auth.uid == userId || isAdmin()) &&
+                         isValidId(appId) &&
+                         isValidCareerPilotApplication(incoming()) &&
+                         incoming().id == appId &&
+                         (incoming().userId == request.auth.uid || isAdmin());
+
+        allow update: if isSignedIn() &&
+                         (request.auth.uid == userId || isAdmin()) &&
+                         isValidId(appId) &&
+                         isValidCareerPilotApplication(incoming()) &&
+                         incoming().id == existing().id &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt;
+
+        allow delete: if isSignedIn() &&
+                         (request.auth.uid == userId || isAdmin()) &&
+                         isValidId(appId);
       }
 
       // User notification preferences subcollection

@@ -171,6 +171,18 @@ const GATE_COPY: Record<
     todayUnit: 'oggi',
     unlimitedLabel: 'Illimitato',
     lockedBadge: 'Bloccato'
+  },
+  zh: {
+    authTitle: '订阅会员专属 AI 助手',
+    authDesc: '登录并开通付费套餐即可与 AI 讨论目标职位并优化简历（Pro：每日 5 次 · Executive VIP：每日 50 次）。',
+    planTitle: '开通套餐即可使用 AI 对话',
+    planDesc: 'AI 求职助手仅限有效订阅用户使用。Pro 套餐每日含 5 次 AI 调用，Executive VIP 每日含 50 次。',
+    quotaReachedTitle: '今日 AI 配额已用完',
+    quotaReachedDescPro: '您今日的 Pro 套餐配额（共 5 次 AI 调用）已用完，请明天再试或升级至 Executive VIP（每日 50 次）。',
+    quotaReachedDescExec: '您今日的 Executive VIP 50 次 AI 配额已用完，配额将于明日重置。',
+    todayUnit: '今日',
+    unlimitedLabel: '无限制',
+    lockedBadge: '已锁定'
   }
 };
 
@@ -553,6 +565,63 @@ const COPY: Record<
       trainings: 'Corsi',
       languages: 'Lingue',
       references: 'Referenze'
+    }
+  },
+  zh: {
+    launcherLabel: '简历 AI 助手',
+    launcherSub: '可选 AI 对话',
+    pullFromEdgeLabel: '展开简历助手',
+    pushToEdgeLabel: '收起到侧边',
+    title: '职业发展与简历助手',
+    subtitle: '可选 · 讨论目标职位并实时优化简历',
+    autoApplyLabel: '自动应用',
+    autoApplyHintOn: '修改建议将直接应用到您的简历',
+    autoApplyHintOff: '审核模式：点击按钮后再应用修改',
+    clearChat: '新建对话',
+    closeLabel: '最小化对话',
+    emptyTitle: '您计划申请什么职位？',
+    emptyDesc: '说明目标岗位、粘贴招聘JD，或询问接下来应该完善与优化哪部分简历内容。',
+    placeholder: '例如：我想应聘高级产品经理，简历有哪些地方需要优化？',
+    sendLabel: '发送',
+    thinkingLabel: '正在分析您的简历...',
+    appliedTitle: '已更新到简历',
+    pendingTitle: '优化建议已就绪',
+    applyBtn: '应用到简历',
+    undoBtn: '撤销',
+    undoneBadge: '已撤销修改',
+    nextSectionPrefix: '建议下一步完善：',
+    jobActiveLabel: '目标职位已激活',
+    jobEmptyLabel: '尚未设置目标职位',
+    upgradeBtn: '查看套餐',
+    signInBtn: '登录账号',
+    starterPrompts: [
+      {
+        label: '说明目标岗位',
+        prompt: '我想应聘一个新职位并针对性修改简历，目标职位是：'
+      },
+      {
+        label: '下一步优化什么？',
+        prompt: '请检查我当前的简历，告诉我缺少哪些内容或优先优化哪部分。'
+      },
+      {
+        label: '升级个人简介',
+        prompt: '请重写我的个人简介，使其更具专业说服力并突出量化成果。'
+      },
+      {
+        label: '优化工作经历',
+        prompt: '请帮我用 ATS 核心关键词和可量化成果来优化工作经历描述。'
+      }
+    ],
+    sectionLabels: {
+      jobTarget: '目标职位',
+      personalDetails: '基本信息',
+      summary: '个人简介',
+      competencies: '核心技能',
+      experiences: '工作经历',
+      educations: '教育背景',
+      trainings: '培训与证书',
+      languages: '语言能力',
+      references: '推荐人'
     }
   }
 };

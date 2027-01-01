@@ -37,6 +37,8 @@ import {
   getLandingCoverShowcase
 } from '../data/landingShowcaseData';
 import { ShowcaseMode } from './ShowcaseGalleryView';
+import { CV_TEMPLATES } from '../data/templateCatalog';
+import { TAILOR_MARKETING_COPY } from '../data/tailorMarketingCopy';
 import { authorizedFetch } from '../utils/authHeaders';
 import {
   BILLING_CYCLES,
@@ -139,6 +141,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
   const hc = HOME_CONVERSION_COPY[siteLanguage] || HOME_CONVERSION_COPY.pt;
   const convCopy = CONVERSION_COPY[siteLanguage] || CONVERSION_COPY.en;
   const showcaseUi = LANDING_SHOWCASE_UI[siteLanguage] || LANDING_SHOWCASE_UI.en;
+  const tailorCopy = TAILOR_MARKETING_COPY[siteLanguage] || TAILOR_MARKETING_COPY.en;
   const showcaseResumes = useMemo(() => getLandingCVShowcase(siteLanguage), [siteLanguage]);
   const showcaseCovers = useMemo(() => getLandingCoverShowcase(siteLanguage), [siteLanguage]);
 
@@ -377,7 +380,8 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
   };
 
   const handleCheckoutTrigger = (plan: SubscriptionPlan) => {
-    const targetPlan = plan === 'executive' ? execPlan : proPlan;
+    const targetPlan =
+      plan === 'careerpilot' ? pilotPlan : plan === 'executive' ? execPlan : proPlan;
     const valueUsd = getCyclePriceUSD(targetPlan, pricingCycle);
     trackConversionEvent('subscribe_clicked', {
       plan,
@@ -403,6 +407,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
 
   const proPlan = adminPlans.find((p) => p.id === 'pro') || adminPlans[0];
   const execPlan = adminPlans.find((p) => p.id === 'executive') || adminPlans[1];
+  const pilotPlan = adminPlans.find((p) => p.id === 'careerpilot');
   const activeHeroModel = HERO_PREVIEW_MODELS[heroModelIdx] || HERO_PREVIEW_MODELS[0];
 
   const heroPreviewCVData = useMemo<CVData>(() => {
@@ -420,16 +425,30 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
 
   const proCycleUsd = getCyclePriceUSD(proPlan, pricingCycle);
   const execCycleUsd = getCyclePriceUSD(execPlan, pricingCycle);
+  const pilotCycleUsd = getCyclePriceUSD(
+    pilotPlan || { id: 'careerpilot', priceMonthlyValue: 30, priceQuarterlyValue: 81, priceSemiannualValue: 147.6, priceYearlyValue: 270 },
+    pricingCycle
+  );
   const proMonthlyBaseUsd = getCyclePriceUSD(proPlan, 'monthly');
   const execMonthlyBaseUsd = getCyclePriceUSD(execPlan, 'monthly');
+  const pilotMonthlyBaseUsd = getCyclePriceUSD(
+    pilotPlan || { id: 'careerpilot', priceMonthlyValue: 30 },
+    'monthly'
+  );
   const proMonthlyEq = getMonthlyEquivalentUSD(proPlan, pricingCycle);
   const execMonthlyEq = getMonthlyEquivalentUSD(execPlan, pricingCycle);
+  const pilotMonthlyEq = getMonthlyEquivalentUSD(
+    pilotPlan || { id: 'careerpilot', priceMonthlyValue: 30, priceQuarterlyValue: 81, priceSemiannualValue: 147.6, priceYearlyValue: 270 },
+    pricingCycle
+  );
   const cycleMeta = BILLING_CYCLE_META[pricingCycle] || BILLING_CYCLE_META.monthly;
   const cycleText = cycles[pricingCycle] || cycles.monthly;
   const proPerDayUsd = getPerDayPriceUSD(proCycleUsd, cycleMeta.durationDays);
   const execPerDayUsd = getPerDayPriceUSD(execCycleUsd, cycleMeta.durationDays);
+  const pilotPerDayUsd = getPerDayPriceUSD(pilotCycleUsd, cycleMeta.durationDays);
   const proSavingsUsd = getCycleSavingsUSD(proMonthlyBaseUsd, proCycleUsd, cycleMeta.months);
   const execSavingsUsd = getCycleSavingsUSD(execMonthlyBaseUsd, execCycleUsd, cycleMeta.months);
+  const pilotSavingsUsd = getCycleSavingsUSD(pilotMonthlyBaseUsd, pilotCycleUsd, cycleMeta.months);
   const proDisplayName = siteLanguage === 'pt' ? proPlan?.name || l.proDefaultName : l.proDefaultName;
   const proDisplayBadge =
     siteLanguage === 'pt' ? proPlan?.badgeText || l.proPopularBadge : l.proPopularBadge;
@@ -437,6 +456,28 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
     siteLanguage === 'pt' ? execPlan?.name || l.execDefaultName : l.execDefaultName;
   const execDisplayBadge =
     siteLanguage === 'pt' ? execPlan?.badgeText || l.execBadge : l.execBadge;
+  const pilotDisplayName = pilotPlan?.name || 'CareerPilot AI';
+  const pilotDisplayBadge = siteLanguage === 'pt' ? 'Agente IA' : 'AI Agent';
+  const pilotFeaturesList =
+    siteLanguage === 'pt'
+      ? [
+          'Tudo incluído no Plano Executivo VIP',
+          'Análise de vagas (URL ou texto) com nota transparente 0–100',
+          'Redator de respostas, motivação, cartas e perguntas STAR fiéis ao teu CV',
+          'Mapeador de formulários (Workday, Greenhouse, Lever, Oracle, SAP)',
+          'Revisão e aprovação humana obrigatória (nunca submete sozinho)',
+          'Painel com 13 estados, deteção de duplicados e exportação de pacotes',
+          'Privacidade reforçada: zero palavras-passe guardadas'
+        ]
+      : [
+          'Everything included in Executive VIP',
+          'Job intelligence (URL or text) with transparent 0–100 breakdown',
+          'Tailored summary, cover letter & STAR answers anchored to your CV',
+          'Form mapper (Workday, Greenhouse, Lever, Oracle, SAP SuccessFactors)',
+          'Mandatory human review & approval gate (never auto-submits)',
+          '13-status tracker, duplicate detection & packet export',
+          'Privacy-first: zero passwords stored'
+        ];
 
   const scoreToneClass = !pendingScore
     ? 'text-slate-900 dark:text-white'
@@ -858,6 +899,23 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
               )}
             </div>
           </div>
+
+          {/* 3-Step Full-Width Per-Job Mechanism Strip */}
+          <div className="mt-10 sm:mt-12 pt-7 border-t border-slate-200/80 dark:border-slate-800/80 grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8">
+            {tailorCopy.heroStrip.map((step) => (
+              <div key={step.num} className="space-y-1.5">
+                <p className="text-xs font-mono font-bold text-blue-600 dark:text-blue-400 tabular-nums">
+                  {step.num}
+                </p>
+                <p className="text-sm font-bold text-slate-950 dark:text-white leading-snug">
+                  {step.title}
+                </p>
+                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                  {step.desc}
+                </p>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 
@@ -1076,11 +1134,135 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
             >
               <span>
                 {showcaseTab === 'resumes'
-                  ? showcaseUi.viewAllResumes
+                  ? `${showcaseUi.viewAllResumes} (${CV_TEMPLATES.length})`
                   : showcaseUi.viewAllCovers}
               </span>
               <ArrowRight className="w-4 h-4 shrink-0" />
             </button>
+          </div>
+        </div>
+      </section>
+
+      {/* 2B. ADAPTAÇÃO POR VAGA — PROPOSTA PERSUASIVA (1 PERFIL BASE -> VÁRIAS VAGAS) */}
+      <section
+        id="adaptar-por-vaga"
+        className="py-14 sm:py-20 bg-white dark:bg-[#0B0F17] border-b border-slate-200/80 dark:border-slate-800/80"
+      >
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+          <div className="max-w-3xl space-y-3">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-blue-700 dark:text-blue-400">
+              {tailorCopy.sectionKicker}
+            </p>
+            <h2
+              className="text-2xl sm:text-4xl font-bold text-slate-950 dark:text-white tracking-tight leading-[1.12]"
+              style={{ textWrap: 'balance' }}
+            >
+              {tailorCopy.sectionTitle}
+            </h2>
+            <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
+              {tailorCopy.sectionSubtitle}
+            </p>
+          </div>
+
+          {/* Contrast: Generic CV vs Tailored Per Job */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-[#111724] p-6 sm:p-7 space-y-4">
+              <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200/80 dark:border-slate-800">
+                <h3 className="text-base font-bold text-slate-700 dark:text-slate-200">
+                  {tailorCopy.oldWayTitle}
+                </h3>
+                <X className="w-4 h-4 text-rose-500 shrink-0" />
+              </div>
+              <ul className="space-y-3 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                {tailorCopy.oldWayPoints.map((pt, i) => (
+                  <li key={i} className="flex items-start gap-2.5">
+                    <X className="w-3.5 h-3.5 text-rose-500 shrink-0 mt-1" />
+                    <span>{pt}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="rounded-2xl border border-blue-200 dark:border-blue-500/40 bg-blue-50/40 dark:bg-blue-950/20 p-6 sm:p-7 space-y-4">
+              <div className="flex items-center justify-between gap-2 pb-3 border-b border-blue-200/70 dark:border-blue-500/30">
+                <h3 className="text-base font-bold text-slate-950 dark:text-white">
+                  {tailorCopy.newWayTitle}
+                </h3>
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              </div>
+              <ul className="space-y-3 text-sm text-slate-800 dark:text-slate-100 leading-relaxed">
+                {tailorCopy.newWayPoints.map((pt, i) => (
+                  <li key={i} className="flex items-start gap-2.5">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                    <span>{pt}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+
+          {/* Visual Proof: 1 Base Profile -> 3 Tailored Job Applications */}
+          <div className="space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+              <h3 className="text-lg sm:text-xl font-bold text-slate-950 dark:text-white tracking-tight">
+                {tailorCopy.visualHeading}
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {tailorCopy.visualBaseLabel}: {tailorCopy.visualBaseName} · {tailorCopy.visualBaseRole}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              {tailorCopy.visualCards.map((card, idx) => (
+                <button
+                  key={card.id}
+                  type="button"
+                  onClick={() => {
+                    if (onNavigateTab) {
+                      onNavigateTab('ai');
+                    } else {
+                      triggerFilePicker();
+                    }
+                  }}
+                  className="text-left rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111724] hover:border-blue-400 dark:hover:border-blue-500/60 p-5 flex flex-col justify-between gap-4 transition-colors group"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                      <span className="tabular-nums font-mono font-semibold text-blue-600 dark:text-blue-400">
+                        0{idx + 1}. {card.companyType}
+                      </span>
+                      <span className="font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                        {card.atsMatch}
+                      </span>
+                    </div>
+                    <h4 className="text-base font-bold text-slate-950 dark:text-white group-hover:text-blue-700 dark:group-hover:text-blue-400 transition-colors">
+                      {card.jobTitle}
+                    </h4>
+                    <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                      {card.tailoredAngle}
+                    </p>
+                  </div>
+                  <p className="pt-3 border-t border-slate-100 dark:border-slate-800 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    {card.keywords}
+                  </p>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Focused Conversion CTA */}
+          <div className="pt-2 flex flex-col sm:flex-row sm:items-center gap-4">
+            <button
+              type="button"
+              onClick={triggerFilePicker}
+              className="w-full sm:w-auto min-h-[50px] px-7 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm sm:text-base font-bold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
+            >
+              <span>{tailorCopy.ctaBtn}</span>
+              <ArrowRight className="w-4 h-4 shrink-0" />
+            </button>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+              {tailorCopy.ctaNote}
+            </p>
           </div>
         </div>
       </section>
@@ -1265,7 +1447,7 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 sm:gap-6 items-stretch">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 items-stretch">
             {/* Free Plan */}
             <div className="bg-white dark:bg-[#0B0F17] p-6 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col justify-between">
               <div className="space-y-4">
@@ -1468,6 +1650,91 @@ export const LandingHeroView: React.FC<LandingHeroViewProps> = ({
               >
                 <span>
                   {l.execCtaPrefix} {execDisplayName}
+                </span>
+                <ArrowRight className="w-4 h-4 shrink-0" />
+              </button>
+            </div>
+
+            {/* CareerPilot AI Plan ($30/mo) */}
+            <div className="bg-slate-950 dark:bg-[#070B14] text-white p-6 rounded-2xl border border-blue-500/60 flex flex-col justify-between">
+              <div className="space-y-4">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="font-bold text-white inline-flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                    <span>{pilotDisplayName}</span>
+                  </span>
+                  <span className="text-blue-400 font-semibold">{pilotDisplayBadge}</span>
+                </div>
+
+                <div className="space-y-1">
+                  <p className="text-3xl font-bold text-white tracking-tight tabular-nums">
+                    <span translate="no">{formatPrice(pilotCycleUsd)}</span>{' '}
+                    <span className="text-xs font-normal text-slate-400">
+                      / {cycleText.shortUnit}
+                    </span>
+                  </p>
+                  <p className="text-[11px] text-slate-400 font-mono tabular-nums">
+                    {currency === 'USD' ? (
+                      <span key="pilot-usd">
+                        <span translate="no">${pilotCycleUsd} USD</span> · {l.cardAndPix}
+                      </span>
+                    ) : currency === 'BRL' ? (
+                      <span key="pilot-brl">
+                        {l.equivalentPrefix}{' '}
+                        <span translate="no">
+                          ${pilotCycleUsd} USD · R$ {convertFromUSD(pilotCycleUsd, 'BRL').toFixed(2).replace('.', ',')} BRL
+                        </span>
+                      </span>
+                    ) : (
+                      <span key="pilot-local">
+                        {l.equivalentPrefix}{' '}
+                        <span translate="no">${pilotCycleUsd} USD</span> · {l.cardAndPix}
+                      </span>
+                    )}
+                  </p>
+                  <p className="text-xs font-semibold text-blue-300 tabular-nums">
+                    {convCopy.perDayPrefix}
+                    <span translate="no">{formatPrice(pilotPerDayUsd)}</span>
+                    {convCopy.perDaySuffix}
+                  </p>
+                  {pilotMonthlyEq && (
+                    <p className="text-xs text-emerald-400 tabular-nums">
+                      {l.equivalentMonthlyPrefix} <span translate="no">{formatPrice(pilotMonthlyEq)}</span>
+                      {l.perMonth}
+                      {pilotSavingsUsd > 0 && (
+                        <span className="font-semibold">
+                          {' · '}
+                          {convCopy.savePrefix}
+                          <span translate="no">{formatPrice(pilotSavingsUsd)}</span>
+                          {convCopy.saveVsMonthly}
+                        </span>
+                      )}
+                    </p>
+                  )}
+                  <p className="text-xs text-slate-400 pt-1">
+                    {siteLanguage === 'pt'
+                      ? 'Para profissionais que gerem candidaturas internacionais com IA e revisão humana.'
+                      : 'For professionals managing international applications with AI & human approval.'}
+                  </p>
+                </div>
+
+                <ul className="space-y-2.5 text-sm text-slate-200 pt-4 border-t border-slate-800">
+                  {pilotFeaturesList.map((feat) => (
+                    <li key={feat} className="flex items-start gap-2.5">
+                      <CheckCircle2 className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
+                      <span>{feat}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => handleCheckoutTrigger('careerpilot')}
+                className="mt-6 w-full min-h-[48px] px-4 py-3 bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm rounded-xl transition-colors flex items-center justify-center gap-2 touch-manipulation"
+              >
+                <span>
+                  {siteLanguage === 'pt' ? 'Ativar CareerPilot AI' : 'Activate CareerPilot AI'}
                 </span>
                 <ArrowRight className="w-4 h-4 shrink-0" />
               </button>

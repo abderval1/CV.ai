@@ -8706,7 +8706,7 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                               <MessageCircle className="w-7 h-7 text-slate-300 mx-auto" />
                               <p className="font-semibold text-slate-700">Nenhuma conversa encontrada</p>
                               <p className="text-[11px] text-slate-400">
-                                Quando utilizadores registados enviarem mensagens pelo ícone de chat, aparecem aqui em tempo real.
+                                Quando utilizadores ou visitantes enviarem mensagens pelo ícone de chat, aparecem aqui em tempo real.
                               </p>
                             </div>
                           ) : (
@@ -8760,18 +8760,29 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                                     </p>
                                     <div className="flex items-center justify-between gap-1.5 mt-1">
                                       <div className="flex items-center gap-1.5">
-                                        <span
-                                          className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded ${
-                                            th.status === 'resolved'
-                                              ? 'bg-emerald-100 text-emerald-800'
-                                              : isSelected
-                                              ? 'bg-slate-800 text-amber-300'
-                                              : 'bg-slate-100 text-slate-600'
-                                          }`}
-                                        >
-                                          {th.status === 'resolved' ? 'Resolvido' : 'Aberto'}
-                                        </span>
-                                        {(th.messages || []).some((m) => Boolean(m.attachmentUrl)) && (
+                                          <span
+                                            className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded ${
+                                              th.status === 'resolved'
+                                                ? 'bg-emerald-100 text-emerald-800'
+                                                : isSelected
+                                                ? 'bg-slate-800 text-amber-300'
+                                                : 'bg-slate-100 text-slate-600'
+                                            }`}
+                                          >
+                                            {th.status === 'resolved' ? 'Resolvido' : 'Aberto'}
+                                          </span>
+                                          {th.isVisitor && (
+                                            <span
+                                              className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded ${
+                                                isSelected
+                                                  ? 'bg-blue-500/25 text-blue-200'
+                                                  : 'bg-blue-100 text-blue-800'
+                                              }`}
+                                            >
+                                              Visitante
+                                            </span>
+                                          )}
+                                          {(th.messages || []).some((m) => Boolean(m.attachmentUrl)) && (
                                           <span
                                             className={`inline-flex items-center gap-0.5 text-[9px] font-bold px-1.5 py-0.5 rounded ${
                                               isSelected
@@ -8813,16 +8824,23 @@ export const SaaSAdminDashboard: React.FC<SaaSAdminDashboardProps> = ({ isOpen, 
                           <>
                             <div className="px-4 py-3 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
                               <div className="min-w-0">
-                                <div className="flex items-center gap-2">
+                                <div className="flex items-center gap-2 flex-wrap">
                                   <h3 className="text-sm font-bold text-slate-900 truncate">
                                     {activeThread.userName}
                                   </h3>
-                                  <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">
-                                    {(activeThread.userPlan || 'free').toUpperCase()}
-                                  </span>
+                                  {activeThread.isVisitor ? (
+                                    <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-blue-100 text-blue-800">
+                                      Visitante
+                                    </span>
+                                  ) : (
+                                    <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">
+                                      {(activeThread.userPlan || 'free').toUpperCase()}
+                                    </span>
+                                  )}
                                 </div>
                                 <p className="text-[11px] font-mono text-slate-500 truncate">
-                                  {activeThread.userEmail}
+                                  {activeThread.userEmail || (activeThread.isVisitor ? 'Visitante sem e-mail informado' : '')}
+                                  {activeThread.isVisitor && activeThread.visitorPage ? ` · Página: ${activeThread.visitorPage}` : ''}
                                 </p>
                               </div>
 

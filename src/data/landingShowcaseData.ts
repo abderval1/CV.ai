@@ -193,6 +193,29 @@ export const LANDING_SHOWCASE_UI: Record<SiteLanguage, LandingShowcaseUIStrings>
     },
     heroPreviewHint: 'Clicca per modificare questo modello da 1 pagina',
     atsProofLine: 'Testo 100% selezionabile · Formato 1 pagina · Workday, Greenhouse e Taleo'
+  },
+  zh: {
+    kicker: '高管标准 · 单页精排 · 100% ATS 可解析',
+    title: '完整单页简历与求职信，轻松通过 ATS 系统筛选',
+    subtitle:
+      '每套示例均包含清晰模块与量化 XYZ 业绩数据，精心排版于单页 A4 纸张，支持可编辑 Word (.docx) 与 PDF 导出。',
+    tabResumes: 'ATS 简历示例 (3)',
+    tabCovers: '求职信示例 (3)',
+    hoverHint: '点击任意文档即可全屏预览整页内容',
+    viewAllResumes: '查看全部简历模板',
+    viewAllCovers: '查看全部求职信示例',
+    previewBtn: '阅读完整页面',
+    useBtn: '使用此模板',
+    useCoverBtn: '撰写我的求职信',
+    modalClose: '关闭预览',
+    modalAtsNote: '单页 A4 标准 · 100% 兼容 Workday, Greenhouse, Taleo 与 Lever · 支持 Word (.docx) 与 PDF',
+    heroModels: {
+      editorial_gold: '金色编辑风',
+      executive_harvard: '哈佛经典 ATS',
+      european_europass: '欧盟标准版'
+    },
+    heroPreviewHint: '点击即可编辑此单页模板',
+    atsProofLine: '100% 可选文本 · 标准单页版式 · 适配 Workday, Greenhouse 与 Taleo'
   }
 };
 
@@ -706,6 +729,17 @@ export function getLandingCVShowcase(lang: SiteLanguage): LandingCVShowcaseItem[
       finMeta: 'VP Finance · Moderno ATS 100%',
       finTitle: 'Finanza, M&A & Corporate',
       finCaption: 'Gerarchia aziendale pulita con €140M di operazioni, IRR 24.6% e standard IFRS.'
+    },
+    zh: {
+      execMeta: 'COO / 高管 · 哈佛 ATS 100%',
+      execTitle: '高管管理与战略 (P&L)',
+      execCaption: '董事会、MBB 咨询及世界 500 强青睐的单栏经典版式，任何 ATS 系统均可 100% 线性读取。',
+      techMeta: '资深架构师 · 科技 ATS 100%',
+      techTitle: '软件工程、云计算与 AI',
+      techCaption: '聚焦高并发吞吐、p99 延迟、AWS FinOps 降本与系统架构，专为全球远程科技岗打造。',
+      finMeta: '财务副总裁 · 现代 ATS 100%',
+      finTitle: '金融、并购 (M&A) 与企业战略',
+      finCaption: '利落商务抬头，直观展示 €1.4 亿交易规模、24.6% IRR 与 IFRS 合规成果。'
     }
   }[lang];
 
@@ -919,6 +953,17 @@ VP Corporate Strategy & Finance | linkedin.com/in/beatriz-fonseca-exec`
       finMeta: 'VP Finanças · Moderno ATS 100%',
       finTitle: 'Carta Finanças',
       finCaption: ''
+    },
+    zh: {
+      execMeta: 'COO / 高管 · 哈佛 ATS 100%',
+      execTitle: '高影响力高管求职信',
+      execCaption: '经典严格 ATS 结构，突出可审计 P&L 业绩、并购整合经验与稳健高管落款。',
+      techMeta: '资深架构师 · 科技 ATS 100%',
+      techTitle: '数据驱动型技术求职信',
+      techCaption: '聚焦吞吐量、p99 延迟、AWS FinOps 节省与 RFC 技术领导力，直击要点。',
+      finMeta: '财务副总裁 · 现代 ATS 100%',
+      finTitle: '企业战略与并购求职信',
+      finCaption: '商务蓝抬头展现 €1.4 亿并购成交、24.6% IRR 与自动化 IFRS 财务报告能力。'
     }
   }[lang];
 

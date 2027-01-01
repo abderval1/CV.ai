@@ -128,6 +128,8 @@ export function formatPaidMonthsText(
       return `${resolved} mois`;
     case 'de':
       return isSingular ? '1 Monat' : `${resolved} Monate`;
+    case 'zh':
+      return `${resolved} 个月`;
     default:
       return isSingular ? '1 mês' : `${resolved} meses`;
   }
@@ -172,7 +174,8 @@ export interface PlanPricingSource {
 
 export function getCyclePriceUSD(plan: PlanPricingSource | undefined, cycle: BillingCycle): number {
   const safeCycle = normalizeBillingCycle(cycle);
-  const defaultMonthly = plan?.id === 'executive' ? 12 : 8;
+  const defaultMonthly =
+    plan?.id === 'careerpilot' ? 30 : plan?.id === 'executive' ? 12 : 8;
   const rawMonthly = Number(plan?.priceMonthlyValue);
   const monthly = Number.isFinite(rawMonthly) && rawMonthly > 0 ? rawMonthly : defaultMonthly;
 

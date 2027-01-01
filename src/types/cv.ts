@@ -187,7 +187,7 @@ export interface InterviewAnswerEvaluation {
   recommendedAnswer: string;
 }
 
-export type SubscriptionPlan = 'free' | 'pro' | 'executive';
+export type SubscriptionPlan = 'free' | 'pro' | 'executive' | 'careerpilot';
 export type UserRole = 'admin' | 'user';
 export type UserStatus = 'active' | 'suspended';
 export type BillingCycle = 'monthly' | 'quarterly' | 'semiannual' | 'yearly';
@@ -375,6 +375,8 @@ export interface SupportChatThread {
   id: string;
   userId: string;
   firebaseUid?: string;
+  isVisitor?: boolean;
+  visitorPage?: string;
   userName: string;
   userEmail: string;
   userAvatarUrl?: string;

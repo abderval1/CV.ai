@@ -1,6 +1,6 @@
 import { BillingCycle } from '../types/cv';
 
-export type SiteLanguageCode = 'pt' | 'en' | 'es' | 'fr' | 'de' | 'it';
+export type SiteLanguageCode = 'pt' | 'en' | 'es' | 'fr' | 'de' | 'it' | 'zh';
 
 export interface SiteLanguageInfo {
   code: SiteLanguageCode;
@@ -15,7 +15,8 @@ export const SITE_LANGUAGES: SiteLanguageInfo[] = [
   { code: 'es', name: 'Espanhol', nativeName: 'Español', flag: '🇪🇸' },
   { code: 'fr', name: 'Francês', nativeName: 'Français', flag: '🇫🇷' },
   { code: 'de', name: 'Alemão', nativeName: 'Deutsch', flag: '🇩🇪' },
-  { code: 'it', name: 'Italiano', nativeName: 'Italiano', flag: '🇮🇹' }
+  { code: 'it', name: 'Italiano', nativeName: 'Italiano', flag: '🇮🇹' },
+  { code: 'zh', name: 'Chinês (Simplificado)', nativeName: '简体中文', flag: '🇨🇳' }
 ];
 
 export interface SiteDictionary {
@@ -3870,6 +3871,581 @@ export const SITE_DICTIONARIES: Record<SiteLanguageCode, SiteDictionary> = {
       bottomEditor: 'Editor',
       bottomCover: 'Lettera',
       bottomViewA4: 'Vedi Curriculum'
+    }
+  },
+  zh: {
+    brandName: 'ResumeSpec',
+    billingCycles: {
+      monthly: { label: '按月订阅', shortUnit: '月' },
+      quarterly: { label: '按季度', shortUnit: '季' },
+      semiannual: { label: '半年付', shortUnit: '半年' },
+      yearly: { label: '按年订阅', shortUnit: '年' }
+    },
+    header: {
+      navHome: '首页',
+      navModelsExamples: '模板与范例',
+      navEditor: '简历编辑器',
+      navTools: '实用工具',
+      navPricing: '价格方案',
+      showcaseCvHeader: '简历模板（免费预览）',
+      showcaseModelsCv: '简历模板库',
+      showcaseModelsCvDesc: '40+ A4 规范模板：ATS、哈佛、金融、产品与 Europass',
+      showcaseExamplesCv: '简历范例库',
+      showcaseExamplesCvDesc: '按职业与行业填写完整的实战简历范例',
+      showcaseCoverHeader: '求职信',
+      showcaseModelsCover: '求职信模板',
+      showcaseModelsCoverDesc: 'A4 规范正式与现代求职信排版',
+      showcaseExamplesCover: '求职信范例',
+      showcaseExamplesCoverDesc: '针对目标岗位与转行的即用求职信',
+      toolsDocsHeader: '文档与格式',
+      toolCover: '求职信生成器',
+      toolCoverDesc: 'A4 编辑器 + 6 种语言生成与翻译',
+      toolAdvisor: '国际通用模板顾问',
+      toolAdvisorDesc: '哈佛体、严格 ATS、华尔街、Europass 与科技模板',
+      toolsAnalysisHeader: '优化与投递',
+      toolRaw: '导入简历与 LinkedIn',
+      toolRawDesc: '从 PDF、Word、LinkedIn 或文本一键提取信息',
+      toolAts: 'ATS 雷达与关键词检查',
+      toolAtsDesc: '核对您的简历是否覆盖目标职位核心关键词',
+      toolJobs: '高匹配度职位推荐',
+      toolJobsDesc: '根据简历实时匹配全球可投递岗位',
+      toolAi: 'AI 职位适配与成果优化',
+      toolAiDesc: '用 Google XYZ 法则将职责改写为量化业绩',
+      toolInterview: 'AI STAR 面试模拟器',
+      toolInterviewDesc: '基于目标岗位的行为面试演练与评分反馈',
+      siteLangLabel: '网站语言',
+      siteLangHint: '仅切换网站界面语言（不影响简历内容语言）',
+      currencyLabel: '结算货币',
+      notificationsTitle: '系统通知',
+      markAllRead: '全部已读',
+      noNotifications: '暂无新通知。翻译、导出与账号动态将显示在此处。',
+      configureNotifs: '通知偏好设置',
+      newBadge: '新',
+      notifSystem: '系统',
+      notifEmailSent: '邮件已发送',
+      notifEmailQueued: '邮件已登记',
+      myResumes: '我的简历',
+      myProfile: '个人资料与安全',
+      subscriptionInvoices: '订阅与账单',
+      notifPreferences: '偏好与通知设置',
+      managePlan: '管理套餐',
+      adminPanel: '管理后台',
+      signOut: '退出登录',
+      signIn: '登录',
+      downloadCoverShort: '求职信',
+      downloadWordShort: '下载简历',
+      downloadCover: '下载求职信',
+      downloadWord: '下载简历',
+      exporting: '正在导出...',
+      mobileWorkspace: '工作区',
+      mobileShowcaseTitle: '模板与范例（免费预览）',
+      mobileToolsTitle: '工具与智能分析',
+      mobileMyResumes: '我的简历',
+      mobileMyAccount: '我的账号',
+      mobileSignInRegister: '登录 / 注册'
+    },
+    landing: {
+      heroKicker: '',
+      heroTitle: '您并不缺乏经验，只差一份契合目标岗位的专业简历。',
+      heroSubtitle:
+        '粘贴职位链接（或从系统内精选职位中挑选），即可生成精准匹配招聘方关键词的简历，并在投递前查看 ATS 匹配度评分。',
+      ctaBuild: '一键适配目标职位',
+      ctaExploreModels: '浏览 40+ 专业模板',
+      ctaMatchJobs: '根据简历筛选职位',
+      linkCvModels: '简历模板',
+      linkRealExamples: '真实范例',
+      linkCoverModels: '求职信模板',
+      linkPlansStarting: '套餐低至',
+      perMonth: '/月',
+      cardAndPix: '国际银行卡 & Pix',
+      atsCompatPrefix: '匹配兼容性',
+      editThisModel: '使用此模板编辑',
+      metrics: [
+        { value: '98.7%', label: 'ATS 解析系统清晰识别率' },
+        { value: '40+ 模板', label: 'ATS、现代、哈佛、科技与欧洲标准' },
+        { value: '实时匹配', label: '基于简历画像直连高匹配职位' },
+        { value: '6 种语言', label: '中文 · EN · PT · ES · FR · DE 一键切换' }
+      ],
+      deliverables: [
+        { code: 'A4 简历', text: '40+ 真实 A4 比例 ATS 与高管专业排版' },
+        { code: '智能匹配', text: '按职业画像、国家及远程/混合模式筛选职位' },
+        { code: '一键适配', text: '根据目标岗位要求自动对齐关键词与要点' },
+        { code: '6语翻译', text: '全文高保真翻译，完整保留原有排版格式' },
+        { code: 'WORD 1:1', text: '支持可编辑 .docx 与无水印高清 PDF 下载' }
+      ],
+      archKicker: '全流程求职闭环',
+      archTitle: '四步完成从简历制作到精准投递',
+      archDesc:
+        '结合 ATS 规范排版、基于简历的职位雷达与 Google XYZ 量化优化，帮您大幅提升面试转化率。',
+      archSteps: [
+        {
+          num: '01',
+          title: '创建或导入 ATS 简历',
+          desc: '从 40 余种国际规范单栏排版（适配 Workday、Greenhouse、Taleo）中挑选，或直接导入 PDF / LinkedIn。'
+        },
+        {
+          num: '02',
+          title: '简历驱动职位雷达',
+          desc: '系统自动解析您的职级、岗位方向与核心技能，按真实匹配度排序推荐优质岗位。'
+        },
+        {
+          num: '03',
+          title: '筛选并一键适配',
+          desc: '按远程、混合、行业或国家筛选岗位，应用 Google XYZ 公式融入职位关键词。'
+        },
+        {
+          num: '04',
+          title: '导出并高效投递',
+          desc: '下载可编辑 Word (.docx)、无水印 PDF 与 6 语求职信，即刻完成高品质申请。'
+        }
+      ],
+      jobMatch: {
+        kicker: '智能职位发现与筛选',
+        title: '让您的简历自动发现并筛选最匹配的工作机会',
+        subtitle:
+          '切换预设简历画像并试用办公模式和地区筛选，实时查看系统提取的关键技能与职位匹配得分。',
+        profileLabel: '当前简历画像：',
+        profiles: [
+          {
+            id: 'coo',
+            label: 'COO 全球运营总监',
+            headline: 'Alexander Mendes · 12年以上经验 · 3500万美元+ 损益管理 · 数字化转型与并购',
+            skills: ['P&L Governance', 'EBITDA', 'ERP Integration', 'OKRs', 'Lean Six Sigma']
+          },
+          {
+            id: 'tech',
+            label: '资深云架构师',
+            headline: '首席软件架构师 · 8年以上经验 · AWS/GCP · Kubernetes 与金融科技',
+            skills: ['Kubernetes', 'TypeScript', 'gRPC', 'Terraform', 'DevSecOps']
+          },
+          {
+            id: 'finance',
+            label: '财务与并购副总裁',
+            headline: 'Beatriz Fonseca · CFA · 1.4亿欧元并购 · IFRS / US GAAP 与司库管理',
+            skills: ['DCF Valuation', 'IFRS / US GAAP', 'M&A', 'FP&A', 'Treasury']
+          }
+        ],
+        workplaceFilters: { all: '全部办公模式', remote: '远程办公', hybrid: '混合办公' },
+        regionFilters: { all: '全部地区', us_global: '北美与全球', europe: '欧洲地区' },
+        matchSuffix: '匹配度',
+        keywordsMatchedLabel: '识别到的简历核心能力：',
+        tailorCta: '针对此职位适配简历',
+        browseJobsCta: '打开职位雷达并投递',
+        emptyState: '当前筛选条件下暂无匹配职位，请尝试选择“全部”。',
+        jobs: [
+          {
+            id: 'jm-coo-1',
+            profile: 'coo',
+            title: 'VP of Global Operations & Strategy',
+            company: 'Horizon Enterprise Cloud',
+            workplace: 'hybrid',
+            workplaceLabel: '混合办公',
+            region: 'us_global',
+            regionLabel: '纽约 / 全球',
+            contract: '全职',
+            matchScore: 96,
+            matchedKeywords: ['P&L Governance', 'OKRs', 'ERP Integration']
+          },
+          {
+            id: 'jm-coo-2',
+            profile: 'coo',
+            title: 'Chief Operating Officer (EMEA)',
+            company: 'Atlas Logistics & Automation',
+            workplace: 'remote',
+            workplaceLabel: '远程办公',
+            region: 'europe',
+            regionLabel: '里斯本 / 欧盟',
+            contract: '高管合同',
+            matchScore: 93,
+            matchedKeywords: ['EBITDA', 'Lean Six Sigma', 'P&L Governance']
+          },
+          {
+            id: 'jm-tech-1',
+            profile: 'tech',
+            title: 'Principal Distributed Systems Architect',
+            company: 'Northstar Payments Corp',
+            workplace: 'remote',
+            workplaceLabel: '全球远程',
+            region: 'us_global',
+            regionLabel: '美国 / 远程',
+            contract: '全职',
+            matchScore: 97,
+            matchedKeywords: ['Kubernetes', 'gRPC', 'DevSecOps']
+          },
+          {
+            id: 'jm-tech-2',
+            profile: 'tech',
+            title: 'Head of Platform Engineering (Cloud)',
+            company: 'EuroFin Core Systems',
+            workplace: 'hybrid',
+            workplaceLabel: '混合办公',
+            region: 'europe',
+            regionLabel: '柏林 / 苏黎世',
+            contract: '全职',
+            matchScore: 91,
+            matchedKeywords: ['Terraform', 'TypeScript', 'Kubernetes']
+          },
+          {
+            id: 'jm-fin-1',
+            profile: 'finance',
+            title: 'VP Corporate Development & M&A',
+            company: 'Vanguard Capital Partners',
+            workplace: 'hybrid',
+            workplaceLabel: '混合办公',
+            region: 'us_global',
+            regionLabel: '纽约 / 伦敦',
+            contract: '全职',
+            matchScore: 95,
+            matchedKeywords: ['DCF Valuation', 'M&A', 'IFRS / US GAAP']
+          },
+          {
+            id: 'jm-fin-2',
+            profile: 'finance',
+            title: 'Director of FP&A & Treasury',
+            company: 'Iberia Industrial Group',
+            workplace: 'remote',
+            workplaceLabel: '远程办公',
+            region: 'europe',
+            regionLabel: '马德里 / 里斯本',
+            contract: '全职',
+            matchScore: 92,
+            matchedKeywords: ['FP&A', 'Treasury', 'IFRS / US GAAP']
+          }
+        ]
+      },
+      atsHubKicker: 'ATS 诊断与审核',
+      atsHubTitle: '简历健康审计与 ATS 实时模拟器',
+      tabHealth: '简历体检诊断',
+      tabSimulator: 'ATS 职位模拟',
+      simSelectRole: '选择参考目标职位：',
+      simRoles: {
+        coo: '运营总监 (COO)',
+        tech: '资深云架构师',
+        cfo: '财务与并购副总裁'
+      },
+      simCompatLabel: 'ATS 兼容评分',
+      simApproved: '简历结构已满足自动初筛通过标准',
+      simRisk: '缺乏关键词与量化成果，存在被系统筛除风险',
+      simActionVerb: '行动动词',
+      simPresent: '已包含',
+      simMissing: '待补充',
+      simMetricLabel: '量化指标 (%/¥/$/N)',
+      simQuantified: '已量化',
+      simNoNumbers: '缺少数据',
+      simRequiredKeywords: '该岗位核心关键词：',
+      simOptimizedLabel: 'AI 优化示范（Google XYZ 公式）：',
+      simTestLabel: '在此测试您的工作描述或修改示例文本：',
+      simResetExample: '重置示例',
+      simPlaceholder: '粘贴您简历中的一段经历描述，即时评测 ATS 得分...',
+      simApplyXyz: '应用 Google XYZ 公式（模拟 98% 通过率）',
+      simApplyToCv: '应用到我的简历',
+      simFixInStudio: '前往编辑器完善我的简历',
+      proofContrastKicker: '前后效果对比',
+      proofContrastTitle: '从普通职责罗列升级为高说服力成果展示',
+      proofBeforeBadge: '优化前 · ATS 38%',
+      proofBeforeQuote: '“负责客户服务对接、管理销售团队并按月跟进业绩指标达成情况。”',
+      proofAfterBadge: '优化后（Google XYZ 公式）· ATS 96%',
+      proofAfterQuote:
+        '“带领 18 名 B2B 客户顾问团队，在严控 2 小时 SLA 响应的同时，实现年度商机管道增长 420 万美元（同比 +34%）。”',
+      proofCasesKicker: '真实用户案例',
+      proofCasesTitle: '来自全球订阅用户在真实求职中的反馈',
+      proofCases: [
+        {
+          role: 'M. Oliveira · 运营总监（物流行业 · 里斯本 / 马德里）',
+          detail: '将冗长的 4 页旧简历精简为英西双语哈佛 ATS 格式，19 天内获得 4 轮终面邀约。'
+        },
+        {
+          role: 'R. Tavares · 高级云架构师（金融科技 · 圣保罗 / 美国远程）',
+          detail: '借助 ATS 雷达对齐 Workday 所需的 11 项核心技术关键词，匹配度从 44% 提升至 96%。'
+        },
+        {
+          role: 'C. Ferreira · 财务经理（制造业 · 波尔图 / 苏黎世）',
+          detail: '一键生成双语 Europass 简历与求职信并导出标准 Word (.docx)，排版零错乱。'
+        }
+      ],
+      templatesKicker: '国际专业规范',
+      templatesTitle: '针对不同地区与行业校准的简历模板',
+      templatesSubtitle: '每种排版均遵循北美、欧洲、亚太及跨国名企筛选标准。',
+      filterAll: '全部模板',
+      filterNoPhoto: '无照片 · ATS 规范',
+      filterWithPhoto: '含照片 · 欧亚标准',
+      badgeWithPhoto: '含照片',
+      badgeNoPhotoAts: '无照片 · ATS',
+      previewFreePrefix: '免费预览',
+      useModel: '使用此模板',
+      showLessModels: '收起模板',
+      viewAllModelsPrefix: '查看全部',
+      viewAllModelsSuffix: '款精选模板',
+      openTemplateAdvisor: '打开智能模板顾问',
+      pricingKicker: '透明定价',
+      pricingTitle: '选择适合您求职阶段的会员方案',
+      pricingSubtitle: '支持国际银行卡及 Pix 支付，解锁完整编辑器、6 语翻译与 Word/PDF 无水印导出。',
+      freeTierName: '免费版',
+      freeTierTag: '体验预览',
+      freeTierPriceUnit: '/ 永久免费',
+      freeTierDesc: '支持 A4 模板高清预览与基础简历健康体检。',
+      freeTierFeatures: [
+        '完整浏览全部简历与求职信模板库',
+        '实时检测简历 ATS 结构健康度',
+        '按国家与行业匹配的模板顾问推荐'
+      ],
+      freeTierCta: '免费体验',
+      proDefaultName: '专业版 Pro',
+      proPopularBadge: '最多用户选择',
+      proFeatures: [
+        '云端保存无限份简历与岗位定制版本',
+        '1:1 还原导出可编辑 Word (.docx) 与无水印 PDF',
+        '简历与求职信 6 种语言全自动专业翻译',
+        'ATS 语义雷达与 Google XYZ 成果优化器'
+      ],
+      proCtaPrefix: '开通',
+      execDefaultName: '高管尊享 VIP',
+      execBadge: '高管与全球求职',
+      execFeatures: [
+        '包含专业版 Pro 全部核心功能',
+        '解锁 C-Level 高管、哈佛精英与联合国 UN 专属模板',
+        '语音/文本 AI STAR 深度面试模拟与评分',
+        'LinkedIn 个人档案诊断与优先人工支持'
+      ],
+      execCtaPrefix: '开通',
+      equivalentPrefix: '折合：',
+      equivalentMonthlyPrefix: '仅需',
+      fullAccessForDaysPrefix: '完整畅享',
+      daysSuffix: '天权益',
+      includesStarAndCLevel: '含 STAR 面试模拟与高管专属模板',
+      roiKicker: '投入产出对比',
+      roiTitle: '传统简历咨询 vs. ResumeSpec',
+      roiSavings: '相比人工猎头/职业顾问最高节省 95% 费用',
+      roiAgencyTitle: '传统职业咨询 / 自由职业写手',
+      roiAgencyPrice: '$150 – $400 / 每次',
+      roiAgencyPoints: [
+        '• 单份修改平均耗时 5–10 个工作日',
+        '• 每投递不同岗位调整版本需额外收费',
+        '• 英文或外语专业翻译需另付高额费用（+$80 起）',
+        '• 不提供实时 ATS 匹配度检测与模拟面试训练'
+      ],
+      roiPlatformTitle: 'ResumeSpec（Pro 与 VIP）',
+      roiPlatformPricePrefix: '低至',
+      roiPlatformPoints: [
+        '• 5 分钟内完成排版、AI 润色并导出 Word (.docx) 与 PDF',
+        '• 针对不同职位无限生成定制版并云端保存',
+        '• 内置 6 种语言全文互译与同步求职信生成',
+        '• 配备 ATS 语义雷达、XYZ 优化与实时职位匹配'
+      ],
+      trustNoLockIn: '无捆绑合约：随时一键取消订阅',
+      trustEditableDocx: '下载的 Word (.docx) 文档 100% 原生可编辑',
+      trustCardPix: '国际银行卡（PCI-DSS 加密）或 Pix 即时支付',
+      trustStartNow: '立即开始',
+      matrixTitle: '套餐功能详细对比',
+      matrixSubtitle: '全部方案均可随时取消，无任何隐藏条款',
+      matrixCapabilityCol: '核心功能',
+      matrixFreeCol: '免费版',
+      matrixProCol: '专业版 Pro',
+      matrixExecCol: '高管尊享 VIP',
+      matrixRows: [
+        { feature: '全部 A4 模板实时高清预览', free: true, pro: true, exec: true },
+        { feature: 'LinkedIn、PDF 与 Word 结构化智能导入', free: false, pro: true, exec: true },
+        { feature: '原生可编辑 Word (.docx) 与无水印 PDF 导出', free: false, pro: true, exec: true },
+        { feature: '简历与求职信 6 语专业翻译 (ZH, EN, PT, ES, FR, DE)', free: false, pro: true, exec: true },
+        { feature: 'ATS 语义雷达与 Google XYZ AI 优化器', free: false, pro: true, exec: true },
+        { feature: '哈佛高管、C-Level 董事会与联合国 UN 专属模板', free: false, pro: false, exec: true },
+        { feature: 'STAR 语音/文本智能面试模拟器', free: false, pro: false, exec: true }
+      ],
+      faqTitle: '常见问题解答',
+      faqRightNote: '通过国际银行卡或 Pix 安全结账',
+      faqs: [
+        {
+          q: '如何在 ResumeSpec 上快速创建一份专业简历？',
+          a: '只需从 40+ A4 模板（哈佛、现代或 Europass）中挑选心仪样式，或导入现有的 PDF / LinkedIn，通过 ATS 雷达校准关键词后即可导出标准 Word (.docx) 或 PDF。'
+        },
+        {
+          q: '支持哪些支付方式？',
+          a: '支持全球 Visa、Mastercard、Apple Pay、Google Pay 国际信用卡/借记卡以及巴西 Pix 扫码即时支付。'
+        },
+        {
+          q: '生成的简历真的能通过 Workday、Taleo、Greenhouse 等 ATS 筛选吗？',
+          a: '是的。我们的 ATS 规范模板采用线性单栏语义结构，避免浮动文本框干扰，可被主流企业招聘系统 98.7% 准确读取。'
+        },
+        {
+          q: '导出的 Word (.docx) 文件排版会和网页预览完全一致吗？',
+          a: '完全一致。系统通过原生 OpenXML (.docx) 引擎生成文档，精确保留 A4 页边距、字体、章节标题与主题配色，下载后可自由编辑。'
+        },
+        {
+          q: '翻译功能会把我自己填写的工作内容也一并翻译吗？',
+          a: '是的。在工作室点击翻译目标语言，AI 会将您的个人简介、工作成果与章节标题同步专业翻译为 6 种支持语言，并保留技术专有名词。'
+        },
+        {
+          q: '订阅后可以随时取消或更换套餐吗？',
+          a: '可以。您可以随时在个人账户管理中一键取消或切换套餐，没有任何违约金或长期绑定限制。'
+        }
+      ],
+      closingKicker: '5 分钟即可投递',
+      closingTitle: '用超过 95% ATS 匹配度的标准 A4 简历赢取下一个面试机会',
+      closingSubtitle: '导入现有 PDF 或 LinkedIn，优化量化业绩，并一键下载完整 Word (.docx) 与 PDF 求职资料包。',
+      closingCtaBuild: '立即制作我的简历',
+      closingCtaExamples: '查看真实简历范例',
+      footerRights: '版权所有。'
+    },
+    health: {
+      subtitle: '即时核验 Workday、Taleo、Greenhouse 与 Lever 招聘系统的 6 项核心指标。',
+      myResumeBtn: '诊断我的简历',
+      benchmarkBtn: '参考满分标杆 98%',
+      globalAtsIndex: '综合 ATS 指数',
+      gradePrefix: '评级',
+      tierApprovedLabel: '已达 ATS 与高管面试标准',
+      tierApprovedDesc: '文档结构完美兼容 Workday、Greenhouse、Taleo 与跨国企业筛选要求。',
+      tierCompetitiveLabel: '具备竞争力 · 可微调提升',
+      tierCompetitiveDesc: '整体基础扎实；建议补充岗位关键词与量化数据以冲刺 90%+ 高分。',
+      tierWarningLabel: '提示 · 存在结构性缺口',
+      tierWarningDesc: '在进入人工审核前，存在一定的自动筛选淘汰风险。',
+      tierCriticalLabel: '需尽快完善 · 核心板块缺失',
+      tierCriticalDesc: '请补充完整联系方式、核心业绩成果与关键技能，避免被 ATS 直接过滤。',
+      optimizedSuffix: '项已优化',
+      adjustSuffix: '项待改进',
+      missingSuffix: '项缺失',
+      openInEditor: '在简历编辑器中打开',
+      fixInEditor: '前往编辑器修复缺失项'
+    },
+    showcase: {
+      modes: {
+        'models-cv': {
+          tabLabel: '简历模板',
+          kicker: '简历模板库',
+          title: '国际规范专业简历模板',
+          subtitle: '无需注册即可 1:1 真实比例高清预览每一款 A4 排版。'
+        },
+        'examples-cv': {
+          tabLabel: '简历范例',
+          kicker: '分行业实战范例',
+          title: '完整填写的专业简历范例',
+          subtitle: '参考各行业真实岗位的高分结构与量化成果写法。'
+        },
+        'models-cover': {
+          tabLabel: '求职信模板',
+          kicker: '求职信模板库',
+          title: '配套求职信模板',
+          subtitle: '与您的简历视觉风格保持统一的 A4 标准求职信版式。'
+        },
+        'examples-cover': {
+          tabLabel: '求职信范例',
+          kicker: '即用型求职信',
+          title: '高分求职信写作范例',
+          subtitle: '覆盖不同职级、行业与跨行转岗场景的专业范文。'
+        }
+      },
+      searchPlaceholder: '搜索职位、模板名称或目标国家...',
+      allSectors: '全部行业领域',
+      allModels: '全部模板',
+      noPhotoAts: '无照片 · ATS 规范',
+      withPhotoEu: '含照片 · 欧亚风格',
+      previewFreeBadge: '免费预览',
+      inspectBtn: '高清预览',
+      useBtn: '在工作室中使用',
+      unlockAccessBtn: '解锁全部权益',
+      emptyState: '未找到符合当前筛选条件的模板或范例。',
+      clearFilters: '重置筛选条件'
+    },
+    auth: {
+      kicker: '账号中心',
+      loginTitle: '登录平台',
+      registerTitle: '创建免费账号',
+      forgotTitle: '找回密码',
+      loginSubtitle: '随时访问您的云端简历、面试演练记录与 ATS 诊断报告。',
+      registerSubtitle: '注册账号即可在云端安全同步您的简历与求职信。',
+      forgotSubtitle: '通过邮箱验证安全重置您的账户密码。',
+      tabLogin: '账号登录',
+      tabRegister: '注册账号',
+      googleBtn: '使用 Google 账号继续',
+      googleLoading: '正在连接 Google...',
+      dividerOr: '或使用邮箱和密码登录',
+      fullNameLabel: '您的姓名',
+      fullNamePlaceholder: '例如：张伟 / Alex Zhang',
+      targetRoleLabel: '目标职位 / 行业领域',
+      targetRolePlaceholder: '例如：运营总监、高级软件工程师',
+      emailLabel: '电子邮箱',
+      emailPlaceholder: 'name@company.com',
+      passwordLabel: '登录密码',
+      passwordPlaceholder: '至少 6 位字符',
+      confirmPasswordLabel: '确认密码',
+      confirmPasswordPlaceholder: '请再次输入密码',
+      rememberMe: '保持登录状态',
+      forgotPasswordLink: '忘记密码？',
+      termsPrefix: '我已阅读并同意',
+      termsService: '服务条款',
+      termsAnd: '与',
+      termsPrivacy: '隐私政策',
+      termsSuffix: '，并了解相关数据保护规范。',
+      submitLogin: '立即登录',
+      submitRegister: '创建账号并继续',
+      submitForgot: '发送重置链接',
+      submitResetConfirm: '确认新密码',
+      processing: '正在处理...',
+      backToLogin: '返回登录',
+      registerReassurance: '云端实时同步 · 哈佛/ATS/Europass 模板 · 随时取消。',
+      loginReassurance: '全链路加密会话，自动备份您的每份简历版本。'
+    },
+    gate: {
+      yourPlan: '您当前的方案',
+      visitor: '访客',
+      free: '免费版',
+      whatsIncluded: '该工具包含以下能力：',
+      signInOrCreate: '登录 / 注册',
+      seePlans: '查看会员方案',
+      activatePrefix: '立即开通',
+      trustFooter: '国际银行卡或 Pix 即时激活 · 无限次 Word (.docx) 与 PDF 导出 · 随时取消'
+    },
+    pricing: {
+      modalTitle: '升级套餐与权益激活',
+      modalSubtitle: '通过国际银行卡或 Pix 即可解锁 Word (.docx) 导出、ATS 雷达与 6 语专业翻译。',
+      subscriberBannerTitle: '会员专享功能',
+      subscriberBannerBadge: '需要有效订阅方案',
+      currencyLabel: '结算货币：',
+      currentPlanBtn: '当前方案',
+      selectedPlanBtn: '已选方案',
+      summaryTitle: '订单摘要与支付',
+      summarySubtitle: '支持国际银行卡（PCI-DSS）或 Pix 即时激活，无合约绑定。',
+      quickAuthTitle: '最后一步：绑定您的账号',
+      quickAuthSubtitle: '几秒钟即可创建免费账号，用于绑定会员权益并导出 Word (.docx) 文件。',
+      quickAuthCreate: '立即注册',
+      quickAuthSignIn: '已有账号登录',
+      couponLabel: '有优惠码？',
+      couponPlaceholder: '输入优惠码',
+      couponApply: '使用',
+      couponApplying: '验证中...',
+      couponRemove: '移除',
+      activePromosLabel: '当前可用优惠：',
+      selectPaymentLabel: '选择支付方式：',
+      cardMethodTitle: '国际信用卡 / 借记卡',
+      cardMethodDesc: 'Visa、Mastercard、Apple Pay 与 Google Pay',
+      pixMethodTitle: 'Pix 即时转账 (BRL)',
+      payCardBtnPrefix: '使用银行卡支付',
+      payCheckoutBtnPrefix: '前往安全结账',
+      payPixBtnPrefix: '提交 Pix 凭证',
+      payFreeCouponBtn: '免费激活（100% 优惠券）',
+      processing: '正在处理支付...',
+      noLockInNote: '支付安全受加密保护，确认后立即自动开通权限。',
+      guaranteedAccessPrefix: '完整服务周期：'
+    },
+    app: {
+      previewGuestNotice:
+        '当前为预览模式：支持高清查看 A4 效果。编辑内容、智能导入以及导出无水印 Word / PDF 需开通 Pro 或 VIP 会员。',
+      previewFreeNotice:
+        '当前为免费版：支持实时预览 A4 版式。编辑保存与无水印专业导出需激活会员订阅。',
+      createAccountBtn: '创建账号',
+      activateProBtn: '开通专业版 Pro',
+      mobileEditorTab: '编辑与工具',
+      mobileViewA4Cv: '查看 A4 简历',
+      mobileViewA4Cover: '查看求职信',
+      studioTabCv: '简历',
+      studioTabCover: '求职信',
+      studioTabAts: 'ATS 雷达',
+      studioTabJobs: '职位匹配',
+      studioTabAi: 'AI 优化',
+      studioTabImport: '智能导入',
+      bottomHome: '首页',
+      bottomEditor: '编辑',
+      bottomCover: '求职信',
+      bottomViewA4: '预览简历'
     }
   }
 };

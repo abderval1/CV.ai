@@ -33,7 +33,8 @@ const ADVISOR_EXTRA_COPY: Record<
   es: { top5Label: 'Top 5', top5Badge: 'Recomendado', searchPh: 'Filtrar diseños...' },
   fr: { top5Label: 'Top 5', top5Badge: 'Recommandé', searchPh: 'Filtrer modèles...' },
   de: { top5Label: 'Top 5', top5Badge: 'Empfohlen', searchPh: 'Vorlagen filtern...' },
-  it: { top5Label: 'Top 5', top5Badge: 'Consigliato', searchPh: 'Filtra modelli...' }
+  it: { top5Label: 'Top 5', top5Badge: 'Consigliato', searchPh: 'Filtra modelli...' },
+  zh: { top5Label: '精选前 5', top5Badge: '推荐', searchPh: '筛选简历模板...' }
 };
 
 const EXECUTIVE_AND_SECTOR_IDS = new Set<TemplateStyle>([

@@ -49,7 +49,7 @@ export interface SeoHubPageDef {
   localized: Record<SiteLanguageCode, SeoHubLocalizedContent>;
 }
 
-const ALL_LANGS: SiteLanguageCode[] = ['en', 'pt', 'es', 'fr', 'de', 'it'];
+const ALL_LANGS: SiteLanguageCode[] = ['en', 'pt', 'es', 'fr', 'de', 'it', 'zh'];
 
 const UI_LABELS: Record<
   SiteLanguageCode,
@@ -185,6 +185,25 @@ const UI_LABELS: Record<
     updatedLabel: 'Aggiornato',
     copyright: 'ResumeSpec — CV Builder IA, Radar ATS, Lavoro e Tracker Candidature',
     privacyNote: 'Esportazione Word (.docx) e PDF compatibile ATS in 6 lingue.'
+  },
+  zh: {
+    home: '首页',
+    hub: '简历指南与工具对比',
+    hubTitle: 'ATS 简历指南、各岗位范例与平台对比 — ResumeSpec',
+    hubDesc:
+      '全方位对比 ResumeSpec 与 Resume.io、Zety、NovoResume、Canva 及 Enhancv。阅读 ATS 筛选、哈佛模板、Europass、Google XYZ 写法及全球远程求职实用指南。',
+    compareGroup: '简历工具对比',
+    guidesGroup: 'ATS 与求职指南',
+    rolesGroup: '按职位查看简历指南',
+    featureCol: '核心功能',
+    resumeSpecCol: 'ResumeSpec',
+    faqHeading: '常见问题',
+    relatedHeading: '探索更多指南与工具',
+    openApp: '打开 ResumeSpec',
+    languagesLabel: '语言版本',
+    updatedLabel: '更新于',
+    copyright: 'ResumeSpec — AI 简历制作、ATS 检测、全球招聘与求职追踪',
+    privacyNote: '支持包含简体中文在内的 7 种语言导出 100% 兼容 ATS 的 Word (.docx) 与 PDF。'
   }
 };
 
@@ -197,6 +216,7 @@ function makeComparisonPage(opts: {
   weaknessFr: string;
   weaknessDe: string;
   weaknessIt: string;
+  weaknessZh: string;
   rows: Array<{
     feature: Record<SiteLanguageCode, string>;
     resumeSpec: Record<SiteLanguageCode, string>;
@@ -256,7 +276,9 @@ function makeComparisonPage(opts: {
               ? `In 3 Minuten von ${c} zu ResumeSpec wechseln`
               : lang === 'it'
                 ? `Come passare da ${c} a ResumeSpec in 3 minuti`
-                : `How to Switch from ${c} to ResumeSpec in 3 Minutes`,
+                : lang === 'zh'
+                  ? `3 分钟从 ${c} 迁移至 ResumeSpec`
+                  : `How to Switch from ${c} to ResumeSpec in 3 Minutes`,
     steps: copy.steps,
     faqs: copy.faq
   });
@@ -475,6 +497,43 @@ function makeComparisonPage(opts: {
             a: 'Sì, puoi caricare il PDF/DOCX e passarlo subito a un modello ATS ottimizzato.'
           }
         ]
+      }),
+      zh: makeLoc('zh', {
+        title: `ResumeSpec vs ${c} (2027) — 更佳的 ${c} 替代方案`,
+        desc: `全面对比 ResumeSpec 与 ${c}：原生可编辑 Word (.docx)、实时 ATS 雷达、全球远程职位匹配、求职投递追踪器与多语言 AI 翻译（支持简体中文）。`,
+        kw: `${c.toLowerCase()}替代工具, resumespec对比${c.toLowerCase()}, ats简历生成器, 可编辑word简历`,
+        eyebrow: '2027 客观对比',
+        h1: `ResumeSpec vs ${c}：哪款简历工具真正能帮您斩获更多面试？`,
+        lead: `与 ${c}（${opts.weaknessZh}）不同，ResumeSpec 将通过 ATS 验证的 A4 模板、可编辑 Word (.docx)、实时全球职位匹配、求职投递追踪器与 AI 多语言翻译集于一体。`,
+        cta: '免费试用 ResumeSpec',
+        cta2: '免费检测 ATS 评分',
+        table: `功能逐项对比：ResumeSpec vs ${c}`,
+        whyH: `为什么全球求职者从 ${c} 转向 ResumeSpec`,
+        whyB: `仅有一份外观精美的 PDF 已远远不够。现代企业在人工浏览前都会先通过 Workday、Greenhouse、Taleo 与 Lever 自动初筛。`,
+        bullets: [
+          '原生 OpenXML Word (.docx) 与高清晰度矢量 PDF 导出，具备清晰的单栏 ATS 阅读顺序。',
+          '内置 ATS 雷达可实时对照真实职位描述打分，并标出缺失核心关键词。',
+          '实时全球与远程岗位匹配，搭配看板与列表双视图求职投递追踪器。',
+          '一键 AI 翻译涵盖简体中文、英语、葡萄牙语、西班牙语、法语、德语和意大利语。',
+          '支持 Google XYZ 成果改写、定制求职信、LinkedIn 优化及 STAR 面试模拟。'
+        ],
+        switchH: `保留您现有的 ${c} PDF 简历，自动智能升级`,
+        switchB: `直接从 ${c} 导出当前 PDF 简历并拖入 ResumeSpec 导入工具，AI 将自动解析工作经历、技能与量化数据，无需重新逐字输入。`,
+        steps: [
+          { name: `从 ${c} 导出简历 PDF`, text: '下载您现有的 PDF 或 DOCX 格式简历。' },
+          { name: '导入 ResumeSpec', text: '上传后由 AI 自动提取结构化的工作经历、教育背景与核心技能。' },
+          { name: 'ATS 检测并导出', text: '对照目标岗位补全关键词，追踪投递进度并导出 Word (.docx) 或 PDF。' }
+        ],
+        faq: [
+          {
+            q: `ResumeSpec 是比 ${c} 更好的选择吗？`,
+            a: '在 ATS 解析兼容度、可编辑 Word (.docx) 导出、包含中文在内的多语言 AI 翻译以及求职投递全流程管理方面，ResumeSpec 提供了更完整的工作流。'
+          },
+          {
+            q: `我可以直接导入在 ${c} 制作的简历吗？`,
+            a: `可以。直接上传您的 ${c} PDF 或 DOCX 文件，几秒钟内即可切换为哈佛、Europass 或高管 A4 模板。`
+          }
+        ]
       })
     }
   };
@@ -585,6 +644,35 @@ function makeRolePage(opts: {
         ]
       };
     }
+    if (lang === 'zh') {
+      return {
+        title: `${role}简历模板、核心关键词与高分范例 (2027) — ResumeSpec`,
+        metaDescription: `制作通过 ATS 筛选的${role}专业简历。包含高频技术关键词、Google XYZ 量化成果范例及可编辑 Word (.docx) 与 PDF 一键导出。`,
+        keywords: `${role}简历, ${role}简历模板, ${role}英文简历范例, ats${role}关键词`,
+        eyebrow: '分岗位简历指南',
+        h1: `如何撰写高分通过 ATS 的${role}简历 (2027)`,
+        lead: `精准掌握跨国名企与 Workday、Greenhouse 等系统在筛选${role}时重点关注的核心词条，并套用 Google XYZ 公式提升面试转化率。`,
+        ctaLabel: `制作${role}简历`,
+        secondaryCtaLabel: '用 ATS 雷达检测',
+        sections: [
+          {
+            heading: `${role}简历必备高权重关键词`,
+            body: `建议将以下核心能力自然融入个人总结与工作成果要点中，以提升 ATS 匹配分：`,
+            bullets: skills
+          },
+          {
+            heading: '高分量化成果示例 (Google XYZ 公式)',
+            body: bullet
+          }
+        ],
+        faqs: [
+          {
+            q: `${role}最适合使用哪种简历版式？`,
+            a: '采用清晰单栏、按时间倒序排列的 A4 哈佛或高管专业模板，并导出为可编辑 Word (.docx) 或矢量 PDF，可确保 ATS 与招聘经理零障碍阅读。'
+          }
+        ]
+      };
+    }
     return {
       title: `${role} Resume Template, Keywords & Example (2027) — ResumeSpec`,
       metaDescription: `Build an ATS-verified ${role} resume with the right keywords, a quantified Google XYZ bullet example, and instant Word (.docx) & PDF export.`,
@@ -632,7 +720,8 @@ function makeRolePage(opts: {
       es: buildLoc('es'),
       fr: buildLoc('fr'),
       de: buildLoc('de'),
-      it: buildLoc('it')
+      it: buildLoc('it'),
+      zh: buildLoc('zh')
     }
   };
 }
@@ -645,7 +734,8 @@ const COMMON_ROWS = (compWord: string, compAts: string, compJobs: string, compTr
       es: 'Exportación Word (.docx) Editable + PDF',
       fr: 'Export Word (.docx) Modifiable + PDF',
       de: 'Bearbeitbarer Word-(.docx)- & PDF-Export',
-      it: 'Export Word (.docx) Modificabile + PDF'
+      it: 'Export Word (.docx) Modificabile + PDF',
+      zh: '可编辑 Word (.docx) 与 PDF 导出'
     },
     resumeSpec: {
       en: 'Included (OpenXML clean)',
@@ -653,9 +743,10 @@ const COMMON_ROWS = (compWord: string, compAts: string, compJobs: string, compTr
       es: 'Incluido (OpenXML limpio)',
       fr: 'Inclus (OpenXML propre)',
       de: 'Enthalten (sauberes OpenXML)',
-      it: 'Incluso (OpenXML pulito)'
+      it: 'Incluso (OpenXML pulito)',
+      zh: '已包含（规范 OpenXML 格式）'
     },
-    competitor: { en: compWord, pt: compWord, es: compWord, fr: compWord, de: compWord, it: compWord }
+    competitor: { en: compWord, pt: compWord, es: compWord, fr: compWord, de: compWord, it: compWord, zh: compWord }
   },
   {
     feature: {
@@ -664,7 +755,8 @@ const COMMON_ROWS = (compWord: string, compAts: string, compJobs: string, compTr
       es: 'Radar ATS frente a la Oferta',
       fr: 'Radar ATS face à l’Offre',
       de: 'Echtzeit-ATS-Radar zur Stellenanzeige',
-      it: 'Radar ATS rispetto all’Annuncio'
+      it: 'Radar ATS rispetto all’Annuncio',
+      zh: '实时对照职位描述的 ATS 雷达'
     },
     resumeSpec: {
       en: 'Real-time score + missing keywords',
@@ -672,9 +764,10 @@ const COMMON_ROWS = (compWord: string, compAts: string, compJobs: string, compTr
       es: 'Score en vivo + palabras clave faltantes',
       fr: 'Score en direct + mots-clés manquants',
       de: 'Echtzeit-Score + fehlende Keywords',
-      it: 'Punteggio live + keyword mancanti'
+      it: 'Punteggio live + keyword mancanti',
+      zh: '实时评分 + 缺失关键词提示'
     },
-    competitor: { en: compAts, pt: compAts, es: compAts, fr: compAts, de: compAts, it: compAts }
+    competitor: { en: compAts, pt: compAts, es: compAts, fr: compAts, de: compAts, it: compAts, zh: compAts }
   },
   {
     feature: {
@@ -683,7 +776,8 @@ const COMMON_ROWS = (compWord: string, compAts: string, compJobs: string, compTr
       es: 'Empleos Remotos y Globales Compatibles',
       fr: 'Offres Télétravail & Mondiales Compatibles',
       de: 'Passende Remote- & Globale Jobs',
-      it: 'Offerte Remote e Globali Compatibili'
+      it: 'Offerte Remote e Globali Compatibili',
+      zh: '全球及远程岗位实时智能匹配'
     },
     resumeSpec: {
       en: 'Built-in with % match score',
@@ -691,9 +785,10 @@ const COMMON_ROWS = (compWord: string, compAts: string, compJobs: string, compTr
       es: 'Integrado con % de afinidad',
       fr: 'Intégré avec % de correspondance',
       de: 'Integriert mit %-Match-Score',
-      it: 'Integrato con % di compatibilità'
+      it: 'Integrato con % di compatibilità',
+      zh: '内置岗位匹配度百分比'
     },
-    competitor: { en: compJobs, pt: compJobs, es: compJobs, fr: compJobs, de: compJobs, it: compJobs }
+    competitor: { en: compJobs, pt: compJobs, es: compJobs, fr: compJobs, de: compJobs, it: compJobs, zh: compJobs }
   },
   {
     feature: {
@@ -702,7 +797,8 @@ const COMMON_ROWS = (compWord: string, compAts: string, compJobs: string, compTr
       es: 'Tracker de Postulaciones (Kanban + CSV)',
       fr: 'Suivi Candidatures (Kanban + CSV)',
       de: 'Bewerbungstracker (Board + CSV)',
-      it: 'Tracker Candidature (Kanban + CSV)'
+      it: 'Tracker Candidature (Kanban + CSV)',
+      zh: '全流程求职追踪器（看板 + CSV）'
     },
     resumeSpec: {
       en: 'Included (follow-ups + CV version link)',
@@ -710,28 +806,31 @@ const COMMON_ROWS = (compWord: string, compAts: string, compJobs: string, compTr
       es: 'Incluido (seguimiento + versión CV)',
       fr: 'Inclus (relances + version du CV)',
       de: 'Enthalten (Follow-ups + CV-Version)',
-      it: 'Incluso (follow-up + versione CV)'
+      it: 'Incluso (follow-up + versione CV)',
+      zh: '已包含（跟进提醒 + 关联简历版本）'
     },
-    competitor: { en: compTracker, pt: compTracker, es: compTracker, fr: compTracker, de: compTracker, it: compTracker }
+    competitor: { en: compTracker, pt: compTracker, es: compTracker, fr: compTracker, de: compTracker, it: compTracker, zh: compTracker }
   },
   {
     feature: {
-      en: 'One-Click AI Translation (6 Languages)',
-      pt: 'Tradução IA em 1 Clique (6 Idiomas)',
-      es: 'Traducción IA en 1 Clic (6 Idiomas)',
-      fr: 'Traduction IA en 1 Clic (6 Langues)',
-      de: '1-Klick-KI-Übersetzung (6 Sprachen)',
-      it: 'Traduzione IA in 1 Clic (6 Lingue)'
+      en: 'One-Click AI Translation (7 Languages)',
+      pt: 'Tradução IA em 1 Clique (7 Idiomas)',
+      es: 'Traducción IA en 1 Clic (7 Idiomas)',
+      fr: 'Traduction IA en 1 Clic (7 Langues)',
+      de: '1-Klick-KI-Übersetzung (7 Sprachen)',
+      it: 'Traduzione IA in 1 Clic (7 Lingue)',
+      zh: '一键多语言 AI 翻译（含中文）'
     },
     resumeSpec: {
-      en: 'EN · PT · ES · FR · DE · IT',
-      pt: 'PT · EN · ES · FR · DE · IT',
-      es: 'ES · EN · PT · FR · DE · IT',
-      fr: 'FR · EN · PT · ES · DE · IT',
-      de: 'DE · EN · PT · ES · FR · IT',
-      it: 'IT · EN · PT · ES · FR · DE'
+      en: 'EN · PT · ES · FR · DE · IT · ZH',
+      pt: 'PT · EN · ES · FR · DE · IT · ZH',
+      es: 'ES · EN · PT · FR · DE · IT · ZH',
+      fr: 'FR · EN · PT · ES · DE · IT · ZH',
+      de: 'DE · EN · PT · ES · FR · IT · ZH',
+      it: 'IT · EN · PT · ES · FR · DE · ZH',
+      zh: '中文 · EN · PT · ES · FR · DE · IT'
     },
-    competitor: { en: compLang, pt: compLang, es: compLang, fr: compLang, de: compLang, it: compLang }
+    competitor: { en: compLang, pt: compLang, es: compLang, fr: compLang, de: compLang, it: compLang, zh: compLang }
   }
 ];
 
@@ -746,6 +845,7 @@ export const SEO_HUB_PAGES: SeoHubPageDef[] = [
     weaknessFr: 'se concentre surtout sur les modèles sans traducteur IA complet ni radar ATS avancé',
     weaknessDe: 'sich auf Vorlagen konzentriert, aber kein integriertes Remote-Job-Matching mit vollem ATS-Radar bietet',
     weaknessIt: 'si concentra soprattutto sui template senza un ecosistema completo di ATS Radar e offerte globali',
+    weaknessZh: '主要局限于静态模板，缺少一体化全球岗位匹配与完整中文翻译工作流',
     rows: COMMON_ROWS('Limited', 'Basic tips only', 'Separate tool', 'Basic', 'Manual only')
   }),
   makeComparisonPage({
@@ -757,6 +857,7 @@ export const SEO_HUB_PAGES: SeoHubPageDef[] = [
     weaknessFr: 'ne propose pas de recherche d’offres mondiales avec score de compatibilité intégré',
     weaknessDe: 'kein Live-Matching mit internationalen Remote-Jobs und keinen integrierten KI-Übersetzer bietet',
     weaknessIt: 'non integra offerte di lavoro globali con punteggio ATS in tempo reale',
+    weaknessZh: '依赖传统分栏样式，缺少内置全球职位匹配和一站式多语言翻译能力',
     rows: COMMON_ROWS('TXT / limited', 'Generic score', 'Not built-in', 'Not included', 'Manual only')
   }),
   makeComparisonPage({
@@ -768,6 +869,7 @@ export const SEO_HUB_PAGES: SeoHubPageDef[] = [
     weaknessFr: 'ne permet pas l’export Word (.docx) modifiable ni la traduction IA instantanée',
     weaknessDe: 'keinen bearbeitbaren Word-(.docx)-Export und keine integrierte KI-Übersetzung unterstützt',
     weaknessIt: 'non esporta file Word (.docx) modificabili né include traduzione IA istantanea',
+    weaknessZh: '不支持可编辑 Word (.docx) 导出，也没有内置远程职位匹配与 AI 翻译',
     rows: COMMON_ROWS('PDF only', 'Limited tips', 'Not built-in', 'Not included', 'Manual only')
   }),
   makeComparisonPage({
@@ -779,6 +881,7 @@ export const SEO_HUB_PAGES: SeoHubPageDef[] = [
     weaknessFr: 'génère des PDF graphiques souvent illisibles par les logiciels ATS',
     weaknessDe: 'grafiklastige PDFs erzeugt, die ATS-Systeme wie Workday und Taleo häufig falsch auslesen',
     weaknessIt: 'genera PDF grafici complessi che i filtri ATS spesso non riescono a leggere',
+    weaknessZh: '生成的多图层图形 PDF 常导致 Workday、Taleo 和 Greenhouse 解析失败',
     rows: COMMON_ROWS('Breaks layout', 'None', 'None', 'None', 'Manual only')
   }),
   makeComparisonPage({
@@ -790,6 +893,7 @@ export const SEO_HUB_PAGES: SeoHubPageDef[] = [
     weaknessFr: 'mise sur le visuel sans export Word (.docx) natif ni offres en télétravail intégrées',
     weaknessDe: 'stark visuell orientiert ist, aber keinen nativen Word-(.docx)-Export bietet',
     weaknessIt: 'punta sull’estetica senza export Word (.docx) nativo né matching lavorativo globale',
+    weaknessZh: '偏向装饰性排版，缺少原生 OpenXML Word (.docx) 导出和全球职位匹配',
     rows: COMMON_ROWS('PDF focus', 'Partial', 'Not built-in', 'Basic', 'Manual only')
   }),
 
@@ -910,6 +1014,20 @@ export const SEO_HUB_PAGES: SeoHubPageDef[] = [
           { heading: 'Formato Ordinato ed Export Pulito', body: 'Preferisci intestazioni standard ed esportazione Word (.docx) o PDF vettoriale.' }
         ],
         faqs: [{ q: 'Quale punteggio ATS puntare?', a: 'Tra il 78% e il 92% di allineamento naturale rispetto all’annuncio.' }]
+      },
+      zh: {
+        title: 'ATS 简历完全指南 (2027) — 轻松通过 Workday 与 Taleo | ResumeSpec',
+        metaDescription: '了解 Workday、Greenhouse 和 Taleo 如何解析简历。遵循清单避开排版陷阱，并免费检测您的 ATS 匹配分数。',
+        keywords: 'ats简历指南, 如何通过ats筛选, workday简历格式, ats检测工具',
+        eyebrow: 'ATS 优化指南 2027',
+        h1: '如何顺利通过各大 ATS 简历初筛系统（Workday、Greenhouse 与 Taleo）',
+        lead: '采用清晰单栏结构、精准行业关键词与可编辑 Word/矢量 PDF 导出，让您的简历排在招聘方候选列表前列。',
+        ctaLabel: '免费检测 ATS 评分',
+        secondaryCtaLabel: '浏览 ATS 模板',
+        sections: [
+          { heading: '清晰阅读顺序与标准版式', body: '避免使用技能进度条或浮层图形框，导出为规范的 Word (.docx) 或矢量 PDF。' }
+        ],
+        faqs: [{ q: '目标 ATS 分数应达到多少？', a: '建议达到 78% 至 92% 的真实岗位匹配度，既保证系统排名靠前，又保持人工阅读的自然流畅。' }]
       }
     }
   },
@@ -995,6 +1113,18 @@ export const SEO_HUB_PAGES: SeoHubPageDef[] = [
         secondaryCtaLabel: 'Apri Editor',
         sections: [{ heading: 'Massima Chiarezza Visiva', body: 'Colonna singola, date allineate a destra e risultati quantificati.' }],
         faqs: [{ q: 'Esportabile in Word?', a: 'Sì, Word (.docx) modificabile e PDF ad alta risoluzione.' }]
+      },
+      zh: {
+        title: '哈佛简历模板 (2027) — 免费导出 Word (.docx) 与 PDF | ResumeSpec',
+        metaDescription: '在线使用经典的哈佛单栏 ATS 简历模板，极简严谨的排版层级与量化成果写法，支持导出可编辑 Word (.docx) 与 PDF。',
+        keywords: '哈佛简历模板, harvard简历word下载, 英文单栏高管简历, ats经典模板',
+        eyebrow: '经典 ATS 版式',
+        h1: '哈佛简历模板 — 全球顶尖企业与商学院通用高分格式',
+        lead: '咨询、投行、跨国科技大厂及全球招聘经理的首选版式，无冗余装饰，6 秒钟直击核心履历。',
+        ctaLabel: '使用哈佛模板',
+        secondaryCtaLabel: '打开在线编辑器',
+        sections: [{ heading: '为什么招聘官偏爱哈佛格式', body: '单栏清晰结构、右对齐起止日期以及成果导向的要点排版。' }],
+        faqs: [{ q: '是否支持 Word (.docx) 导出？', a: '支持，所有章节均可导出为原生可编辑 Word 与高清 PDF。' }]
       }
     }
   },
@@ -1078,6 +1208,18 @@ export const SEO_HUB_PAGES: SeoHubPageDef[] = [
         secondaryCtaLabel: 'Traduci CV',
         sections: [{ heading: 'Pronto per l’Estero', body: 'Esporta in inglese, italiano, francese, tedesco, spagnolo e portoghese.' }],
         faqs: [{ q: 'Esportabile in Word?', a: 'Sì, Word (.docx) e PDF.' }]
+      },
+      zh: {
+        title: '现代 Europass 欧标简历指南 — Word (.docx) 与 PDF | ResumeSpec',
+        metaDescription: '在线生成更现代、兼容 ATS 的欧洲标准 Europass 简历，支持包含中文与欧洲各国语言的一键互译及 Word/PDF 导出。',
+        keywords: 'europass简历模板, 欧标英文简历word, 欧洲求职简历格式',
+        eyebrow: '欧洲标准简历',
+        h1: '现代升级版 Europass 简历 — 兼顾欧洲官方规范与极佳可读性',
+        lead: '保留欧盟官方结构，升级专业字体层级，一键翻译为英、葡、西、法、德、意、中 7 种语言。',
+        ctaLabel: '创建 Europass 简历',
+        secondaryCtaLabel: '翻译现有简历',
+        sections: [{ heading: '轻松跨国申请欧盟职位', body: '一键导出适配欧洲机构及跨国企业的官方规范文档。' }],
+        faqs: [{ q: '可以导出 Word 格式吗？', a: '可以，支持完整可编辑 Word (.docx) 与 PDF。' }]
       }
     }
   },
@@ -1170,6 +1312,18 @@ export const SEO_HUB_PAGES: SeoHubPageDef[] = [
         secondaryCtaLabel: 'Apri Editor',
         sections: [{ heading: 'Esempio Prima / Dopo', body: 'Sostituisci descrizioni generiche con numeri concreti e risultati ottenuti.' }],
         faqs: [{ q: 'Posso usare l’IA?', a: 'Sì, ResumeSpec riscrive i bullet point in automatico.' }]
+      },
+      zh: {
+        title: 'Google XYZ 简历写作公式：范例与 AI 改写工具 | ResumeSpec',
+        metaDescription: '利用 Google XYZ 公式“达成 [X] 成果，衡量标准为 [Y]，通过执行 [Z] 实现”，将平庸的岗位职责转化为亮眼业绩。',
+        keywords: 'google xyz简历公式, 简历成果量化写法, ai简历要点润色',
+        eyebrow: '高分写作法则',
+        h1: 'Google XYZ 简历公式（附真实改写前后对比）',
+        lead: '通过“取得了 [X] 成果，以 [Y] 衡量，通过实施 [Z] 达成”，让招聘经理一眼看清您的业务价值。',
+        ctaLabel: '用 AI 一键改写',
+        secondaryCtaLabel: '打开简历编辑器',
+        sections: [{ heading: '改写对比示范', body: '将“负责客户上线支持”改写为“通过自动化 CRM 引导流程，将企业客户上线周期缩短 38%，单季度完成 120+ 客户交付”。' }],
+        faqs: [{ q: 'AI 可以自动改写吗？', a: '可以，ResumeSpec AI 优化器会自动应用 XYZ 法则重构工作亮点。' }]
       }
     }
   },
@@ -1263,6 +1417,18 @@ export const SEO_HUB_PAGES: SeoHubPageDef[] = [
         secondaryCtaLabel: 'Scopri le Offerte',
         sections: [{ heading: 'KPI in Tempo Reale', body: 'Tasso di risposta, colloqui attivi e offerte sempre aggiornati.' }],
         faqs: [{ q: 'Sincronizzato in cloud?', a: 'Sì, automaticamente per gli account registrati.' }]
+      },
+      zh: {
+        title: '免费求职投递追踪器（看板、跟进提醒与 CSV 导出）— ResumeSpec',
+        metaDescription: '告别杂乱的 Excel 表格。在一个工作台高效管理所有收藏职位、投递阶段、关联简历版本、面试笔记与跟进提醒。',
+        keywords: '求职投递追踪器, 面试进度管理看板, 求职记录csv导出',
+        eyebrow: '高效求职系统',
+        h1: '从收藏到拿到 Offer — 无需 Excel 表格轻松追踪每次投递',
+        lead: '支持 5 列看板与列表视图切换，关联每次投出的简历版本，实时统计回复率并支持一键导出 CSV。',
+        ctaLabel: '打开求职追踪器',
+        secondaryCtaLabel: '浏览匹配职位',
+        sections: [{ heading: '实时掌控投递漏斗', body: '自动标记今日待跟进与逾期跟进任务，清晰查看投递、面试及 Offer 转化率。' }],
+        faqs: [{ q: '数据会云端同步吗？', a: '登录账户后实时云端同步，跨设备无缝衔接。' }]
       }
     }
   },
@@ -1346,6 +1512,18 @@ export const SEO_HUB_PAGES: SeoHubPageDef[] = [
         secondaryCtaLabel: 'Traduci CV',
         sections: [{ heading: 'Candidature Mirate', body: 'Usa metriche concrete e parole chiave esatte.' }],
         faqs: [{ q: 'Aggiornate quotidianamente?', a: 'Sì, offerte sempre aggiornate.' }]
+      },
+      zh: {
+        title: '全球远程工作求职指南 — 面向海外高薪岗位 | ResumeSpec',
+        metaDescription: '探索与您简历匹配的实时全球远程和海外全职职位，一键生成英文 ATS 简历并全程追踪投递进度。',
+        keywords: '全球远程工作, 海外远程招聘, 英文简历求职指南, 跨国远程办公',
+        eyebrow: '全球职业发展',
+        h1: '如何在任何国家/地区斩获高薪全球远程工作机会',
+        lead: '用符合国际化标准的英文 ATS 简历展示量化业绩，精准匹配招聘关键词并抢先投递验证职位。',
+        ctaLabel: '浏览远程职位',
+        secondaryCtaLabel: '一键将简历译为英文',
+        sections: [{ heading: '拿下海外远程 Offer 的核心要点', body: '明确标注跨时区协作经验、英语工作能力以及可量化的业务增长指标。' }],
+        faqs: [{ q: '支持将中文简历直接译成英文投递吗？', a: '支持，一键即可将完整中文简历翻译为地道商务英文并保留排版。' }]
       }
     }
   },
@@ -1353,14 +1531,15 @@ export const SEO_HUB_PAGES: SeoHubPageDef[] = [
   // ---- ROLE-SPECIFIC HIGH-VOLUME RESUME GUIDES ----
   makeRolePage({
     slug: '/guides/cv-roles/software-engineer',
-    role: { en: 'Software Engineer', pt: 'Engenheiro de Software', es: 'Ingeniero de Software', fr: 'Ingénieur Logiciel', de: 'Software Engineer', it: 'Software Engineer' },
+    role: { en: 'Software Engineer', pt: 'Engenheiro de Software', es: 'Ingeniero de Software', fr: 'Ingénieur Logiciel', de: 'Software Engineer', it: 'Software Engineer', zh: '软件工程师' },
     skills: {
       en: ['TypeScript / Python / Go', 'System Design & Microservices', 'AWS / GCP / Kubernetes', 'CI/CD & Automated Testing', 'SQL & Distributed Databases', 'Latency & Cost Optimization'],
       pt: ['TypeScript / Python / Go', 'Arquitetura de Microsserviços', 'AWS / GCP / Kubernetes', 'CI/CD e Testes Automatizados', 'SQL e Bases Distribuídas', 'Redução de Latência e Custos'],
       es: ['TypeScript / Python / Go', 'Diseño de Sistemas y Microservicios', 'AWS / GCP / Kubernetes', 'CI/CD y Pruebas Automatizadas', 'SQL y Bases Distribuidas', 'Optimización de Rendimiento'],
       fr: ['TypeScript / Python / Go', 'Architecture Microservices', 'AWS / GCP / Kubernetes', 'CI/CD et Tests Automatisés', 'SQL et Bases Distribuées', 'Optimisation Latence et Coûts'],
       de: ['TypeScript / Python / Go', 'Systemdesign & Microservices', 'AWS / GCP / Kubernetes', 'CI/CD & Automatisierte Tests', 'SQL & Verteilte Datenbanken', 'Performance- & Kostenoptimierung'],
-      it: ['TypeScript / Python / Go', 'Architettura Microservizi', 'AWS / GCP / Kubernetes', 'CI/CD e Test Automatizzati', 'SQL e Database Distribuiti', 'Ottimizzazione Latenza e Costi']
+      it: ['TypeScript / Python / Go', 'Architettura Microservizi', 'AWS / GCP / Kubernetes', 'CI/CD e Test Automatizzati', 'SQL e Database Distribuiti', 'Ottimizzazione Latenza e Costi'],
+      zh: ['TypeScript / Python / Go', '系统架构与微服务设计', 'AWS / GCP / Kubernetes 容器编排', 'CI/CD 与自动化测试', 'SQL 与分布式数据库调优', '高并发降延迟与成本优化']
     },
     exampleBullet: {
       en: 'Cut API p95 latency by 62% (from 480ms to 182ms) serving 14M daily requests by introducing Redis read-through caching and PostgreSQL composite indexing.',
@@ -1368,19 +1547,21 @@ export const SEO_HUB_PAGES: SeoHubPageDef[] = [
       es: 'Redujo la latencia p95 de la API un 62% en 14M de solicitudes diarias mediante caché Redis e índices compuestos en PostgreSQL.',
       fr: 'Réduit la latence p95 de 62 % sur 14M requêtes/jour grâce au cache Redis et à l’indexation PostgreSQL.',
       de: 'Senkte die API-p95-Latenz bei 14 Mio. Requests/Tag um 62 % durch Redis-Caching und PostgreSQL-Indizes.',
-      it: 'Ridotta la latenza p95 API del 62% su 14M richieste/giorno introducendo cache Redis e indici PostgreSQL.'
+      it: 'Ridotta la latenza p95 API del 62% su 14M richieste/giorno introducendo cache Redis e indici PostgreSQL.',
+      zh: '通过引入 Redis 穿透缓存与 PostgreSQL 联合索引，将日均 1,400 万次请求的 API p95 延迟降低 62%（由 480ms 降至 182ms）。'
     }
   }),
   makeRolePage({
     slug: '/guides/cv-roles/project-manager',
-    role: { en: 'Project Manager', pt: 'Gestor de Projetos', es: 'Project Manager', fr: 'Chef de Projet', de: 'Projektmanager', it: 'Project Manager' },
+    role: { en: 'Project Manager', pt: 'Gestor de Projetos', es: 'Project Manager', fr: 'Chef de Projet', de: 'Projektmanager', it: 'Project Manager', zh: '项目经理' },
     skills: {
       en: ['Agile / Scrum / Kanban', 'Budget & P&L Ownership', 'Risk & Stakeholder Management', 'Jira / Asana / MS Project', 'Cross-Functional Leadership', 'KPI & OKR Delivery'],
       pt: ['Agile / Scrum / Kanban', 'Gestão de Orçamento e P&L', 'Gestão de Riscos e Stakeholders', 'Jira / Asana / MS Project', 'Liderança Multifuncional', 'KPIs e OKRs'],
       es: ['Agile / Scrum / Kanban', 'Gestión de Presupuesto y P&L', 'Gestión de Riesgos y Stakeholders', 'Jira / Asana / MS Project', 'Liderazgo Multifuncional', 'KPIs y OKRs'],
       fr: ['Agile / Scrum / Kanban', 'Gestion de Budget', 'Gestion des Risques', 'Jira / Asana / MS Project', 'Leadership Transverse', 'KPI et OKR'],
       de: ['Agile / Scrum / Kanban', 'Budget- & P&L-Verantwortung', 'Risiko- & Stakeholdermanagement', 'Jira / Asana / MS Project', 'Bereichsübergreifende Führung', 'KPI- & OKR-Steuerung'],
-      it: ['Agile / Scrum / Kanban', 'Gestione Budget e P&L', 'Gestione Rischi e Stakeholder', 'Jira / Asana / MS Project', 'Leadership Interfunzionale', 'KPI e OKR']
+      it: ['Agile / Scrum / Kanban', 'Gestione Budget e P&L', 'Gestione Rischi e Stakeholder', 'Jira / Asana / MS Project', 'Leadership Interfunzionale', 'KPI e OKR'],
+      zh: ['Agile / Scrum / Kanban 敏捷交付', '预算与盈亏（P&L）管控', '风险管理与干系人沟通', 'Jira / Asana / MS Project', '跨部门团队协同领导', 'KPI 与 OKR 目标落地']
     },
     exampleBullet: {
       en: 'Delivered a $4.2M ERP migration 3 weeks ahead of schedule and 11% under budget across 6 global offices by instituting bi-weekly risk reviews and executive dashboards.',
@@ -1388,19 +1569,21 @@ export const SEO_HUB_PAGES: SeoHubPageDef[] = [
       es: 'Entregó una migración ERP de 4,2M$ tres semanas antes y 11% bajo presupuesto en 6 oficinas globales.',
       fr: 'Livré une migration ERP de 4,2M€ avec 3 semaines d’avance et 11 % sous budget sur 6 sites.',
       de: 'Realisierte eine 4,2-Mio.-€-ERP-Migration 3 Wochen vor Plan und 11 % unter Budget über 6 Standorte.',
-      it: 'Completata migrazione ERP da 4,2M€ con 3 settimane di anticipo e 11% sotto budget su 6 sedi.'
+      it: 'Completata migrazione ERP da 4,2M€ con 3 settimane di anticipo e 11% sotto budget su 6 sedi.',
+      zh: '通过建立双周风险评审与高管数据看板，提前 3 周在预算内节约 11% 成本，成功交付覆盖全球 6 个办公室的 420 万美元 ERP 迁移项目。'
     }
   }),
   makeRolePage({
     slug: '/guides/cv-roles/executive-ceo',
-    role: { en: 'Executive & C-Suite', pt: 'Executivo e C-Level', es: 'Ejecutivo y Dirección', fr: 'Dirigeant et C-Level', de: 'Executive & C-Level', it: 'Executive e C-Level' },
+    role: { en: 'Executive & C-Suite', pt: 'Executivo e C-Level', es: 'Ejecutivo y Dirección', fr: 'Dirigeant et C-Level', de: 'Executive & C-Level', it: 'Executive e C-Level', zh: '高管与核心管理层' },
     skills: {
       en: ['Strategic Growth & M&A', 'Board Reporting & Governance', 'P&L Expansion ($10M–$500M+)', 'Global Market Expansion', 'Organizational Transformation', 'Capital Allocation & EBITDA'],
       pt: ['Crescimento Estratégico e M&A', 'Report ao Conselho e Governance', 'Expansão de P&L e EBITDA', 'Expansão Internacional', 'Transformação Organizacional', 'Alocação de Capital'],
       es: ['Crecimiento Estratégico y M&A', 'Consejo y Gobernanza', 'Expansión P&L y EBITDA', 'Expansión Internacional', 'Transformación Organizacional', 'Asignación de Capital'],
       fr: ['Croissance & M&A', 'Gouvernance et Conseil', 'Pilotage P&L et EBITDA', 'Expansion Internationale', 'Transformation', 'Allocation du Capital'],
       de: ['Wachstumsstrategie & M&A', 'Board-Reporting & Governance', 'P&L- & EBITDA-Steuerung', 'Internationale Expansion', 'Transformation', 'Kapitalallokation'],
-      it: ['Crescita Strategica e M&A', 'Board Reporting e Governance', 'Gestione P&L ed EBITDA', 'Espansione Internazionale', 'Trasformazione Aziendale', 'Allocazione Capitale']
+      it: ['Crescita Strategica e M&A', 'Board Reporting e Governance', 'Gestione P&L ed EBITDA', 'Espansione Internazionale', 'Trasformazione Aziendale', 'Allocazione Capitale'],
+      zh: ['战略增长与并购整合 (M&A)', '董事会汇报与公司治理', '大规模 P&L 与 EBITDA 提升', '国际化市场拓展', '组织架构变革管理', '资本配置与商业化变现']
     },
     exampleBullet: {
       en: 'Scaled ARR from $18M to $64M (+255%) over 30 months while expanding EBITDA margin by 14 points through enterprise GTM restructuring and two strategic acquisitions.',
@@ -1408,19 +1591,21 @@ export const SEO_HUB_PAGES: SeoHubPageDef[] = [
       es: 'Multiplicó el ARR de 18M$ a 64M$ (+255%) en 30 meses mejorando el margen EBITDA en 14 puntos.',
       fr: 'Porté l’ARR de 18M€ à 64M€ (+255 %) en 30 mois avec +14 pts de marge EBITDA.',
       de: 'Steigerte den ARR in 30 Monaten von 18 Mio. € auf 64 Mio. € (+255 %) bei +14 Pp. EBITDA-Marge.',
-      it: 'Portato l’ARR da 18M€ a 64M€ (+255%) in 30 mesi con +14 punti di margine EBITDA.'
+      it: 'Portato l’ARR da 18M€ a 64M€ (+255%) in 30 mesi con +14 punti di margine EBITDA.',
+      zh: '在 30 个月内通过企业级市场重构与两项战略并购，将年度经常性收入（ARR）从 1,800 万美元扩大至 6,400 万美元（+255%），并使 EBITDA 利润率提升 14 个百分点。'
     }
   }),
   makeRolePage({
     slug: '/guides/cv-roles/data-analyst',
-    role: { en: 'Data Analyst', pt: 'Analista de Dados', es: 'Analista de Datos', fr: 'Data Analyst', de: 'Data Analyst', it: 'Data Analyst' },
+    role: { en: 'Data Analyst', pt: 'Analista de Dados', es: 'Analista de Datos', fr: 'Data Analyst', de: 'Data Analyst', it: 'Data Analyst', zh: '数据分析师' },
     skills: {
       en: ['SQL / Python / R', 'Power BI / Tableau / Looker', 'A/B Testing & Statistical Modeling', 'ETL & dbt Pipelines', 'Cohort & Retention Analytics', 'Executive Storytelling'],
       pt: ['SQL / Python / R', 'Power BI / Tableau / Looker', 'Testes A/B e Estatística', 'Pipelines ETL e dbt', 'Análise de Retenção e Coortes', 'Data Storytelling Executivo'],
       es: ['SQL / Python / R', 'Power BI / Tableau / Looker', 'Pruebas A/B y Estadística', 'Pipelines ETL y dbt', 'Análisis de Retención', 'Storytelling con Datos'],
       fr: ['SQL / Python / R', 'Power BI / Tableau / Looker', 'Tests A/B & Statistiques', 'Pipelines ETL et dbt', 'Analyse de Rétention', 'Data Storytelling'],
       de: ['SQL / Python / R', 'Power BI / Tableau / Looker', 'A/B-Testing & Statistik', 'ETL- & dbt-Pipelines', 'Kohorten- & Churn-Analyse', 'Executive Reporting'],
-      it: ['SQL / Python / R', 'Power BI / Tableau / Looker', 'A/B Test e Statistica', 'Pipeline ETL e dbt', 'Analisi Retention e Coorti', 'Data Storytelling']
+      it: ['SQL / Python / R', 'Power BI / Tableau / Looker', 'A/B Test e Statistica', 'Pipeline ETL e dbt', 'Analisi Retention e Coorti', 'Data Storytelling'],
+      zh: ['SQL / Python / R', 'Power BI / Tableau / Looker 可视化', 'A/B 测试与统计建模', 'ETL 与 dbt 数据管道', '用户留存与同期群分析', '高管级商业洞察汇报']
     },
     exampleBullet: {
       en: 'Identified $1.8M in annual churn savings by building a SQL + Looker cohort model that flagged at-risk enterprise renewals 60 days earlier.',
@@ -1428,19 +1613,21 @@ export const SEO_HUB_PAGES: SeoHubPageDef[] = [
       es: 'Identificó 1,8M$ en ahorro anual de churn mediante un modelo de cohortes en SQL y Looker.',
       fr: 'Identifié 1,8M€ d’économies sur le churn grâce à un modèle de cohortes SQL + Looker.',
       de: 'Identifizierte 1,8 Mio. € Einsparpotenzial beim Churn über ein SQL- und Looker-Kohortenmodell.',
-      it: 'Individuati 1,8M€ di risparmio sul churn con un modello di coorte SQL + Looker.'
+      it: 'Individuati 1,8M€ di risparmio sul churn con un modello di coorte SQL + Looker.',
+      zh: '搭建基于 SQL 与 Looker 的同期群预警模型，提前 60 天识别高流失风险大客户，为公司每年挽回 180 万美元续费收入。'
     }
   }),
   makeRolePage({
     slug: '/guides/cv-roles/marketing-manager',
-    role: { en: 'Marketing Manager', pt: 'Gestor de Marketing', es: 'Marketing Manager', fr: 'Responsable Marketing', de: 'Marketing Manager', it: 'Marketing Manager' },
+    role: { en: 'Marketing Manager', pt: 'Gestor de Marketing', es: 'Marketing Manager', fr: 'Responsable Marketing', de: 'Marketing Manager', it: 'Marketing Manager', zh: '市场营销经理' },
     skills: {
       en: ['Demand Generation & Pipeline', 'SEO / SEM & Paid Acquisition', 'Marketing Attribution & GA4', 'CRM & Lifecycle Automation', 'Content & Brand Strategy', 'CAC / LTV Optimization'],
       pt: ['Geração de Procura e Pipeline', 'SEO / SEM e Tráfego Pago', 'Atribuição e GA4', 'CRM e Automação de Ciclo', 'Estratégia de Marca e Conteúdo', 'Otimização CAC / LTV'],
       es: ['Generación de Demanda', 'SEO / SEM y Paid Media', 'Atribución y GA4', 'CRM y Automatización', 'Estrategia de Marca', 'Optimización CAC / LTV'],
       fr: ['Génération de Leads', 'SEO / SEA & Acquisition', 'Attribution & GA4', 'CRM & Automation', 'Stratégie de Marque', 'Optimisation CAC / LTV'],
       de: ['Demand Generation', 'SEO / SEA & Paid Ads', 'Attribution & GA4', 'CRM & Automation', 'Marken- & Contentstrategie', 'CAC- / LTV-Optimierung'],
-      it: ['Demand Generation', 'SEO / SEM e Paid Media', 'Attribution e GA4', 'CRM e Automation', 'Brand & Content Strategy', 'Ottimizzazione CAC / LTV']
+      it: ['Demand Generation', 'SEO / SEM e Paid Media', 'Attribution e GA4', 'CRM e Automation', 'Brand & Content Strategy', 'Ottimizzazione CAC / LTV'],
+      zh: ['需求增长与销售漏斗搭建', 'SEO / SEM 与付费获客投放', '营销归因模型与 GA4', 'CRM 与全生命周期自动化', '品牌定位与内容策略', 'CAC 获客成本与 LTV 优化']
     },
     exampleBullet: {
       en: 'Grew qualified organic signups by 190% YoY and lowered blended CAC by 31% by launching multilingual SEO hubs and restructuring paid search attribution.',
@@ -1448,19 +1635,21 @@ export const SEO_HUB_PAGES: SeoHubPageDef[] = [
       es: 'Incrementó registros orgánicos un 190% interanual reduciendo el CAC un 31% con SEO multilingüe.',
       fr: 'Accru les inscriptions organiques de 190 % et réduit le CAC de 31 % via le SEO multilingue.',
       de: 'Steigerte organische Anmeldungen um 190 % und senkte den CAC um 31 % durch mehrsprachiges SEO.',
-      it: 'Aumentate le registrazioni organiche del 190% riducendo il CAC del 31% grazie alla SEO multilingua.'
+      it: 'Aumentate le registrazioni organiche del 190% riducendo il CAC del 31% grazie alla SEO multilingua.',
+      zh: '通过上线多语言 SEO 内容矩阵并重构付费搜索归因体系，实现优质自然注册量同比增长 190%，综合获客成本（CAC）降低 31%。'
     }
   }),
   makeRolePage({
     slug: '/guides/cv-roles/finance-manager',
-    role: { en: 'Finance Manager', pt: 'Gestor Financeiro', es: 'Finance Manager', fr: 'Responsable Financier', de: 'Finance Manager', it: 'Finance Manager' },
+    role: { en: 'Finance Manager', pt: 'Gestor Financeiro', es: 'Finance Manager', fr: 'Responsable Financier', de: 'Finance Manager', it: 'Finance Manager', zh: '财务经理' },
     skills: {
       en: ['FP&A & Forecasting', 'IFRS / GAAP Compliance', 'Cash Flow & Treasury', 'Variance & Margin Analysis', 'ERP (SAP / NetSuite / Oracle)', 'Audit & Internal Controls'],
       pt: ['FP&A e Previsão Financeira', 'Normas IFRS / GAAP', 'Fluxo de Caixa e Tesouraria', 'Análise de Desvios e Margem', 'ERP (SAP / NetSuite / Oracle)', 'Auditoria e Controlo Interno'],
       es: ['FP&A y Previsiones', 'IFRS / GAAP', 'Flujo de Caja y Tesorería', 'Análisis de Variaciones', 'ERP (SAP / NetSuite)', 'Auditoría y Control'],
       fr: ['FP&A et Prévisions', 'Normes IFRS / GAAP', 'Trésorerie et Cash-Flow', 'Analyse de Marges', 'ERP (SAP / NetSuite)', 'Audit et Contrôle'],
       de: ['FP&A & Forecasting', 'IFRS / GAAP / HGB', 'Cashflow & Treasury', 'Abweichungs- & Margenanalyse', 'ERP (SAP / NetSuite)', 'Audit & IKS'],
-      it: ['FP&A e Forecasting', 'IFRS / GAAP', 'Cash Flow e Tesoreria', 'Analisi Margini e Scostamenti', 'ERP (SAP / NetSuite)', 'Audit e Controllo Interno']
+      it: ['FP&A e Forecasting', 'IFRS / GAAP', 'Cash Flow e Tesoreria', 'Analisi Margini e Scostamenti', 'ERP (SAP / NetSuite)', 'Audit e Controllo Interno'],
+      zh: ['FP&A 财务计划与预算预测', 'IFRS / US GAAP 准则合规', '现金流预测与资金司库管理', '差异分析与毛利率优化', 'ERP 系统（SAP / NetSuite / Oracle）', '审计协同与内部控制']
     },
     exampleBullet: {
       en: 'Improved annual operating cash flow by $3.4M and shortened monthly close from 12 days to 4 days by automating NetSuite consolidations and rolling FP&A forecasts.',
@@ -1468,7 +1657,8 @@ export const SEO_HUB_PAGES: SeoHubPageDef[] = [
       es: 'Mejoró el flujo operativo en 3,4M$ reduciendo el cierre mensual de 12 a 4 días con NetSuite.',
       fr: 'Amélioré le cash-flow de 3,4M€ et réduit la clôture mensuelle de 12 à 4 jours.',
       de: 'Steigerte den operativen Cashflow um 3,4 Mio. € und verkürzte den Monatsabschluss von 12 auf 4 Tage.',
-      it: 'Migliorato il cash flow operativo di 3,4M€ riducendo la chiusura mensile da 12 a 4 giorni.'
+      it: 'Migliorato il cash flow operativo di 3,4M€ riducendo la chiusura mensile da 12 a 4 giorni.',
+      zh: '通过推进 NetSuite 自动合并报表与滚动 FP&A 预测模型，提升年度经营性现金流 340 万美元，并将月度结账周期从 12 天缩短至 4 天。'
     }
   })
 ];

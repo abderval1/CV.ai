@@ -72,6 +72,13 @@ const MODAL_COPY: Record<
     subtitle: 'Selezioniamo automaticamente il modello migliore, la lingua e la struttura ideale.',
     modelBadgePrefix: 'Modello:',
     skipBtn: 'Salta per ora'
+  },
+  zh: {
+    kicker: '一键智能配置',
+    title: '选择您的求职目标',
+    subtitle: '系统将自动为您匹配最佳简历模板、语言和栏目顺序。',
+    modelBadgePrefix: '推荐模板：',
+    skipBtn: '暂时跳过'
   }
 };
 

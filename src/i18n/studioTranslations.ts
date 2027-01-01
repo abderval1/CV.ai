@@ -1483,5 +1483,229 @@ export const STUDIO_TRANSLATIONS: Record<SiteLanguageCode, StudioTexts> = {
       next: 'Avanti',
       finish: 'Vedi A4'
     }
+  },
+  zh: {
+    gates: {
+      raw: {
+        title: '智能创建与导入结构化简历',
+        subtitleAuth:
+          '新建简历以及从 LinkedIn、PDF 和 Word 导入解析功能仅面向 Pro 和 Executive VIP 订阅用户开放。',
+        subtitleVisitor:
+          '请注册账号并开通套餐，即可从 LinkedIn、PDF 或 Word 一键导入履历数据。',
+        benefits: [
+          '支持从 LinkedIn、PDF 与 Word (.docx) 智能提取履历',
+          '按国际招聘标准自动排版整理',
+          '完整解锁哈佛经典、科技与高管专业模板',
+          '云端无限保存多版本简历'
+        ]
+      },
+      editor: {
+        title: '战略简历编辑器与 ATS 构建器',
+        subtitleAuth:
+          '分步引导编辑全部模块与云端实时同步需订阅 Pro 或 Executive VIP 套餐。',
+        subtitleVisitor:
+          '注册并订阅 Pro 或 Executive VIP，即可编辑全部模块、套用 Google XYZ 成果公式并导出无水印文件。',
+        benefits: [
+          '全模块分步引导编辑',
+          '专为 ATS 筛选优化的行为动词库',
+          'Google XYZ 量化成果写法模板',
+          '云端实时安全同步保存',
+          '支持无水印导出 Word (.docx) 与 PDF'
+        ]
+      },
+      atsVisitor: {
+        title: '语义化 ATS 检测雷达',
+        subtitle: '全面诊断简历在 Workday、Taleo、Greenhouse 与 SAP 等筛选系统中的通过率。',
+        benefits: [
+          '计算 ATS 匹配分与核心关键词密度',
+          '智能拆解目标职位的关键要求',
+          '精准提示缺失的高阶职场关键词',
+          '自动同步至已保存的云端简历'
+        ]
+      },
+      atsPro: {
+        title: '高阶 ATS 雷达与岗位语义分析',
+        subtitle: '借助 AI 直接将您的简历与目标岗位 JD 逐项对标。',
+        benefits: [
+          '量化匹配度与核心关键词覆盖率',
+          '自动识别岗位关键任职条件',
+          '提示缺乏量化指标的经历条目',
+          'Pro 套餐内不限次数检测分析'
+        ]
+      },
+      aiVisitor: {
+        title: 'AI 成果表达优化器',
+        subtitle: '运用 Google XYZ 法则与量化指标重写工作经历，凸显核心商业价值。',
+        benefits: [
+          '聚焦业务影响力的量化描述',
+          '适配资深与管理岗位的专业商务语气',
+          'Pro（$8/月）与 Executive VIP（$12/月）套餐均已包含'
+        ]
+      },
+      aiPro: {
+        title: 'AI 高管影响力精修引擎',
+        subtitle: '聚焦营收、成本效率与核心 KPI 的高精度简历重写优化。',
+        benefits: [
+          'Pro 每日 5 次 AI 优化 · VIP 每日 50 次',
+          '紧扣目标岗位需求精准重写',
+          '无限次导出可编辑 Word (.docx)'
+        ]
+      },
+      interviewVisitor: {
+        title: 'AI 实战面试模拟器',
+        subtitle: '模拟真实高频面试提问，并按 STAR 法则提供专业点评。',
+        benefits: [
+          '根据简历与岗位定制 5 道行为与技术问题',
+          '支持语音作答与实时文字转写',
+          '优缺点拆解与高分参考话术'
+        ]
+      },
+      interviewExec: {
+        title: 'AI STAR 面试模拟与语音训练室',
+        subtitle: '交互式面试训练室为 Executive VIP 专属功能。',
+        benefits: [
+          '结合简历与目标 JD 定制面试题',
+          '支持实时语音识别作答',
+          'STAR 法则 0–100 评分与示范回答',
+          '不限次数全真模拟训练'
+        ]
+      },
+      coverVisitor: {
+        title: '定制化求职信生成器',
+        subtitle: '针对目标公司与岗位特点生成极具说服力的求职信。',
+        benefits: [
+          '符合国际企业标准的正式商务结构',
+          '自动关联您简历中的核心战绩',
+          '支持直接导出为 Word (.docx)'
+        ]
+      },
+      coverPro: {
+        title: 'AI 专属求职信工作室',
+        subtitle: '为每一次投递生成重点突出、打动招聘方的专属求职信。',
+        benefits: [
+          '不限次数生成针对性求职信',
+          '兼顾高管及专业技术岗位表达风格',
+          '即时导出 Word (.docx) 与 PDF'
+        ]
+      }
+    },
+    docToolbar: {
+      cvContentLangTooltip: '将简历与求职信全部内容翻译为其他语言',
+      coverContentLangTooltip: '翻译求职信与简历全文内容',
+      copy: '复制',
+      copied: '已复制!',
+      zoomOut: '缩小视图',
+      zoomIn: '放大视图',
+      density: '排版间距',
+      compact: '紧凑',
+      normal: '标准',
+      relaxed: '宽松',
+      photo: '头像',
+      inlineEdit: '直接改字',
+      doneEdit: '完成',
+      jsonBackup: 'JSON 备份',
+      otherLangs: '多语言导出',
+      advisor: '选模板',
+      wordBtn: '下载简历',
+      coverBtn: '下载求职信',
+      settingsBtn: '选项',
+      pdfBtn: 'PDF',
+      generating: '导出中...'
+    },
+    healthCriteria: {
+      contact: {
+        title: '页眉与联系方式',
+        category: '顶部信息',
+        passed: '姓名、目标职位及联系方式填写完整。',
+        warning: '缺少 LinkedIn 主页或国际区号。',
+        missing: '缺少关键联系信息。',
+        rec: 'ATS 系统需要完整姓名、目标职位、邮箱、电话与 LinkedIn 链接。',
+        action: '完善联系方式'
+      },
+      summary: {
+        title: '职业简介',
+        category: '求职定位',
+        passed: '个人简介精炼清晰，突出资历与核心价值。',
+        warning: '简介偏短，建议补充具体资历与成果以提升 ATS 匹配。',
+        missing: '尚未填写个人简介，招聘方通常在 6 秒内先看顶部摘要。',
+        rec: '撰写 3–5 行总结，涵盖从业年限与可量化核心业绩。',
+        action: '优化个人简介'
+      },
+      experience: {
+        title: '工作经历与量化成果（Google XYZ）',
+        category: '业绩影响',
+        passedSuffix: '条经历包含数字或百分比量化成果。',
+        warning: '部分工作经历缺乏足够的量化数据支撑。',
+        missing: '尚未添加工作经历。',
+        rec: '使用 Google XYZ 公式：“通过[方式 Z]，实现了[成果 X]，体现在[指标 Y]”。',
+        action: '优化量化成果'
+      },
+      competencies: {
+        title: '核心技能与 ATS 关键词',
+        category: '系统检索',
+        passedSuffix: '组技能模块已按 ATS 检索规则规范排布。',
+        warning: '当前技能条目较少，可能影响职位匹配度。',
+        missing: '尚未添加核心技能。',
+        rec: '对照目标招聘启事，原样写入对应工具与专业技能名称。',
+        action: '前往 ATS 雷达分析'
+      },
+      education: {
+        title: '教育背景',
+        category: '学历资质',
+        passed: '学位与院校信息格式规范完整。',
+        warning: '院校名称或就读时间不够完整。',
+        missing: '尚未填写教育背景。',
+        rec: '请补全完整学位名称、毕业院校及起止年份。',
+        action: '添加教育经历'
+      },
+      global: {
+        title: '语言能力与资格证书',
+        category: '加分项',
+        passed: '已包含标准化语言水平与专业证书。',
+        warning: '建议补充专业证书或第二语言水平说明。',
+        missing: '暂未填写语言能力或证书。',
+        rec: '建议使用 CEFR 标准等级（C2、C1、B2）或官方证书简称。',
+        action: '添加语言与证书'
+      }
+    },
+    myResumes: {
+      title: '我保存的简历',
+      cloudActive: '云端同步已开启',
+      localOnly: '本地存储',
+      subtitleAuth: '您的简历版本已安全同步至云端账户。',
+      subtitleVisitor: '登录或注册后即可在云端永久保存多份简历版本。',
+      placeholder: '输入版本名称（例如：产品总监简历 2026）...',
+      saveBtn: '保存版本',
+      savingBtn: '保存中...',
+      savedBtn: '已保存!',
+      savedCountLabel: '份已保存简历',
+      newBlankBtn: '+ 空白新建',
+      loadDefaultBtn: '加载示例简历'
+    },
+    advisor: {
+      title: '全球简历模板策略顾问',
+      badge: '国际通用 · ATS 友好',
+      subtitle: '根据目标国家、行业习惯与是否需要照片，为您推荐最稳妥的简历版式。',
+      goldRulePrefix: '照片黄金法则：',
+      goldRuleText:
+        '中国及欧洲大陆简历通常附带证件照；投递美国、英国及外企 ATS 系统（如 Workday）建议关闭照片。',
+      whyNoPhotoBtn: '为什么北美不建议放照片？',
+      hideRuleBtn: '收起说明',
+      filterAll: '全部',
+      filterWithPhoto: '带照片（亚洲/欧洲）',
+      filterNoPhoto: '无照片（北美/ATS）',
+      filterExec: '高管与技术岗',
+      applyBtn: '套用模板'
+    },
+    editorSteps: {
+      profile: '资料与简介',
+      career: '工作经历',
+      credentials: '学历与技能',
+      structure: '模板与排版',
+      prev: '上一步',
+      next: '下一步',
+      finish: '查看 A4 预览'
+    }
   }
 };
+

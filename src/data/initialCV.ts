@@ -570,6 +570,31 @@ export const SAAS_PLANS: PricingPlan[] = [
     ],
     isPopular: false,
     ctaText: 'Subscribe to Executive VIP'
+  },
+  {
+    id: 'careerpilot',
+    name: 'CareerPilot AI',
+    tagline: 'Intelligent international application agent with verified form mapping & mandatory human approval.',
+    priceMonthly: '$30 / Month',
+    priceYearly: '$270 / Year (Save 25%)',
+    priceMonthlyValue: 30,
+    priceQuarterlyValue: 81,
+    priceSemiannualValue: 147.6,
+    priceYearlyValue: 270,
+    currency: 'USD',
+    creditsMonthly: 9999,
+    features: [
+      'Everything included in Executive VIP',
+      '150 AI Uses / Day across CareerPilot & all Studio AI tools',
+      'Job Intelligence Engine: URL or description → 0–100 compatibility breakdown',
+      'Verified Application Writer: tailored summary, cover letter & STAR answers',
+      'Smart Form Mapper (Workday, Oracle, SuccessFactors, Greenhouse, Lever, iCIMS)',
+      'Mandatory Human Review & Approval Gate (never auto-submits)',
+      '13-Status Application Tracker, Duplicate Detection & Packet Export',
+      'Zero Password Storage (Gmail OAuth/env-only privacy architecture)'
+    ],
+    isPopular: false,
+    ctaText: 'Activate CareerPilot AI'
   }
 ];
 

@@ -266,6 +266,38 @@ const LINKEDIN_DEEP_COPY: Record<
       { id: 'european_europass', label: 'Europass' },
       { id: 'ats_compact', label: 'ATS Puro' }
     ]
+  },
+  zh: {
+    subtitle:
+      '粘贴您的领英主页链接（或上传领英 PDF 文件），一键将 100% 职位经历、量化成就、技能、学历、证书、项目与语言能力导入精致简历。',
+    extractAllBtn: '导入领英完整档案',
+    uploadPdfBtn: '上传领英 PDF',
+    uploadPdfTitle: '在领英主页点击“更多 → 存为 PDF”并上传此处，即使私密区块也能完整提取',
+    privateTipTitle: '公开链接隐藏了部分私密资料区块',
+    privateTipBody:
+      '我们已提取所有公开索引内容。如需获取 100% 的过往岗位要点、技能和证书，请在领英点击“更多 → 存为 PDF”并在此上传。',
+    privateTipCta: '立即上传领英 PDF',
+    completenessLabel: '资料提取完整度',
+    photoFoundBadge: '已提取头像',
+    highlightsLabel: '量化成就',
+    certsLabel: '证书与项目',
+    langsLabel: '语言能力',
+    chooseStyleLabel: '选择您的简历排版风格：',
+    accentColorLabel: '主色调：',
+    showPhotoLabel: '在简历中显示照片',
+    applyAndViewBtn: '一键应用全部资料并查看简历',
+    sourcesLabel: '已核验公开来源：',
+    helperPdfTip: '提示：如果您的领英部分内容仅自己可见，请打开主页 →“更多”→“存为 PDF”后点击上方“上传领英 PDF”。',
+    styleOptions: [
+      { id: 'executive_harvard', label: '哈佛高管经典' },
+      { id: 'editorial_monochrome', label: '现代单色（图标版）' },
+      { id: 'editorial_gold', label: '黑金旗舰（图标 + KPI）' },
+      { id: 'tech_modern', label: '科技研发风' },
+      { id: 'creative_split', label: '双栏高效风' },
+      { id: 'un_classic', label: '联合国/国际组织风' },
+      { id: 'european_europass', label: '欧洲标准（含照片）' },
+      { id: 'ats_compact', label: '极简 ATS（无照片）' }
+    ]
   }
 };
 
@@ -370,6 +402,19 @@ const IMPORT_INTRO_COPY: Record<
     dropzoneFormats: 'PDF · DOCX · JPG · PNG',
     step2Badge: '2. Oppure importa da LinkedIn',
     step3Badge: '3. Oppure passa i dati all’IA'
+  },
+  zh: {
+    headerTitle: '上传旧简历，或把经历发给 AI 智能整理',
+    headerSubtitle: '上传现有的 PDF/Word 简历或照片、从领英导入，或直接自由输入/粘贴您的背景要点 — AI 自动排版并针对目标岗位优化。',
+    preferManualLabel: '想手动填写每一项？',
+    openEditorLink: '打开手动编辑器',
+    optionsBtn: '导入方式',
+    step1Badge: '1. 上传简历文件或照片',
+    dropzoneTitle: '上传现有简历或照片',
+    dropzoneHint: '点击此处选择 PDF、Word (.docx)、TXT 或简历照片（JPG、PNG、WEBP、HEIC — 支持多页选择）。',
+    dropzoneFormats: 'PDF · DOCX · JPG · PNG',
+    step2Badge: '2. 或从领英导入档案',
+    step3Badge: '3. 或直接给 AI 提供零散资料'
   }
 };
 

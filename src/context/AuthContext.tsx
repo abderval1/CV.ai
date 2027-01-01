@@ -265,6 +265,7 @@ interface AuthContextType {
   authLoading: boolean;
   isPro: boolean;
   isExecutive: boolean;
+  isCareerPilot: boolean;
   hasActivePlan: boolean;
   isFirebaseConnected: boolean;
   authRedirectError: string | null;
@@ -2467,17 +2468,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const isPro = Boolean(
     user &&
       user.status !== 'suspended' &&
-      (isActiveAdmin || ((user.plan === 'pro' || user.plan === 'executive') && isSubscriptionTimeValid))
+      (isActiveAdmin ||
+        ((user.plan === 'pro' || user.plan === 'executive' || user.plan === 'careerpilot') &&
+          isSubscriptionTimeValid))
   );
   const isExecutive = Boolean(
     user &&
       user.status !== 'suspended' &&
-      (isActiveAdmin || (user.plan === 'executive' && isSubscriptionTimeValid))
+      (isActiveAdmin ||
+        ((user.plan === 'executive' || user.plan === 'careerpilot') && isSubscriptionTimeValid))
+  );
+  const isCareerPilot = Boolean(
+    user &&
+      user.status !== 'suspended' &&
+      (isActiveAdmin || (user.plan === 'careerpilot' && isSubscriptionTimeValid))
   );
   const hasActivePlan = Boolean(
     user &&
       user.status !== 'suspended' &&
-      (isActiveAdmin || ((user.plan === 'pro' || user.plan === 'executive') && isSubscriptionTimeValid))
+      (isActiveAdmin ||
+        ((user.plan === 'pro' || user.plan === 'executive' || user.plan === 'careerpilot') &&
+          isSubscriptionTimeValid))
   );
 
   return (
@@ -2489,6 +2500,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         authLoading,
         isPro,
         isExecutive,
+        isCareerPilot,
         hasActivePlan,
         isFirebaseConnected,
         authRedirectError,

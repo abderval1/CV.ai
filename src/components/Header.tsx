@@ -59,6 +59,7 @@ export type AppTab =
   | 'cover'
   | 'interview'
   | 'linkedin'
+  | 'careerpilot'
   | 'profile'
   | 'models-cv'
   | 'examples-cv'
@@ -360,9 +361,7 @@ export const Header: React.FC<HeaderProps> = ({
   const handleOpenChat = () => {
     setOpenMenu(null);
     setMobileMenuOpen(false);
-    if (!isAuthenticated) {
-      onOpenAuthModal();
-    } else if (onOpenSupportChat) {
+    if (onOpenSupportChat) {
       onOpenSupportChat();
     }
   };
@@ -529,7 +528,7 @@ export const Header: React.FC<HeaderProps> = ({
               className="relative min-w-[36px] min-h-[36px] flex items-center justify-center p-1.5 rounded-lg bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:text-emerald-700 dark:hover:text-emerald-400 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-colors shrink-0 touch-manipulation focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
             >
               <MessageCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              {isAuthenticated && hasUnreadSupportMsg && (
+              {hasUnreadSupportMsg && (
                 <span className="absolute -top-1.5 -right-1.5 min-w-[17px] h-[17px] px-1 rounded-full bg-emerald-600 text-white text-[10px] font-bold tabular-nums flex items-center justify-center ring-2 ring-white dark:ring-[#0B0F17]">
                   {supportChatUnreadCount > 9 ? '9+' : supportChatUnreadCount}
                 </span>
@@ -834,6 +833,22 @@ export const Header: React.FC<HeaderProps> = ({
                         </span>
                         <Crown className="w-3 h-3 text-amber-500 shrink-0" />
                       </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleSelectNav('careerpilot')}
+                        className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between gap-2 transition-colors ${
+                          activeTab === 'careerpilot'
+                            ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-200 font-semibold'
+                            : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2 min-w-0">
+                          <ShieldCheck className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                          <span className="truncate">CareerPilot AI</span>
+                        </span>
+                        <span className="text-[10px] font-mono font-semibold text-blue-600 dark:text-blue-400 shrink-0">$30</span>
+                      </button>
                     </div>
                   )}
                 </div>
@@ -1040,7 +1055,7 @@ export const Header: React.FC<HeaderProps> = ({
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">{user.name}</p>
                     <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400 shrink-0">
-                      {user.plan === 'executive' ? 'VIP' : user.plan === 'pro' ? 'Pro' : 'Free'}
+                      {user.plan === 'careerpilot' ? 'Pilot' : user.plan === 'executive' ? 'VIP' : user.plan === 'pro' ? 'Pro' : 'Free'}
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-500 truncate mt-0.5">{user.email}</p>
@@ -1360,7 +1375,7 @@ export const Header: React.FC<HeaderProps> = ({
               >
                 <MessageCircle className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
                 <span>Chat · {localizedCopy.support}</span>
-                {isAuthenticated && hasUnreadSupportMsg && (
+                {hasUnreadSupportMsg && (
                   <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-600 text-white text-[10px] font-bold tabular-nums flex items-center justify-center">
                     {supportChatUnreadCount > 9 ? '9+' : supportChatUnreadCount}
                   </span>

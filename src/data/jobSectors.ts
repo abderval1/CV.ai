@@ -113,6 +113,20 @@ export const JOB_SECTOR_LABELS: Record<SiteLanguageCode, Record<JobSectorFilterI
     support: 'Assistenza e Turismo',
     creative: 'Design e Comunicazione',
     tech: 'Tecnologia e IT'
+  },
+  zh: {
+    all: '全部行业领域',
+    finance: '金融与财会',
+    health: '医疗与健康',
+    sales_marketing: '销售与市场营销',
+    admin_hr: '行政与人力资源',
+    engineering: '工程与制造业',
+    legal: '法律与合规',
+    education: '教育与培训',
+    operations: '物流与运营管理',
+    support: '客户服务与文旅',
+    creative: '设计与传播',
+    tech: '科技与信息技术'
   }
 };
 

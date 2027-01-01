@@ -57,6 +57,12 @@ const ERROR_BOUNDARY_TEXT: Record<
       'Si è verificato un problema temporaneo di visualizzazione. I dati salvati nel cloud e nel browser sono al sicuro.',
     reloadBtn: 'Ricarica Studio',
     resetBtn: 'Ripristina Bozza'
+  },
+  zh: {
+    title: '简历工作室恢复',
+    subtitle: '页面出现临时渲染异常，您保存在云端和浏览器中的数据依然完全安全。',
+    reloadBtn: '重新加载工作室',
+    resetBtn: '重置草稿'
   }
 };
 

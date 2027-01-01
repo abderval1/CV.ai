@@ -381,6 +381,60 @@ const STUDIO_GUIDE_COPY: Record<SiteLanguageCode, StudioGuideCopy> = {
     ],
     atsHint: 'Controlla il punteggio ATS e poi passa alle offerte di lavoro compatibili.',
     interviewHint: 'Simula le domande di colloquio e completa l’esportazione.'
+  },
+  zh: {
+    chooseQuestion: '今天您希望以哪种方式制作简历？',
+    guidedChoiceTitle: '分步引导模式',
+    guidedChoiceDesc: '通过清晰的数字提示（1 至 5 步）逐步指导您完成每一步操作。',
+    soloChoiceTitle: '自由编辑模式',
+    soloChoiceDesc: '直接进入清爽的工作区自主编辑，无额外引导提示。',
+    guidedBadgeLabel: '引导模式已开启（第 1–5 步）',
+    soloBadgeLabel: '自由模式 · 自主掌控',
+    switchToSoloBtn: '切换自由模式',
+    switchToGuidedBtn: '开启智能引导',
+    nextStepBtn: '下一步',
+    exportFinishBtn: '导出最终简历',
+    stepPrefix: '第',
+    whereToClickLabel: '当前操作指引：',
+    steps: [
+      {
+        num: 1,
+        tab: 'raw',
+        label: '导入/起步',
+        clickHint: '上传现有 PDF/Word 简历、导入领英档案，或直接粘贴资料由 AI 自动填入编辑器。',
+        nextLabel: '前往第 2 步：编辑完善'
+      },
+      {
+        num: 2,
+        tab: 'editor',
+        label: '编辑内容',
+        clickHint: '在上方 4 个标签页（个人信息、工作经历、技能证书、模板设计）中调整具体细节。',
+        nextLabel: '前往第 3 步：AI 定制'
+      },
+      {
+        num: 3,
+        tab: 'ai',
+        label: 'AI 优化',
+        clickHint: '粘贴目标岗位描述（可选）并点击智能适配，大幅提升 ATS 关键词命中率。',
+        nextLabel: '前往第 4 步：匹配职位'
+      },
+      {
+        num: 4,
+        tab: 'jobs',
+        label: '精选投递',
+        clickHint: '按国家、地区和职能筛选匹配职位，点击“立即投递”快速提交申请。',
+        nextLabel: '前往第 5 步：求职信与导出'
+      },
+      {
+        num: 5,
+        tab: 'cover',
+        label: '完成导出',
+        clickHint: 'AI 生成专属求职信，或点击顶部按钮导出高清无水印 PDF 与 Word (.docx) 简历。',
+        nextLabel: '导出最终简历'
+      }
+    ],
+    atsHint: '查看您的 ATS 匹配评分（0–100%），补全缺失关键词后即可进入职位匹配。',
+    interviewHint: '演练岗位高频面试真题，并完成求职信与最终文档导出。'
   }
 };
 

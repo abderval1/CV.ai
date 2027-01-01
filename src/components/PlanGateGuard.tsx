@@ -14,12 +14,12 @@ import { useLanguage } from '../context/LanguageContext';
 import { getStoredPlansSync } from '../services/adminModulesService';
 
 interface PlanGateGuardProps {
-  requiredTier: 'authenticated' | 'pro' | 'executive';
+  requiredTier: 'authenticated' | 'pro' | 'executive' | 'careerpilot';
   featureTitle: string;
   featureSubtitle: string;
   featureBenefits: string[];
   onOpenAuthModal: () => void;
-  onOpenPricingModal: (targetPlan?: 'pro' | 'executive') => void;
+  onOpenPricingModal: (targetPlan?: 'pro' | 'executive' | 'careerpilot') => void;
 }
 
 export const PlanGateGuard: React.FC<PlanGateGuardProps> = ({
@@ -45,39 +45,46 @@ export const PlanGateGuard: React.FC<PlanGateGuardProps> = ({
 
   const proPlanConfig = livePlans.find((p) => p.id === 'pro');
   const execPlanConfig = livePlans.find((p) => p.id === 'executive');
+  const pilotPlanConfig = livePlans.find((p) => p.id === 'careerpilot');
 
   const rawProPrice = Number(proPlanConfig?.priceMonthlyValue);
   const rawExecPrice = Number(execPlanConfig?.priceMonthlyValue);
+  const rawPilotPrice = Number(pilotPlanConfig?.priceMonthlyValue);
   const proPriceMonthly = Number.isFinite(rawProPrice) && rawProPrice > 0 ? rawProPrice : 8;
   const execPriceMonthly = Number.isFinite(rawExecPrice) && rawExecPrice > 0 ? rawExecPrice : 12;
+  const pilotPriceMonthly = Number.isFinite(rawPilotPrice) && rawPilotPrice > 0 ? rawPilotPrice : 30;
 
   const proDisplayName =
     siteLanguage === 'pt' ? proPlanConfig?.name || l.proDefaultName : l.proDefaultName;
   const execDisplayName =
     siteLanguage === 'pt' ? execPlanConfig?.name || l.execDefaultName : l.execDefaultName;
+  const pilotDisplayName = pilotPlanConfig?.name || 'CareerPilot AI';
 
+  const isPilotRequired = requiredTier === 'careerpilot';
   const isExecutiveRequired = requiredTier === 'executive';
   const isProRequired = requiredTier === 'pro';
   const isAuthRequired = requiredTier === 'authenticated' && !isAuthenticated;
 
   const currentPlan = user?.plan || 'public';
 
-  const exclusivePrefix: Record<'pt' | 'en' | 'es' | 'fr' | 'de' | 'it', string> = {
+  const exclusivePrefix: Record<'pt' | 'en' | 'es' | 'fr' | 'de' | 'it' | 'zh', string> = {
     pt: 'Exclusivo',
     en: 'Exclusive:',
     es: 'Exclusivo',
     fr: 'Exclusif',
     de: 'Exklusiv',
-    it: 'Esclusivo'
+    it: 'Esclusivo',
+    zh: '专属功能：'
   };
 
-  const subscriberBadgeLabel: Record<'pt' | 'en' | 'es' | 'fr' | 'de' | 'it', string> = {
+  const subscriberBadgeLabel: Record<'pt' | 'en' | 'es' | 'fr' | 'de' | 'it' | 'zh', string> = {
     pt: 'Acesso Exclusivo para Assinantes',
     en: 'Exclusive Subscriber Access',
     es: 'Acceso Exclusivo para Suscriptores',
     fr: 'Accès Réservé aux Abonnés',
     de: 'Exklusiver Abonnenten-Zugang',
-    it: 'Accesso Riservato agli Abbonati'
+    it: 'Accesso Riservato agli Abbonati',
+    zh: '会员专享访问权限'
   };
 
   const badgeConfig: {
@@ -85,8 +92,16 @@ export const PlanGateGuard: React.FC<PlanGateGuardProps> = ({
     border: string;
     iconBg: string;
     btnBg: string;
-    targetPlan: 'pro' | 'executive';
-  } = isExecutiveRequired
+    targetPlan: 'pro' | 'executive' | 'careerpilot';
+  } = isPilotRequired
+    ? {
+        label: `${exclusivePrefix[siteLanguage]} ${pilotDisplayName}`,
+        border: 'border-blue-500/50',
+        iconBg: 'bg-blue-600 text-white',
+        btnBg: 'bg-blue-600 hover:bg-blue-500 text-white',
+        targetPlan: 'careerpilot'
+      }
+    : isExecutiveRequired
     ? {
         label: `${exclusivePrefix[siteLanguage]} ${execDisplayName}`,
         border: 'border-slate-700',
@@ -121,7 +136,9 @@ export const PlanGateGuard: React.FC<PlanGateGuardProps> = ({
             <div
               className={`w-11 h-11 rounded-lg ${badgeConfig.iconBg} flex items-center justify-center shrink-0`}
             >
-              {isExecutiveRequired ? (
+              {isPilotRequired ? (
+                <ShieldCheck className="w-5 h-5" />
+              ) : isExecutiveRequired ? (
                 <Crown className="w-5 h-5" />
               ) : isProRequired ? (
                 <SlidersHorizontal className="w-5 h-5" />
@@ -130,7 +147,11 @@ export const PlanGateGuard: React.FC<PlanGateGuardProps> = ({
               )}
             </div>
             <div className="min-w-0">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-400 block">
+              <span
+                className={`text-[11px] font-semibold uppercase tracking-wider block ${
+                  isPilotRequired ? 'text-blue-400' : 'text-amber-400'
+                }`}
+              >
                 {badgeConfig.label}
               </span>
               <h3 className="text-lg font-bold tracking-tight text-white">
@@ -146,6 +167,8 @@ export const PlanGateGuard: React.FC<PlanGateGuardProps> = ({
                 ? g.visitor
                 : currentPlan === 'free'
                 ? g.free
+                : currentPlan === 'careerpilot'
+                ? pilotDisplayName
                 : currentPlan === 'pro'
                 ? proDisplayName
                 : execDisplayName}
@@ -204,11 +227,15 @@ export const PlanGateGuard: React.FC<PlanGateGuardProps> = ({
               className={`w-full min-h-[46px] py-3 px-5 ${badgeConfig.btnBg} font-semibold text-xs sm:text-sm rounded-lg transition-colors flex items-center justify-center gap-2 group touch-manipulation`}
             >
               <span>
-                {isExecutiveRequired
+                {isPilotRequired
+                  ? `${g.activatePrefix} ${pilotDisplayName} — `
+                  : isExecutiveRequired
                   ? `${g.activatePrefix} ${execDisplayName} — `
                   : `${g.activatePrefix} ${proDisplayName} — `}
                 <span translate="no">
-                  {isExecutiveRequired
+                  {isPilotRequired
+                    ? `${formatPrice(pilotPriceMonthly)}/${siteText.billingCycles.monthly.shortUnit}`
+                    : isExecutiveRequired
                     ? `${formatPrice(execPriceMonthly)}/${siteText.billingCycles.monthly.shortUnit}`
                     : `${formatPrice(proPriceMonthly)}/${siteText.billingCycles.monthly.shortUnit}`}
                 </span>

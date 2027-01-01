@@ -21,7 +21,7 @@ import {
 export type { SiteLanguageCode, SiteLanguageInfo, SiteDictionary, StudioTexts };
 export { SITE_LANGUAGES };
 
-export type LanguageCode = 'pt' | 'en' | 'es' | 'fr' | 'de';
+export type LanguageCode = 'pt' | 'en' | 'es' | 'fr' | 'de' | 'zh';
 
 export interface LanguageInfo {
   code: LanguageCode;
@@ -37,6 +37,7 @@ export const SUPPORTED_LANGUAGES: LanguageInfo[] = [
   { code: 'es', name: 'Espanhol', nativeName: 'Español', flag: '🇪🇸' },
   { code: 'fr', name: 'Francês', nativeName: 'Français', flag: '🇫🇷' },
   { code: 'de', name: 'Alemão', nativeName: 'Deutsch', flag: '🇩🇪' },
+  { code: 'zh', name: 'Chinês (Simplificado)', nativeName: '简体中文 (中国)', flag: '🇨🇳' },
 ];
 
 export const TRANSLATIONS: Record<LanguageCode, Record<string, string>> = {
@@ -609,11 +610,125 @@ export const TRANSLATIONS: Record<LanguageCode, Record<string, string>> = {
     'common.loading': 'Wird geladen...',
     'common.success': 'Erfolg',
     'common.error': 'Fehler'
+  },
+  zh: {
+    // Navigation & Header
+    'nav.home': '首页',
+    'nav.editor': '简历编辑器',
+    'nav.tools': 'AI 与求职工具',
+    'nav.templates': '模板库',
+    'nav.pricing': '价格方案',
+    'nav.myResumes': '我的简历',
+    'nav.admin': 'SaaS 管理后台',
+    'nav.profile': '我的账户',
+    'nav.signIn': '登录',
+    'nav.signOut': '退出登录',
+    'nav.downloadWord': '下载 Word (.docx)',
+    'nav.downloading': '正在导出...',
+
+    // Tool Menu Items
+    'tool.atsRadar': 'ATS 雷达与职位匹配',
+    'tool.atsRadarDesc': '招聘筛选算法实时诊断与关键词得分分析',
+    'tool.aiOptimizer': 'AI 行动动词与量化业绩优化',
+    'tool.aiOptimizerDesc': '基于 Google XYZ 法则打造高影响力履历描述',
+    'tool.interviewSim': 'AI STAR 面试模拟器',
+    'tool.interviewSimDesc': '结构化行为面试问答与智能点评打分',
+    'tool.coverLetter': '专业求职信生成器',
+    'tool.coverLetterDesc': '针对目标职位量身定制的求职动机信',
+    'tool.importData': '导入数据 / LinkedIn',
+    'tool.importDataDesc': '粘贴简历文本或 LinkedIn 档案一键填充',
+
+    // Editor Sections
+    'editor.title': '简历内容编辑器',
+    'editor.subtitle': '使用可量化的业绩指标与 100% ATS 合规结构构建您的职业履历',
+    'editor.tab.personal': '个人资料',
+    'editor.tab.summary': '个人简介',
+    'editor.tab.competencies': '核心能力',
+    'editor.tab.experiences': '工作经历',
+    'editor.tab.educations': '教育背景',
+    'editor.tab.trainings': '证书与培训',
+    'editor.tab.languages': '语言能力',
+    'editor.tab.references': '推荐人',
+    'editor.tab.layout': '排版与样式',
+
+    // Editor Actions & Fields
+    'editor.fullName': '姓名',
+    'editor.jobTitle': '求职意向 / 目标职位',
+    'editor.email': '职业邮箱',
+    'editor.phone': '电话 / WhatsApp',
+    'editor.location': '所在地（城市，国家）',
+    'editor.linkedin': 'LinkedIn 主页',
+    'editor.website': '个人网站 / 作品集',
+    'editor.photo': '职业形象照',
+    'editor.showPhoto': '在简历中显示照片',
+    'editor.addExperience': '添加工作经历',
+    'editor.addEducation': '添加教育背景',
+    'editor.addCompetency': '添加核心能力',
+    'editor.addReference': '添加推荐人',
+    'editor.save': '保存更改',
+    'editor.saved': '已保存！',
+
+    // Document View Toolbar
+    'doc.zoomIn': '放大',
+    'doc.zoomOut': '缩小',
+    'doc.density': '排版间距',
+    'doc.densityCompact': '紧凑',
+    'doc.densityNormal': '标准',
+    'doc.densityRelaxed': '宽松',
+    'doc.accentColor': '主题强调色',
+    'doc.photoToggle': '照片',
+    'doc.copyText': '复制纯文本',
+    'doc.copied': '已复制！',
+    'doc.exportJson': 'JSON 备份',
+    'doc.pdfPrint': 'PDF / 打印',
+    'doc.pdfReqPlan': 'PDF（需开通套餐）',
+    'doc.pdfReqAuth': 'PDF（需先登录）',
+    'doc.wordDocx': 'Word (.docx)',
+    'doc.downloadMultilang': '下载其他语言版本',
+    'doc.downloadMultilangDesc': '一键将您的简历专业翻译为中文、英语、西班牙语、法语、德语或葡萄牙语并导出。',
+    'doc.officialDocNotice': '正式导出需要会员订阅',
+    'doc.officialDocSub': '激活订阅方案即可导出高清无水印 PDF 与可编辑 Word 文档。',
+
+    // Multi-Language CV Download Modal
+    'cvLang.modalTitle': '下载多语言简历版本',
+    'cvLang.modalSubtitle': '全文高管级专业翻译，完整保留排版格式、Google XYZ 量化指标与 ATS 兼容性。',
+    'cvLang.selectLang': '选择目标语言：',
+    'cvLang.currentDoc': '当前文档语言',
+    'cvLang.translateAction': '使用 AI 翻译简历',
+    'cvLang.translating': '正在进行专业级 AI 翻译...',
+    'cvLang.downloadPdf': '下载 / 打印 PDF',
+    'cvLang.downloadDocx': '下载 Word (.docx)',
+    'cvLang.applyToEditor': '加载到主编辑器',
+    'cvLang.previewTranslated': '预览翻译后文档',
+    'cvLang.translationReady': '翻译已顺利完成！请选择您需要的下载格式：',
+
+    // Pricing / Plans
+    'pricing.title': '会员订阅方案',
+    'pricing.subtitle': '解锁无水印导出、AI 智能优化与多语言简历翻译',
+    'pricing.free': '免费版',
+    'pricing.pro': '专业版 Pro',
+    'pricing.executive': '高管尊享 VIP',
+    'pricing.monthly': '按月付费',
+    'pricing.yearly': '按年付费（立省 25%）',
+    'pricing.subscribeStripe': '银行卡订阅',
+    'pricing.payPix': 'Pix 即时支付',
+    'pricing.currentPlan': '当前方案',
+    'pricing.upgrade': '立即升级',
+
+    // Generic Common
+    'common.language': '语言',
+    'common.currency': '货币',
+    'common.cancel': '取消',
+    'common.close': '关闭',
+    'common.confirm': '确认',
+    'common.loading': '加载中...',
+    'common.success': '成功',
+    'common.error': '错误'
   }
 };
 
 interface LanguageContextType {
-  // Independent Website UI Language (6 languages: PT, EN, ES, FR, DE, IT)
+  // Independent Website UI Language (7 languages: PT, EN, ES, FR, DE, IT, ZH)
   siteLanguage: SiteLanguageCode;
   setSiteLanguage: (lang: SiteLanguageCode) => void;
   currentSiteLanguage: SiteLanguageInfo;

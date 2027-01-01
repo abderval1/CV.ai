@@ -51,7 +51,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   const authFeedback = React.useMemo(() => {
     const map: Record<
-      'pt' | 'en' | 'es' | 'fr' | 'de' | 'it',
+      'pt' | 'en' | 'es' | 'fr' | 'de' | 'it' | 'zh',
       {
         weak: string;
         medium: string;
@@ -360,6 +360,50 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         humanCheckRefresh: 'Aggiorna',
         humanCheckLoadErr: 'Impossibile caricare la sfida. Riprova.',
         changeEmailResend: 'Cambia email o invia nuovo codice'
+      },
+      zh: {
+        weak: '较弱',
+        medium: '中等',
+        strong: '强密码（安全）',
+        strengthLabel: '密码强度：',
+        invalidEmail: '请输入有效的电子邮箱地址。',
+        invalidReset: '请输入 6 位验证码以及至少 6 个字符的新密码。',
+        resetDoneTitle: '密码已重置',
+        resetDoneDesc: '已为您自动登录账号。',
+        shortPass: '密码长度至少需要 6 个字符。',
+        regPaused: '当前暂未开放新用户注册。',
+        regPausedTitle: '暂停注册',
+        regPausedDesc: '系统暂时关闭了新账号注册。若您已有账号，请切换至登录。',
+        enterName: '请输入您的完整姓名。',
+        passMismatch: '两次输入的密码不一致。',
+        acceptTerms: '请勾选同意服务条款与隐私政策后继续。',
+        loginSuccessTitle: '登录成功',
+        loginSuccessDesc: '欢迎回来。',
+        regSuccessTitle: '账号创建成功',
+        regSuccessDesc: '欢迎加入！升级方案即可解锁在线编辑与无水印导出。',
+        googleSuccessTitle: 'Google 登录成功',
+        googleSuccessDesc: '您的账户会话已同步。',
+        googleRedirecting: '正在打开 Google 账号选择...',
+        googleUnauthDomain: '当前域名尚未启用 Google 登录，请使用下方邮箱与密码登录。',
+        googleDomainTip1: '如需在此域名启用 Google 登录，请将',
+        googleDomainTip2: '添加至授权域名列表或使用邮箱登录。',
+        inAppWarning1: '检测到应用内浏览器：',
+        inAppWarning2: '微信、WhatsApp 或 Instagram 内置浏览器可能拦截 Google 登录。请点击右上角',
+        inAppWarning3: '在 Chrome / Safari 中打开',
+        mobileReturnMsg: '移动浏览器在完成 Google 授权前返回。请允许弹窗或直接使用邮箱密码登录。',
+        resetCodeLabel: '邮箱验证码（6 位数字）',
+        resetCodePlaceholder: '例如：482910',
+        newPassLabel: '新密码',
+        newPassPlaceholder: '至少 6 个字符',
+        togglePassAria: '显示或隐藏密码',
+        closeAria: '关闭登录窗口',
+        humanCheckTitle: '人机验证（防机器人）',
+        humanCheckHint: '请计算图片中的数字之和以确认。',
+        humanCheckPlaceholder: '输入答案',
+        humanCheckRequired: '注册前请先完成图片算术验证。',
+        humanCheckRefresh: '换一张',
+        humanCheckLoadErr: '验证加载失败，请点击刷新重试。',
+        changeEmailResend: '更换邮箱或重发验证码'
       }
     };
     return map[siteLanguage] || map.en;

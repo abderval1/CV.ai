@@ -37,7 +37,7 @@ interface CoverLetterPanelProps {
   contentLanguage?: LanguageCode;
 }
 
-type SupportedLanguage = 'pt' | 'en' | 'fr' | 'es' | 'de';
+type SupportedLanguage = 'pt' | 'en' | 'fr' | 'es' | 'de' | 'zh';
 type LetterTone = 'executive' | 'un_diplomatic' | 'tech' | 'corporate';
 
 const COVER_PANEL_UI = {
@@ -136,6 +136,22 @@ const COVER_PANEL_UI = {
     wordsLabel: 'parole',
     editHint: 'Puoi modificare qualsiasi paragrafo prima di scaricare la lettera.',
     printBtn: 'Stampa A4'
+  },
+  zh: {
+    title: '求职信与自荐信',
+    subtitle: '自定义收件人、目标企业与文档语言，撰写与简历高度契合的正式求职信。',
+    recipientLabel: '收件人（姓名 / 招聘委员会）',
+    orgLabel: '目标公司 / 机构',
+    roleLabel: '目标应聘职位',
+    generatingBtn: 'AI 正在撰写求职信...',
+    generateBtn: '生成岗位定制求职信',
+    copyBtn: '复制全文',
+    copiedBtn: '已复制！',
+    wordBtn: '下载求职信',
+    bodyLabel: '求职信正文（可编辑）',
+    wordsLabel: '词/字',
+    editHint: '下载前您可以直接修改任意段落内容。',
+    printBtn: '打印 A4'
   }
 } as const;
 
@@ -200,7 +216,17 @@ export const CoverLetterPanel: React.FC<CoverLetterPanelProps> = ({
     topExp?: string
   ): string => {
     const locale =
-      lang === 'en' ? 'en-US' : lang === 'fr' ? 'fr-FR' : lang === 'de' ? 'de-DE' : lang === 'es' ? 'es-ES' : 'pt-PT';
+      lang === 'en'
+        ? 'en-US'
+        : lang === 'fr'
+        ? 'fr-FR'
+        : lang === 'de'
+        ? 'de-DE'
+        : lang === 'es'
+        ? 'es-ES'
+        : lang === 'zh'
+        ? 'zh-CN'
+        : 'pt-PT';
     const today = new Date().toLocaleDateString(locale, {
       year: 'numeric',
       month: 'long',
@@ -297,6 +323,31 @@ ${candTitle || 'Führungskraft'}
 ${[candPhone, candEmail].filter(Boolean).join(' | ')}`;
     }
 
+    if (lang === 'zh') {
+      return `致：${rec}
+${org}
+${candLocation || '中国北京 / 上海'} | ${today}
+
+主题：应聘 ${role} 职位
+
+尊敬的招聘委员会成员 / 负责人：
+
+您好！我对贵机构发布的“${role}”职位怀有浓厚兴趣，特此提交正式求职申请。在过往的职业生涯中，我深耕战略规划、跨团队项目交付及运营流程优化，在复杂组织环境中积累了持续交付量化成果的扎实经验。
+
+在担任${candTitle}${topExp ? `（包括在 ${topExp} 的核心工作经历）` : ''}期间，我主导并推进了多项关键业务举措，有效提升团队运作效率并严格遵循国际质量与合规标准。我兼具扎实的方法论功底与跨部门协同沟通能力，能够推动多学科团队稳定达成并超越既定绩效目标。
+
+我非常认同 ${org} 的发展使命与行业影响力，目前已具备随时到岗条件，期待有机会在面试中进一步阐述我的专业背景如何为贵团队创造长期价值。
+
+感谢您的宝贵时间与审阅！
+
+此致
+敬礼
+
+${candName || '您的姓名'}
+${candTitle || '高级专业人士'}
+${[candPhone, candEmail].filter(Boolean).join(' | ')}`;
+    }
+
     // Default: Portuguese
     return `A/C: ${rec}
 ${org}
@@ -360,6 +411,8 @@ ${[candPhone, candEmail].filter(Boolean).join(' | ')}`;
               ? 'Español (Espanhol Internacional)'
               : letterLanguage === 'de'
               ? 'Deutsch (Alemão Corporativo Formal)'
+              : letterLanguage === 'zh'
+              ? '简体中文 (Formal Corporate Mandarin)'
               : 'Português (Institucional)',
           adminPromptConfig
         })
@@ -485,7 +538,8 @@ ${[candPhone, candEmail].filter(Boolean).join(' | ')}`;
               { code: 'en', flag: '🇬🇧', label: 'EN' },
               { code: 'es', flag: '🇪🇸', label: 'ES' },
               { code: 'fr', flag: '🇫🇷', label: 'FR' },
-              { code: 'de', flag: '🇩🇪', label: 'DE' }
+              { code: 'de', flag: '🇩🇪', label: 'DE' },
+              { code: 'zh', flag: '🇨🇳', label: '中文' }
             ] as const).map((item) => (
               <button
                 key={item.code}

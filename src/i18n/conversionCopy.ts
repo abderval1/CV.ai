@@ -132,6 +132,25 @@ export const CONVERSION_COPY: Record<SiteLanguageCode, ConversionCopy> = {
       `Importo stimato nella tua valuta locale. L’addebito avviene in ${curr} (${amt}).`,
     recommendedProTag: 'Miglior valore',
     trustFooterLine: 'Pagamento sicuro · Attivazione immediata · Disdici quando vuoi'
+  },
+  zh: {
+    perDayPrefix: '低至 ',
+    perDaySuffix: ' / 天',
+    savePrefix: '立省 ',
+    saveVsMonthly: ' 对比按月订阅',
+    valueAnchorLabel: '真实性价比对比',
+    valueAnchorText:
+      '人工聘请简历顾问单次修改通常需要 $150–$300；在这里，您只需几秒就能为每个投递岗位精准定制简历。',
+    cancelAnytimeTitle: '无捆绑合约',
+    cancelAnytimeDesc: '随时一键取消或切换方案，没有任何隐形违约金。',
+    instantAccessTitle: '支付后即时解锁',
+    instantAccessDesc: '无水印 Word / PDF 下载及官方职位直投链接立即可用。',
+    directSupportTitle: '人工直接支持',
+    directSupportDesc: '周一至周五随时通过站内客服聊天或 support@resumespec.com 联系我们的团队。',
+    checkoutCurrencyNote: (curr, amt) =>
+      `以上按当地货币参考显示，结算时将以 ${curr}（${amt}）安全扣款。`,
+    recommendedProTag: '高性价比推荐',
+    trustFooterLine: '加密安全支付 · 付款即刻生效 · 随时取消订阅'
   }
 };
 

@@ -49,6 +49,11 @@ const DROPDOWN_EXTRA_LABELS: Record<
     searchPh: 'Cerca modello (es: ATS, Tech, Europass)...',
     top5Title: 'Top 5 Più Consigliati',
     noMatch: 'Nessun modello trovato.'
+  },
+  zh: {
+    searchPh: '搜索模板（如 ATS、技术、Europass）...',
+    top5Title: '热门推荐前 5',
+    noMatch: '未找到匹配模板。'
   }
 };
 

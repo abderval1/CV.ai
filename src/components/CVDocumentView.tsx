@@ -395,7 +395,7 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
   };
 
   const handleCopyPlainText = () => {
-    const pDoc = (map: Record<'pt' | 'en' | 'es' | 'fr' | 'de' | 'it', string>) =>
+    const pDoc = (map: Record<'pt' | 'en' | 'es' | 'fr' | 'de' | 'it' | 'zh', string>) =>
       map[siteLanguage] || map.en;
     if (exportRequiresPaidPlan && !isAuthenticated) {
       showWarning(
@@ -405,7 +405,8 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
           es: 'Inicio de sesión requerido',
           fr: 'Connexion requise',
           de: 'Anmeldung erforderlich',
-          it: 'Accesso richiesto'
+          it: 'Accesso richiesto',
+          zh: '需要登录'
         }),
         pDoc({
           pt: 'Inicie sessão ou crie uma conta para copiar o texto formatado.',
@@ -413,7 +414,8 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
           es: 'Inicia sesión o crea una cuenta para copiar el texto formateado.',
           fr: 'Connectez-vous ou créez un compte pour copier le texte formaté.',
           de: 'Melden Sie sich an oder erstellen Sie ein Konto, um den formatierten Text zu kopieren.',
-          it: 'Accedi o crea un account per copiare il testo formattato.'
+          it: 'Accedi o crea un account per copiare il testo formattato.',
+          zh: '请先登录或注册账号后再复制格式化简历文本。'
         })
       );
       onOpenAuthModal?.(
@@ -423,7 +425,8 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
           es: 'Se requiere una cuenta para copiar el texto del currículum.',
           fr: 'Un compte est requis pour copier le texte du CV.',
           de: 'Ein Konto ist erforderlich, um den Lebenslauftext zu kopieren.',
-          it: 'È necessario un account per copiare il testo del CV.'
+          it: 'È necessario un account per copiare il testo del CV.',
+          zh: '需要注册或登录账号后才能复制简历纯文本内容。'
         })
       );
       return;
@@ -436,7 +439,8 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
           es: 'Plan requerido',
           fr: 'Forfait requis',
           de: 'Tarif erforderlich',
-          it: 'Piano richiesto'
+          it: 'Piano richiesto',
+          zh: '需要订阅方案'
         }),
         pDoc({
           pt: 'A cópia do texto formatado requer um plano Pro ou Executive ativo.',
@@ -444,7 +448,8 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
           es: 'Copiar el texto formateado requiere un plan Pro o Executive activo.',
           fr: 'La copie du texte formaté nécessite un forfait Pro ou Executive actif.',
           de: 'Das Kopieren des formatierten Textes erfordert einen aktiven Pro- oder Executive-Tarif.',
-          it: 'La copia del testo formattato richiede un piano Pro o Executive attivo.'
+          it: 'La copia del testo formattato richiede un piano Pro o Executive attivo.',
+          zh: '复制格式化简历文本需要激活 Pro 或 Executive 方案。'
         })
       );
       onOpenPricingModal?.(
@@ -454,7 +459,8 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
           es: 'Extraer y copiar el texto completo de tu currículum requiere un plan Pro o Executive activo.',
           fr: 'L’extraction et la copie complète de votre CV nécessitent un forfait Pro ou Executive actif.',
           de: 'Das Kopieren des vollständigen Lebenslaufs erfordert einen aktiven Pro- oder Executive-Tarif.',
-          it: 'Estrarre e copiare il testo completo del CV richiede un piano Pro o Executive attivo.'
+          it: 'Estrarre e copiare il testo completo del CV richiede un piano Pro o Executive attivo.',
+          zh: '提取并复制完整简历文本用于网申填写，需要激活 Pro 或 Executive VIP 方案。'
         })
       );
       return;
@@ -498,7 +504,8 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
         es: '¡Texto copiado!',
         fr: 'Texte copié !',
         de: 'Text kopiert!',
-        it: 'Testo copiato!'
+        it: 'Testo copiato!',
+        zh: '文本已复制！'
       }),
       pDoc({
         pt: 'O texto formatado do currículo foi copiado para a área de transferência.',
@@ -506,7 +513,8 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
         es: 'El texto formateado del currículum se copió al portapapeles.',
         fr: 'Le texte formaté du CV a été copié dans le presse-papiers.',
         de: 'Der formatierte Lebenslauftext wurde in die Zwischenablage kopiert.',
-        it: 'Il testo formattato del CV è stato copiato negli appunti.'
+        it: 'Il testo formattato del CV è stato copiato negli appunti.',
+        zh: '格式化简历文本已成功复制到剪贴板。'
       })
     );
     setTimeout(() => setCopied(false), 2500);
@@ -577,7 +585,7 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
       details: `Structured JSON resume backup exported (${sanitizedName}).`,
       metadata: { format: 'json', templateStyle: cv.templateStyle }
     });
-    const pJson = (map: Record<'pt' | 'en' | 'es' | 'fr' | 'de' | 'it', string>) =>
+    const pJson = (map: Record<'pt' | 'en' | 'es' | 'fr' | 'de' | 'it' | 'zh', string>) =>
       map[siteLanguage] || map.en;
     const jsonTitle = pJson({
       pt: 'Backup JSON Exportado',
@@ -585,7 +593,8 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
       es: 'Copia JSON Exportada',
       fr: 'Sauvegarde JSON exportée',
       de: 'JSON-Backup exportiert',
-      it: 'Backup JSON esportato'
+      it: 'Backup JSON esportato',
+      zh: 'JSON 备份导出成功'
     });
     const jsonMsg = pJson({
       pt: `Ficheiro Resume_${sanitizedName}_backup.json descarregado com sucesso.`,
@@ -593,7 +602,8 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
       es: `Archivo Resume_${sanitizedName}_backup.json descargado correctamente.`,
       fr: `Fichier Resume_${sanitizedName}_backup.json téléchargé avec succès.`,
       de: `Datei Resume_${sanitizedName}_backup.json erfolgreich heruntergeladen.`,
-      it: `File Resume_${sanitizedName}_backup.json scaricato con successo.`
+      it: `File Resume_${sanitizedName}_backup.json scaricato con successo.`,
+      zh: `备份文件 Resume_${sanitizedName}_backup.json 已成功下载。`
     });
     if (user) {
       void dispatchUserNotification({
@@ -611,7 +621,7 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const pImp = (map: Record<'pt' | 'en' | 'es' | 'fr' | 'de' | 'it', string>) =>
+    const pImp = (map: Record<'pt' | 'en' | 'es' | 'fr' | 'de' | 'it' | 'zh', string>) =>
       map[siteLanguage] || map.en;
     if (!isAuthenticated) {
       showWarning(
@@ -621,7 +631,8 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
           es: 'Inicio de sesión requerido',
           fr: 'Connexion requise',
           de: 'Anmeldung erforderlich',
-          it: 'Accesso richiesto'
+          it: 'Accesso richiesto',
+          zh: '需要登录'
         }),
         pImp({
           pt: 'Inicie sessão para importar backups.',
@@ -629,7 +640,8 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
           es: 'Inicia sesión para importar copias de seguridad.',
           fr: 'Connectez-vous pour importer des sauvegardes.',
           de: 'Melden Sie sich an, um Backups zu importieren.',
-          it: 'Accedi per importare i backup.'
+          it: 'Accedi per importare i backup.',
+          zh: '请先登录您的账户后再导入备份文件。'
         })
       );
       onOpenAuthModal?.(
@@ -639,7 +651,8 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
           es: 'Se requiere una cuenta para restaurar copias de seguridad.',
           fr: 'Un compte est requis pour restaurer des sauvegardes.',
           de: 'Ein Konto ist erforderlich, um Backups wiederherzustellen.',
-          it: 'È necessario un account per ripristinare i backup.'
+          it: 'È necessario un account per ripristinare i backup.',
+          zh: '需要注册或登录账号后才能恢复简历备份。'
         })
       );
       return;
@@ -652,7 +665,8 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
           es: 'Plan requerido',
           fr: 'Forfait requis',
           de: 'Tarif erforderlich',
-          it: 'Piano richiesto'
+          it: 'Piano richiesto',
+          zh: '需要订阅方案'
         }),
         pImp({
           pt: 'A importação de backups JSON requer um plano Pro ou Executive ativo.',
@@ -660,7 +674,8 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
           es: 'Importar copias JSON requiere un plan Pro o Executive activo.',
           fr: 'Importer des sauvegardes JSON nécessite un forfait Pro ou Executive actif.',
           de: 'Das Importieren von JSON-Backups erfordert einen aktiven Pro- oder Executive-Tarif.',
-          it: 'Importare backup JSON richiede un piano Pro o Executive attivo.'
+          it: 'Importare backup JSON richiede un piano Pro o Executive attivo.',
+          zh: '导入 JSON 备份需要激活 Pro 或 Executive 方案。'
         })
       );
       onOpenPricingModal?.(
@@ -670,7 +685,8 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
           es: 'Importar y restaurar copias es exclusivo para suscriptores Pro y Executive.',
           fr: 'L’import et la restauration sont réservés aux abonnés Pro et Executive.',
           de: 'Import und Wiederherstellung sind exklusiv für Pro- und Executive-Abonnenten.',
-          it: 'Importazione e ripristino sono esclusivi per gli abbonati Pro ed Executive.'
+          it: 'Importazione e ripristino sono esclusivi per gli abbonati Pro ed Executive.',
+          zh: '备份导入与恢复功能仅限 Pro 与 Executive VIP 订阅会员使用。'
         })
       );
       return;
@@ -689,7 +705,8 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
               es: '¡Currículum importado desde la copia JSON!',
               fr: 'CV importé depuis la sauvegarde JSON !',
               de: 'Lebenslauf aus JSON-Backup importiert!',
-              it: 'CV importato dal backup JSON!'
+              it: 'CV importato dal backup JSON!',
+              zh: '已成功从 JSON 备份导入简历！'
             })
           );
           showSuccess(
@@ -699,7 +716,8 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
               es: '¡Currículum importado!',
               fr: 'CV importé !',
               de: 'Lebenslauf importiert!',
-              it: 'CV importato!'
+              it: 'CV importato!',
+              zh: '简历导入成功！'
             }),
             pImp({
               pt: 'Ficheiro JSON restaurado e sincronizado no documento.',
@@ -707,7 +725,8 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
               es: 'Archivo JSON restaurado y sincronizado en el documento.',
               fr: 'Fichier JSON restauré et synchronisé dans votre document.',
               de: 'JSON-Datei wiederhergestellt und mit dem Dokument synchronisiert.',
-              it: 'File JSON ripristinato e sincronizzato nel documento.'
+              it: 'File JSON ripristinato e sincronizzato nel documento.',
+              zh: 'JSON 文件已恢复并同步到当前简历。'
             })
           );
           setTimeout(() => setJsonImportSuccess(null), 3000);
@@ -719,7 +738,8 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
               es: 'Archivo inválido',
               fr: 'Fichier invalide',
               de: 'Ungültige Datei',
-              it: 'File non valido'
+              it: 'File non valido',
+              zh: '文件格式无效'
             }),
             pImp({
               pt: 'O arquivo JSON selecionado não possui a estrutura correta.',
@@ -727,7 +747,8 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
               es: 'El archivo JSON seleccionado no tiene la estructura esperada.',
               fr: 'Le fichier JSON sélectionné ne correspond pas au format attendu.',
               de: 'Die ausgewählte JSON-Datei entspricht nicht dem erwarteten Format.',
-              it: 'Il file JSON selezionato non ha il formato previsto.'
+              it: 'Il file JSON selezionato non ha il formato previsto.',
+              zh: '所选 JSON 文件不符合简历数据结构要求。'
             })
           );
         }
@@ -739,7 +760,8 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
             es: 'Error de importación',
             fr: 'Erreur d’importation',
             de: 'Importfehler',
-            it: 'Errore di importazione'
+            it: 'Errore di importazione',
+            zh: '导入失败'
           }),
           pImp({
             pt: 'Não foi possível ler o arquivo JSON selecionado.',
@@ -747,7 +769,8 @@ export const CVDocumentView: React.FC<CVDocumentViewProps> = ({
             es: 'No se pudo leer el archivo JSON seleccionado.',
             fr: 'Impossible de lire le fichier JSON sélectionné.',
             de: 'Die ausgewählte JSON-Datei konnte nicht gelesen werden.',
-            it: 'Impossibile leggere il file JSON selezionato.'
+            it: 'Impossibile leggere il file JSON selezionato.',
+            zh: '无法读取所选 JSON 文件。'
           })
         );
       }

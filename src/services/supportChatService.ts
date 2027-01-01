@@ -76,15 +76,78 @@ function sanitizeAvatarUrl(url?: string | null): string | undefined {
 
 type HttpError = Error & { status?: number };
 
-async function buildSupportAuthHeaders(): Promise<Record<string, string>> {
-  const fbUser = auth.currentUser;
-  if (!fbUser) return {};
+const VISITOR_CHAT_TOKEN_KEY = 'rs_visitor_chat_token';
+const VISITOR_CHAT_NAME_KEY = 'rs_visitor_chat_name';
+const VISITOR_CHAT_EMAIL_KEY = 'rs_visitor_chat_email';
+
+export function getStoredVisitorChatToken(): string | null {
   try {
-    const idToken = await fbUser.getIdToken();
-    return idToken ? { 'x-firebase-id-token': idToken } : {};
+    const val = typeof window !== 'undefined' ? window.localStorage.getItem(VISITOR_CHAT_TOKEN_KEY) : null;
+    return val && val.trim() ? val.trim() : null;
   } catch {
-    return {};
+    return null;
   }
+}
+
+export function setStoredVisitorChatToken(token: string | null): void {
+  try {
+    if (typeof window === 'undefined') return;
+    if (token && token.trim()) {
+      window.localStorage.setItem(VISITOR_CHAT_TOKEN_KEY, token.trim());
+    } else {
+      window.localStorage.removeItem(VISITOR_CHAT_TOKEN_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function getStoredVisitorProfile(): { name: string; email: string } {
+  try {
+    if (typeof window === 'undefined') return { name: '', email: '' };
+    return {
+      name: (window.localStorage.getItem(VISITOR_CHAT_NAME_KEY) || '').trim(),
+      email: (window.localStorage.getItem(VISITOR_CHAT_EMAIL_KEY) || '').trim()
+    };
+  } catch {
+    return { name: '', email: '' };
+  }
+}
+
+export function setStoredVisitorProfile(profile: { name?: string; email?: string }): void {
+  try {
+    if (typeof window === 'undefined') return;
+    if (typeof profile.name === 'string') {
+      const cleanName = profile.name.trim().slice(0, 120);
+      if (cleanName) window.localStorage.setItem(VISITOR_CHAT_NAME_KEY, cleanName);
+      else window.localStorage.removeItem(VISITOR_CHAT_NAME_KEY);
+    }
+    if (typeof profile.email === 'string') {
+      const cleanEmail = profile.email.trim().slice(0, 180);
+      if (cleanEmail) window.localStorage.setItem(VISITOR_CHAT_EMAIL_KEY, cleanEmail);
+      else window.localStorage.removeItem(VISITOR_CHAT_EMAIL_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+async function buildSupportAuthHeaders(): Promise<Record<string, string>> {
+  const headers: Record<string, string> = {};
+  const fbUser = auth.currentUser;
+  if (fbUser) {
+    try {
+      const idToken = await fbUser.getIdToken();
+      if (idToken) headers['x-firebase-id-token'] = idToken;
+    } catch {
+      // ignore firebase token failure
+    }
+  }
+  const visitorToken = getStoredVisitorChatToken();
+  if (!getClientAuthToken() && !fbUser && visitorToken) {
+    headers['x-visitor-chat-token'] = visitorToken;
+  }
+  return headers;
 }
 
 async function parseJsonResponse<T>(res: Response): Promise<T> {
@@ -539,9 +602,10 @@ async function fetchMyFirestoreThread(
 export async function fetchMySupportThread(options?: {
   onError?: (msg: string) => void;
   silentOnUnauth?: boolean;
-}): Promise<SupportChatThread> {
+}): Promise<SupportChatThread | null> {
   let backendError: string | undefined;
   let backendStatus: number | undefined;
+  let backendSucceeded = false;
   let fsError: string | undefined;
 
   const fbHeaders = await buildSupportAuthHeaders();
@@ -552,15 +616,16 @@ export async function fetchMySupportThread(options?: {
       cache: 'no-store',
       headers: fbHeaders
     })
-      .then((res) => parseJsonResponse<{ thread?: SupportChatThread }>(res))
-      .then((data) =>
-        data?.thread?.id
+      .then((res) => parseJsonResponse<{ thread?: SupportChatThread | null; isVisitor?: boolean }>(res))
+      .then((data) => {
+        backendSucceeded = true;
+        return data?.thread?.id
           ? {
               ...data.thread,
               messages: Array.isArray(data.thread.messages) ? data.thread.messages : []
             }
-          : null
-      )
+          : null;
+      })
       .catch((err: unknown) => {
         backendError = err instanceof Error ? err.message : String(err || 'Erro HTTP');
         backendStatus =
@@ -601,6 +666,10 @@ export async function fetchMySupportThread(options?: {
       options?.onError?.(fsError);
     }
     return backendResult;
+  }
+
+  if (backendSucceeded && !backendError) {
+    return null;
   }
 
   const fbUser = auth.currentUser;
@@ -653,6 +722,7 @@ export async function sendUserSupportMessage(
     email?: string;
     plan?: SubscriptionPlan;
     avatarUrl?: string;
+    pageUrl?: string;
   },
   attachment?: SupportChatAttachmentPayload | null
 ): Promise<{
@@ -665,13 +735,25 @@ export async function sendUserSupportMessage(
     throw new Error('Escreva uma mensagem ou anexe um comprovativo antes de enviar.');
   }
 
+  const currentPageUrl =
+    userHint?.pageUrl ||
+    (typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}`.slice(0, 260) : '');
+
   try {
     const fbHeaders = await buildSupportAuthHeaders();
+    const isVisitorSender = !getClientAuthToken() && !auth.currentUser;
     const res = await authorizedFetch('/api/support-chat/messages', {
       method: 'POST',
       headers: fbHeaders,
       body: JSON.stringify({
         text: cleanText,
+        ...(currentPageUrl ? { pageUrl: currentPageUrl } : {}),
+        ...(isVisitorSender && userHint?.name?.trim()
+          ? { visitorName: userHint.name.trim().slice(0, 120) }
+          : {}),
+        ...(isVisitorSender && userHint?.email?.trim()
+          ? { visitorEmail: userHint.email.trim().slice(0, 180) }
+          : {}),
         ...(attachment
           ? {
               attachment: {
@@ -683,7 +765,14 @@ export async function sendUserSupportMessage(
           : {})
       })
     });
-    const data = await parseJsonResponse<{ thread?: SupportChatThread; message?: SupportChatMessage }>(res);
+    const data = await parseJsonResponse<{
+      thread?: SupportChatThread;
+      message?: SupportChatMessage;
+      visitorToken?: string;
+    }>(res);
+    if (data?.visitorToken) {
+      setStoredVisitorChatToken(data.visitorToken);
+    }
     if (!data?.thread || !data?.message) {
       throw new Error('Não foi possível confirmar o envio da mensagem no servidor.');
     }
@@ -1263,7 +1352,12 @@ export function subscribeSupportChatWebSocket(
 
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const token = getClientAuthToken();
-    const qs = token ? `?token=${encodeURIComponent(token)}` : '';
+    const visitorToken = !token ? getStoredVisitorChatToken() : null;
+    const qs = token
+      ? `?token=${encodeURIComponent(token)}`
+      : visitorToken
+      ? `?visitorToken=${encodeURIComponent(visitorToken)}`
+      : '';
     const url = `${protocol}//${window.location.host}/ws/support-chat${qs}`;
 
     try {

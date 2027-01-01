@@ -55,7 +55,10 @@ import {
   CheckCircle2,
   Lock,
   Bookmark,
-  BookmarkCheck
+  BookmarkCheck,
+  CheckSquare,
+  Square,
+  Send
 } from 'lucide-react';
 
 export interface MatchedRadarJob {
@@ -141,6 +144,18 @@ interface JobMatchesPanelProps {
   guideMode?: StudioCreationMode;
   isAuthenticated?: boolean;
   hasActivePlan?: boolean;
+  canUseCareerPilot?: boolean;
+  onSendJobsToCareerPilot?: (
+    jobs: Array<{
+      id: string;
+      title: string;
+      company: string;
+      url: string;
+      location?: string;
+      description?: string;
+      sourceName?: string;
+    }>
+  ) => void;
   onJobsLoadedForSeo?: (jobs: SeoJobPostingItem[]) => void;
 }
 
@@ -371,6 +386,34 @@ const APPLY_FLOW_COPY: Record<
     closeBtn: 'Chiudi',
     authRequiredPrompt: 'Registrati e attiva un piano a pagamento per accedere al link ufficiale dell’offerta e creare un curriculum adattato con l’IA!',
     paidPlanRequiredPrompt: 'Attiva un piano a pagamento (Pro o Executive) per sbloccare i link ufficiali delle offerte e adattare il tuo curriculum.'
+  },
+  zh: {
+    guide1: '筛选或搜索您的目标职位',
+    guide2: '点击心仪职位的“立即申请”',
+    guide3: 'AI 定制简历或在官方门户投递',
+    tabMatches: '匹配职位',
+    tabApplied: '我的申请记录',
+    applyNowBtn: '立即申请',
+    appliedBadge: '已投递',
+    openPortalBtn: '打开职位',
+    removeAppliedBtn: '移除',
+    emptyAppliedTitle: '暂无投递记录',
+    emptyAppliedDesc: '点击职位上的“立即申请”，在官方网站投递后点击“标记为已投递”，即可在此集中追踪进度。',
+    modalTitle: '快速申请助手',
+    step1Heading: '为此职位准备您的简历',
+    step1Desc: '您想先用 AI 根据该职位关键词定制简历，还是直接使用当前简历继续？',
+    tailorWithAiBtn: '使用 AI 定制简历（推荐）',
+    useCurrentCvBtn: '使用当前简历继续',
+    step2Heading: '在官方招聘网站提交申请',
+    step2Desc: '1) 打开下方官方职位链接提交简历。2) 完成后在下方标记为已投递以保存记录。',
+    openOfficialLinkBtn: '打开官方职位页面',
+    markAppliedBtn: '标记为已投递',
+    alreadyAppliedBtn: '已保存至我的申请记录',
+    backToStep1Btn: '返回第 1 步',
+    appliedOnLabel: '投递时间：',
+    closeBtn: '关闭',
+    authRequiredPrompt: '注册并开通付费套餐，即可解锁职位官方链接并用 AI 定制高匹配度简历！',
+    paidPlanRequiredPrompt: '开通付费套餐（Pro 或 Executive）即可解锁职位官方链接并使用 AI 定制简历。'
   }
 };
 
@@ -537,6 +580,29 @@ const URL_ANALYZER_COPY: Record<
     errEmpty: 'Incolla prima un link o il testo dell’offerta.',
     paidPlanRequiredMsg: 'L’analisi delle offerte e l’adattamento del curriculum richiedono un piano a pagamento.',
     paidPlanUnlockCta: 'Piano a pagamento richiesto · Attiva ora'
+  },
+  zh: {
+    badge: '职位智能分析',
+    title: '粘贴职位链接，用 AI 针对性定制您的简历',
+    subtitle: '我们会自动解析岗位要求、评估 ATS 匹配度，并智能优化您的简历内容。',
+    urlPh: 'https://job.com/... (LinkedIn, UNJobs, Indeed, Lensa, Glassdoor)',
+    pasteToggle: '或直接粘贴职位描述文本',
+    pasteHide: '隐藏描述输入框',
+    pastePh: '请在此粘贴完整的职位描述或任职要求...',
+    analyzeBtn: '分析职位并定制简历',
+    analyzingBtn: '正在分析职位…',
+    compatLabel: 'ATS 匹配度',
+    matchedTitle: '简历已匹配的优势',
+    missingTitle: '缺失的关键技能词',
+    suggestionsTitle: '快速优化建议',
+    adaptNowBtn: '一键将优化应用到我的简历',
+    adaptedDoneBtn: '简历已针对该职位优化完成',
+    adaptedToastTitle: '简历已成功定制',
+    adaptedToastMsg: '个人简介、核心技能与工作亮点已根据该职位完成调整。',
+    errGeneric: '暂时无法分析该职位，请稍后再试。',
+    errEmpty: '请先粘贴职位链接或职位描述内容。',
+    paidPlanRequiredMsg: '职位智能分析与 AI 简历定制仅向付费会员开放。',
+    paidPlanUnlockCta: '需要付费套餐 · 立即解锁'
   }
 };
 
@@ -585,9 +651,11 @@ const SOURCE_IDS: Array<
   | 'himalayas'
   | 'themuse'
   | 'workingnomads'
+  | 'lensa'
 > = [
   'all',
   'linkedin',
+  'lensa',
   'jobartis',
   'angoemprego',
   'radar',
@@ -687,6 +755,18 @@ const GLOBAL_LOC_LABELS: Record<
     addAnyCountryLabel: 'Aggiungi qualsiasi paese...',
     applyCustomProv: 'Applica',
     areaLabel: 'Area Professionale'
+  },
+  zh: {
+    countryLabel: '国家 / 地区（全球）',
+    allCountries: '全部国家',
+    provinceLabel: '省 / 州 / 地区',
+    allProvinces: '全部省市/地区',
+    customProvPh: '或输入城市 / 省份...',
+    popularGroup: '热门市场',
+    allCountriesGroup: '全球所有国家 (A–Z)',
+    addAnyCountryLabel: '添加任意国家或地区...',
+    applyCustomProv: '应用',
+    areaLabel: '职业领域'
   }
 };
 
@@ -755,6 +835,15 @@ const JOB_SCOPE_COPY: Record<
     allJobsHint: 'Mostra tutte le offerte aperte oltre al tuo profilo ed esperienza',
     badgeAdapted: 'Compatibile con il curriculum',
     badgeOtherArea: 'Altro settore'
+  },
+  zh: {
+    scopeLabel: '展示模式',
+    adaptedBtn: '贴合我的简历背景',
+    adaptedHint: '基于您的工作经历与专业背景智能匹配',
+    allJobsBtn: '浏览全部开放职位',
+    allJobsHint: '展示不限于当前经历与领域的全部开放岗位',
+    badgeAdapted: '高度匹配您的简历',
+    badgeOtherArea: '其他领域'
   }
 };
 
@@ -845,7 +934,9 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
   onJobsLoadedForSeo,
   guideMode = 'guided',
   isAuthenticated = false,
-  hasActivePlan = false
+  hasActivePlan = false,
+  canUseCareerPilot = false,
+  onSendJobsToCareerPilot
 }) => {
   const { siteLanguage } = useLanguage();
   const { user, firebaseUser } = useAuth();
@@ -901,7 +992,48 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
   const [radarBatch, setRadarBatch] = useState<number>(1);
   const [isLoadingMore, setIsLoadingMore] = useState<boolean>(false);
   const [tailoringJobId, setTailoringJobId] = useState<string | null>(null);
+  const [selectedForPilotMap, setSelectedForPilotMap] = useState<Map<string, MatchedRadarJob>>(() => new Map());
   const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
+
+  const toggleSelectForPilot = useCallback((job: MatchedRadarJob) => {
+    setSelectedForPilotMap((prev) => {
+      const next = new Map(prev);
+      if (next.has(job.id)) next.delete(job.id);
+      else next.set(job.id, job);
+      return next;
+    });
+  }, []);
+
+  const handleSendSelectedToPilot = useCallback(() => {
+    if (selectedForPilotMap.size === 0) return;
+    if (!isAuthenticated) {
+      onOpenAuthModal?.(
+        isPtUi
+          ? 'Inicie sessão para preparar candidaturas em lote com o CareerPilot AI.'
+          : 'Sign in to prepare batch applications with CareerPilot AI.'
+      );
+      return;
+    }
+    if (!canUseCareerPilot) {
+      onOpenPricingModal?.(
+        isPtUi
+          ? 'O Agente CareerPilot AI ($30/mês) prepara candidaturas em lote para Workday e outros portais, parando antes do Submit.'
+          : 'CareerPilot AI Agent ($30/mo) prepares batch applications for Workday and other portals, stopping before Submit.'
+      );
+      return;
+    }
+    const payload = Array.from(selectedForPilotMap.values()).map((j) => ({
+      id: j.id,
+      title: String(j.title || ''),
+      company: String(j.company || ''),
+      url: String(j.applyUrl || j.radarUrl || ''),
+      location: j.locations && j.locations.length > 0 ? j.locations.slice(0, 2).join(', ') : String(j.workplace || ''),
+      description: String(j.descriptionSnippet || j.fitReason || ''),
+      sourceName: String(j.sourceName || '')
+    }));
+    onSendJobsToCareerPilot?.(payload);
+    setSelectedForPilotMap(new Map());
+  }, [selectedForPilotMap, isAuthenticated, canUseCareerPilot, isPtUi, onOpenAuthModal, onOpenPricingModal, onSendJobsToCareerPilot]);
 
   // Hero "Aplicar a vagas" URL/Description AI Analyzer state
   const [jobUrlInput, setJobUrlInput] = useState<string>('');
@@ -2540,7 +2672,45 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
           </div>
         </div>
       ) : (
-        <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-200 overflow-hidden">
+        <div className="space-y-2.5">
+          {selectedForPilotMap.size > 0 && (
+            <div className="sticky top-2 z-20 flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 rounded-xl bg-slate-950 text-white border border-blue-500/40 shadow-lg">
+              <div className="flex items-center gap-2 text-xs font-semibold">
+                <CheckSquare className="w-4 h-4 text-blue-400 shrink-0" />
+                <span className="tabular-nums">
+                  {selectedForPilotMap.size}{' '}
+                  {isPtUi
+                    ? selectedForPilotMap.size === 1
+                      ? 'vaga selecionada para preparação automática'
+                      : 'vagas selecionadas para preparação automática'
+                    : selectedForPilotMap.size === 1
+                    ? 'job selected for assisted preparation'
+                    : 'jobs selected for assisted preparation'}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedForPilotMap(new Map())}
+                  className="px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:text-white transition-colors"
+                >
+                  {isPtUi ? 'Limpar' : 'Clear'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSendSelectedToPilot}
+                  className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>
+                    {isPtUi ? 'Preparar no CareerPilot AI' : 'Prepare in CareerPilot AI'}
+                  </span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-200 overflow-hidden">
           {jobs.map((job, idx) => {
             const scoreTone =
               job.matchScore >= 72
@@ -2695,6 +2865,41 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
 
                   <div className="flex flex-wrap items-center gap-1.5">
                     {(() => {
+                      const isPilotSelected = selectedForPilotMap.has(job.id);
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => toggleSelectForPilot(job)}
+                          className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 border ${
+                            isPilotSelected
+                              ? 'bg-blue-600 border-blue-600 text-white hover:bg-blue-700'
+                              : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-blue-300'
+                          }`}
+                          title={
+                            isPtUi
+                              ? 'Selecionar vaga para o agente CareerPilot AI preparar (para antes do Submit)'
+                              : 'Select job for CareerPilot AI preparation (stops before Submit)'
+                          }
+                        >
+                          {isPilotSelected ? (
+                            <CheckSquare className="w-3.5 h-3.5" />
+                          ) : (
+                            <Square className="w-3.5 h-3.5 text-slate-400" />
+                          )}
+                          <span>
+                            {isPilotSelected
+                              ? isPtUi
+                                ? 'Selecionada'
+                                : 'Selected'
+                              : isPtUi
+                              ? 'Selecionar'
+                              : 'Select'}
+                          </span>
+                        </button>
+                      );
+                    })()}
+
+                    {(() => {
                       const isTracked = trackedAppIds.has(createApplicationId(job.id));
                       return (
                         <button
@@ -2778,6 +2983,7 @@ export const JobMatchesPanel: React.FC<JobMatchesPanelProps> = ({
               </button>
             )}
           </div>
+        </div>
         </div>
       )}
         </>

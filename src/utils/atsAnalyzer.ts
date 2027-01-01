@@ -92,7 +92,27 @@ const STRONG_ACTION_VERBS = [
   'harmonized',
   'developed',
   'engineered',
-  'prototyped'
+  'prototyped',
+  '主导',
+  '设计',
+  '搭建',
+  '优化',
+  '提升',
+  '统筹',
+  '交付',
+  '开发',
+  '实现',
+  '降低',
+  '增长',
+  '构建',
+  '推动',
+  '落地',
+  '管理',
+  '制定',
+  '建立',
+  '重构',
+  '协调',
+  '扩展'
 ];
 
 const WEAK_PASSIVE_PHRASES = [
@@ -103,7 +123,11 @@ const WEAK_PASSIVE_PHRASES = [
   'participated in',
   'handled some',
   'tasked with',
-  'duties included'
+  'duties included',
+  '负责部分',
+  '协助处理',
+  '参与过',
+  '打杂'
 ];
 
 export function auditCVAgainstJob(
@@ -126,6 +150,7 @@ export function auditCVAgainstJob(
     .join(' ')
     .toLowerCase();
 
+  const hasCjk = /[\u4e00-\u9fff]/.test(cvCorpus) || lang === 'zh';
   const jobLower = (jobText || '').toLowerCase();
 
   // Extract relevant keywords from the job description
@@ -138,14 +163,14 @@ export function auditCVAgainstJob(
     }
   });
 
-  // Extract capitalized phrases / technical terms from job description (heuristics)
-  const regexTechnical = /\b[A-Z]{2,}(?:\/[A-Z]+)?\b|\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)+\b/g;
+  // Extract capitalized phrases / technical terms / CJK terms from job description (heuristics)
+  const regexTechnical = /\b[A-Z]{2,}(?:\/[A-Z]+)?\b|\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)+\b|[\u4e00-\u9fff]{2,6}/g;
   const matches = jobText.match(regexTechnical) || [];
   matches.forEach((m) => {
     const clean = m.trim().toLowerCase();
     if (
-      clean.length > 2 &&
-      !['the', 'and', 'with', 'for', 'minimum', 'years', 'within'].includes(clean) &&
+      clean.length >= 2 &&
+      !['the', 'and', 'with', 'for', 'minimum', 'years', 'within', '职责', '要求', '工作', '经验', '优先', '负责'].includes(clean) &&
       !targetKeywords.includes(clean)
     ) {
       targetKeywords.push(clean);
@@ -182,8 +207,9 @@ export function auditCVAgainstJob(
     }
   });
 
-  // Check quantifiable metrics (digits, %, numbers, currency)
-  const metricRegex = /\b\d+(?:[.,]\d+)?%|\b\d+\s*(?:agents|enumerators|provinces|partners|users|indicators|projects|anos|years)|\b\$\d+|\b€\d+|\b\d+\b/gi;
+  // Check quantifiable metrics (digits, %, numbers, currency, CJK units)
+  const metricRegex =
+    /\b\d+(?:[.,]\d+)?%|\b\d+\s*(?:agents|enumerators|provinces|partners|users|indicators|projects|anos|years)|\d+(?:\.\d+)?\s*(?:%|倍|万|亿元|万元|元|人|名|个|家|天|个月|年|项)|\b\$\d+|\b€\d+|¥\d+|\b\d+\b/gi;
   const metricsMatches = cvCorpus.match(metricRegex) || [];
   const quantifiableMetricsCount = metricsMatches.length;
 
@@ -203,8 +229,10 @@ export function auditCVAgainstJob(
   else if (strongActionVerbsFound.length >= 4) rawScore += 10;
   else rawScore += 5;
 
-  // Length & completeness (up to 5%)
-  if (cv.summary.length > 150 && cv.experiences.length >= 2) rawScore += 5;
+  // Length & completeness (up to 5%) - CJK conveys denser information per character
+  const summaryMinPass = hasCjk ? 60 : 150;
+  const summaryRecMin = hasCjk ? 80 : 200;
+  if (cv.summary.length > summaryMinPass && cv.experiences.length >= 2) rawScore += 5;
 
   // Penalize for weak passive phrases
   if (weakPhrasesFound.length > 0) {
@@ -232,7 +260,7 @@ export function auditCVAgainstJob(
     );
   }
 
-  if (cv.summary.length < 200) {
+  if (cv.summary.length < summaryRecMin) {
     recommendations.push(recText.recSummary);
   }
 

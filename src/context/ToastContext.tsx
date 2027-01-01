@@ -40,7 +40,7 @@ const ToastCard: React.FC<{ toast: ToastItem; onDismiss: (id: string) => void }>
   onDismiss
 }) => {
   const { siteLanguage } = useLanguage();
-  const pick = (map: Record<'pt' | 'en' | 'es' | 'fr' | 'de' | 'it', string>) =>
+  const pick = (map: Record<'pt' | 'en' | 'es' | 'fr' | 'de' | 'it' | 'zh', string>) =>
     map[siteLanguage] || map.en;
   const duration = toast.duration ?? 4500;
   const [progress, setProgress] = useState<number>(100);
@@ -77,7 +77,8 @@ const ToastCard: React.FC<{ toast: ToastItem; onDismiss: (id: string) => void }>
         es: 'Éxito',
         fr: 'Succès',
         de: 'Erfolg',
-        it: 'Successo'
+        it: 'Successo',
+        zh: '成功'
       }),
       badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-200'
     },
@@ -92,7 +93,8 @@ const ToastCard: React.FC<{ toast: ToastItem; onDismiss: (id: string) => void }>
         es: 'Error',
         fr: 'Erreur',
         de: 'Fehler',
-        it: 'Errore'
+        it: 'Errore',
+        zh: '错误'
       }),
       badgeClass: 'bg-rose-50 text-rose-800 border-rose-200'
     },
@@ -107,7 +109,8 @@ const ToastCard: React.FC<{ toast: ToastItem; onDismiss: (id: string) => void }>
         es: 'Aviso',
         fr: 'Alerte',
         de: 'Hinweis',
-        it: 'Avviso'
+        it: 'Avviso',
+        zh: '提示'
       }),
       badgeClass: 'bg-amber-50 text-amber-900 border-amber-200'
     },
@@ -122,7 +125,8 @@ const ToastCard: React.FC<{ toast: ToastItem; onDismiss: (id: string) => void }>
         es: 'Info',
         fr: 'Info',
         de: 'Info',
-        it: 'Info'
+        it: 'Info',
+        zh: '通知'
       }),
       badgeClass: 'bg-slate-100 text-slate-800 border-slate-200'
     }
@@ -134,7 +138,8 @@ const ToastCard: React.FC<{ toast: ToastItem; onDismiss: (id: string) => void }>
     es: 'Cerrar notificación',
     fr: 'Fermer la notification',
     de: 'Benachrichtigung schließen',
-    it: 'Chiudi notifica'
+    it: 'Chiudi notifica',
+    zh: '关闭通知'
   });
 
   return (

@@ -53,6 +53,13 @@ export const THEME_UI_COPY: Record<SiteLanguageCode, ThemeUiCopy> = {
     themeLabel: 'Aspetto del Sito',
     switchToLight: 'Passa alla Modalità Chiara',
     switchToDark: 'Passa alla Modalità Scura'
+  },
+  zh: {
+    light: '浅色',
+    dark: '深色',
+    themeLabel: '外观主题',
+    switchToLight: '切换至浅色模式',
+    switchToDark: '切换至深色模式'
   }
 };
 

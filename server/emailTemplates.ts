@@ -1,4 +1,4 @@
-export type EmailLangCode = 'pt' | 'en' | 'es' | 'fr' | 'de' | 'it';
+export type EmailLangCode = 'pt' | 'en' | 'es' | 'fr' | 'de' | 'it' | 'zh';
 
 export function escapeEmailHtml(raw: unknown): string {
   return String(raw ?? '')
@@ -30,7 +30,7 @@ export function resolveEmailLang(preferred?: unknown, acceptLanguageHeader?: str
   }
   for (const c of candidates) {
     const base = c.split(/[-_]/)[0];
-    if (base === 'pt' || base === 'en' || base === 'es' || base === 'fr' || base === 'de' || base === 'it') {
+    if (base === 'pt' || base === 'en' || base === 'es' || base === 'fr' || base === 'de' || base === 'it' || base === 'zh') {
       return base;
     }
   }
@@ -313,6 +313,42 @@ const WELCOME_LOCALES: Record<EmailLangCode, WelcomeLocaleCopy> = {
     teamName: 'Il Team ResumeSpec',
     footerReason: 'Hai ricevuto questa email perché hai creato un account su ResumeSpec.',
     replyHint: 'Hai bisogno di aiuto? Rispondi direttamente a questa email:'
+  },
+  zh: {
+    badge: '欢迎加入',
+    subject: (firstName) => `欢迎使用 ResumeSpec，${firstName}！`,
+    preheader: '您的账户已就绪 — 几分钟即可打造专业简历。',
+    greeting: (firstName) => `您好，${firstName}！欢迎加入 ResumeSpec。`,
+    intro: '您的 ResumeSpec 账户已成功创建。现在您可以轻松编写清晰、现代且符合国内外求职标准的高质量简历。',
+    roleLabel: '目标求职岗位',
+    roleIntro: (role) => `定制我们的专业模板，精准突出与“${role}”最相关的核心技能与量化成果。`,
+    noRoleIntro: '从多款国际专业模板中自由选择 — 包含 Europass 欧洲标准格式及高管简约排版，轻松通过招聘方筛选。',
+    stepsTitle: '3 步快速开始',
+    steps: [
+      {
+        title: '创建或导入您的简历',
+        desc: '可从零开始，或直接导入现有 PDF/DOCX 文件，实时预览并编辑所有栏目。'
+      },
+      {
+        title: '选择模板与语言',
+        desc: '自由切换适合目标市场的版式，并支持中文、英文、葡萄牙语、西班牙语、法语、德语及意大利语版本。'
+      },
+      {
+        title: '一键导出，自信投递',
+        desc: '生成清晰的 PDF 或 Word (.docx) 文件，并在您的账户中安全保存每一份简历版本。'
+      }
+    ],
+    ctaPrimary: '立即制作简历',
+    ctaSecondary: '浏览精选模板',
+    accountTitle: '账户概览',
+    emailLabel: '注册邮箱',
+    planLabel: '当前套餐',
+    planNames: { free: '免费版', pro: 'Pro 专业版', executive: 'VIP 高管版' },
+    supportLabel: '官方客服支持',
+    signoff: '祝您在接下来的求职旅程中一切顺利、收获理想 Offer！',
+    teamName: 'ResumeSpec 团队',
+    footerReason: '您收到此邮件是因为您在 ResumeSpec 注册了账户。',
+    replyHint: '有任何疑问？欢迎直接回复此邮件联系我们：'
   }
 };
 
@@ -941,6 +977,40 @@ const PLAN_EMAIL_COPY: Record<
     cycles: { monthly: 'Mensile', quarterly: 'Trimestrale', semiannual: 'Semestrale', yearly: 'Annuale' },
     footerReason: 'Hai ricevuto questa email come conferma ufficiale del tuo abbonamento ResumeSpec.',
     replyHint: 'Domande sulla fatturazione? Rispondi a '
+  },
+  zh: {
+    badgeNew: '订阅已激活',
+    badgeRenew: '续费已确认',
+    subjectNew: (plan) => `${plan} 套餐已激活 — ResumeSpec`,
+    subjectRenew: (plan) => `${plan} 套餐续费已确认 — ResumeSpec`,
+    headingNew: (plan) => `您的 ${plan} 套餐现已激活！`,
+    headingRenew: (plan) => `您的 ${plan} 套餐已成功续费！`,
+    introNew: (name, plan) =>
+      `您好，${name}！您的 ${plan} 套餐已确认开通，现在您可以无限适配岗位简历并下载无水印 PDF 与 Word 文件。`,
+    introRenew: (name, plan) =>
+      `您好，${name}！您的 ${plan} 订阅已成功自动续费，您的所有高级功能将继续无缝使用。`,
+    summaryTitle: '订阅详情',
+    planLabel: '当前套餐',
+    cycleLabel: '计费周期',
+    orderLabel: '订单 / 发票号',
+    amountLabel: '金额',
+    validUntilLabel: '有效期至',
+    benefitsTitle: '已为您解锁的权益',
+    proBenefits: [
+      '针对目标岗位的智能简历定制与 ATS 匹配度评分',
+      '无水印 PDF 和 Word (.docx) 无限次导出',
+      'AI 定制求职信生成器与多语言专业翻译'
+    ],
+    vipBenefits: [
+      '包含 Pro 全部功能，享最高优先级与无限配额',
+      'LinkedIn 领英档案优化器与 STAR 面试模拟器',
+      '官方团队一对一优先客服支持'
+    ],
+    ctaPrimary: '打开 ResumeSpec',
+    ctaSecondary: '查看模板',
+    cycles: { monthly: '按月', quarterly: '按季', semiannual: '半年', yearly: '按年' },
+    footerReason: '此邮件为您的 ResumeSpec 订阅官方确认通知。',
+    replyHint: '账单或发票问题？请直接回复至 '
   }
 };
 
@@ -1173,6 +1243,23 @@ const DOWNLOAD_EMAIL_COPY: Record<
     ctaSecondary: 'Vedi offerte di lavoro',
     footerReason: 'Hai ricevuto questa email perché le notifiche di esportazione sono attive nel tuo account ResumeSpec.',
     replyHint: 'Serve aiuto? Rispondi a '
+  },
+  zh: {
+    badge: '导出完成',
+    subject: (docLabel) => `${docLabel} — ResumeSpec`,
+    heading: (firstName) => `${firstName}，您的文档已准备就绪！`,
+    intro: '我们已记录您在 ResumeSpec 的官方文档下载。您可以随时返回修改、针对岗位微调或导出其他语言版本。',
+    detailLabel: '已导出文档',
+    nextStepsTitle: '建议的下一步',
+    nextSteps: [
+      '投递前请对比目标职位描述检查您的 ATS 匹配度评分。',
+      '为同一目标岗位生成配套的英文或中文定制求职信。',
+      '直接在 ResumeSpec 职位面板探索匹配的精选岗位。'
+    ],
+    ctaPrimary: '返回 ResumeSpec',
+    ctaSecondary: '查看匹配职位',
+    footerReason: '您收到此邮件是因为您的 ResumeSpec 账户开启了文档导出通知。',
+    replyHint: '需要排版协助？请回复至 '
   }
 };
 
@@ -1274,9 +1361,10 @@ export function buildLifecycleEmailTemplate(input: LifecycleEmailInput): Welcome
   const fr = lang === 'fr';
   const de = lang === 'de';
   const it = lang === 'it';
+  const zh = lang === 'zh';
 
-  const pick = <T,>(map: { pt: T; en: T; es: T; fr: T; de: T; it: T }): T =>
-    pt ? map.pt : es ? map.es : fr ? map.fr : de ? map.de : it ? map.it : map.en;
+  const pick = <T,>(map: { pt: T; en: T; es: T; fr: T; de: T; it: T; zh: T }): T =>
+    pt ? map.pt : es ? map.es : fr ? map.fr : de ? map.de : it ? map.it : zh ? map.zh : map.en;
 
   let badge = 'ResumeSpec';
   let badgeBg = '#f1f5f9';
@@ -1291,12 +1379,13 @@ export function buildLifecycleEmailTemplate(input: LifecycleEmailInput): Welcome
     es: 'Abrir mi cuenta',
     fr: 'Ouvrir mon compte',
     de: 'Konto öffnen',
-    it: 'Apri il mio account'
+    it: 'Apri il mio account',
+    zh: '打开我的账户'
   });
   let ctaUrl = baseUrl;
 
   if (input.kind === 'payment_failed') {
-    badge = pick({ pt: 'Ação Necessária', en: 'Action Required', es: 'Acción Requerida', fr: 'Action Requise', de: 'Aktion Erforderlich', it: 'Azione Richiesta' });
+    badge = pick({ pt: 'Ação Necessária', en: 'Action Required', es: 'Acción Requerida', fr: 'Action Requise', de: 'Aktion Erforderlich', it: 'Azione Richiesta', zh: '需要处理' });
     badgeBg = '#fee2e2';
     badgeText = '#991b1b';
     subject = pick({
@@ -1305,7 +1394,8 @@ export function buildLifecycleEmailTemplate(input: LifecycleEmailInput): Welcome
       es: `Fallo en el pago de suscripción — ResumeSpec`,
       fr: `Échec du paiement d’abonnement — ResumeSpec`,
       de: `Abo-Zahlung fehlgeschlagen — ResumeSpec`,
-      it: `Pagamento abbonamento non riuscito — ResumeSpec`
+      it: `Pagamento abbonamento non riuscito — ResumeSpec`,
+      zh: `订阅付款失败${input.orderNumber ? ` (${input.orderNumber})` : ''} — ResumeSpec`
     });
     heading = pick({
       pt: 'Não conseguimos processar o seu pagamento',
@@ -1313,7 +1403,8 @@ export function buildLifecycleEmailTemplate(input: LifecycleEmailInput): Welcome
       es: 'No pudimos procesar tu pago',
       fr: 'Échec du renouvellement de paiement',
       de: 'Zahlung konnte nicht verarbeitet werden',
-      it: 'Impossibile elaborare il pagamento'
+      it: 'Impossibile elaborare il pagamento',
+      zh: '我们未能成功处理您的付款'
     });
     paragraphs = [
       pick({
@@ -1322,7 +1413,8 @@ export function buildLifecycleEmailTemplate(input: LifecycleEmailInput): Welcome
         es: `Hola, ${firstName}. El intento de cobro${input.amountLabel ? ` de ${input.amountLabel}` : ''} de tu plan ${input.planLabel || 'Pro'} fue rechazado.`,
         fr: `Bonjour ${firstName}, la tentative de paiement${input.amountLabel ? ` de ${input.amountLabel}` : ''} pour votre forfait ${input.planLabel || 'Pro'} a été refusée.`,
         de: `Hallo ${firstName}, die Belastung${input.amountLabel ? ` über ${input.amountLabel}` : ''} für Ihren ${input.planLabel || 'Pro'}-Tarif wurde abgelehnt.`,
-        it: `Ciao ${firstName}, il tentativo di addebito${input.amountLabel ? ` di ${input.amountLabel}` : ''} per il piano ${input.planLabel || 'Pro'} è stato rifiutato.`
+        it: `Ciao ${firstName}, il tentativo di addebito${input.amountLabel ? ` di ${input.amountLabel}` : ''} per il piano ${input.planLabel || 'Pro'} è stato rifiutato.`,
+        zh: `您好，${firstName}。您的 ${input.planLabel || 'Pro'} 套餐扣款尝试${input.amountLabel ? `（${input.amountLabel}）` : ''}被发卡行拒绝。`
       }),
       pick({
         pt: 'Atualize o cartão no seu perfil para evitar a interrupção das exportações e funcionalidades pagas.',
@@ -1330,13 +1422,14 @@ export function buildLifecycleEmailTemplate(input: LifecycleEmailInput): Welcome
         es: 'Actualiza tu tarjeta en tu perfil para mantener tu acceso sin interrupciones.',
         fr: 'Mettez à jour votre carte dans votre profil pour éviter toute interruption de service.',
         de: 'Bitte aktualisieren Sie Ihre Zahlungsmethode im Profil, um Ihren Zugriff zu behalten.',
-        it: 'Aggiorna la carta nel tuo profilo per mantenere attivo l’accesso.'
+        it: 'Aggiorna la carta nel tuo profilo per mantenere attivo l’accesso.',
+        zh: '请在账户设置中更新您的支付方式，以确保付费功能不中断。'
       })
     ];
-    ctaLabel = pick({ pt: 'Atualizar método de pagamento', en: 'Update payment method', es: 'Actualizar tarjeta', fr: 'Mettre à jour la carte', de: 'Zahlungsart aktualisieren', it: 'Aggiorna pagamento' });
+    ctaLabel = pick({ pt: 'Atualizar método de pagamento', en: 'Update payment method', es: 'Actualizar tarjeta', fr: 'Mettre à jour la carte', de: 'Zahlungsart aktualisieren', it: 'Aggiorna pagamento', zh: '更新支付方式' });
     ctaUrl = `${baseUrl}/#profile`;
   } else if (input.kind === 'subscription_canceled') {
-    badge = pick({ pt: 'Cancelamento Confirmado', en: 'Cancellation Confirmed', es: 'Cancelación Confirmada', fr: 'Annulation Confirmée', de: 'Kündigung Bestätigt', it: 'Annullamento Confermato' });
+    badge = pick({ pt: 'Cancelamento Confirmado', en: 'Cancellation Confirmed', es: 'Cancelación Confirmada', fr: 'Annulation Confirmée', de: 'Kündigung Bestätigt', it: 'Annullamento Confermato', zh: '取消订阅已确认' });
     badgeBg = '#fef3c7';
     badgeText = '#92400e';
     subject = pick({
@@ -1344,16 +1437,18 @@ export function buildLifecycleEmailTemplate(input: LifecycleEmailInput): Welcome
       en: 'Subscription cancellation confirmed — ResumeSpec',
       es: 'Cancelación de suscripción confirmada — ResumeSpec',
       fr: 'Confirmation d’annulation d’abonnement — ResumeSpec',
-      de: 'Abo-Kündigung bestätigt — ResumeSpec`,',
-      it: 'Conferma annullamento abbonamento — ResumeSpec'
-    }).replace('`,', '');
+      de: 'Abo-Kündigung bestätigt — ResumeSpec',
+      it: 'Conferma annullamento abbonamento — ResumeSpec',
+      zh: '订阅取消确认 — ResumeSpec'
+    });
     heading = pick({
       pt: 'A sua subscrição foi cancelada',
       en: 'Your subscription cancellation is confirmed',
       es: 'Tu suscripción ha sido cancelada',
       fr: 'Votre abonnement a bien été annulé',
       de: 'Ihre Kündigung wurde bestätigt',
-      it: 'Il tuo abbonamento è stato annullato'
+      it: 'Il tuo abbonamento è stato annullato',
+      zh: '您的订阅已确认取消'
     });
     paragraphs = [
       pick({
@@ -1362,7 +1457,8 @@ export function buildLifecycleEmailTemplate(input: LifecycleEmailInput): Welcome
         es: `Hola, ${firstName}. Confirmamos que no se realizarán más cobros automáticos.${input.endDateLabel ? ` Tu acceso de pago sigue activo hasta ${input.endDateLabel}.` : ''}`,
         fr: `Bonjour ${firstName}, aucun prélèvement futur ne sera effectué.${input.endDateLabel ? ` Votre accès reste actif jusqu’au ${input.endDateLabel}.` : ''}`,
         de: `Hallo ${firstName}, es erfolgen keine weiteren automatischen Abbuchungen.${input.endDateLabel ? ` Ihr bezahlter Zugang bleibt bis ${input.endDateLabel} aktiv.` : ''}`,
-        it: `Ciao ${firstName}, confermiamo che non verranno effettuati altri addebiti automatici.${input.endDateLabel ? ` Il tuo accesso rimane attivo fino al ${input.endDateLabel}.` : ''}`
+        it: `Ciao ${firstName}, confermiamo che non verranno effettuati altri addebiti automatici.${input.endDateLabel ? ` Il tuo accesso rimane attivo fino al ${input.endDateLabel}.` : ''}`,
+        zh: `您好，${firstName}。我们确认您的账户不会再产生自动扣费。${input.endDateLabel ? `您的付费权益将继续有效至 ${input.endDateLabel}。` : ''}`
       }),
       pick({
         pt: 'Todos os seus currículos guardados permanecem protegidos na sua conta e pode reativar quando desejar.',
@@ -1370,13 +1466,14 @@ export function buildLifecycleEmailTemplate(input: LifecycleEmailInput): Welcome
         es: 'Todos tus currículums guardados siguen seguros en tu cuenta y puedes reactivar cuando quieras.',
         fr: 'Tous vos CV enregistrés restent conservés en sécurité et vous pouvez vous réabonner à tout moment.',
         de: 'Alle gespeicherten Lebensläufe bleiben sicher in Ihrem Konto erhalten.',
-        it: 'Tutti i tuoi CV salvati restano al sicuro nel tuo account.'
+        it: 'Tutti i tuoi CV salvati restano al sicuro nel tuo account.',
+        zh: '您保存的所有简历仍将安全保留在账户中，随时可重新开通订阅。'
       })
     ];
-    ctaLabel = pick({ pt: 'Ver minha conta', en: 'View my account', es: 'Ver mi cuenta', fr: 'Voir mon compte', de: 'Konto ansehen', it: 'Vedi account' });
+    ctaLabel = pick({ pt: 'Ver minha conta', en: 'View my account', es: 'Ver mi cuenta', fr: 'Voir mon compte', de: 'Konto ansehen', it: 'Vedi account', zh: '查看我的账户' });
     ctaUrl = `${baseUrl}/#pricing`;
   } else if (input.kind === 'order_refunded') {
-    badge = pick({ pt: 'Reembolso Processado', en: 'Refund Processed', es: 'Reembolso Procesado', fr: 'Remboursement Effectué', de: 'Erstattung Verarbeitet', it: 'Rimborso Elaborato' });
+    badge = pick({ pt: 'Reembolso Processado', en: 'Refund Processed', es: 'Reembolso Procesado', fr: 'Remboursement Effectué', de: 'Erstattung Verarbeitet', it: 'Rimborso Elaborato', zh: '退款已处理' });
     badgeBg = '#e0e7ff';
     badgeText = '#3730a3';
     subject = pick({
@@ -1385,7 +1482,8 @@ export function buildLifecycleEmailTemplate(input: LifecycleEmailInput): Welcome
       es: `Reembolso confirmado — ResumeSpec`,
       fr: `Remboursement confirmé — ResumeSpec`,
       de: `Erstattung bestätigt — ResumeSpec`,
-      it: `Rimborso confermato — ResumeSpec`
+      it: `Rimborso confermato — ResumeSpec`,
+      zh: `退款已确认${input.orderNumber ? ` — 订单 ${input.orderNumber}` : ''} — ResumeSpec`
     });
     heading = pick({
       pt: 'O seu reembolso foi registado',
@@ -1393,7 +1491,8 @@ export function buildLifecycleEmailTemplate(input: LifecycleEmailInput): Welcome
       es: 'Tu reembolso ha sido procesado',
       fr: 'Votre remboursement a été traité',
       de: 'Ihre Rückerstattung wurde veranlasst',
-      it: 'Il tuo rimborso è stato elaborato'
+      it: 'Il tuo rimborso è stato elaborato',
+      zh: '您的退款已受理'
     });
     paragraphs = [
       pick({
@@ -1402,12 +1501,13 @@ export function buildLifecycleEmailTemplate(input: LifecycleEmailInput): Welcome
         es: `Hola, ${firstName}. Confirmamos el reembolso${input.orderNumber ? ` del pedido ${input.orderNumber}` : ''}${input.amountLabel ? ` (${input.amountLabel})` : ''}.`,
         fr: `Bonjour ${firstName}, nous confirmons le remboursement${input.orderNumber ? ` de la commande ${input.orderNumber}` : ''}${input.amountLabel ? ` (${input.amountLabel})` : ''}.`,
         de: `Hallo ${firstName}, wir bestätigen die Erstattung${input.orderNumber ? ` für Bestellung ${input.orderNumber}` : ''}${input.amountLabel ? ` (${input.amountLabel})` : ''}.`,
-        it: `Ciao ${firstName}, confermiamo il rimborso${input.orderNumber ? ` per l’ordine ${input.orderNumber}` : ''}${input.amountLabel ? ` (${input.amountLabel})` : ''}.`
+        it: `Ciao ${firstName}, confermiamo il rimborso${input.orderNumber ? ` per l’ordine ${input.orderNumber}` : ''}${input.amountLabel ? ` (${input.amountLabel})` : ''}.`,
+        zh: `您好，${firstName}。我们已确认${input.orderNumber ? `订单 ${input.orderNumber} 的` : ''}退款${input.amountLabel ? `（${input.amountLabel}）` : ''}，资金将按您的银行处理周期退回。`
       })
     ];
     ctaUrl = `${baseUrl}/#profile`;
   } else if (input.kind === 'pix_pending') {
-    badge = pick({ pt: 'Pedido em Conferência', en: 'Payment Under Review', es: 'Pago en Revisión', fr: 'Paiement en Vérification', de: 'Zahlung in Prüfung', it: 'Pagamento in Verifica' });
+    badge = pick({ pt: 'Pedido em Conferência', en: 'Payment Under Review', es: 'Pago en Revisión', fr: 'Paiement en Vérification', de: 'Zahlung in Prüfung', it: 'Pagamento in Verifica', zh: '付款核验中' });
     badgeBg = '#fef3c7';
     badgeText = '#92400e';
     subject = pick({
@@ -1416,7 +1516,8 @@ export function buildLifecycleEmailTemplate(input: LifecycleEmailInput): Welcome
       es: `Pedido ${input.orderNumber || ''} recibido — En revisión`,
       fr: `Commande ${input.orderNumber || ''} reçue — Vérification en cours`,
       de: `Bestellung ${input.orderNumber || ''} erhalten — In Prüfung`,
-      it: `Ordine ${input.orderNumber || ''} ricevuto — In verifica`
+      it: `Ordine ${input.orderNumber || ''} ricevuto — In verifica`,
+      zh: `已收到订单 ${input.orderNumber || ''} — 正在核验付款`
     });
     heading = pick({
       pt: 'Recebemos o seu comprovativo de pagamento!',
@@ -1424,7 +1525,8 @@ export function buildLifecycleEmailTemplate(input: LifecycleEmailInput): Welcome
       es: '¡Recibimos tu comprobante de pago!',
       fr: 'Nous avons bien reçu votre justificatif !',
       de: 'Zahlungsnachweis erhalten!',
-      it: 'Abbiamo ricevuto la tua ricevuta!'
+      it: 'Abbiamo ricevuto la tua ricevuta!',
+      zh: '我们已收到您的付款凭证！'
     });
     paragraphs = [
       pick({
@@ -1433,7 +1535,8 @@ export function buildLifecycleEmailTemplate(input: LifecycleEmailInput): Welcome
         es: `Hola, ${firstName}. Tu pedido ${input.orderNumber || ''}${input.amountLabel ? ` (${input.amountLabel})` : ''} está en revisión.`,
         fr: `Bonjour ${firstName}, votre commande ${input.orderNumber || ''} est en cours de vérification.`,
         de: `Hallo ${firstName}, Ihre Bestellung ${input.orderNumber || ''} wird gerade geprüft.`,
-        it: `Ciao ${firstName}, il tuo ordine ${input.orderNumber || ''} è in fase di verifica.`
+        it: `Ciao ${firstName}, il tuo ordine ${input.orderNumber || ''} è in fase di verifica.`,
+        zh: `您好，${firstName}！您的 ${input.planLabel || 'Pro'} 套餐订单 ${input.orderNumber || ''}${input.amountLabel ? `（${input.amountLabel}）` : ''}已登记，正在等待核验。`
       }),
       pick({
         pt: 'Assim que a nossa equipa confirmar o crédito bancário, o seu plano será ativado automaticamente e enviaremos um novo e-mail de confirmação.',
@@ -1441,12 +1544,13 @@ export function buildLifecycleEmailTemplate(input: LifecycleEmailInput): Welcome
         es: 'En cuanto confirmemos la transferencia, tu plan se activará automáticamente.',
         fr: 'Dès validation par notre équipe, votre forfait sera activé automatiquement.',
         de: 'Sobald der Zahlungseingang bestätigt ist, wird Ihr Tarif automatisch aktiviert.',
-        it: 'Appena confermato il pagamento, il piano verrà attivato automaticamente.'
+        it: 'Appena confermato il pagamento, il piano verrà attivato automaticamente.',
+        zh: '一旦我们确认款项到账，您的套餐将自动激活，并向您发送确认邮件。'
       })
     ];
     ctaUrl = `${baseUrl}/#profile`;
   } else if (input.kind === 'password_reset_code') {
-    badge = pick({ pt: 'Segurança da Conta', en: 'Account Security', es: 'Seguridad de Cuenta', fr: 'Sécurité du Compte', de: 'Kontosicherheit', it: 'Sicurezza Account' });
+    badge = pick({ pt: 'Segurança da Conta', en: 'Account Security', es: 'Seguridad de Cuenta', fr: 'Sécurité du Compte', de: 'Kontosicherheit', it: 'Sicurezza Account', zh: '账户安全' });
     badgeBg = '#e2e8f0';
     badgeText = '#0f172a';
     subject = pick({
@@ -1455,7 +1559,8 @@ export function buildLifecycleEmailTemplate(input: LifecycleEmailInput): Welcome
       es: 'Código de recuperación de contraseña — ResumeSpec',
       fr: 'Code de réinitialisation du mot de passe — ResumeSpec',
       de: 'Code zum Zurücksetzen des Passworts — ResumeSpec',
-      it: 'Codice di reimpostazione password — ResumeSpec'
+      it: 'Codice di reimpostazione password — ResumeSpec',
+      zh: '密码重置验证码 — ResumeSpec'
     });
     heading = pick({
       pt: 'O seu código de verificação',
@@ -1463,7 +1568,8 @@ export function buildLifecycleEmailTemplate(input: LifecycleEmailInput): Welcome
       es: 'Tu código de verificación',
       fr: 'Votre code de réinitialisation',
       de: 'Ihr Bestätigungscode',
-      it: 'Il tuo codice di verifica'
+      it: 'Il tuo codice di verifica',
+      zh: '您的安全验证码'
     });
     paragraphs = [
       pick({
@@ -1472,7 +1578,8 @@ export function buildLifecycleEmailTemplate(input: LifecycleEmailInput): Welcome
         es: `Hola, ${firstName}. Usa el siguiente código de 6 dígitos (válido por 15 minutos):`,
         fr: `Bonjour ${firstName}, utilisez ce code à 6 chiffres (valable 15 minutes) :`,
         de: `Hallo ${firstName}, nutzen Sie diesen 6-stelligen Code (15 Minuten gültig):`,
-        it: `Ciao ${firstName}, usa questo codice a 6 cifre (valido per 15 minuti):`
+        it: `Ciao ${firstName}, usa questo codice a 6 cifre (valido per 15 minuti):`,
+        zh: `您好，${firstName}。请使用以下 6 位验证码重置您的密码（15 分钟内有效）：`
       }),
       pick({
         pt: 'Se não solicitou esta alteração, ignore este e-mail — a sua palavra-passe atual continua segura.',
@@ -1480,7 +1587,8 @@ export function buildLifecycleEmailTemplate(input: LifecycleEmailInput): Welcome
         es: 'Si no solicitaste este cambio, ignora este mensaje.',
         fr: 'Si vous n’êtes pas à l’origine de cette demande, ignorez cet e-mail.',
         de: 'Falls Sie dies nicht angefordert haben, ignorieren Sie diese E-Mail.',
-        it: 'Se non hai richiesto questa modifica, ignora questa email.'
+        it: 'Se non hai richiesto questa modifica, ignora questa email.',
+        zh: '如果您未请求此操作，请忽略本邮件，您当前的密码仍安全无虞。'
       })
     ];
     if (input.code) {
@@ -1489,7 +1597,7 @@ export function buildLifecycleEmailTemplate(input: LifecycleEmailInput): Welcome
       </div>`;
     }
   } else if (input.kind === 'password_reset_confirmed') {
-    badge = pick({ pt: 'Palavra-Passe Atualizada', en: 'Password Updated', es: 'Contraseña Actualizada', fr: 'Mot de Passe Modifié', de: 'Passwort Geändert', it: 'Password Aggiornata' });
+    badge = pick({ pt: 'Palavra-Passe Atualizada', en: 'Password Updated', es: 'Contraseña Actualizada', fr: 'Mot de Passe Modifié', de: 'Passwort Geändert', it: 'Password Aggiornata', zh: '密码已更新' });
     badgeBg = '#d1fae5';
     badgeText = '#065f46';
     subject = pick({
@@ -1498,7 +1606,8 @@ export function buildLifecycleEmailTemplate(input: LifecycleEmailInput): Welcome
       es: 'Tu contraseña ha sido actualizada — ResumeSpec',
       fr: 'Votre mot de passe a été modifié — ResumeSpec',
       de: 'Ihr Passwort wurde geändert — ResumeSpec',
-      it: 'La tua password è stata aggiornata — ResumeSpec'
+      it: 'La tua password è stata aggiornata — ResumeSpec',
+      zh: '您的密码已更改 — ResumeSpec'
     });
     heading = pick({
       pt: 'Palavra-passe alterada com sucesso',
@@ -1506,7 +1615,8 @@ export function buildLifecycleEmailTemplate(input: LifecycleEmailInput): Welcome
       es: 'Contraseña actualizada correctamente',
       fr: 'Mot de passe mis à jour',
       de: 'Passwort erfolgreich geändert',
-      it: 'Password aggiornata con successo'
+      it: 'Password aggiornata con successo',
+      zh: '密码修改成功'
     });
     paragraphs = [
       pick({
@@ -1515,7 +1625,8 @@ export function buildLifecycleEmailTemplate(input: LifecycleEmailInput): Welcome
         es: `Hola, ${firstName}. Confirmamos que la contraseña de tu cuenta ResumeSpec fue cambiada.`,
         fr: `Bonjour ${firstName}, nous confirmons la modification du mot de passe de votre compte ResumeSpec.`,
         de: `Hallo ${firstName}, das Passwort Ihres ResumeSpec-Kontos wurde soeben aktualisiert.`,
-        it: `Ciao ${firstName}, confermiamo che la password del tuo account ResumeSpec è stata aggiornata.`
+        it: `Ciao ${firstName}, confermiamo che la password del tuo account ResumeSpec è stata aggiornata.`,
+        zh: `您好，${firstName}。您的 ResumeSpec 账户密码刚刚已成功更改。`
       }),
       pick({
         pt: `Se não reconhece esta ação, responda imediatamente para ${input.supportEmail}.`,
@@ -1523,11 +1634,12 @@ export function buildLifecycleEmailTemplate(input: LifecycleEmailInput): Welcome
         es: `Si no reconoces este cambio, escríbenos de inmediato a ${input.supportEmail}.`,
         fr: `Si vous n’êtes pas à l’origine de ce changement, contactez immédiatement ${input.supportEmail}.`,
         de: `Falls Sie diese Änderung nicht vorgenommen haben, kontaktieren Sie sofort ${input.supportEmail}.`,
-        it: `Se non riconosci questa azione, contatta subito ${input.supportEmail}.`
+        it: `Se non riconosci questa azione, contatta subito ${input.supportEmail}.`,
+        zh: `如果这不是您本人的操作，请立即联系 ${input.supportEmail}。`
       })
     ];
   } else {
-    badge = pick({ pt: 'Tradução Concluída', en: 'Translation Ready', es: 'Traducción Lista', fr: 'Traduction Prête', de: 'Übersetzung Bereit', it: 'Traduzione Pronta' });
+    badge = pick({ pt: 'Tradução Concluída', en: 'Translation Ready', es: 'Traducción Lista', fr: 'Traduction Prête', de: 'Übersetzung Bereit', it: 'Traduzione Pronta', zh: '翻译已完成' });
     badgeBg = '#e0f2fe';
     badgeText = '#075985';
     subject = `${input.detailText || 'Translation complete'} — ResumeSpec`;
@@ -1537,7 +1649,8 @@ export function buildLifecycleEmailTemplate(input: LifecycleEmailInput): Welcome
       es: `¡Tu currículum traducido está listo, ${firstName}!`,
       fr: `Votre CV traduit est prêt, ${firstName} !`,
       de: `Ihr übersetzter Lebenslauf ist bereit, ${firstName}!`,
-      it: `Il tuo CV tradotto è pronto, ${firstName}!`
+      it: `Il tuo CV tradotto è pronto, ${firstName}!`,
+      zh: `${firstName}，您的翻译简历已准备就绪！`
     });
     paragraphs = [
       input.detailText ||
@@ -1547,7 +1660,8 @@ export function buildLifecycleEmailTemplate(input: LifecycleEmailInput): Welcome
           es: 'La traducción de tu currículum se completó correctamente.',
           fr: 'La traduction de votre CV est terminée.',
           de: 'Ihre Lebenslauf-Übersetzung ist abgeschlossen.',
-          it: 'La traduzione del tuo CV è pronta.'
+          it: 'La traduzione del tuo CV è pronta.',
+          zh: '您的简历已在 ResumeSpec 中成功完成翻译。'
         })
     ];
     ctaUrl = `${baseUrl}/#editor`;
@@ -1563,7 +1677,8 @@ export function buildLifecycleEmailTemplate(input: LifecycleEmailInput): Welcome
     es: 'Notificación automática oficial de tu cuenta ResumeSpec.',
     fr: 'Notification automatique officielle de votre compte ResumeSpec.',
     de: 'Offizielle automatische Benachrichtigung Ihres ResumeSpec-Kontos.',
-    it: 'Notifica automatica ufficiale del tuo account ResumeSpec.'
+    it: 'Notifica automatica ufficiale del tuo account ResumeSpec.',
+    zh: '来自您 ResumeSpec 账户的官方自动通知。'
   });
   const replyHint = pick({
     pt: 'Precisa de ajuda? Responda para ',
@@ -1571,7 +1686,8 @@ export function buildLifecycleEmailTemplate(input: LifecycleEmailInput): Welcome
     es: '¿Necesitas ayuda? Responde a ',
     fr: 'Besoin d’aide ? Répondez à ',
     de: 'Hilfe benötigt? Antworten Sie an ',
-    it: 'Serve aiuto? Rispondi a '
+    it: 'Serve aiuto? Rispondi a ',
+    zh: '需要帮助？请回复至 '
   });
 
   const html = renderEmailShell({
@@ -1635,8 +1751,9 @@ export function buildJobAlertDigestEmailTemplate(input: JobAlertDigestEmailInput
   const fr = lang === 'fr';
   const de = lang === 'de';
   const it = lang === 'it';
-  const pick = <T,>(map: { pt: T; en: T; es: T; fr: T; de: T; it: T }): T =>
-    pt ? map.pt : es ? map.es : fr ? map.fr : de ? map.de : it ? map.it : map.en;
+  const zh = lang === 'zh';
+  const pick = <T,>(map: { pt: T; en: T; es: T; fr: T; de: T; it: T; zh: T }): T =>
+    pt ? map.pt : es ? map.es : fr ? map.fr : de ? map.de : it ? map.it : zh ? map.zh : map.en;
 
   const safeFirstName =
     String(input.name || '')
@@ -1648,7 +1765,8 @@ export function buildJobAlertDigestEmailTemplate(input: JobAlertDigestEmailInput
       es: 'profesional',
       fr: 'cher candidat',
       de: 'Hallo',
-      it: 'professionista'
+      it: 'professionista',
+      zh: '您好'
     });
 
   const cleanRole = String(input.targetRole || '').trim().slice(0, 90);
@@ -1657,9 +1775,9 @@ export function buildJobAlertDigestEmailTemplate(input: JobAlertDigestEmailInput
 
   const dayTag =
     input.dayOfWeek === 'monday'
-      ? pick({ pt: 'Segunda-feira', en: 'Monday', es: 'Lunes', fr: 'Lundi', de: 'Montag', it: 'Lunedì' })
+      ? pick({ pt: 'Segunda-feira', en: 'Monday', es: 'Lunes', fr: 'Lundi', de: 'Montag', it: 'Lunedì', zh: '周一' })
       : input.dayOfWeek === 'friday'
-      ? pick({ pt: 'Sexta-feira', en: 'Friday', es: 'Viernes', fr: 'Vendredi', de: 'Freitag', it: 'Venerdì' })
+      ? pick({ pt: 'Sexta-feira', en: 'Friday', es: 'Viernes', fr: 'Vendredi', de: 'Freitag', it: 'Venerdì', zh: '周五' })
       : '';
 
   const badge = dayTag
@@ -1669,7 +1787,8 @@ export function buildJobAlertDigestEmailTemplate(input: JobAlertDigestEmailInput
         es: 'Nuevas Vacantes',
         fr: 'Alerte Emploi',
         de: 'Job-Alert',
-        it: 'Nuove Offerte'
+        it: 'Nuove Offerte',
+        zh: '职位提醒'
       })} · ${dayTag}`
     : pick({
         pt: 'Novas Vagas para o Seu CV',
@@ -1677,7 +1796,8 @@ export function buildJobAlertDigestEmailTemplate(input: JobAlertDigestEmailInput
         es: 'Nuevas Vacantes para tu CV',
         fr: 'Nouvelles Offres pour votre CV',
         de: 'Neue Jobs für Ihren Lebenslauf',
-        it: 'Nuove Offerte per il tuo CV'
+        it: 'Nuove Offerte per il tuo CV',
+        zh: '为您匹配的新职位'
       });
 
   const subject = pick({
@@ -1698,7 +1818,10 @@ export function buildJobAlertDigestEmailTemplate(input: JobAlertDigestEmailInput
       : `${count} neue Jobs passen zu Ihrem Profil — ResumeSpec`,
     it: isSingular
       ? `Hai 1 nuova offerta compatibile con il tuo profilo — ResumeSpec`
-      : `Hai ${count} nuove offerte compatibili con il tuo profilo — ResumeSpec`
+      : `Hai ${count} nuove offerte compatibili con il tuo profilo — ResumeSpec`,
+    zh: isSingular
+      ? `有 1 个与您简历匹配的新职位 — ResumeSpec`
+      : `有 ${count} 个与您简历匹配的新职位 — ResumeSpec`
   });
 
   const heading = pick({
@@ -1719,7 +1842,10 @@ export function buildJobAlertDigestEmailTemplate(input: JobAlertDigestEmailInput
       : `${safeFirstName}, ${count} Jobs passen zu Ihrem Profil!`,
     it: isSingular
       ? `${safeFirstName}, 1 nuova offerta per il tuo CV!`
-      : `${safeFirstName}, hai ${count} offerte compatibili con il tuo profilo!`
+      : `${safeFirstName}, hai ${count} offerte compatibili con il tuo profilo!`,
+    zh: isSingular
+      ? `${safeFirstName}，我们为您的简历找到 1 个匹配职位！`
+      : `${safeFirstName}，有 ${count} 个职位与您的档案高度匹配！`
   });
 
   const introText = cleanRole
@@ -1729,7 +1855,8 @@ export function buildJobAlertDigestEmailTemplate(input: JobAlertDigestEmailInput
         es: `Comparamos tu currículum guardado (${cleanRole}) con las vacantes abiertas hoy en los principales portales. Aquí tienes algunas de las mejores opciones para ti.`,
         fr: `Nous avons comparé votre CV enregistré (${cleanRole}) aux offres ouvertes aujourd’hui sur les principaux portails. Voici quelques-unes des meilleures opportunités pour vous.`,
         de: `Wir haben Ihren gespeicherten Lebenslauf (${cleanRole}) mit aktuellen Stellenangeboten abgeglichen. Hier sind einige der besten Treffer für Sie.`,
-        it: `Abbiamo confrontato il tuo CV salvato (${cleanRole}) con le offerte aperte oggi sui principali portali. Ecco alcune delle migliori opportunità per te.`
+        it: `Abbiamo confrontato il tuo CV salvato (${cleanRole}) con le offerte aperte oggi sui principali portali. Ecco alcune delle migliori opportunità per te.`,
+        zh: `我们已将您保存的简历（${cleanRole}）与今日各大招聘平台开放的岗位进行了匹配，以下是为您精选的高匹配职位：`
       })
     : pick({
         pt: 'A nossa análise cruzou o seu currículo guardado com as oportunidades abertas hoje nos principais portais. Veja abaixo alguns dos melhores destaques selecionados para si.',
@@ -1737,7 +1864,8 @@ export function buildJobAlertDigestEmailTemplate(input: JobAlertDigestEmailInput
         es: 'Comparamos tu currículum guardado con las vacantes abiertas hoy en los principales portales. Aquí tienes algunas de las mejores opciones para ti.',
         fr: 'Nous avons comparé votre CV enregistré aux offres ouvertes aujourd’hui sur les principaux portails. Voici quelques-unes des meilleures opportunités pour vous.',
         de: 'Wir haben Ihren gespeicherten Lebenslauf mit aktuellen Stellenangeboten abgeglichen. Hier sind einige der besten Treffer für Sie.',
-        it: 'Abbiamo confrontato il tuo CV salvato con le offerte aperte oggi sui principali portali. Ecco alcune delle migliori opportunità per te.'
+        it: 'Abbiamo confrontato il tuo CV salvato con le offerte aperte oggi sui principali portali. Ecco alcune delle migliori opportunità per te.',
+        zh: '我们已将您保存的简历与今日各大招聘平台开放的岗位进行了智能匹配，以下是为您精选的高匹配机会：'
       });
 
   const statLabel = pick({
@@ -1746,7 +1874,8 @@ export function buildJobAlertDigestEmailTemplate(input: JobAlertDigestEmailInput
     es: isSingular ? 'vacante compatible encontrada' : 'vacantes compatibles encontradas',
     fr: isSingular ? 'offre compatible trouvée' : 'offres compatibles trouvées',
     de: isSingular ? 'passender Job gefunden' : 'passende Jobs gefunden',
-    it: isSingular ? 'offerta compatibile trovata' : 'offerte compatibili trovate'
+    it: isSingular ? 'offerta compatibile trovata' : 'offerte compatibili trovate',
+    zh: '个匹配职位'
   });
 
   const matchLabel = pick({
@@ -1755,7 +1884,8 @@ export function buildJobAlertDigestEmailTemplate(input: JobAlertDigestEmailInput
     es: 'afinidad',
     fr: 'match',
     de: 'Match',
-    it: 'match'
+    it: 'match',
+    zh: '匹配度'
   });
 
   const remoteLabel = pick({
@@ -1764,7 +1894,8 @@ export function buildJobAlertDigestEmailTemplate(input: JobAlertDigestEmailInput
     es: 'Remoto',
     fr: 'Télétravail',
     de: 'Remote',
-    it: 'Remoto'
+    it: 'Remoto',
+    zh: '远程'
   });
 
   const hybridLabel = pick({
@@ -1773,7 +1904,8 @@ export function buildJobAlertDigestEmailTemplate(input: JobAlertDigestEmailInput
     es: 'Híbrido',
     fr: 'Hybride',
     de: 'Hybrid',
-    it: 'Ibrido'
+    it: 'Ibrido',
+    zh: '混合办公'
   });
 
   const onsiteLabel = pick({
@@ -1782,7 +1914,8 @@ export function buildJobAlertDigestEmailTemplate(input: JobAlertDigestEmailInput
     es: 'Presencial',
     fr: 'Présentiel',
     de: 'Vor Ort',
-    it: 'In sede'
+    it: 'In sede',
+    zh: '现场办公'
   });
 
   const tipHeading = pick({
@@ -1791,7 +1924,8 @@ export function buildJobAlertDigestEmailTemplate(input: JobAlertDigestEmailInput
     es: 'Consejo rápido para destacar:',
     fr: 'Astuce rapide pour vous démarquer :',
     de: 'Kurzer Tipp zum Abheben:',
-    it: 'Consiglio rapido per distinguerti:'
+    it: 'Consiglio rapido per distinguerti:',
+    zh: '脱颖而出的小贴士：'
   });
 
   const tipBody = pick({
@@ -1800,7 +1934,8 @@ export function buildJobAlertDigestEmailTemplate(input: JobAlertDigestEmailInput
     es: 'Las mejores vacantes reciben más candidaturas en las primeras 48 horas. Abre la sección de Vacantes, filtra por país o modalidad cuando quieras y adapta tu CV (ATS) antes de postular.',
     fr: 'Les meilleures offres reçoivent le plus de candidatures dans les 48 premières heures. Ouvrez l’onglet Offres, filtrez par pays ou modalité et adaptez votre CV (ATS) avant de postuler.',
     de: 'Gefragte Stellen erhalten in den ersten 48 Stunden die meisten Bewerbungen. Öffnen Sie den Jobs-Bereich, filtern Sie nach Land oder Arbeitsmodell und passen Sie Ihren Lebenslauf (ATS) vor dem Bewerben an.',
-    it: 'Le posizioni più richieste ricevono la maggior parte delle candidature nelle prime 48 ore. Apri la sezione Offerte, filtra per paese o modalità e adatta il tuo CV (ATS) prima di candidarti.'
+    it: 'Le posizioni più richieste ricevono la maggior parte delle candidature nelle prime 48 ore. Apri la sezione Offerte, filtra per paese o modalità e adatta il tuo CV (ATS) prima di candidarti.',
+    zh: '热门岗位在发布前 48 小时内竞争最激烈。打开职位面板，按国家或工作模式筛选，并在投递前几秒内完成 ATS 简历定制。'
   });
 
   const ctaLabel = pick({
@@ -1809,7 +1944,8 @@ export function buildJobAlertDigestEmailTemplate(input: JobAlertDigestEmailInput
     es: isSingular ? 'Ver Mi Vacante Ahora' : `Ver las ${count} Vacantes`,
     fr: isSingular ? 'Voir Mon Offre' : `Voir les ${count} Offres`,
     de: isSingular ? 'Passenden Job ansehen' : `Alle ${count} Jobs ansehen`,
-    it: isSingular ? 'Vedi la Mia Offerta' : `Vedi Tutte le ${count} Offerte`
+    it: isSingular ? 'Vedi la Mia Offerta' : `Vedi Tutte le ${count} Offerte`,
+    zh: isSingular ? '立即查看匹配职位' : `查看全部 ${count} 个职位`
   });
 
   const moreCount = Math.max(0, count - input.topJobs.slice(0, 5).length);
@@ -1821,7 +1957,8 @@ export function buildJobAlertDigestEmailTemplate(input: JobAlertDigestEmailInput
           es: `+ ${moreCount} oportunidades compatibles más te esperan en la sección de Vacantes.`,
           fr: `+ ${moreCount} autres opportunités compatibles vous attendent dans l’onglet Offres.`,
           de: `+ ${moreCount} weitere passende Stellen warten im Jobs-Bereich auf Sie.`,
-          it: `+ ${moreCount} altre opportunità compatibili ti aspettano nella sezione Offerte.`
+          it: `+ ${moreCount} altre opportunità compatibili ti aspettano nella sezione Offerte.`,
+          zh: `还有 ${moreCount} 个匹配机会在职位面板等您查看。`
         })
       : '';
 
@@ -1901,7 +2038,8 @@ export function buildJobAlertDigestEmailTemplate(input: JobAlertDigestEmailInput
     es: `Recibes esta alerta los lunes y viernes porque tienes un currículum guardado en ResumeSpec. Ajusta tus preferencias en ${prefsUrl}.`,
     fr: `Vous recevez cette alerte le lundi et le vendredi car vous avez un CV enregistré sur ResumeSpec. Gérez vos préférences sur ${prefsUrl}.`,
     de: `Sie erhalten diesen Montags- und Freitags-Alert, weil Sie einen Lebenslauf bei ResumeSpec gespeichert haben. Einstellungen: ${prefsUrl}.`,
-    it: `Ricevi questo avviso il lunedì e il venerdì perché hai un CV salvato su ResumeSpec. Gestisci le preferenze su ${prefsUrl}.`
+    it: `Ricevi questo avviso il lunedì e il venerdì perché hai un CV salvato su ResumeSpec. Gestisci le preferenze su ${prefsUrl}.`,
+    zh: `您收到此周一及周五职位提醒是因为您在 ResumeSpec 保存了简历。可在 ${prefsUrl} 管理偏好。`
   });
 
   const replyHint = pick({
@@ -1910,7 +2048,8 @@ export function buildJobAlertDigestEmailTemplate(input: JobAlertDigestEmailInput
     es: '¿Necesitas ayuda? Responde a ',
     fr: 'Besoin d’aide ? Répondez à ',
     de: 'Hilfe benötigt? Antworten Sie an ',
-    it: 'Serve aiuto? Rispondi a '
+    it: 'Serve aiuto? Rispondi a ',
+    zh: '需要帮助？请回复至 '
   });
 
   const html = renderEmailShell({
@@ -1985,14 +2124,15 @@ export function buildAdminBroadcastEmailTemplate(input: AdminBroadcastEmailInput
   const fr = lang === 'fr';
   const de = lang === 'de';
   const it = lang === 'it';
-  const pick = <T,>(map: { pt: T; en: T; es: T; fr: T; de: T; it: T }): T =>
-    pt ? map.pt : es ? map.es : fr ? map.fr : de ? map.de : it ? map.it : map.en;
+  const zh = lang === 'zh';
+  const pick = <T,>(map: { pt: T; en: T; es: T; fr: T; de: T; it: T; zh: T }): T =>
+    pt ? map.pt : es ? map.es : fr ? map.fr : de ? map.de : it ? map.it : zh ? map.zh : map.en;
 
   const badgeMap = {
-    promo: pick({ pt: 'Promoção Especial', en: 'Special Offer', es: 'Oferta Especial', fr: 'Offre Spéciale', de: 'Sonderangebot', it: 'Offerta Speciale' }),
-    feature: pick({ pt: 'Novidade', en: 'New Feature', es: 'Novedad', fr: 'Nouveauté', de: 'Neuheit', it: 'Novità' }),
-    maintenance: pick({ pt: 'Aviso Técnico', en: 'Service Notice', es: 'Aviso Técnico', fr: 'Info Service', de: 'Systemhinweis', it: 'Avviso Tecnico' }),
-    announcement: pick({ pt: 'Comunicado', en: 'Announcement', es: 'Comunicado', fr: 'Annonce', de: 'Mitteilung', it: 'Comunicato' })
+    promo: pick({ pt: 'Promoção Especial', en: 'Special Offer', es: 'Oferta Especial', fr: 'Offre Spéciale', de: 'Sonderangebot', it: 'Offerta Speciale', zh: '限时优惠' }),
+    feature: pick({ pt: 'Novidade', en: 'New Feature', es: 'Novedad', fr: 'Nouveauté', de: 'Neuheit', it: 'Novità', zh: '新功能上线' }),
+    maintenance: pick({ pt: 'Aviso Técnico', en: 'Service Notice', es: 'Aviso Técnico', fr: 'Info Service', de: 'Systemhinweis', it: 'Avviso Tecnico', zh: '系统通知' }),
+    announcement: pick({ pt: 'Comunicado', en: 'Announcement', es: 'Comunicado', fr: 'Annonce', de: 'Mitteilung', it: 'Comunicato', zh: '官方公告' })
   };
 
   const badge = badgeMap[input.category] || badgeMap.announcement;
@@ -2012,7 +2152,8 @@ export function buildAdminBroadcastEmailTemplate(input: AdminBroadcastEmailInput
         es: `¡Hola, ${firstName}!`,
         fr: `Bonjour ${firstName},`,
         de: `Hallo ${firstName},`,
-        it: `Ciao ${firstName},`
+        it: `Ciao ${firstName},`,
+        zh: `您好，${firstName}：`
       })
     : '';
 
@@ -2039,7 +2180,8 @@ export function buildAdminBroadcastEmailTemplate(input: AdminBroadcastEmailInput
     es: 'Usa este código promocional en el checkout:',
     fr: 'Utilisez ce code promo lors du paiement :',
     de: 'Nutzen Sie diesen Gutscheincode im Checkout:',
-    it: 'Usa questo codice promozionale al checkout:'
+    it: 'Usa questo codice promozionale al checkout:',
+    zh: '请在结账时使用此优惠码：'
   });
   const couponMetaParts: string[] = [];
   if (discountPct > 0) couponMetaParts.push(`${discountPct}% OFF`);
@@ -2051,7 +2193,8 @@ export function buildAdminBroadcastEmailTemplate(input: AdminBroadcastEmailInput
         es: `Válido hasta ${expText}`,
         fr: `Valable jusqu’au ${expText}`,
         de: `Gültig bis ${expText}`,
-        it: `Valido fino al ${expText}`
+        it: `Valido fino al ${expText}`,
+        zh: `有效期至 ${expText}`
       })
     );
   }
@@ -2069,8 +2212,8 @@ export function buildAdminBroadcastEmailTemplate(input: AdminBroadcastEmailInput
   const ctaLabel =
     String(input.ctaLabel || '').trim() ||
     (input.category === 'promo'
-      ? pick({ pt: 'Aproveitar Oferta', en: 'Claim Offer', es: 'Aprovechar Oferta', fr: 'Profiter de l’Offre', de: 'Angebot sichern', it: 'Approfitta dell’Offerta' })
-      : pick({ pt: 'Abrir o ResumeSpec', en: 'Open ResumeSpec', es: 'Abrir ResumeSpec', fr: 'Ouvrir ResumeSpec', de: 'ResumeSpec öffnen', it: 'Apri ResumeSpec' }));
+      ? pick({ pt: 'Aproveitar Oferta', en: 'Claim Offer', es: 'Aprovechar Oferta', fr: 'Profiter de l’Offre', de: 'Angebot sichern', it: 'Approfitta dell’Offerta', zh: '立即领取优惠' })
+      : pick({ pt: 'Abrir o ResumeSpec', en: 'Open ResumeSpec', es: 'Abrir ResumeSpec', fr: 'Ouvrir ResumeSpec', de: 'ResumeSpec öffnen', it: 'Apri ResumeSpec', zh: '打开 ResumeSpec' }));
   const ctaUrl = resolveActionUrl(input.ctaUrl || (input.category === 'promo' ? '#pricing' : '#editor'), baseUrl);
 
   const footerReason = pick({
@@ -2079,7 +2222,8 @@ export function buildAdminBroadcastEmailTemplate(input: AdminBroadcastEmailInput
     es: 'Recibiste este comunicado oficial por tener una cuenta registrada en ResumeSpec.',
     fr: 'Vous recevez cette annonce officielle en tant qu’utilisateur inscrit sur ResumeSpec.',
     de: 'Sie erhalten diese offizielle Mitteilung als registrierter ResumeSpec-Nutzer.',
-    it: 'Hai ricevuto questa comunicazione ufficiale come utente registrato di ResumeSpec.'
+    it: 'Hai ricevuto questa comunicazione ufficiale come utente registrato di ResumeSpec.',
+    zh: '您收到此官方公告是因为您是 ResumeSpec 注册用户。'
   });
   const replyHint = pick({
     pt: 'Dúvidas? Fale diretamente connosco: ',
@@ -2087,7 +2231,8 @@ export function buildAdminBroadcastEmailTemplate(input: AdminBroadcastEmailInput
     es: '¿Dudas? Escríbenos a ',
     fr: 'Des questions ? Répondez à ',
     de: 'Fragen? Antworten Sie an ',
-    it: 'Domande? Rispondi a '
+    it: 'Domande? Rispondi a ',
+    zh: '有疑问？请回复至 '
   });
 
   const cleanTitle = String(input.title || 'ResumeSpec').trim().slice(0, 140);
